@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { saveCrew } from "@/app/actions";
 import type { Eligible } from "@/lib/data";
 import { Avatar } from "./ui";
@@ -53,6 +53,12 @@ export function CrewPicker({
   const [round, setRound] = useState(0);
   // The message from Update or Publish shows until the picker is closed and opened again.
   const [sentRound, setSentRound] = useState(-1);
+  // Update closes the picker once it saves (Jake, 2026-10-13); Publish stays open to show who was notified.
+  const intent = useRef<string | null>(null);
+  useEffect(() => {
+    if (state?.ok && intent.current === "update") dialog.current?.close();
+    intent.current = null;
+  }, [state]);
   const openNumber = Math.min(MAX_OPEN, Math.max(0, Math.floor(Number(openShifts) || 0)));
   const match = (p: Eligible) => p.name.toLowerCase().includes(query.toLowerCase());
   const working = picked.map((id) => eligible.find((p) => p.id === id)).filter((p): p is Eligible => !!p);
@@ -140,7 +146,15 @@ export function CrewPicker({
         className="m-auto w-[min(32rem,calc(100vw-1.5rem))] rounded-2xl p-0 shadow-xl backdrop:bg-slate-900/40"
         onClick={(e) => e.target === dialog.current && dialog.current?.close()}
       >
-        <form key={round} action={action} onSubmit={() => setSentRound(round)} className="flex max-h-[85vh] flex-col">
+        <form
+          key={round}
+          action={action}
+          onSubmit={(e) => {
+            setSentRound(round);
+            intent.current = ((e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value ?? null;
+          }}
+          className="flex max-h-[85vh] flex-col"
+        >
           <input type="hidden" name="eventId" value={eventId} />
           <input type="hidden" name="positionId" value={positionId} />
           {picked.map((id) => (
