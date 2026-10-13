@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { events, notifications, people, positions, shifts, unavailability } from "@/db/schema";
-import { blockedDuring, coverage, listEvents } from "@/lib/data";
+import { blockedDuring, coverage, eligibleByPosition, getEvent, listEvents } from "@/lib/data";
 import { sendEmail } from "@/lib/email";
 import { canManageGames, canSchedule, requireRole, type Viewer } from "@/lib/permissions";
 import { addDays, formatDay, formatShortDay, formatTime, nowLocal, toDate, weekStart } from "@/lib/time";
@@ -141,6 +141,7 @@ export async function copyGames(input: {
         positionId: s.positionId,
         personId,
         status: personId ? "offered" : "open",
+        pickup: s.pickup && !personId,
         startsAt,
         endsAt,
       });
@@ -188,7 +189,7 @@ export async function publishSchedule(input: { from: string; to: string }) {
   const from = day.parse(input.from);
   const to = day.parse(input.to);
   const rows = await unpublished(from, to, await requireRole("scheduler"));
-  if (!rows.length) return { shifts: 0, people: 0, emailed: 0 };
+  if (!rows.length) return { shifts: 0, people: 0, emailed: 0, openNotified: 0 };
 
   const db = await getDb();
   const now = nowLocal();
@@ -208,8 +209,44 @@ export async function publishSchedule(input: { from: string; to: string }) {
       emailed++;
     }
   }
+  // Open shifts: everyone qualified for the position and free at that time hears about them.
+  const offers = await openShiftOffers(rows.filter((r) => r.pickup && !r.personId));
+  for (const [personId, { email, token, lines }] of offers) {
+    const message = `Open shifts you can pick up:\n${lines.join("\n")}\nPick one up from your dashboard or My schedule.`;
+    const [note] = await db.insert(notifications).values({ personId, message, createdAt: now }).returning({ id: notifications.id });
+    if (await emailCrew(email, token, "Open shifts you can pick up", message)) {
+      await db.update(notifications).set({ emailedAt: nowLocal() }).where(eq(notifications.id, note.id));
+      emailed++;
+    }
+  }
   revalidatePath("/", "layout");
-  return { shifts: rows.length, people: byPerson.size, emailed };
+  return { shifts: rows.length, people: byPerson.size, emailed, openNotified: offers.size };
+}
+
+/** Who to tell about newly published open shifts: per person, a line for each game and position they could pick up. */
+async function openShiftOffers(open: { eventId: number; positionId: number }[]) {
+  const out = new Map<number, { email: string | null; token: string; lines: string[] }>();
+  const db = await getDb();
+  const crew = await db.select({ id: people.id, email: people.email, token: people.scheduleToken }).from(people);
+  for (const eventId of new Set(open.map((o) => o.eventId))) {
+    const event = await getEvent(eventId);
+    if (!event) continue;
+    const eligible = await eligibleByPosition(event);
+    const onGame = new Set(event.shifts.map((s) => s.personId));
+    for (const positionId of new Set(open.filter((o) => o.eventId === eventId).map((o) => o.positionId))) {
+      const spots = event.shifts.filter((s) => s.positionId === positionId && s.pickup && !s.personId);
+      if (!spots.length) continue;
+      const line = `${formatDay(event.startsAt)}: ${event.title}, ${spots[0].positionName}, ${formatTime(spots[0].startsAt)} – ${formatTime(spots[0].endsAt)} (${spots.length} open)`;
+      for (const p of eligible[positionId] ?? []) {
+        if (onGame.has(p.id)) continue;
+        const c = crew.find((x) => x.id === p.id)!;
+        const entry = out.get(p.id) ?? { email: c.email, token: c.token, lines: [] };
+        entry.lines.push(line);
+        out.set(p.id, entry);
+      }
+    }
+  }
+  return out;
 }
 
 /** Unpublished shifts in [from, to) that this person may publish (a scheduler: their show types and positions). */
@@ -225,6 +262,8 @@ async function unpublished(from: string, to: string, v: Viewer) {
       positionName: positions.name,
       showTypeId: events.showTypeId,
       positionId: shifts.positionId,
+      eventId: shifts.eventId,
+      pickup: shifts.pickup,
       email: people.email,
       scheduleToken: people.scheduleToken,
     })

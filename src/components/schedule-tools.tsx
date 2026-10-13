@@ -408,7 +408,9 @@ function PublishDialog({ dialogRef, from: initialFrom, to: initialTo, open, onCl
       setResult(
         r.shifts === 0
           ? "Nothing new to publish."
-          : `Published ${r.shifts} ${r.shifts === 1 ? "shift" : "shifts"} and notified ${r.people} ${r.people === 1 ? "person" : "people"}${r.emailed ? ` (${r.emailed} by email)` : ""}.`,
+          : `Published ${r.shifts} ${r.shifts === 1 ? "shift" : "shifts"} and notified ${r.people} ${r.people === 1 ? "person" : "people"}${
+              r.openNotified ? `, and told ${r.openNotified} qualified ${r.openNotified === 1 ? "person" : "people"} about open shifts` : ""
+            }${r.emailed ? ` (${r.emailed} by email)` : ""}.`,
       );
       router.refresh();
     });

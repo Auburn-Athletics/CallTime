@@ -215,6 +215,9 @@ export const shifts = pgTable("shifts", {
   // Set when the scheduler publishes it. Crew only see published shifts;
   // changing the person or times puts the shift back to unpublished.
   publishedAt: localTime("published_at"),
+  // An open shift: posted for qualified, available crew to pick up themselves
+  // (stays true after someone picks it up).
+  pickup: boolean("pickup").notNull().default(false),
 });
 
 // Clock-ins and clock-outs. A punch links to the shift it was for when there

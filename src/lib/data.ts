@@ -38,6 +38,7 @@ export type ShiftRow = {
   endsAt: string;
   seenAt: string | null;
   publishedAt: string | null;
+  pickup: boolean;
 };
 
 export type EventWithShifts = Event & { shifts: ShiftRow[] };
@@ -148,6 +149,7 @@ async function shiftsFor(eventIds: number[]): Promise<ShiftRow[]> {
       endsAt: shifts.endsAt,
       seenAt: shifts.seenAt,
       publishedAt: shifts.publishedAt,
+      pickup: shifts.pickup,
     })
     .from(shifts)
     .innerJoin(positions, eq(positions.id, shifts.positionId))
@@ -862,4 +864,53 @@ export async function clockOutsWaiting() {
     .leftJoin(shifts, eq(shifts.id, timePunches.shiftId))
     .leftJoin(events, eq(events.id, shifts.eventId))
     .where(and(isNotNull(timePunches.clockOut), isNull(timePunches.approvedAt)));
+}
+
+export type OpenShiftOffer = {
+  shiftId: number;
+  eventId: number;
+  title: string;
+  positionId: number;
+  positionName: string;
+  startsAt: string;
+  endsAt: string;
+  venue: string | null;
+  spots: number;
+};
+
+/**
+ * Published open shifts this person could pick up: still unclaimed, not
+ * started, for a position they're qualified for on a show type they're
+ * approved for, at a time they're free. One entry per game and position.
+ */
+export async function openShiftsFor(personId: number, now: string): Promise<OpenShiftOffer[]> {
+  const db = await getDb();
+  const spots = await db
+    .select({ id: shifts.id, eventId: shifts.eventId, positionId: shifts.positionId })
+    .from(shifts)
+    .where(and(eq(shifts.pickup, true), isNull(shifts.personId), isNotNull(shifts.publishedAt), gt(shifts.startsAt, now)))
+    .orderBy(asc(shifts.startsAt), asc(shifts.id));
+  const offers: OpenShiftOffer[] = [];
+  for (const eventId of new Set(spots.map((s) => s.eventId))) {
+    const event = await getEvent(eventId);
+    if (!event || event.shifts.some((s) => s.personId === personId)) continue;
+    const eligible = await eligibleByPosition(event);
+    for (const positionId of new Set(spots.filter((s) => s.eventId === eventId).map((s) => s.positionId))) {
+      if (!eligible[positionId]?.some((p) => p.id === personId)) continue;
+      const open = event.shifts.filter((s) => s.positionId === positionId && s.pickup && !s.personId && s.publishedAt);
+      if (!open.length) continue;
+      offers.push({
+        shiftId: open[0].id,
+        eventId,
+        title: event.title,
+        positionId,
+        positionName: open[0].positionName,
+        startsAt: open[0].startsAt,
+        endsAt: open[0].endsAt,
+        venue: event.venue,
+        spots: open.length,
+      });
+    }
+  }
+  return offers.sort((a, b) => a.startsAt.localeCompare(b.startsAt));
 }

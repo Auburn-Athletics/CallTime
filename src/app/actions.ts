@@ -25,7 +25,7 @@ import {
   availabilitySlots,
   loginCodes,
 } from "@/db/schema";
-import { CLOCK_IN_EARLY_MINUTES, clockState, eligibleByPosition, getEvent, openPunch, personByScheduleToken, shiftToClockInto } from "@/lib/data";
+import { CLOCK_IN_EARLY_MINUTES, clockState, openShiftsFor, eligibleByPosition, getEvent, openPunch, personByScheduleToken, shiftToClockInto } from "@/lib/data";
 import { parsePrefs, PREFS_COOKIE, type WidgetId } from "@/lib/dashboard-prefs";
 import { SHOW_TYPE_COLORS } from "@/lib/show-colors";
 import { parseRate } from "@/lib/money";
@@ -241,7 +241,8 @@ export async function setPositionCrew(form: FormData) {
       s.personId = null;
     }
   }
-  const open = current.filter((s) => !s.personId);
+  // People fill the position's unfilled spots, not its open shifts (those stay posted for pickup).
+  const open = current.filter((s) => !s.personId && !s.pickup);
   for (const personId of wanted.filter((p) => !current.some((s) => s.personId === p))) {
     const slot = open.shift();
     if (slot) {
@@ -257,8 +258,24 @@ export async function setPositionCrew(form: FormData) {
       });
     }
   }
+
+  // Open shifts: how many spots stay posted for qualified, available crew to pick up.
+  if (form.has("openShifts")) {
+    const wantOpen = Math.min(MAX_OPEN_SHIFTS, Math.max(0, Math.floor(Number(form.get("openShifts")) || 0)));
+    const posted = current.filter((s) => s.pickup && !s.personId);
+    if (posted.length > wantOpen) {
+      await db.delete(shifts).where(inArray(shifts.id, posted.slice(wantOpen).map((s) => s.id)));
+    } else if (posted.length < wantOpen) {
+      await db.insert(shifts).values(
+        Array.from({ length: wantOpen - posted.length }, () => ({ eventId, positionId, pickup: true, startsAt: event.callTime, endsAt: event.endsAt })),
+      );
+    }
+  }
   revalidatePath("/", "layout");
 }
+
+/** The most open shifts one position on a game can have. */
+const MAX_OPEN_SHIFTS = 100;
 
 export async function setShiftStatus(form: FormData) {
   const shiftId = id.parse(form.get("shiftId"));
@@ -704,6 +721,39 @@ export async function clockOut(_prev: ClockResult, form: FormData): Promise<Cloc
   await db.update(timePunches).set({ clockOut: nowLocal() }).where(eq(timePunches.id, open.id));
   revalidatePath("/", "layout");
   return { ok: "You're clocked out. Your hours were sent for approval." };
+}
+
+/**
+ * Crew picking up an open shift from their dashboard or My schedule. They
+ * must still be qualified and free; if someone beat them to that spot, they
+ * get another open spot for the same game and position when there is one.
+ */
+export async function pickUpShift(_prev: ClockResult, form: FormData): Promise<ClockResult> {
+  const person = await clockPerson(form);
+  if (!person) return { error: "Sign in again, then pick up the shift." };
+  const eventId = Number(form.get("eventId"));
+  const positionId = Number(form.get("positionId"));
+  const offer = (await openShiftsFor(person.id, nowLocal())).find((o) => o.eventId === eventId && o.positionId === positionId);
+  if (!offer) return { error: "That open shift isn't available to you anymore." };
+  const db = await getDb();
+  const spots = await db
+    .select({ id: shifts.id })
+    .from(shifts)
+    .where(and(eq(shifts.eventId, offer.eventId), eq(shifts.positionId, offer.positionId), eq(shifts.pickup, true), isNull(shifts.personId)))
+    .orderBy(shifts.id);
+  const now = nowLocal();
+  for (const spot of spots) {
+    const [taken] = await db
+      .update(shifts)
+      .set({ personId: person.id, status: "confirmed", seenAt: now })
+      .where(and(eq(shifts.id, spot.id), isNull(shifts.personId)))
+      .returning({ id: shifts.id });
+    if (taken) {
+      revalidatePath("/", "layout");
+      return { ok: `You picked up ${offer.title}, ${offer.positionName}. It's on your schedule.` };
+    }
+  }
+  return { error: "Someone else just picked up the last spot." };
 }
 
 /** A scheduler clocking someone in or out by hand from the Time Clock tab. */

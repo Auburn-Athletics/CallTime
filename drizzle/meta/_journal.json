@@ -85,6 +85,13 @@
       "when": 1791872045418,
       "tag": "0011_roles_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1791873369550,
+      "tag": "0012_open_shifts",
+      "breakpoints": true
     }
   ]
 }

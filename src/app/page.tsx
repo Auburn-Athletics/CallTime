@@ -3,9 +3,10 @@ import Link from "next/link";
 import { deleteDocument, updateDashboard, uploadDocument } from "@/app/actions";
 import { ClockCard } from "@/components/clock-card";
 import { ConfirmButton } from "@/components/confirm-button";
+import { OpenShifts } from "@/components/open-shifts";
 import { EventCard } from "@/components/event-card";
 import { Avatar, Empty, PageHeader, StatusBadge } from "@/components/ui";
-import { anniversariesWithin, birthdaysWithin, clockState, type ClockState, listDocuments, listEvents, listShowTypes, openShiftsSoon, upcomingShiftsFor, workingOn } from "@/lib/data";
+import { anniversariesWithin, birthdaysWithin, clockState, type ClockState, listDocuments, listEvents, listShowTypes, openShiftsFor, type OpenShiftOffer, openShiftsSoon, upcomingShiftsFor, workingOn } from "@/lib/data";
 import { parsePrefs, PREFS_COOKIE, WIDGETS, type WidgetId } from "@/lib/dashboard-prefs";
 import { addDays, formatDay, formatShortDay, formatTime, nowLocal, today } from "@/lib/time";
 import { isAdmin, requirePage, type Viewer } from "@/lib/permissions";
@@ -13,8 +14,8 @@ import { isAdmin, requirePage, type Viewer } from "@/lib/permissions";
 export default async function DashboardPage() {
   const viewer = await requirePage("employee");
   const day = today();
-  const clock = await clockState(viewer.id, nowLocal());
-  if (viewer.role === "employee") return <EmployeeHome me={viewer} clock={clock} day={day} />;
+  const [clock, offers] = await Promise.all([clockState(viewer.id, nowLocal()), openShiftsFor(viewer.id, nowLocal())]);
+  if (viewer.role === "employee") return <EmployeeHome me={viewer} clock={clock} offers={offers} day={day} />;
   const prefs = parsePrefs((await cookies()).get(PREFS_COOKIE)?.value);
   const visible = prefs.order.filter((id) => !prefs.hidden.includes(id));
 
@@ -43,6 +44,7 @@ export default async function DashboardPage() {
       />
 
       {(clock.open || clock.shift) && <ClockCard state={clock} />}
+      <OpenShifts offers={offers} />
 
       <details className="group mb-6">
         <summary className="btn-secondary cursor-pointer list-none">Customize dashboard</summary>
@@ -276,12 +278,13 @@ async function SharedFiles(admin: boolean) {
 }
 
 /** An employee's dashboard: the time clock and their next few shifts. */
-async function EmployeeHome({ me, clock, day }: { me: Viewer; clock: ClockState; day: string }) {
+async function EmployeeHome({ me, clock, offers, day }: { me: Viewer; clock: ClockState; offers: OpenShiftOffer[]; day: string }) {
   const shifts = (await upcomingShiftsFor(me.id, day, { publishedOnly: true })).slice(0, 5);
   return (
     <div className="mx-auto max-w-xl">
       <PageHeader title={`Hi, ${me.firstName}`} subtitle={formatDay(`${day} 00:00:00`)} />
       <ClockCard state={clock} />
+      <OpenShifts offers={offers} />
       <div className="mb-3 flex items-center justify-between">
         <h2 className="font-semibold">Upcoming shifts</h2>
         <Link href={`/my/${me.scheduleToken}`} className="text-sm font-medium text-brand hover:underline">

@@ -2,8 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Avatar, ShowTypeChip, StatusBadge } from "@/components/ui";
 import { ClockCard } from "@/components/clock-card";
+import { OpenShifts } from "@/components/open-shifts";
 import { RequestLeave } from "@/components/leave-request";
-import { getPhoto, listLeave, listShowTypes, markShiftsSeen, clockState, notificationsFor, personByScheduleToken, upcomingShiftsFor } from "@/lib/data";
+import { getPhoto, listLeave, listShowTypes, markShiftsSeen, clockState, notificationsFor, openShiftsFor, personByScheduleToken, upcomingShiftsFor } from "@/lib/data";
 import { formatDay, formatTime, nowLocal, today } from "@/lib/time";
 
 export const metadata = { title: "My schedule", robots: { index: false } };
@@ -25,7 +26,7 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
     getPhoto(person.id),
     notificationsFor(person.id, 1),
   ]);
-  const [clock, leave] = await Promise.all([clockState(person.id, nowLocal()), listLeave({ personId: person.id })]);
+  const [clock, leave, offers] = await Promise.all([clockState(person.id, nowLocal()), listLeave({ personId: person.id }), openShiftsFor(person.id, nowLocal())]);
   const myLeave = leave.filter((l) => l.endDay >= day);
   const typeById = new Map(showTypes.map((t) => [t.id, t]));
 
@@ -43,6 +44,7 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
       </div>
 
       <ClockCard state={clock} token={token} />
+      <OpenShifts offers={offers} token={token} />
 
       {notes[0] && (
         <div className="mb-4 rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900" role="status">

@@ -6,9 +6,12 @@ import type { Eligible } from "@/lib/data";
 import { PERSON_TYPE_LABEL } from "@/lib/people";
 import { Avatar } from "./ui";
 
+const MAX_OPEN = 100;
+
 /**
  * The pop-up a scheduler opens on a position: everyone qualified, approved
- * for the show type, and free at that time. Tap as many as needed, then Done.
+ * for the show type, and free at that time. Tap as many as needed, set any open shifts
+ * for crew to pick up, then Done.
  */
 export function CrewPicker({
   eventId,
@@ -17,6 +20,7 @@ export function CrewPicker({
   needed,
   eligible,
   assignedIds,
+  openCount = 0,
 }: {
   eventId: number;
   positionId: number;
@@ -24,15 +28,20 @@ export function CrewPicker({
   needed: number;
   eligible: Eligible[];
   assignedIds: number[];
+  /** Open shifts posted for crew to pick up themselves. */
+  openCount?: number;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [picked, setPicked] = useState<number[]>(assignedIds);
   const [query, setQuery] = useState("");
+  const [openShifts, setOpenShifts] = useState(String(openCount));
+  const openNumber = Math.min(MAX_OPEN, Math.max(0, Math.floor(Number(openShifts) || 0)));
   const shown = eligible.filter((p) => p.name.toLowerCase().includes(query.toLowerCase()));
 
   const open = () => {
     setPicked(assignedIds);
     setQuery("");
+    setOpenShifts(String(openCount));
     dialog.current?.showModal();
   };
   const toggle = (id: number) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
@@ -60,6 +69,7 @@ export function CrewPicker({
           {picked.map((id) => (
             <input key={id} type="hidden" name="personIds" value={id} />
           ))}
+          <input type="hidden" name="openShifts" value={openNumber} />
 
           <div className="border-b border-slate-100 p-4">
             <h2 className="text-lg font-semibold">{positionName}</h2>
@@ -113,6 +123,46 @@ export function CrewPicker({
               </li>
             )}
           </ul>
+
+          <div className="border-t border-slate-100 px-4 py-3">
+            <div className="flex items-center justify-between gap-3">
+              <label htmlFor={`open-${positionId}`} className="text-sm">
+                <span className="block font-medium">Open shifts</span>
+                <span className="block text-xs text-slate-500">Spots crew can pick up themselves. Up to {MAX_OPEN}.</span>
+              </label>
+              <span className="flex shrink-0 items-center">
+                <button
+                  type="button"
+                  onClick={() => setOpenShifts(String(Math.max(0, openNumber - 1)))}
+                  className="h-9 w-9 rounded-l-lg border border-slate-300 text-lg leading-none hover:bg-slate-50"
+                  aria-label="One fewer open shift"
+                >
+                  −
+                </button>
+                <input
+                  id={`open-${positionId}`}
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={MAX_OPEN}
+                  value={openShifts}
+                  onChange={(e) => setOpenShifts(e.target.value)}
+                  onBlur={() => setOpenShifts(String(openNumber))}
+                  className="h-9 w-16 border-y border-slate-300 text-center text-sm tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setOpenShifts(String(Math.min(MAX_OPEN, openNumber + 1)))}
+                  className="h-9 w-9 rounded-r-lg border border-slate-300 text-lg leading-none hover:bg-slate-50"
+                  aria-label="One more open shift"
+                >
+                  +
+                </button>
+              </span>
+            </div>
+            {Number(openShifts) > MAX_OPEN && <p className="mt-1 text-xs text-amber-700">The most is {MAX_OPEN} open shifts per position.</p>}
+            {openNumber > 0 && <p className="mt-1 text-xs text-slate-500">When you publish, everyone qualified and free at this time gets a notification.</p>}
+          </div>
 
           <div className="flex justify-end gap-2 border-t border-slate-100 p-4">
             <button type="button" onClick={() => dialog.current?.close()} className="btn-secondary">

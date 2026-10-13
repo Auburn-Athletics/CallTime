@@ -71,13 +71,16 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
         {groups.map((g) => {
           const filled = g.shifts.filter((s) => s.personId && s.status !== "declined");
           const assignedIds = g.shifts.filter((s) => s.personId).map((s) => s.personId!);
+          // Open shifts nobody has picked up yet show as one line, not one row each.
+          const posted = g.shifts.filter((s) => s.pickup && !s.personId);
+          const rows = g.shifts.filter((s) => !(s.pickup && !s.personId));
           return (
             <section key={g.positionId} className="card">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
                 <div>
                   <h3 className="font-medium">{g.positionName}</h3>
-                  <p className={`text-xs ${filled.length < g.shifts.length ? "text-amber-700" : "text-slate-500"}`}>
-                    {filled.length} of {g.shifts.length} filled
+                  <p className={`text-xs ${filled.length < rows.length ? "text-amber-700" : "text-slate-500"}`}>
+                    {filled.length} of {rows.length} filled
                   </p>
                 </div>
                 {can(g.positionId) && (
@@ -85,18 +88,30 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
                     eventId={event.id}
                     positionId={g.positionId}
                     positionName={g.positionName}
-                    needed={g.shifts.length}
+                    needed={rows.length}
                     eligible={eligible[g.positionId] ?? []}
                     assignedIds={assignedIds}
+                    openCount={posted.length}
                   />
                 )}
               </div>
               <ul className="divide-y divide-slate-100">
-                {g.shifts.map((s) => (
+                {posted.length > 0 && (
+                  <li className="flex flex-wrap items-center justify-between gap-2 bg-sky-50/60 px-4 py-2 text-sm">
+                    <span className="font-medium text-sky-900">
+                      {posted.length} open {posted.length === 1 ? "shift" : "shifts"} for crew to pick up
+                    </span>
+                    <span className="text-xs text-sky-800">
+                      {posted.some((s) => !s.publishedAt) ? "Crew are notified when you publish" : "Posted"}
+                    </span>
+                  </li>
+                )}
+                {rows.map((s) => (
                   <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm">
                     <span className={s.personName ? "font-medium" : "text-slate-400"}>
                       {s.personName ?? "Open"}
                       {s.personId && <SeenEye seenAt={s.seenAt} className="ml-1.5 text-slate-500" />}
+                      {s.pickup && s.personId && <span className="ml-2 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-normal text-sky-800">Picked up</span>}
                       {(s.startsAt !== event.callTime || s.endsAt !== event.endsAt) && (
                         <span className="ml-2 text-xs font-normal text-slate-500">
                           {formatTime(s.startsAt)} – {formatTime(s.endsAt)}

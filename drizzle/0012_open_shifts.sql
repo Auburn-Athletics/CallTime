@@ -1,0 +1,1 @@
+ALTER TABLE "shifts" ADD COLUMN "pickup" boolean DEFAULT false NOT NULL;
