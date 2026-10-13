@@ -69,13 +69,14 @@ string (for example Supabase) to use a real database; migrations run on start.
 - **Staff profile** (click any row on Staff): banner with photo and status; Overview / Edit details / View schedule. Employee details, Admin actions (disable or enable the account, My schedule link), Position assignments (every show type with its positions as checkboxes plus each position's hourly rate for this person; checking a show type selects its positions), Upcoming shifts (with Today, seen eye, rate and pay), Recent shifts, Unavailable dates. Positions are shared across show types, so a position checked under one show type is checked under all.
 - **Availability**: pick an employee (or crew open My availability from their My schedule link). A Sunday–Saturday week with the schedule's mini calendar; tap a day (or +) to add a time they can't work: date filled in, start/end time or all day, Repeat on weekdays (e.g. Mon/Wed/Fri for class), optional end date, notes, Save. Tap a time to edit or delete it (the whole series). These times keep people out of Select crew and copy/paste, and show in the Schedule Employee view.
 - **Schedule › Positions view** shows each position's total hours, people and budget (hours × each person's pay rate; open shifts use the Time card rate), plus a week total row with hours and budget per day.
-- **Profile menu**: the signed-in person's photo sits top right; it opens Profile (/profile: edit sign-up info and photo; scheduler-only fields untouched) and Sign out. Sign-in is a **stand-in**: email only, no password, remembered in a cookie. Replace with real sign-in before going live.
+- **Profile menu**: the signed-in person's photo sits top right; it opens Profile (/profile: edit sign-up info and photo; scheduler-only fields untouched) and Sign out.
+- **Sign-in** (/sign-in): enter your email, get a 6-digit code (good for 10 minutes, 5 tries, at most 5 codes per 15 minutes), type it in. Only approved, active staff can sign in; unknown emails get the same "a code is on its way" message. The session is a signed cookie that lasts 30 days. Every page needs sign-in except /sign-in, /join, crew My schedule links (/my/...), profile photos and app icons. Codes are emailed through Resend (`RESEND_API_KEY`, `EMAIL_FROM`). Until email is set up, start the server with `SIGN_IN_TEST_CODES=1` to show the code on screen (testing only). Set `SESSION_SECRET` in production; otherwise a random one is kept in .data/session-secret.
 - **Reports**: confirmed hours per person and event coverage, with CSV export.
 - **Staff › Show types & positions**: collapsible show types; add or delete show types, add or remove the positions in each (and how many a new game starts with). A removed position no show type or shift uses is deleted. /setup redirects here. An **Add show type** button opens a pop-up: name, color, a checklist of positions with how many each game needs, and a box to add new positions.
 
 ## Not yet
 
-- Sign-in and per-user permissions (anyone with the link can use it today).
+- Per-user permissions: anyone signed in can use every admin page today (no admin vs. crew roles yet).
 - Crew confirming shifts themselves, push and email notifications.
 - Calendar feed, Kronos payroll integration, native app builds.
 

@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, gt, inArray, isNotNull, isNull, lt } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, isNull, lt } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -23,13 +23,17 @@ import {
   leaveRequests,
   unavailability,
   availabilitySlots,
+  loginCodes,
 } from "@/db/schema";
 import { eligibleByPosition, getEvent, openPunch, personByScheduleToken, shiftToClockInto } from "@/lib/data";
 import { parsePrefs, PREFS_COOKIE, type WidgetId } from "@/lib/dashboard-prefs";
 import { SHOW_TYPE_COLORS } from "@/lib/show-colors";
 import { parseRate } from "@/lib/money";
-import { currentPerson, SESSION_COOKIE } from "@/lib/session";
-import { addDays, fromInputValue, nowLocal, today } from "@/lib/time";
+import { emailConfigured, sendEmail } from "@/lib/email";
+import { currentPerson } from "@/lib/session";
+import { makeSessionToken, SESSION_COOKIE, SESSION_DAYS } from "@/lib/session-token";
+import { createHash, randomInt, timingSafeEqual } from "node:crypto";
+import { addDays, fromInputValue, nowLocal, toDate, toLocal, today } from "@/lib/time";
 
 const optional = z
   .string()
@@ -847,14 +851,70 @@ export async function deleteAvailability(_prev: { error?: string; ok?: string } 
   return { ok: "Removed." };
 }
 
-/** Signs in by email (a stand-in until real sign-in), then goes to `next`. */
-export async function signIn(_prev: { error?: string } | null, form: FormData) {
+export type SignInState = { step: "email" | "code"; email?: string; error?: string; info?: string; testCode?: string } | null;
+
+const CODE_MINUTES = 10;
+const MAX_CODE_ATTEMPTS = 5;
+const MAX_CODES_PER_15_MIN = 5;
+const hashCode = (code: string) => createHash("sha256").update(code).digest("hex");
+const minutesFromNow = (m: number) => toLocal(new Date(toDate(nowLocal()).getTime() + m * 60_000));
+
+/**
+ * Step 1 of signing in: emails a 6-digit code to an active staff member. When
+ * email isn't set up and SIGN_IN_TEST_CODES=1, the code is shown on screen
+ * instead, for testing.
+ */
+export async function requestSignInCode(_prev: SignInState, form: FormData): Promise<SignInState> {
   const email = String(form.get("email") ?? "").trim().toLowerCase();
-  if (!email) return { error: "Enter your email." };
+  if (!/^\S+@\S+\.\S+$/.test(email)) return { step: "email", error: "Enter your email." };
+  const sent: SignInState = { step: "code", email, info: `If ${email} is on staff, a sign-in code is on its way. It works for ${CODE_MINUTES} minutes.` };
   const db = await getDb();
-  const match = (await db.select().from(people).where(and(eq(people.approved, true), eq(people.active, true)))).find((p) => p.email?.toLowerCase() === email);
-  if (!match) return { error: "No active staff profile uses that email." };
-  (await cookies()).set(SESSION_COOKIE, match.scheduleToken, { path: "/", httpOnly: true, sameSite: "lax", maxAge: 60 * 60 * 24 * 30 });
+  const person = (await db.select().from(people).where(and(eq(people.approved, true), eq(people.active, true)))).find((p) => p.email?.toLowerCase() === email);
+  if (!person) return sent;
+
+  const recent = await db
+    .select({ id: loginCodes.id })
+    .from(loginCodes)
+    .where(and(eq(loginCodes.personId, person.id), gt(loginCodes.createdAt, minutesFromNow(-15))));
+  if (recent.length >= MAX_CODES_PER_15_MIN) return { step: "code", email, error: "Too many codes asked for. Wait a few minutes, then try again." };
+
+  const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+  await db.insert(loginCodes).values({ personId: person.id, codeHash: hashCode(code), expiresAt: minutesFromNow(CODE_MINUTES), createdAt: nowLocal() });
+  const emailed = await sendEmail(person.email, `Your Crew Scheduler code: ${code}`, `Your sign-in code is ${code}. It works for ${CODE_MINUTES} minutes.\n\nIf you didn't ask for it, you can ignore this email.`);
+  if (!emailed && !emailConfigured() && process.env.SIGN_IN_TEST_CODES === "1") return { ...sent, testCode: code };
+  if (!emailed) return { step: "email", error: "The code couldn't be emailed. Ask an administrator to check the email setup." };
+  return sent;
+}
+
+/** Step 2: checks the code, then signs the person in and goes to `next`. */
+export async function verifySignInCode(_prev: SignInState, form: FormData): Promise<SignInState> {
+  const email = String(form.get("email") ?? "").trim().toLowerCase();
+  const code = String(form.get("code") ?? "").replace(/\D/g, "");
+  const again = (error: string): SignInState => ({ step: "code", email, error });
+  if (code.length !== 6) return again("Enter the 6-digit code from the email.");
+  const db = await getDb();
+  const person = (await db.select().from(people).where(and(eq(people.approved, true), eq(people.active, true)))).find((p) => p.email?.toLowerCase() === email);
+  if (!person) return again("That code isn't right, or it expired. Ask for a new one.");
+  const [latest] = await db
+    .select()
+    .from(loginCodes)
+    .where(and(eq(loginCodes.personId, person.id), isNull(loginCodes.usedAt), gt(loginCodes.expiresAt, nowLocal())))
+    .orderBy(desc(loginCodes.id))
+    .limit(1);
+  if (!latest || latest.attempts >= MAX_CODE_ATTEMPTS) return again("That code isn't right, or it expired. Ask for a new one.");
+  const ok = timingSafeEqual(Buffer.from(latest.codeHash), Buffer.from(hashCode(code)));
+  if (!ok) {
+    await db.update(loginCodes).set({ attempts: latest.attempts + 1 }).where(eq(loginCodes.id, latest.id));
+    return again(latest.attempts + 1 >= MAX_CODE_ATTEMPTS ? "Too many tries. Ask for a new code." : "That code isn't right. Check the email and try again.");
+  }
+  await db.update(loginCodes).set({ usedAt: nowLocal() }).where(eq(loginCodes.id, latest.id));
+  (await cookies()).set(SESSION_COOKIE, makeSessionToken(person.id), {
+    path: "/",
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production" && !!process.env.APP_URL?.startsWith("https"),
+    maxAge: SESSION_DAYS * 86_400,
+  });
   const next = String(form.get("next") ?? "");
   redirect(next.startsWith("/") && !next.startsWith("//") ? next : "/");
 }

@@ -71,6 +71,13 @@
       "when": 1791869967106,
       "tag": "0009_availability",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1791870964178,
+      "tag": "0010_login_codes",
+      "breakpoints": true
     }
   ]
 }

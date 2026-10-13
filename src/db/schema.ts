@@ -263,4 +263,17 @@ export type Event = typeof events.$inferSelect;
 export type Shift = typeof shifts.$inferSelect;
 export type ShiftStatus = (typeof shiftStatus.enumValues)[number];
 export type PersonType = (typeof personType.enumValues)[number];
+// One-time sign-in codes sent by email. Only a hash of the code is stored.
+export const loginCodes = pgTable("login_codes", {
+  id: serial("id").primaryKey(),
+  personId: integer("person_id")
+    .notNull()
+    .references(() => people.id, { onDelete: "cascade" }),
+  codeHash: text("code_hash").notNull(),
+  expiresAt: localTime("expires_at").notNull(),
+  attempts: integer("attempts").notNull().default(0),
+  usedAt: localTime("used_at"),
+  createdAt: localTime("created_at").notNull(),
+});
+
 export type AvailabilitySlot = typeof availabilitySlots.$inferSelect;

@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { events, notifications, people, positions, shifts, unavailability } from "@/db/schema";
 import { blockedDuring, coverage, listEvents } from "@/lib/data";
+import { sendEmail } from "@/lib/email";
 import { addDays, formatDay, formatShortDay, formatTime, nowLocal, toDate, weekStart } from "@/lib/time";
 
 // The schedule's Tools menu: delete a day or week of games, or copy them to
@@ -197,7 +198,7 @@ export async function publishSchedule(input: { from: string; to: string }) {
     const lines = list.map((r) => `${formatDay(r.startsAt)}: ${r.title}, ${r.positionName}, ${formatTime(r.startsAt)} – ${formatTime(r.endsAt)}`);
     const message = `Your schedule for ${range} is published. New or changed shifts:\n${lines.join("\n")}`;
     const [note] = await db.insert(notifications).values({ personId, message, createdAt: now }).returning({ id: notifications.id });
-    if (await sendEmail(list[0].email, list[0].scheduleToken, `Your schedule for ${range}`, message)) {
+    if (await emailCrew(list[0].email, list[0].scheduleToken, `Your schedule for ${range}`, message)) {
       await db.update(notifications).set({ emailedAt: nowLocal() }).where(eq(notifications.id, note.id));
       emailed++;
     }
@@ -227,24 +228,8 @@ async function unpublished(from: string, to: string) {
     .orderBy(asc(shifts.startsAt));
 }
 
-/**
- * Emails a crew member through Resend when RESEND_API_KEY and EMAIL_FROM are
- * set (and APP_URL, for the link to their schedule). Without them,
- * notifications only show on the person's My schedule page.
- */
-async function sendEmail(to: string | null, token: string | null, subject: string, text: string) {
-  const key = process.env.RESEND_API_KEY;
-  const fromAddress = process.env.EMAIL_FROM;
-  if (!key || !fromAddress || !to) return false;
+/** Emails a crew member, with a link to their schedule when APP_URL is set. */
+function emailCrew(to: string | null, token: string | null, subject: string, text: string) {
   const link = process.env.APP_URL && token ? `\n\nSee your schedule: ${process.env.APP_URL.replace(/\/$/, "")}/my/${token}` : "";
-  try {
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: fromAddress, to, subject, text: text + link }),
-    });
-    return res.ok;
-  } catch {
-    return false;
-  }
+  return sendEmail(to, subject, text + link);
 }
