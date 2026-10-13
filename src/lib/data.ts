@@ -99,6 +99,7 @@ export async function getPerson(id: number) {
   return {
     ...person,
     positionIds: links.map((l) => l.positionId),
+    positionRates: links.map((l) => ({ positionId: l.positionId, rateCents: l.hourlyRateCents })),
     showTypeIds: approvals.map((a) => a.showTypeId),
     photoVersion: photo?.updatedAt ?? null,
     unavailable: off,
@@ -472,6 +473,7 @@ export type Punch = {
   eventId: number | null;
   title: string | null;
   showTypeName: string | null;
+  positionId: number | null;
   positionName: string | null;
   shiftStart: string | null;
   shiftEnd: string | null;
@@ -536,6 +538,7 @@ export async function punchesBetween(
       ...r,
       photoVersion: photos.find((p) => p.personId === r.personId)?.updatedAt ?? null,
       showTypeId: type ?? null,
+      positionId: pos ?? null,
       positionName: pos ? (positionName.get(pos) ?? null) : null,
       showTypeName: type ? (typeName.get(type) ?? null) : null,
     };
@@ -690,4 +693,41 @@ export async function scheduledHours(fromDay: string, toDay: string): Promise<Sc
     )
     .orderBy(asc(shifts.startsAt), asc(people.lastName));
   return rows.map((r) => ({ ...r, hours: hoursBetween(r.startsAt, r.endsAt) }));
+}
+
+/**
+ * Every position with its hourly rate, the show types that use it, and the
+ * active staff approved for it with their own rates.
+ */
+export async function positionRates() {
+  const db = await getDb();
+  const [list, links, types, staff] = await Promise.all([
+    listPositions(),
+    db.select().from(showTypePositions),
+    listShowTypes(),
+    db
+      .select({ positionId: personPositions.positionId, personId: people.id, firstName: people.firstName, lastName: people.lastName, rateCents: personPositions.hourlyRateCents })
+      .from(personPositions)
+      .innerJoin(people, eq(people.id, personPositions.personId))
+      .where(and(eq(people.active, true), eq(people.approved, true)))
+      .orderBy(asc(people.lastName), asc(people.firstName)),
+  ]);
+  return list.map((p) => ({
+    ...p,
+    showTypes: types.filter((t) => links.some((l) => l.positionId === p.id && l.showTypeId === t.id)),
+    staff: staff.filter((s) => s.positionId === p.id),
+  }));
+}
+
+/**
+ * The hourly rate (cents) a person is paid for a position: their own rate,
+ * else the position's. Null when neither is set.
+ */
+export async function payRateLookup() {
+  const db = await getDb();
+  const [own, list] = await Promise.all([db.select().from(personPositions), listPositions()]);
+  const mine = new Map(own.map((r) => [`${r.personId}:${r.positionId}`, r.hourlyRateCents]));
+  const base = new Map(list.map((p) => [p.id, p.hourlyRateCents]));
+  return (personId: number, positionId: number | null) =>
+    positionId == null ? null : (mine.get(`${personId}:${positionId}`) ?? base.get(positionId) ?? null);
 }

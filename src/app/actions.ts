@@ -26,6 +26,7 @@ import {
 import { eligibleByPosition, getEvent, openPunch, personByScheduleToken, shiftToClockInto } from "@/lib/data";
 import { parsePrefs, PREFS_COOKIE, type WidgetId } from "@/lib/dashboard-prefs";
 import { SHOW_TYPE_COLORS } from "@/lib/show-colors";
+import { parseRate } from "@/lib/money";
 import { addDays, fromInputValue, nowLocal, today } from "@/lib/time";
 
 const optional = z
@@ -277,9 +278,18 @@ async function saveQualifications(personId: number, form: FormData) {
   const positionIds = form.getAll("positionIds").map((v) => id.parse(v));
   const showTypeIds = form.getAll("showTypeIds").map((v) => id.parse(v));
   const db = await getDb();
-  await db.delete(personPositions).where(eq(personPositions.personId, personId));
-  if (positionIds.length) {
-    await db.insert(personPositions).values(positionIds.map((positionId) => ({ personId, positionId })));
+  // Positions they keep keep their pay rate; new ones start at the position's rate.
+  const had = await db.select().from(personPositions).where(eq(personPositions.personId, personId));
+  const dropped = had.filter((h) => !positionIds.includes(h.positionId)).map((h) => h.positionId);
+  if (dropped.length) {
+    await db.delete(personPositions).where(and(eq(personPositions.personId, personId), inArray(personPositions.positionId, dropped)));
+  }
+  const added = positionIds.filter((pid) => !had.some((h) => h.positionId === pid));
+  if (added.length) {
+    const rates = await db.select({ id: positions.id, rate: positions.hourlyRateCents }).from(positions).where(inArray(positions.id, added));
+    await db
+      .insert(personPositions)
+      .values(added.map((positionId) => ({ personId, positionId, hourlyRateCents: rates.find((r) => r.id === positionId)?.rate ?? null })));
   }
   await db.delete(personShowTypes).where(eq(personShowTypes.personId, personId));
   if (showTypeIds.length) {
@@ -729,4 +739,38 @@ export async function denyLeave(form: FormData) {
   await db.update(leaveRequests).set({ status: "denied", decidedAt: nowLocal() }).where(eq(leaveRequests.id, leaveId));
   await db.delete(unavailability).where(eq(unavailability.leaveRequestId, leaveId));
   revalidatePath("/", "layout");
+}
+
+/**
+ * Sets a position's hourly pay rate (the time card). Staff approved for the
+ * position later get this rate; with "applyToStaff" everyone who already has
+ * the position gets it too.
+ */
+export async function setPositionRate(_prev: { error?: string; ok?: string } | null, form: FormData) {
+  const positionId = id.parse(form.get("positionId"));
+  const rate = parseRate(String(form.get("rate") ?? ""));
+  if (rate === undefined) return { error: "Enter a dollar amount, like 12.50." };
+  const db = await getDb();
+  await db.update(positions).set({ hourlyRateCents: rate }).where(eq(positions.id, positionId));
+  let updated = 0;
+  if (form.get("applyToStaff") === "on") {
+    updated = (await db.update(personPositions).set({ hourlyRateCents: rate }).where(eq(personPositions.positionId, positionId)).returning()).length;
+  }
+  revalidatePath("/", "layout");
+  return { ok: updated ? `Saved, and updated ${updated} ${updated === 1 ? "person" : "people"}.` : "Saved." };
+}
+
+/** One person's hourly rate for one of their positions. */
+export async function setPersonRate(_prev: { error?: string; ok?: string } | null, form: FormData) {
+  const personId = id.parse(form.get("personId"));
+  const positionId = id.parse(form.get("positionId"));
+  const rate = parseRate(String(form.get("rate") ?? ""));
+  if (rate === undefined) return { error: "Enter a dollar amount, like 12.50." };
+  const db = await getDb();
+  await db
+    .update(personPositions)
+    .set({ hourlyRateCents: rate })
+    .where(and(eq(personPositions.personId, personId), eq(personPositions.positionId, positionId)));
+  revalidatePath("/", "layout");
+  return { ok: "Saved." };
 }

@@ -37,6 +37,17 @@ const SHOW_TYPES: [string, string][] = [
 ];
 
 // Positions each show type normally needs.
+// Sample hourly pay in cents. Utility is left without a rate on purpose.
+const RATES: Record<string, number> = {
+  Producer: 1800,
+  Director: 1700,
+  "Technical Director": 1600,
+  "Audio (A1)": 1500,
+  Replay: 1400,
+  Graphics: 1300,
+  Camera: 1250,
+};
+
 const SHOW_TYPE_POSITIONS: Record<string, Record<string, number>> = {
   "Linear broadcast": {
     Producer: 1, Director: 1, "Technical Director": 1, "Audio (A1)": 1, Replay: 2, Graphics: 1, Camera: 6, Utility: 2,
@@ -74,7 +85,7 @@ async function main() {
 
   const posRows = await db
     .insert(positions)
-    .values(POSITIONS.map((name, i) => ({ name, sortOrder: i })))
+    .values(POSITIONS.map((name, i) => ({ name, sortOrder: i, hourlyRateCents: RATES[name] ?? null })))
     .returning();
   const pos = Object.fromEntries(posRows.map((p) => [p.name, p.id]));
 
@@ -119,7 +130,7 @@ async function main() {
     ),
   );
   await db.insert(personPositions).values(
-    ROSTER.flatMap((r, i) => r.positions.map((p) => ({ personId: personRows[i].id, positionId: pos[p] }))),
+    ROSTER.flatMap((r, i) => r.positions.map((p) => ({ personId: personRows[i].id, positionId: pos[p], hourlyRateCents: RATES[p] ?? null }))),
   );
 
   // Three weeks of events starting today.

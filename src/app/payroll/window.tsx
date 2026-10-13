@@ -37,11 +37,12 @@ function presets() {
 const TABS = [
   { href: "/payroll", label: "Scheduled hours" },
   { href: "/payroll/time-sheets", label: "Confirmed time sheets" },
+  { href: "/payroll/time-card", label: "Time card" },
 ];
 
-/** Payroll's title, its two sections, and the date window both of them use. */
-export function PayrollHeader({ path, from, to, actions }: { path: string; from: string; to: string; actions?: React.ReactNode }) {
-  const qs = `from=${from}&to=${to}`;
+/** Payroll's title, its sections, and the date window the hours sections use. */
+export function PayrollHeader({ path, from, to, actions }: { path: string; from?: string; to?: string; actions?: React.ReactNode }) {
+  const qs = from && to ? `?from=${from}&to=${to}` : "";
   return (
     <>
       <h1 className="mb-4 text-2xl font-semibold tracking-tight">Payroll</h1>
@@ -49,7 +50,7 @@ export function PayrollHeader({ path, from, to, actions }: { path: string; from:
         {TABS.map((t) => (
           <Link
             key={t.href}
-            href={`${t.href}?${qs}`}
+            href={`${t.href}${qs}`}
             aria-current={path === t.href ? "page" : undefined}
             className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium ${
               path === t.href ? "border-brand text-brand" : "border-transparent text-slate-500 hover:text-slate-800"
@@ -60,36 +61,38 @@ export function PayrollHeader({ path, from, to, actions }: { path: string; from:
         ))}
       </nav>
 
-      <div className="card mb-6 p-4">
-        <form key={`${from}-${to}`} action={path} className="grid grid-cols-2 items-end gap-2 sm:flex sm:flex-wrap">
-          <label className="min-w-0">
-            <span className="label">From</span>
-            <input type="date" name="from" defaultValue={from} className="input" required />
-          </label>
-          <label className="min-w-0">
-            <span className="label">To</span>
-            <input type="date" name="to" defaultValue={to} className="input" required />
-          </label>
-          <button className="btn-primary">Show</button>
-          {actions && <div className="flex flex-wrap gap-2 *:w-full sm:ml-auto sm:*:w-auto">{actions}</div>}
-        </form>
-        <div className="mt-3 flex flex-wrap items-center gap-1.5">
-          {presets().map((p) => {
-            const on = p.from === from && p.to === to;
-            return (
-              <Link
-                key={p.label}
-                href={`${path}?from=${p.from}&to=${p.to}`}
-                aria-current={on ? "true" : undefined}
-                className={`rounded-full px-3 py-1 text-xs font-medium ${on ? "bg-brand text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
-              >
-                {p.label}
-              </Link>
-            );
-          })}
-          <span className="ml-1 text-xs text-slate-500">Showing {windowLabel(from, to)}</span>
+      {from && to && (
+        <div className="card mb-6 p-4">
+          <form key={`${from}-${to}`} action={path} className="grid grid-cols-2 items-end gap-2 sm:flex sm:flex-wrap">
+            <label className="min-w-0">
+              <span className="label">From</span>
+              <input type="date" name="from" defaultValue={from} className="input" required />
+            </label>
+            <label className="min-w-0">
+              <span className="label">To</span>
+              <input type="date" name="to" defaultValue={to} className="input" required />
+            </label>
+            <button className="btn-primary">Show</button>
+            {actions && <div className="flex flex-wrap gap-2 *:w-full sm:ml-auto sm:*:w-auto">{actions}</div>}
+          </form>
+          <div className="mt-3 flex flex-wrap items-center gap-1.5">
+            {presets().map((p) => {
+              const on = p.from === from && p.to === to;
+              return (
+                <Link
+                  key={p.label}
+                  href={`${path}?from=${p.from}&to=${p.to}`}
+                  aria-current={on ? "true" : undefined}
+                  className={`rounded-full px-3 py-1 text-xs font-medium ${on ? "bg-brand text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
+                >
+                  {p.label}
+                </Link>
+              );
+            })}
+            <span className="ml-1 text-xs text-slate-500">Showing {windowLabel(from, to)}</span>
+          </div>
         </div>
-      </div>
+      )}
     </>
   );
 }

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Empty } from "@/components/ui";
-import { punchesBetween, type Punch } from "@/lib/data";
+import { payRateLookup, punchesBetween, type Punch } from "@/lib/data";
+import { money } from "@/lib/money";
 import { formatDay, formatTime, hoursBetween } from "@/lib/time";
 import { PayrollHeader, payrollWindow, Tile, type WindowSearch } from "../window";
 
@@ -14,19 +15,29 @@ const h = (n: number) => n.toFixed(2);
  */
 export default async function ConfirmedTimeSheetsPage({ searchParams }: { searchParams: Promise<WindowSearch> }) {
   const { from, to, end } = payrollWindow(await searchParams);
-  const [approved, waiting] = await Promise.all([
+  const [approved, waiting, rateOf] = await Promise.all([
     punchesBetween(from, end, { finishedOnly: true, approved: true }),
     punchesBetween(from, end, { finishedOnly: true, approved: false }),
+    payRateLookup(),
   ]);
   const rows = [...approved].reverse();
   const hoursOf = (p: Punch) => hoursBetween(p.clockIn, p.clockOut!);
   const total = rows.reduce((n, p) => n + hoursOf(p), 0);
+  // Pay is hours times the person's rate for the position, in cents.
+  const rate = (p: Punch) => rateOf(p.personId, p.positionId);
+  const payOf = (p: Punch) => {
+    const r = rate(p);
+    return r == null ? null : Math.round(hoursOf(p) * r);
+  };
+  const totalPay = rows.reduce((n, p) => n + (payOf(p) ?? 0), 0);
+  const unpriced = rows.filter((p) => payOf(p) == null).length;
 
-  const byPerson = new Map<number, { p: Punch; count: number; hours: number }>();
+  const byPerson = new Map<number, { p: Punch; count: number; hours: number; pay: number }>();
   for (const p of rows) {
-    const t = byPerson.get(p.personId) ?? { p, count: 0, hours: 0 };
+    const t = byPerson.get(p.personId) ?? { p, count: 0, hours: 0, pay: 0 };
     t.count += 1;
     t.hours += hoursOf(p);
+    t.pay += payOf(p) ?? 0;
     byPerson.set(p.personId, t);
   }
   const people = [...byPerson.values()].sort((a, b) => `${a.p.lastName}${a.p.firstName}`.localeCompare(`${b.p.lastName}${b.p.firstName}`));
@@ -60,11 +71,22 @@ export default async function ConfirmedTimeSheetsPage({ searchParams }: { search
         </Link>
       )}
 
-      <div className="mb-6 grid grid-cols-3 gap-3">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Tile label="Approved hours" value={h(total)} />
+        <Tile label="Pay" value={money(totalPay)} />
         <Tile label="Time sheets" value={rows.length} />
         <Tile label="Employees" value={people.length} />
       </div>
+      {unpriced > 0 && (
+        <p className="mb-4 text-sm text-amber-800">
+          {unpriced} {unpriced === 1 ? "time sheet has" : "time sheets have"} no pay rate, so {unpriced === 1 ? "it isn't" : "they aren't"} in the pay total.
+          Set rates on the{" "}
+          <Link href="/payroll/time-card" className="font-medium underline">
+            Time card
+          </Link>
+          .
+        </p>
+      )}
 
       {rows.length === 0 ? (
         <Empty>No approved time sheets in these dates.</Empty>
@@ -77,11 +99,12 @@ export default async function ConfirmedTimeSheetsPage({ searchParams }: { search
                 <tr>
                   <th className="px-4 py-2 font-medium">Employee</th>
                   <th className="px-2 py-2 text-right font-medium">Time sheets</th>
-                  <th className="px-4 py-2 text-right font-medium">Hours</th>
+                  <th className="px-2 py-2 text-right font-medium">Hours</th>
+                  <th className="px-4 py-2 text-right font-medium">Pay</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {people.map(({ p, count, hours }) => (
+                {people.map(({ p, count, hours, pay }) => (
                   <tr key={p.personId}>
                     <td className="px-4 py-2 font-medium">
                       <Link href={`/staff/${p.personId}`} className="hover:underline">
@@ -89,7 +112,8 @@ export default async function ConfirmedTimeSheetsPage({ searchParams }: { search
                       </Link>
                     </td>
                     <td className="px-2 py-2 text-right tabular-nums">{count}</td>
-                    <td className="px-4 py-2 text-right font-semibold tabular-nums">{h(hours)}</td>
+                    <td className="px-2 py-2 text-right tabular-nums">{h(hours)}</td>
+                    <td className="px-4 py-2 text-right font-semibold tabular-nums">{money(pay)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -97,7 +121,8 @@ export default async function ConfirmedTimeSheetsPage({ searchParams }: { search
                 <tr>
                   <td className="px-4 py-2">Total</td>
                   <td className="px-2 py-2 text-right tabular-nums">{rows.length}</td>
-                  <td className="px-4 py-2 text-right tabular-nums">{h(total)}</td>
+                  <td className="px-2 py-2 text-right tabular-nums">{h(total)}</td>
+                  <td className="px-4 py-2 text-right tabular-nums">{money(totalPay)}</td>
                 </tr>
               </tfoot>
             </table>
@@ -106,13 +131,15 @@ export default async function ConfirmedTimeSheetsPage({ searchParams }: { search
           <section className="card overflow-hidden">
             <h2 className="border-b border-slate-100 px-4 py-3 font-semibold">Approved time sheets</h2>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[52rem] text-sm">
+              <table className="w-full min-w-[60rem] text-sm">
                 <thead className="bg-slate-50 text-left text-xs text-slate-500">
                   <tr>
                     <th className="px-4 py-2 font-medium">Employee</th>
                     <th className="px-2 py-2 font-medium">Clock in</th>
                     <th className="px-2 py-2 font-medium">Clock out</th>
                     <th className="px-2 py-2 text-right font-medium">Hours</th>
+                    <th className="px-2 py-2 text-right font-medium">Rate</th>
+                    <th className="px-2 py-2 text-right font-medium">Pay</th>
                     <th className="px-2 py-2 font-medium">Show type</th>
                     <th className="px-2 py-2 font-medium">Position</th>
                     <th className="px-4 py-2 font-medium">Notes</th>
@@ -121,7 +148,7 @@ export default async function ConfirmedTimeSheetsPage({ searchParams }: { search
                 {days.map((day) => (
                   <tbody key={day} className="divide-y divide-slate-100 border-b border-slate-200">
                     <tr className="bg-slate-50/60">
-                      <th colSpan={7} className="px-4 py-1.5 text-left text-xs font-semibold text-slate-600">
+                      <th colSpan={9} className="px-4 py-1.5 text-left text-xs font-semibold text-slate-600">
                         {formatDay(`${day} 00:00:00`)}
                       </th>
                     </tr>
@@ -138,6 +165,8 @@ export default async function ConfirmedTimeSheetsPage({ searchParams }: { search
                             {p.clockOut!.slice(0, 10) !== day && <span className="block text-xs text-slate-400">next day</span>}
                           </td>
                           <td className="px-2 py-1.5 text-right tabular-nums">{h(hoursOf(p))}</td>
+                          <td className="px-2 py-1.5 text-right text-slate-500 tabular-nums">{rate(p) == null ? "—" : money(rate(p)!)}</td>
+                          <td className="px-2 py-1.5 text-right font-medium tabular-nums">{payOf(p) == null ? "—" : money(payOf(p)!)}</td>
                           <td className="px-2 py-1.5">{p.showTypeName ?? "—"}</td>
                           <td className="px-2 py-1.5">{p.positionName ?? "—"}</td>
                           <td className="max-w-56 px-4 py-1.5 text-xs whitespace-pre-line text-slate-600">{p.notes}</td>

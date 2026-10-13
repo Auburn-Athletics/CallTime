@@ -57,6 +57,13 @@
       "when": 1791867490387,
       "tag": "0007_graduation",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1791868910374,
+      "tag": "0008_pay_rates",
+      "breakpoints": true
     }
   ]
 }

@@ -6,6 +6,8 @@ import { ProfileFields, QualificationFields } from "@/components/person-form";
 import { headers } from "next/headers";
 import { Avatar, Empty, PERSON_TYPE_LABEL, SeenEye, StatusBadge } from "@/components/ui";
 import { getPerson, hoursWorked, listPositions, listShowTypes, upcomingShiftsFor } from "@/lib/data";
+import { PersonRateForm } from "@/app/payroll/time-card/rate-form";
+import { money, rateInput } from "@/lib/money";
 import { addDays, formatDay, formatTime, timeSince, today } from "@/lib/time";
 
 export default async function PersonPage({ params }: { params: Promise<{ id: string }> }) {
@@ -144,35 +146,72 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
           </form>
         </div>
 
-        <section className="card h-fit lg:col-span-2">
-          <h2 className="border-b border-slate-100 p-4 font-semibold">Unavailable dates</h2>
-          <form action={addUnavailable} className="flex flex-wrap gap-2 border-b border-slate-100 p-4">
-            <input type="hidden" name="personId" value={person.id} />
-            <input type="date" name="day" required min={day} className="input w-auto" aria-label="Date" />
-            <input name="reason" placeholder="Reason (optional)" className="input w-auto flex-1" aria-label="Reason" />
-            <button className="btn-secondary">Add</button>
-          </form>
-          <div className="p-4">
-            {futureOff.length ? (
-              <ul className="space-y-2 text-sm">
-                {futureOff.map((u) => (
-                  <li key={u.id} className="flex items-center justify-between gap-2">
-                    <span>
-                      {formatDay(`${u.day} 00:00:00`)}
-                      {u.reason && <span className="text-slate-500"> · {u.reason}</span>}
-                    </span>
-                    <form action={removeUnavailable}>
-                      <input type="hidden" name="id" value={u.id} />
-                      <button className="text-xs text-slate-400 hover:text-red-600">Remove</button>
-                    </form>
-                  </li>
-                ))}
+        <div className="space-y-6 lg:col-span-2">
+          <section className="card">
+            <div className="flex items-baseline justify-between gap-2 border-b border-slate-100 p-4">
+              <h2 className="font-semibold">Pay rates</h2>
+              <Link href="/payroll/time-card" className="text-xs font-medium text-brand hover:underline">
+                Time card
+              </Link>
+            </div>
+            {person.positionRates.length ? (
+              <ul className="divide-y divide-slate-100">
+                {person.positionRates.map((r) => {
+                  const position = positions.find((p) => p.id === r.positionId);
+                  if (!position) return null;
+                  return (
+                    <li key={r.positionId} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm">
+                      <span className="min-w-0">
+                        <span className="font-medium">{position.name}</span>
+                        {position.hourlyRateCents != null && position.hourlyRateCents !== r.rateCents && (
+                          <span className="block text-xs text-slate-500">Position rate {money(position.hourlyRateCents)}</span>
+                        )}
+                      </span>
+                      <PersonRateForm
+                        personId={person.id}
+                        positionId={r.positionId}
+                        label={`${position.name} hourly rate for ${person.name}`}
+                        rate={rateInput(r.rateCents)}
+                      />
+                    </li>
+                  );
+                })}
               </ul>
             ) : (
-              <Empty>Available every day.</Empty>
+              <p className="p-4 text-sm text-slate-500">Approve {person.firstName} for positions under Profile to give them pay rates.</p>
             )}
-          </div>
-        </section>
+          </section>
+
+          <section className="card h-fit">
+            <h2 className="border-b border-slate-100 p-4 font-semibold">Unavailable dates</h2>
+            <form action={addUnavailable} className="flex flex-wrap gap-2 border-b border-slate-100 p-4">
+              <input type="hidden" name="personId" value={person.id} />
+              <input type="date" name="day" required min={day} className="input w-auto" aria-label="Date" />
+              <input name="reason" placeholder="Reason (optional)" className="input w-auto flex-1" aria-label="Reason" />
+              <button className="btn-secondary">Add</button>
+            </form>
+            <div className="p-4">
+              {futureOff.length ? (
+                <ul className="space-y-2 text-sm">
+                  {futureOff.map((u) => (
+                    <li key={u.id} className="flex items-center justify-between gap-2">
+                      <span>
+                        {formatDay(`${u.day} 00:00:00`)}
+                        {u.reason && <span className="text-slate-500"> · {u.reason}</span>}
+                      </span>
+                      <form action={removeUnavailable}>
+                        <input type="hidden" name="id" value={u.id} />
+                        <button className="text-xs text-slate-400 hover:text-red-600">Remove</button>
+                      </form>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <Empty>Available every day.</Empty>
+              )}
+            </div>
+          </section>
+        </div>
       </div>
     </>
   );

@@ -75,6 +75,9 @@ export const positions = pgTable("positions", {
   id: serial("id").primaryKey(),
   name: text("name").notNull().unique(),
   sortOrder: integer("sort_order").notNull().default(0),
+  // The department's hourly pay for the position, in cents. A person approved
+  // for the position gets this rate copied onto their own record.
+  hourlyRateCents: integer("hourly_rate_cents"),
 });
 
 // Which positions a person is qualified to work.
@@ -87,6 +90,8 @@ export const personPositions = pgTable(
     positionId: integer("position_id")
       .notNull()
       .references(() => positions.id, { onDelete: "cascade" }),
+    // This person's hourly pay for the position, in cents.
+    hourlyRateCents: integer("hourly_rate_cents"),
   },
   (t) => [primaryKey({ columns: [t.personId, t.positionId] })],
 );
