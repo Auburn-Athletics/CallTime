@@ -439,6 +439,7 @@ async function saveQualifications(personId: number, form: FormData) {
 export async function createPerson(form: FormData) {
   await requireRole("admin");
   const data = personInput.parse(fields(form));
+  if (!form.getAll("positionIds").length) throw new Error("Pick at least one position.");
   const db = await getDb();
   const [person] = await db
     .insert(people)

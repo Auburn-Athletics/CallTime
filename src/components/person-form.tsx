@@ -115,16 +115,28 @@ export function QualificationFields({
   notes?: string | null;
   joinedOn?: string;
 }) {
+  // At least one position is required; while none is checked, the browser asks for one.
+  const [picked, setPicked] = useState(positionIds.length);
   const chip =
     "inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm has-[:checked]:border-brand has-[:checked]:bg-brand-light";
   return (
     <div className="grid gap-4">
       <fieldset>
-        <legend className="label">Positions they can work</legend>
+        <legend className="label">
+          Positions they can work <span className="font-normal text-slate-500">(at least one)</span>
+        </legend>
         <div className="flex flex-wrap gap-2">
           {positions.map((p) => (
             <label key={p.id} className={chip}>
-              <input type="checkbox" name="positionIds" value={p.id} defaultChecked={positionIds.includes(p.id)} className="accent-brand" />
+              <input
+                type="checkbox"
+                name="positionIds"
+                value={p.id}
+                defaultChecked={positionIds.includes(p.id)}
+                required={picked === 0}
+                onChange={(e) => setPicked((n) => n + (e.target.checked ? 1 : -1))}
+                className="accent-brand"
+              />
               {p.name}
             </label>
           ))}

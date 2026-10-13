@@ -61,11 +61,13 @@ export async function importStaff(_prev: ImportResult, form: FormData): Promise<
     return { ...empty, error: "The file needs First name, Last name and Email columns (or one Name column with Email)." };
 
   const db = await getDb();
-  const [existing, allPositions, allShowTypes] = await Promise.all([
-    db.select({ id: people.id, email: people.email, type: people.type }).from(people),
+  const [existing, allPositions, allShowTypes, approvals] = await Promise.all([
+    db.select({ id: people.id, email: people.email, type: people.type, graduationDate: people.graduationDate }).from(people),
     db.select().from(positions),
     db.select().from(showTypes),
+    db.select({ personId: personPositions.personId }).from(personPositions),
   ]);
+  const hasPosition = new Set(approvals.map((a) => a.personId));
   const byEmail = new Map(existing.filter((p) => p.email).map((p) => [p.email!.toLowerCase(), p]));
   const positionByName = new Map(allPositions.map((p) => [nameKey(p.name), p]));
   const showTypeByName = new Map(allShowTypes.map((t) => [nameKey(t.name), t]));
@@ -151,12 +153,13 @@ export async function importStaff(_prev: ImportResult, form: FormData): Promise<
     if (kind === "tes" && type && match) person.bannerId = null;
     if (typeof cells.notes === "string") person.notes = cells.notes.slice(0, 2000);
 
+    // Students need an expected graduation (Jake, 2026-10-13): in the file, or already on their profile.
+    if (kind === "student" && !graduation && (!match || (type === "student" && match.type !== "student") || !match.graduationDate)) {
+      fail("Students need an Expected graduation, like May 2027.");
+      continue;
+    }
     if (!match) {
-      const missing = [
-        !birthday && "birthday",
-        kind === "student" && !bannerRaw && "Banner ID",
-        kind === "student" && !graduation && "expected graduation",
-      ].filter(Boolean);
+      const missing = [!birthday && "birthday", kind === "student" && !bannerRaw && "Banner ID"].filter(Boolean);
       if (missing.length) warn(`No ${missing.join(", ")} yet. Add it on their profile.`);
     }
 
@@ -166,11 +169,17 @@ export async function importStaff(_prev: ImportResult, form: FormData): Promise<
         if (!found) warn(`There's no ${what} called "${n}", so it was skipped.`);
         return found ? [found.id] : [];
       });
+    const positionIds = pick(listCell(cells.positions), positionByName, "position");
+    // Everyone needs at least one position (Jake, 2026-10-13): in the file, or one they already have.
+    if (!positionIds.length && !(match && hasPosition.has(match.id))) {
+      fail(cells.positions ? "None of the positions listed match a position here." : "Needs at least one position in the Positions column.");
+      continue;
+    }
     plan.push({
       line,
       person,
       existingId: match?.id,
-      positionIds: pick(listCell(cells.positions), positionByName, "position"),
+      positionIds,
       showTypeIds: pick(listCell(cells.showTypes), showTypeByName, "show type"),
     });
   }
@@ -180,7 +189,8 @@ export async function importStaff(_prev: ImportResult, form: FormData): Promise<
     adding: plan.filter((p) => !p.existingId).length,
     updating: plan.filter((p) => p.existingId).length,
     problems,
-    warnings,
+    // Notes only for rows that will be imported.
+    warnings: warnings.filter((w) => !problems.some((p) => p.line === w.line)),
     sample: plan.slice(0, 8).map((p) => ({
       line: p.line,
       name: `${p.person.firstName} ${p.person.lastName}`,

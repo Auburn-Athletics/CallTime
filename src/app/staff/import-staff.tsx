@@ -87,9 +87,9 @@ function ImportForm({ close }: { close: () => void }) {
       <div className="space-y-4 overflow-y-auto p-5">
         <div className="text-sm text-slate-600">
           <p>
-            Upload an Excel (.xlsx) or CSV (.csv) file with one person per row. The first row names the columns. First name, Last name, Email and
-            Status (Student, TES or Full-time) are needed. Phone, Banner ID, Birthday, Expected graduation, Join date, Positions, Show types and Notes
-            are optional.
+            Upload an Excel (.xlsx) or CSV (.csv) file with one person per row. The first row names the columns. First name, Last name, Email, Status
+            (Student, TES or Full-time) and Positions are needed, plus Expected graduation for students. Phone, Banner ID, Birthday, Join date, Show
+            types and Notes are optional. Separate several positions or show types with a semicolon.
           </p>
           <p className="mt-2">
             People already here (matched by email) get the columns you fill in updated. Positions and show types are added to the ones they have.
