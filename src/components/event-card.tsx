@@ -28,7 +28,6 @@ export function EventCard({ event, showType, showDay = true }: { event: EventWit
         <CoverageBar confirmed={c.confirmed} offered={c.offered} total={c.total} />
         <p className="mt-1.5 text-xs text-slate-500">
           {c.confirmed}/{c.total} confirmed
-          {c.offered > 0 && ` · ${c.offered} awaiting reply`}
           {c.open > 0 && <span className="font-medium text-amber-700"> · {c.open} open</span>}
         </p>
       </div>

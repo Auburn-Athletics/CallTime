@@ -54,10 +54,7 @@ export function PageHeader({
 export function CoverageBar({ confirmed, offered, total }: { confirmed: number; offered: number; total: number }) {
   if (total === 0) return <div className="h-1.5 rounded-full bg-slate-100" />;
   return (
-    <div
-      className="flex h-1.5 overflow-hidden rounded-full bg-amber-200"
-      title={`${confirmed} confirmed, ${offered} awaiting, ${total - confirmed - offered} open`}
-    >
+    <div className="flex h-1.5 overflow-hidden rounded-full bg-amber-200" title={`${confirmed} confirmed, ${total - confirmed - offered} open`}>
       <div className="bg-emerald-500" style={{ width: `${(confirmed / total) * 100}%` }} />
       <div className="bg-sky-400" style={{ width: `${(offered / total) * 100}%` }} />
     </div>

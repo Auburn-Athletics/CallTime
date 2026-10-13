@@ -289,7 +289,7 @@ async function main() {
           eventId: event.id,
           positionId: pos[position],
           personId: pick ? personRows[pick.idx].id : null,
-          status: pick ? (p.day < 4 ? "confirmed" : "offered") : "open",
+          status: pick ? "confirmed" : "open",
           startsAt: event.callTime,
           endsAt: event.endsAt,
           // Most crew have already opened their schedule link; a few have not.

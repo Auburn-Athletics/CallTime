@@ -56,12 +56,11 @@ function RowLabel({ children }: { children: React.ReactNode }) {
 /** One shift as a small colored block that opens its game. */
 function ShiftBlock({ p, detail }: { p: Placed; detail: string }) {
   const colors = showColor(p.type?.color);
-  const offered = p.shift.status === "offered";
   return (
     <Link
       href={`/events/${p.event.id}`}
-      className={`block rounded-md px-2 py-1 text-xs ring-1 ring-inset hover:brightness-95 ${colors.chip} ${offered ? "border border-dashed border-current" : ""}`}
-      title={`${p.event.title} · ${p.shift.positionName} · ${timeRange(p.shift)}${offered ? " · not confirmed yet" : ""}`}
+      className={`block rounded-md px-2 py-1 text-xs ring-1 ring-inset hover:brightness-95 ${colors.chip}`}
+      title={`${p.event.title} · ${p.shift.positionName} · ${timeRange(p.shift)}`}
     >
       <span className="flex items-start justify-between gap-1">
         <span className="truncate font-medium">{p.event.title}</span>
@@ -370,7 +369,6 @@ export function ListView({ days, events, typeById }: { days: string[]; events: E
                         <p key={p.shift.id}>
                           {p.shift.personName}
                           <SeenEye seenAt={p.shift.seenAt} className="ml-1 text-slate-500" />
-                          {p.shift.status === "offered" && <span className="text-xs text-slate-400"> (not confirmed)</span>}
                         </p>
                       ))}
                       {openCount > 0 && (

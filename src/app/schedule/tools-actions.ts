@@ -148,7 +148,7 @@ export async function copyGames(input: {
         eventId: copy.id,
         positionId: s.positionId,
         personId,
-        status: personId ? "offered" : "open",
+        status: personId ? "confirmed" : "open",
         pickup: s.pickup && !personId,
         startsAt,
         endsAt,

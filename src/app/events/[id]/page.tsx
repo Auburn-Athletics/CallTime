@@ -92,7 +92,6 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
         <h2 className="font-semibold">Crew</h2>
         <p className="text-sm text-slate-500">
           {c.confirmed}/{c.total} confirmed
-          {c.offered > 0 && ` · ${c.offered} awaiting reply`}
           {c.open > 0 && <span className="font-medium text-amber-700"> · {c.open} open</span>}
         </p>
       </div>

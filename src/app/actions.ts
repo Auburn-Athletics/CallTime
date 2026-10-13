@@ -16,7 +16,6 @@ import {
   personType,
   positions,
   shifts,
-  shiftStatus,
   showTypePositions,
   showTypes,
   timePunches,
@@ -355,15 +354,6 @@ const NOT_RELEASED = { releasedById: null, releasedAt: null, releaseNote: null }
 
 /** The most open shifts one position on a game can have. */
 const MAX_OPEN_SHIFTS = 100;
-
-export async function setShiftStatus(form: FormData) {
-  const shiftId = id.parse(form.get("shiftId"));
-  await needShift(shiftId);
-  const status = z.enum(shiftStatus.enumValues).parse(form.get("status"));
-  const db = await getDb();
-  await db.update(shifts).set({ status }).where(eq(shifts.id, shiftId));
-  revalidatePath("/", "layout");
-}
 
 export async function updateShiftTimes(form: FormData) {
   const shiftId = id.parse(form.get("shiftId"));
