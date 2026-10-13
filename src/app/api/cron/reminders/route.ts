@@ -19,7 +19,7 @@ export async function GET(req: Request) {
   if (!secret) return new Response("CRON_SECRET is not set on the server. Add it in Vercel and redeploy.", { status: 401 });
   if (!bearer && !key) return new Response("No key sent. Add ?key=<CRON_SECRET> to the address.", { status: 401 });
   if (!(matches(bearer, secret) || matches(key, secret)))
-    return new Response(`Key does not match CRON_SECRET (sent ${(key ?? bearer ?? "").trim().length} characters, expected ${secret.length}).`, {
+    return new Response("Key does not match CRON_SECRET.", {
       status: 401,
     });
   return Response.json({ sent: await sendShiftReminders() });
