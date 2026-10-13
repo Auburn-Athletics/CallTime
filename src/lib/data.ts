@@ -1,9 +1,7 @@
 import "server-only";
-import { and, asc, eq, gte, inArray, lt, ne } from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray, lt } from "drizzle-orm";
 import { getDb } from "@/db";
 import {
-  crewTemplatePositions,
-  crewTemplates,
   events,
   people,
   personPhotos,
@@ -11,6 +9,7 @@ import {
   personShowTypes,
   positions,
   shifts,
+  showTypePositions,
   showTypes,
   unavailability,
   type Event,
@@ -100,21 +99,28 @@ export async function getPerson(id: number) {
   };
 }
 
-export async function listTemplates() {
+export type ShowTypeWithPositions = ShowType & {
+  positions: { positionId: number; positionName: string; count: number }[];
+};
+
+/** Show types with the positions each one normally needs, in position order. */
+export async function listShowTypesWithPositions(): Promise<ShowTypeWithPositions[]> {
   const db = await getDb();
-  const templates = await db.select().from(crewTemplates).orderBy(asc(crewTemplates.name));
+  const types = await listShowTypes();
   const rows = await db
     .select({
-      id: crewTemplatePositions.id,
-      templateId: crewTemplatePositions.templateId,
-      positionId: crewTemplatePositions.positionId,
+      showTypeId: showTypePositions.showTypeId,
+      positionId: showTypePositions.positionId,
       positionName: positions.name,
-      count: crewTemplatePositions.count,
+      count: showTypePositions.count,
     })
-    .from(crewTemplatePositions)
-    .innerJoin(positions, eq(positions.id, crewTemplatePositions.positionId))
-    .orderBy(asc(positions.sortOrder));
-  return templates.map((t) => ({ ...t, positions: rows.filter((r) => r.templateId === t.id) }));
+    .from(showTypePositions)
+    .innerJoin(positions, eq(positions.id, showTypePositions.positionId))
+    .orderBy(asc(positions.sortOrder), asc(positions.name));
+  return types.map((t) => ({
+    ...t,
+    positions: rows.filter((r) => r.showTypeId === t.id).map((r) => ({ positionId: r.positionId, positionName: r.positionName, count: r.count })),
+  }));
 }
 
 async function shiftsFor(eventIds: number[]): Promise<ShiftRow[]> {
@@ -167,62 +173,48 @@ export async function getEvent(id: number): Promise<EventWithShifts | null> {
   return { ...event, shifts: await shiftsFor([id]) };
 }
 
-export type Candidate = {
-  id: number;
-  name: string;
-  type: Person["type"];
-  qualified: boolean;
-  approved: boolean; // approved for the event's show type (always true when the event has none)
-  unavailable: boolean;
-  conflict: string | null; // another event this person is already on at the same time
-};
+export type Eligible = Pick<PersonWithPositions, "id" | "name" | "firstName" | "lastName" | "type" | "photoVersion">;
 
 /**
- * Everyone who could fill a shift on this event, with the reasons a scheduler
- * might not pick them. Qualified and free people sort first.
+ * For each position on an event, the people a scheduler may put on it:
+ * active and approved, qualified for the position, approved for the event's
+ * show type, not marked unavailable that day, and not already working another
+ * shift that overlaps this event's time. People already on this position
+ * count as eligible so they can stay selected.
  */
-export async function candidatesFor(event: EventWithShifts): Promise<Record<number, Candidate[]>> {
+export async function eligibleByPosition(event: EventWithShifts): Promise<Record<number, Eligible[]>> {
   const db = await getDb();
   const roster = await listPeople();
-  const day = dayKey(event.callTime);
-  const off = await db.select().from(unavailability).where(eq(unavailability.day, day));
+  const off = await db.select().from(unavailability).where(eq(unavailability.day, dayKey(event.callTime)));
   const offIds = new Set(off.map((o) => o.personId));
 
-  // Shifts on other events that overlap this event's call-to-end window.
-  const overlapping = await db
-    .select({ personId: shifts.personId, title: events.title })
+  const windowStart = event.shifts.reduce((m, s) => (s.startsAt < m ? s.startsAt : m), event.callTime);
+  const windowEnd = event.shifts.reduce((m, s) => (s.endsAt > m ? s.endsAt : m), event.endsAt);
+  const busy = await db
+    .select({ personId: shifts.personId, eventId: shifts.eventId, positionId: shifts.positionId })
     .from(shifts)
-    .innerJoin(events, eq(events.id, shifts.eventId))
     .where(
       and(
-        ne(shifts.eventId, event.id),
-        lt(shifts.startsAt, event.endsAt),
-        gte(shifts.endsAt, event.callTime),
+        lt(shifts.startsAt, windowEnd),
+        gt(shifts.endsAt, windowStart),
         inArray(shifts.status, ["offered", "confirmed"]),
       ),
     );
-  const conflictBy = new Map<number, string>();
-  for (const o of overlapping) if (o.personId) conflictBy.set(o.personId, o.title);
 
-  const result: Record<number, Candidate[]> = {};
+  const result: Record<number, Eligible[]> = {};
   for (const positionId of new Set(event.shifts.map((s) => s.positionId))) {
+    const onThisPosition = new Set(event.shifts.filter((s) => s.positionId === positionId).map((s) => s.personId));
     result[positionId] = roster
-      .map((p) => ({
-        id: p.id,
-        name: p.name,
-        type: p.type,
-        qualified: p.positionIds.includes(positionId),
-        approved: event.showTypeId == null || p.showTypeIds.includes(event.showTypeId),
-        unavailable: offIds.has(p.id),
-        conflict: conflictBy.get(p.id) ?? null,
-      }))
-      .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+      .filter((p) => {
+        if (onThisPosition.has(p.id)) return true;
+        const qualified = p.positionIds.includes(positionId);
+        const approved = event.showTypeId == null || p.showTypeIds.includes(event.showTypeId);
+        const free = !offIds.has(p.id) && !busy.some((b) => b.personId === p.id);
+        return qualified && approved && free;
+      })
+      .map(({ id, name, firstName, lastName, type, photoVersion }) => ({ id, name, firstName, lastName, type, photoVersion }));
   }
   return result;
-}
-
-function rank(c: Candidate) {
-  return (c.qualified ? 0 : 8) + (c.approved ? 0 : 4) + (c.unavailable ? 2 : 0) + (c.conflict ? 1 : 0);
 }
 
 export async function upcomingShiftsFor(personId: number, fromDay: string) {

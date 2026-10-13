@@ -109,22 +109,21 @@ export const unavailability = pgTable(
   (t) => [uniqueIndex("unavailability_person_day").on(t.personId, t.day)],
 );
 
-// Reusable crew lists, e.g. "Football ESPN+ 6-camera".
-export const crewTemplates = pgTable("crew_templates", {
-  id: serial("id").primaryKey(),
-  name: text("name").notNull().unique(),
-});
-
-export const crewTemplatePositions = pgTable("crew_template_positions", {
-  id: serial("id").primaryKey(),
-  templateId: integer("template_id")
-    .notNull()
-    .references(() => crewTemplates.id, { onDelete: "cascade" }),
-  positionId: integer("position_id")
-    .notNull()
-    .references(() => positions.id, { onDelete: "cascade" }),
-  count: integer("count").notNull().default(1),
-});
+// The positions a show type normally needs, with how many of each. Creating
+// a game of that show type offers these positions.
+export const showTypePositions = pgTable(
+  "show_type_positions",
+  {
+    showTypeId: integer("show_type_id")
+      .notNull()
+      .references(() => showTypes.id, { onDelete: "cascade" }),
+    positionId: integer("position_id")
+      .notNull()
+      .references(() => positions.id, { onDelete: "cascade" }),
+    count: integer("count").notNull().default(1),
+  },
+  (t) => [primaryKey({ columns: [t.showTypeId, t.positionId] })],
+);
 
 export const events = pgTable("events", {
   id: serial("id").primaryKey(),

@@ -1,0 +1,189 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { createEvent } from "@/app/actions";
+import type { ShowTypeWithPositions } from "@/lib/data";
+import { showColor } from "@/lib/show-colors";
+
+type Position = { id: number; name: string };
+
+/**
+ * New game, in the order a scheduler thinks about it: the day, the show
+ * type, the positions that show type needs, the times, then notes for crew.
+ */
+export function NewGameForm({
+  day,
+  showTypes,
+  allPositions,
+  initialShowTypeId,
+}: {
+  day: string;
+  showTypes: ShowTypeWithPositions[];
+  allPositions: Position[];
+  initialShowTypeId?: number;
+}) {
+  const [showTypeId, setShowTypeId] = useState<number | null>(initialShowTypeId ?? null);
+  const showType = showTypes.find((t) => t.id === showTypeId);
+
+  return (
+    <form action={createEvent} className="card max-w-3xl divide-y divide-slate-100">
+      <Step n={1} title="Day and show type">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label>
+            <span className="label">Day</span>
+            <input type="date" name="day" required defaultValue={day} className="input" />
+          </label>
+          <label>
+            <span className="label">Show type</span>
+            <select
+              name="showTypeId"
+              required
+              value={showTypeId ?? ""}
+              onChange={(e) => setShowTypeId(Number(e.target.value) || null)}
+              className="input"
+            >
+              <option value="" disabled>
+                Choose a show type
+              </option>
+              {showTypes.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="sm:col-span-2">
+            <span className="label">Game</span>
+            <input name="title" required placeholder="Football vs. Georgia" className="input" />
+          </label>
+        </div>
+      </Step>
+
+      <Step n={2} title="Positions needed">
+        {showType ? (
+          // Keyed by show type so switching resets the boxes to that show type's list.
+          <PositionPicker key={showType.id} showType={showType} allPositions={allPositions} />
+        ) : (
+          <p className="text-sm text-slate-500">Choose a show type to see its positions.</p>
+        )}
+      </Step>
+
+      <Step n={3} title="Game time">
+        <div className="grid grid-cols-2 gap-4 sm:max-w-sm">
+          <label>
+            <span className="label">Start</span>
+            <input type="time" name="start" required defaultValue="18:00" className="input" />
+          </label>
+          <label>
+            <span className="label">End</span>
+            <input type="time" name="end" required defaultValue="21:00" className="input" />
+          </label>
+        </div>
+        <p className="mt-2 text-xs text-slate-500">Crew shifts use these times. You can change one person&apos;s times after.</p>
+      </Step>
+
+      <Step n={4} title="Notes for the crew">
+        <textarea
+          name="notes"
+          rows={4}
+          placeholder={"Sport, opponent, venue, and any directions.\ne.g. Volleyball vs. Florida at Neville Arena. Park in Lot B, wear Auburn polo."}
+          className="input"
+        />
+      </Step>
+
+      <div className="flex gap-2 p-5">
+        <button className="btn-primary" disabled={!showType}>
+          Create game
+        </button>
+        <Link href={`/schedule?view=day&date=${day}`} className="btn-secondary">
+          Cancel
+        </Link>
+      </div>
+    </form>
+  );
+}
+
+function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
+  return (
+    <section className="p-5">
+      <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold">
+        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand text-xs text-white">{n}</span>
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+function PositionPicker({ showType, allPositions }: { showType: ShowTypeWithPositions; allPositions: Position[] }) {
+  const [extra, setExtra] = useState<Position[]>([]);
+  const listed = [
+    ...showType.positions.map((p) => ({ id: p.positionId, name: p.positionName, count: p.count })),
+    ...extra.map((p) => ({ ...p, count: 1 })),
+  ];
+  const others = allPositions.filter((p) => !listed.some((l) => l.id === p.id));
+
+  return (
+    <div>
+      <p className="mb-3 flex items-center gap-2 text-sm text-slate-600">
+        <span className={`h-2 w-2 rounded-full ${showColor(showType.color).dot}`} />
+        {showType.positions.length
+          ? `${showType.name} positions. Uncheck any this game doesn't need.`
+          : `${showType.name} has no positions set up yet. Add them below, or set defaults in Setup.`}
+      </p>
+      <ul className="grid gap-2 sm:grid-cols-2">
+        {listed.map((p) => (
+          <PositionRow key={p.id} position={p} />
+        ))}
+      </ul>
+      {others.length > 0 && (
+        <select
+          className="input mt-3 w-auto"
+          value=""
+          aria-label="Add another position"
+          onChange={(e) => {
+            const pick = others.find((p) => p.id === Number(e.target.value));
+            if (pick) setExtra((x) => [...x, pick]);
+          }}
+        >
+          <option value="">+ Add another position</option>
+          {others.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      )}
+    </div>
+  );
+}
+
+function PositionRow({ position }: { position: { id: number; name: string; count: number } }) {
+  const [on, setOn] = useState(true);
+  return (
+    <li
+      className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm ${
+        on ? "border-brand bg-brand-light" : "border-slate-200 bg-white text-slate-400"
+      }`}
+    >
+      <label className="flex flex-1 cursor-pointer items-center gap-2">
+        <input type="checkbox" name={`pos-${position.id}`} checked={on} onChange={(e) => setOn(e.target.checked)} className="accent-brand" />
+        {position.name}
+      </label>
+      <label className="flex items-center gap-1 text-xs text-slate-500">
+        ×
+        <input
+          type="number"
+          name={`count-${position.id}`}
+          min={1}
+          max={30}
+          defaultValue={position.count}
+          disabled={!on}
+          className="w-14 rounded border border-slate-300 bg-white px-1 py-0.5 text-right text-sm text-slate-900 disabled:opacity-40"
+          aria-label={`How many ${position.name}`}
+        />
+      </label>
+    </li>
+  );
+}

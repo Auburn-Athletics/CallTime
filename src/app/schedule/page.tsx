@@ -80,7 +80,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
     return `/schedule?${params}`;
   };
 
-  const newEventHref = `/events/new?date=${view === "day" ? date : today()}${showId ? `&show=${showId}` : ""}`;
+  const newEventHref = newGameHref(view === "day" ? date : today(), showId);
 
   return (
     <>
@@ -89,7 +89,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
         subtitle={title(view, date, from, to)}
         actions={
           <Link href={newEventHref} className="btn-primary">
-            New event
+            New game
           </Link>
         }
       />
@@ -163,9 +163,14 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
         ))}
       </div>
 
+      {view !== "day" && (
+        <p className="mb-3 text-xs text-slate-500">Click a day to add a game.</p>
+      )}
       {view === "day" && <DayView events={events} typeById={typeById} />}
-      {view === "week" && <WeekView days={daysIn(from, to)} byDay={byDay} typeById={typeById} />}
-      {view === "month" && <MonthView days={daysIn(from, to)} month={date.slice(0, 7)} byDay={byDay} typeById={typeById} />}
+      {view === "week" && <WeekView days={daysIn(from, to)} byDay={byDay} typeById={typeById} showId={showId} />}
+      {view === "month" && (
+        <MonthView days={daysIn(from, to)} month={date.slice(0, 7)} byDay={byDay} typeById={typeById} showId={showId} />
+      )}
       {view === "timeline" && (
         <TimelineView
           days={daysIn(from, to)}
@@ -179,8 +184,31 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
 
 type TypeMap = Map<number, ShowType>;
 
+function newGameHref(day: string, showId?: number) {
+  return `/events/new?date=${day}${showId ? `&show=${showId}` : ""}`;
+}
+
+/**
+ * Fills a day's box so a click anywhere empty in it starts a new game on that
+ * day. The box's own contents sit above it with pointer-events-none, and
+ * their links turn pointer events back on.
+ */
+function AddGameArea({ day, showId, label }: { day: string; showId?: number; label: string }) {
+  return (
+    <Link
+      href={newGameHref(day, showId)}
+      aria-label={label}
+      className="group absolute inset-0 flex items-end justify-end p-1.5 hover:bg-brand-light/50"
+    >
+      <span className="rounded-md bg-white/80 px-1.5 text-xs font-medium text-brand opacity-70 sm:opacity-0 sm:group-hover:opacity-100">
+        + Add
+      </span>
+    </Link>
+  );
+}
+
 function DayView({ events, typeById }: { events: EventWithShifts[]; typeById: TypeMap }) {
-  if (!events.length) return <Empty>No events this day.</Empty>;
+  if (!events.length) return <Empty>No games this day. Use New game to add one.</Empty>;
   return (
     <div className="space-y-4">
       {events.map((e) => {
@@ -226,18 +254,27 @@ function DayView({ events, typeById }: { events: EventWithShifts[]; typeById: Ty
   );
 }
 
-function WeekView({ days, byDay, typeById }: { days: string[]; byDay: Map<string, EventWithShifts[]>; typeById: TypeMap }) {
+function WeekView({
+  days,
+  byDay,
+  typeById,
+  showId,
+}: {
+  days: string[];
+  byDay: Map<string, EventWithShifts[]>;
+  typeById: TypeMap;
+  showId?: number;
+}) {
   const now = today();
   return (
     <div className="grid gap-3 lg:grid-cols-7">
       {days.map((d) => {
         const list = byDay.get(d) ?? [];
         return (
-          <div key={d} className={`lg:min-h-48 ${list.length === 0 ? "hidden lg:block" : ""}`}>
-            <p className={`mb-2 text-sm font-semibold ${d === now ? "text-accent" : "text-slate-600"}`}>
-              {formatDay(`${d} 00:00:00`)}
-            </p>
-            <div className="space-y-2">
+          <div key={d} className="relative min-h-24 rounded-xl border border-slate-200 bg-white/60 p-2 lg:min-h-64">
+            <AddGameArea day={d} showId={showId} label={`Add a game on ${formatDay(`${d} 00:00:00`)}`} />
+            <div className="pointer-events-none relative space-y-2 pb-6 [&_a]:pointer-events-auto">
+              <p className={`text-sm font-semibold ${d === now ? "text-accent" : "text-slate-600"}`}>{formatDay(`${d} 00:00:00`)}</p>
               {list.map((e) => (
                 <EventCard key={e.id} event={e} showType={typeById.get(e.showTypeId ?? -1)} showDay={false} />
               ))}
@@ -245,11 +282,6 @@ function WeekView({ days, byDay, typeById }: { days: string[]; byDay: Map<string
           </div>
         );
       })}
-      {days.every((d) => !byDay.get(d)?.length) && (
-        <div className="lg:col-span-7">
-          <Empty>No events this week.</Empty>
-        </div>
-      )}
     </div>
   );
 }
@@ -259,11 +291,13 @@ function MonthView({
   month,
   byDay,
   typeById,
+  showId,
 }: {
   days: string[];
   month: string;
   byDay: Map<string, EventWithShifts[]>;
   typeById: TypeMap;
+  showId?: number;
 }) {
   const now = today();
   return (
@@ -282,8 +316,10 @@ function MonthView({
           return (
             <div
               key={d}
-              className={`min-h-16 border-r border-b border-slate-100 p-1 sm:min-h-28 sm:p-1.5 ${inMonth ? "" : "bg-slate-50/70 text-slate-400"}`}
+              className={`relative min-h-16 border-r border-b border-slate-100 sm:min-h-28 ${inMonth ? "" : "bg-slate-50/70 text-slate-400"}`}
             >
+              <AddGameArea day={d} showId={showId} label={`Add a game on ${formatDay(`${d} 00:00:00`)}`} />
+              <div className="pointer-events-none relative p-1 pb-6 sm:p-1.5 sm:pb-6 [&_a]:pointer-events-auto">
               <Link
                 href={`/schedule?view=day&date=${d}`}
                 className={`mb-1 inline-flex h-6 w-6 items-center justify-center rounded-full text-xs ${
@@ -311,6 +347,7 @@ function MonthView({
                     </Link>
                   );
                 })}
+              </div>
               </div>
             </div>
           );
@@ -353,6 +390,7 @@ function TimelineView({ days, events, showTypes }: { days: string[]; events: Eve
 }
 
 function Lane({ lane, days }: { lane: { type: ShowType | null; events: EventWithShifts[] }; days: string[] }) {
+  const label = (d: string) => `Add a ${lane.type?.name ?? ""} game on ${formatDay(`${d} 00:00:00`)}`.replace("a  game", "a game");
   const colors = showColor(lane.type?.color);
   return (
     <>
@@ -361,7 +399,9 @@ function Lane({ lane, days }: { lane: { type: ShowType | null; events: EventWith
         {lane.type?.name ?? "No show type"}
       </div>
       {days.map((d) => (
-        <div key={d} className="min-h-16 space-y-1 border-b border-slate-100 p-1">
+        <div key={d} className="relative min-h-16 border-b border-slate-100">
+          <AddGameArea day={d} showId={lane.type?.id} label={label(d)} />
+          <div className="pointer-events-none relative space-y-1 p-1 pb-6 [&_a]:pointer-events-auto">
           {lane.events
             .filter((e) => dayKey(e.callTime) === d)
             .map((e) => {
@@ -379,6 +419,7 @@ function Lane({ lane, days }: { lane: { type: ShowType | null; events: EventWith
                 </Link>
               );
             })}
+          </div>
         </div>
       ))}
     </>

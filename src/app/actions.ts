@@ -7,8 +7,6 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db";
 import {
-  crewTemplatePositions,
-  crewTemplates,
   events,
   people,
   personPhotos,
@@ -18,12 +16,14 @@ import {
   positions,
   shifts,
   shiftStatus,
+  showTypePositions,
   showTypes,
   unavailability,
 } from "@/db/schema";
+import { eligibleByPosition, getEvent } from "@/lib/data";
 import { parsePrefs, PREFS_COOKIE, type WidgetId } from "@/lib/dashboard-prefs";
 import { SHOW_TYPE_COLORS } from "@/lib/show-colors";
-import { fromInputValue } from "@/lib/time";
+import { addDays, fromInputValue } from "@/lib/time";
 
 const optional = z
   .string()
@@ -57,27 +57,54 @@ function fields(form: FormData) {
   return Object.fromEntries([...form.entries()].filter(([, v]) => typeof v === "string"));
 }
 
-export async function createEvent(form: FormData) {
-  const data = eventInput.parse(fields(form));
-  const templateId = form.get("templateId") ? id.parse(form.get("templateId")) : null;
-  const db = await getDb();
-  const [event] = await db.insert(events).values(data).returning();
+/**
+ * Positions picked on the new-game form: a checked "pos-<id>" box with a
+ * "count-<id>" number beside it.
+ */
+function pickedPositions(form: FormData) {
+  return [...form.keys()]
+    .filter((k) => k.startsWith("pos-"))
+    .map((k) => {
+      const positionId = id.parse(k.slice(4));
+      const count = z.coerce.number().int().min(1).max(30).catch(1).parse(form.get(`count-${positionId}`));
+      return { positionId, count };
+    });
+}
 
-  if (templateId) {
-    const rows = await db
-      .select()
-      .from(crewTemplatePositions)
-      .where(eq(crewTemplatePositions.templateId, templateId));
-    const newShifts = rows.flatMap((r) =>
-      Array.from({ length: r.count }, () => ({
-        eventId: event.id,
-        positionId: r.positionId,
-        startsAt: event.callTime,
-        endsAt: event.endsAt,
-      })),
-    );
-    if (newShifts.length) await db.insert(shifts).values(newShifts);
-  }
+const newGameInput = z
+  .object({
+    title: z.string().trim().min(1, "Give the game a name"),
+    showTypeId: z.coerce.number().int().positive(),
+    day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    start: z.string().regex(/^\d{2}:\d{2}$/),
+    end: z.string().regex(/^\d{2}:\d{2}$/),
+    notes: optional,
+  })
+  .transform((g) => {
+    const startsAt = `${g.day} ${g.start}:00`;
+    // An end time earlier than the start means the game runs past midnight.
+    const endDay = g.end <= g.start ? addDays(g.day, 1) : g.day;
+    return { title: g.title, showTypeId: g.showTypeId, notes: g.notes, startsAt, endsAt: `${endDay} ${g.end}:00` };
+  });
+
+/** Creates a game from the schedule: show type, the positions it needs, times, and notes for the crew. */
+export async function createEvent(form: FormData) {
+  const game = newGameInput.parse(fields(form));
+  const picked = pickedPositions(form);
+  const db = await getDb();
+  const [event] = await db
+    .insert(events)
+    .values({ ...game, callTime: game.startsAt })
+    .returning();
+  const newShifts = picked.flatMap((p) =>
+    Array.from({ length: p.count }, () => ({
+      eventId: event.id,
+      positionId: p.positionId,
+      startsAt: event.startsAt,
+      endsAt: event.endsAt,
+    })),
+  );
+  if (newShifts.length) await db.insert(shifts).values(newShifts);
   revalidatePath("/", "layout");
   redirect(`/events/${event.id}`);
 }
@@ -128,19 +155,47 @@ export async function removeShift(form: FormData) {
   revalidatePath(`/events/${shift?.eventId ?? ""}`);
 }
 
-/** Puts a person on a shift (as offered) or clears it back to open. */
-export async function assignShift(form: FormData) {
-  const shiftId = id.parse(form.get("shiftId"));
-  const raw = form.get("personId");
-  const personId = raw ? id.parse(raw) : null;
+/**
+ * Sets who works one position on an event, from the crew picker. People
+ * removed from the list free their shift; people added fill open shifts
+ * first, then get a new shift if the position is already full.
+ */
+export async function setPositionCrew(form: FormData) {
+  const eventId = id.parse(form.get("eventId"));
+  const positionId = id.parse(form.get("positionId"));
+  const selected = [...new Set(form.getAll("personIds").map((v) => id.parse(v)))];
+
+  const event = await getEvent(eventId);
+  if (!event) return;
+  // Only people the picker would have offered can be put on the position.
+  const allowed = new Set((await eligibleByPosition(event))[positionId]?.map((p) => p.id) ?? []);
+  const wanted = selected.filter((p) => allowed.has(p));
+
   const db = await getDb();
-  const [shift] = await db
-    .update(shifts)
-    .set({ personId, status: personId ? "offered" : "open" })
-    .where(eq(shifts.id, shiftId))
-    .returning();
+  const current = event.shifts.filter((s) => s.positionId === positionId);
+  for (const s of current) {
+    if (s.personId && !wanted.includes(s.personId)) {
+      await db.update(shifts).set({ personId: null, status: "open" }).where(eq(shifts.id, s.id));
+      s.personId = null;
+    }
+  }
+  const open = current.filter((s) => !s.personId);
+  for (const personId of wanted.filter((p) => !current.some((s) => s.personId === p))) {
+    const slot = open.shift();
+    if (slot) {
+      await db.update(shifts).set({ personId, status: "offered" }).where(eq(shifts.id, slot.id));
+    } else {
+      await db.insert(shifts).values({
+        eventId,
+        positionId,
+        personId,
+        status: "offered",
+        startsAt: event.callTime,
+        endsAt: event.endsAt,
+      });
+    }
+  }
   revalidatePath("/", "layout");
-  revalidatePath(`/events/${shift?.eventId ?? ""}`);
 }
 
 export async function setShiftStatus(form: FormData) {
@@ -295,25 +350,19 @@ export async function createPosition(form: FormData) {
   revalidatePath("/setup");
 }
 
-export async function createTemplate(form: FormData) {
-  const name = z.string().trim().min(1).parse(form.get("name"));
-  const db = await getDb();
-  const [template] = await db.insert(crewTemplates).values({ name }).returning();
+/** Sets the positions (and how many of each) a show type normally needs. */
+export async function setShowTypePositions(form: FormData) {
+  const showTypeId = id.parse(form.get("showTypeId"));
   const rows = [...form.entries()]
     .filter(([k]) => k.startsWith("count-"))
-    .map(([k, v]) => ({ positionId: id.parse(k.slice(6)), count: z.coerce.number().int().min(0).parse(v || 0) }))
-    .filter((r) => r.count > 0)
-    .map((r) => ({ ...r, templateId: template.id }));
-  if (rows.length) await db.insert(crewTemplatePositions).values(rows);
-  revalidatePath("/setup");
+    .map(([k, v]) => ({ positionId: id.parse(k.slice(6)), count: z.coerce.number().int().min(0).max(30).catch(0).parse(v) }))
+    .filter((r) => r.count > 0);
+  const db = await getDb();
+  await db.delete(showTypePositions).where(eq(showTypePositions.showTypeId, showTypeId));
+  if (rows.length) await db.insert(showTypePositions).values(rows.map((r) => ({ ...r, showTypeId })));
+  revalidatePath("/", "layout");
 }
 
-export async function deleteTemplate(form: FormData) {
-  const templateId = id.parse(form.get("id"));
-  const db = await getDb();
-  await db.delete(crewTemplates).where(eq(crewTemplates.id, templateId));
-  revalidatePath("/setup");
-}
 
 export async function createShowType(form: FormData) {
   const name = z.string().trim().min(1).parse(form.get("name"));

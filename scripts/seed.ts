@@ -1,15 +1,14 @@
 // Fills an empty database with a sample department: positions, crew
-// templates, a roster, and three weeks of events. Run with `npm run seed`.
+// show types with their positions, a roster, and three weeks of events. Run with `npm run seed`.
 import { getDb } from "../src/db";
 import {
-  crewTemplatePositions,
-  crewTemplates,
   events,
   people,
   personPositions,
   personShowTypes,
   positions,
   shifts,
+  showTypePositions,
   showTypes,
   unavailability,
 } from "../src/db/schema";
@@ -34,17 +33,15 @@ const SHOW_TYPES: [string, string][] = [
   ["Special events", "rose"],
 ];
 
-const TEMPLATES: Record<string, Record<string, number>> = {
-  "Football: SEC Network+ (6 cameras)": {
+// Positions each show type normally needs.
+const SHOW_TYPE_POSITIONS: Record<string, Record<string, number>> = {
+  "Linear broadcast": {
     Producer: 1, Director: 1, "Technical Director": 1, "Audio (A1)": 1, Replay: 2, Graphics: 1, Camera: 6, Utility: 2,
   },
-  "Basketball: SEC Network+ (4 cameras)": {
-    Producer: 1, Director: 1, "Technical Director": 1, "Audio (A1)": 1, Replay: 1, Graphics: 1, Camera: 4, Utility: 1,
-  },
-  "Baseball / Softball: stream (3 cameras)": {
-    Director: 1, "Technical Director": 1, "Audio (A1)": 1, Graphics: 1, Camera: 3,
-  },
-  "Videoboard only": { Director: 1, "Technical Director": 1, Replay: 1, Graphics: 1 },
+  "Digital broadcast": { Producer: 1, Director: 1, "Technical Director": 1, "Audio (A1)": 1, Graphics: 1, Camera: 3 },
+  "Football videoboard": { Director: 1, "Technical Director": 1, Replay: 2, Graphics: 1, Camera: 4, Utility: 1 },
+  Videoboard: { Director: 1, "Technical Director": 1, Replay: 1, Graphics: 1, Camera: 2 },
+  "Special events": { Director: 1, "Audio (A1)": 1, Camera: 2, Utility: 1 },
 };
 
 const ROSTER: { name: string; type: "full_time" | "tes" | "student"; positions: string[] }[] = [
@@ -84,14 +81,11 @@ async function main() {
     .returning();
   const show = Object.fromEntries(showRows.map((s) => [s.name, s.id]));
 
-  const templateIds: Record<string, number> = {};
-  for (const [name, counts] of Object.entries(TEMPLATES)) {
-    const [t] = await db.insert(crewTemplates).values({ name }).returning();
-    templateIds[name] = t.id;
-    await db
-      .insert(crewTemplatePositions)
-      .values(Object.entries(counts).map(([p, count]) => ({ templateId: t.id, positionId: pos[p], count })));
-  }
+  await db.insert(showTypePositions).values(
+    Object.entries(SHOW_TYPE_POSITIONS).flatMap(([showName, counts]) =>
+      Object.entries(counts).map(([p, count]) => ({ showTypeId: show[showName], positionId: pos[p], count })),
+    ),
+  );
 
   const start = today();
   const personRows = await db
@@ -123,15 +117,15 @@ async function main() {
   );
 
   // Three weeks of events starting today.
-  const plan: { day: number; show: string; title: string; sport: string; outlet: string; venue: string; call: string; start: string; end: string; template: string }[] = [
-    { day: 1, show: "Digital broadcast", title: "Volleyball vs. Florida", sport: "Volleyball", outlet: "SEC Network+", venue: "Neville Arena", call: "16:00", start: "18:00", end: "20:30", template: "Baseball / Softball: stream (3 cameras)" },
-    { day: 3, show: "Digital broadcast", title: "Soccer vs. Texas A&M", sport: "Soccer", outlet: "SEC Network+", venue: "Auburn Soccer Complex", call: "16:30", start: "18:00", end: "20:00", template: "Baseball / Softball: stream (3 cameras)" },
-    { day: 5, show: "Linear broadcast", title: "Football vs. Kentucky", sport: "Football", outlet: "SEC Network", venue: "Jordan-Hare Stadium", call: "08:00", start: "11:45", end: "15:30", template: "Football: SEC Network+ (6 cameras)" },
-    { day: 5, show: "Football videoboard", title: "Football vs. Kentucky (videoboard)", sport: "Football", outlet: "Videoboard", venue: "Jordan-Hare Stadium", call: "07:30", start: "11:45", end: "15:30", template: "Videoboard only" },
-    { day: 8, show: "Special events", title: "Hall of Fame banquet", sport: "", outlet: "In-house", venue: "Auburn Arena club level", call: "16:00", start: "18:30", end: "21:00", template: "Videoboard only" },
-    { day: 9, show: "Videoboard", title: "Men's Basketball exhibition", sport: "Basketball", outlet: "Videoboard", venue: "Neville Arena", call: "16:00", start: "19:00", end: "21:30", template: "Videoboard only" },
-    { day: 12, show: "Football videoboard", title: "Football vs. Georgia", sport: "Football", outlet: "Videoboard", venue: "Jordan-Hare Stadium", call: "10:00", start: "14:30", end: "18:30", template: "Videoboard only" },
-    { day: 16, show: "Linear broadcast", title: "Women's Basketball vs. Samford", sport: "Basketball", outlet: "SEC Network", venue: "Neville Arena", call: "15:00", start: "18:00", end: "20:30", template: "Basketball: SEC Network+ (4 cameras)" },
+  const plan: { day: number; show: string; title: string; sport: string; outlet: string; venue: string; call: string; start: string; end: string }[] = [
+    { day: 1, show: "Digital broadcast", title: "Volleyball vs. Florida", sport: "Volleyball", outlet: "SEC Network+", venue: "Neville Arena", call: "16:00", start: "18:00", end: "20:30" },
+    { day: 3, show: "Digital broadcast", title: "Soccer vs. Texas A&M", sport: "Soccer", outlet: "SEC Network+", venue: "Auburn Soccer Complex", call: "16:30", start: "18:00", end: "20:00" },
+    { day: 5, show: "Linear broadcast", title: "Football vs. Kentucky", sport: "Football", outlet: "SEC Network", venue: "Jordan-Hare Stadium", call: "08:00", start: "11:45", end: "15:30" },
+    { day: 5, show: "Football videoboard", title: "Football vs. Kentucky (videoboard)", sport: "Football", outlet: "Videoboard", venue: "Jordan-Hare Stadium", call: "07:30", start: "11:45", end: "15:30" },
+    { day: 8, show: "Special events", title: "Hall of Fame banquet", sport: "", outlet: "In-house", venue: "Auburn Arena club level", call: "16:00", start: "18:30", end: "21:00" },
+    { day: 9, show: "Videoboard", title: "Men's Basketball exhibition", sport: "Basketball", outlet: "Videoboard", venue: "Neville Arena", call: "16:00", start: "19:00", end: "21:30" },
+    { day: 12, show: "Football videoboard", title: "Football vs. Georgia", sport: "Football", outlet: "Videoboard", venue: "Jordan-Hare Stadium", call: "10:00", start: "14:30", end: "18:30" },
+    { day: 16, show: "Linear broadcast", title: "Women's Basketball vs. Samford", sport: "Basketball", outlet: "SEC Network", venue: "Neville Arena", call: "15:00", start: "18:00", end: "20:30" },
   ];
 
   const usedByDay: Record<string, Set<number>> = {};
@@ -150,7 +144,7 @@ async function main() {
         endsAt: `${day} ${p.end}:00`,
       })
       .returning();
-    const counts = TEMPLATES[p.template];
+    const counts = SHOW_TYPE_POSITIONS[p.show];
     // Nobody works two events on the same day in the sample data.
     const used = (usedByDay[day] ??= new Set<number>());
     for (const [position, count] of Object.entries(counts)) {

@@ -1,17 +1,13 @@
 import type { Event, ShowType } from "@/db/schema";
 import { toInputValue } from "@/lib/time";
 
-type Template = { id: number; name: string; positions: { positionName: string; count: number }[] };
-
 export function EventFields({
   event,
   showTypes,
-  templates,
   defaults,
 }: {
   event?: Event;
   showTypes: ShowType[];
-  templates?: Template[];
   defaults?: { date?: string; showTypeId?: number };
 }) {
   const day = defaults?.date ?? new Date().toISOString().slice(0, 10);
@@ -74,21 +70,8 @@ export function EventFields({
           className="input"
         />
       </label>
-      {templates && (
-        <label>
-          <span className="label">Crew template</span>
-          <select name="templateId" defaultValue="" className="input">
-            <option value="">No template (add positions after)</option>
-            {templates.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name} ({t.positions.reduce((n, p) => n + p.count, 0)} positions)
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
       <label className="sm:col-span-2">
-        <span className="label">Notes</span>
+        <span className="label">Notes for the crew</span>
         <textarea name="notes" rows={3} defaultValue={event?.notes ?? ""} className="input" />
       </label>
     </div>

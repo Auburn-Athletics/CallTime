@@ -25,14 +25,16 @@ string (for example Supabase) to use a real database; migrations run on start.
   week, open positions. Each person can hide and reorder panels.
 - **Schedule**: day, week, month, and timeline views, filterable by show type.
   The timeline has one lane per show type and a start and end date picker.
-- **Events**: create from a crew template, assign people (approved, qualified,
-  and free people listed first; conflicts and unavailability flagged), and
-  record confirmations.
+- **Games**: click a day on the schedule, pick the show type, keep the
+  positions that show type needs, set start and end times, and add notes for
+  the crew. On the game, "Select crew" on each position opens a picker that
+  lists only people qualified for the position, approved for the show type,
+  and free at that time; choose any number and press Done.
 - **Staff**: master list filterable by show type approval, position, and
   employee type. New hires create their own profile at `/join`; schedulers
   review, set positions and show types, and approve.
 - **Reports**: confirmed hours per person and event coverage, with CSV export.
-- **Setup**: show types, positions, and crew templates.
+- **Setup**: show types with the positions each one needs, and the position list.
 
 ## Not yet
 
