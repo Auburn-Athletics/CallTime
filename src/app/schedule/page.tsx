@@ -14,6 +14,7 @@ import {
   listPositions,
   listShowTypesWithPositions,
   unavailableBetween,
+  payRateLookup,
   type EventWithShifts,
 } from "@/lib/data";
 import { showColor } from "@/lib/show-colors";
@@ -92,7 +93,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
 
   const [showTypes, allEvents, people] = await Promise.all([listShowTypesWithPositions(), listEvents(from, to), listPeople()]);
   const crew =
-    view === "positions" || view === "employees" ? await Promise.all([listPositions(), unavailableBetween(from, to)]) : null;
+    view === "positions" || view === "employees" ? await Promise.all([listPositions(), unavailableBetween(from, to), payRateLookup()]) : null;
 
   // Searching for an employee narrows every view to the games they work, and each game to their own shifts.
   const focus = people.find((p) => p.id === Number(search.person));
@@ -247,7 +248,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
             />
           )}
           {view === "positions" && crew && !noShifts && (
-            <PositionView days={daysIn(from, to)} events={events} positions={crew[0]} typeById={typeById} />
+            <PositionView days={daysIn(from, to)} events={events} positions={crew[0]} typeById={typeById} rateOf={crew[2]} />
           )}
           {view === "employees" && crew && (
             <EmployeeView

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Avatar, Empty, SeenEye } from "@/components/ui";
 import type { Position, ShowType } from "@/db/schema";
 import type { EventWithShifts, PersonWithPositions, ShiftRow } from "@/lib/data";
+import { money } from "@/lib/money";
 import { showColor } from "@/lib/show-colors";
 import { dayKey, formatTime, hoursBetween, toDate, today } from "@/lib/time";
 
@@ -83,14 +84,24 @@ export function PositionView({
   events,
   positions,
   typeById,
+  rateOf,
 }: {
   days: string[];
   events: EventWithShifts[];
   positions: Position[];
   typeById: TypeMap;
+  /** Hourly rate in cents for a person in a position (theirs, else the position's). */
+  rateOf: (personId: number, positionId: number) => number | null;
 }) {
   const placed = placeShifts(events, typeById);
   if (!placed.length) return <Empty>No shifts this week.</Empty>;
+  // Budget: each shift's hours times the rate of whoever works it; open shifts use the position's rate.
+  const cost = (p: Placed) => {
+    const rate = p.shift.personId ? rateOf(p.shift.personId, p.shift.positionId) : (positions.find((x) => x.id === p.shift.positionId)?.hourlyRateCents ?? null);
+    return rate == null ? null : Math.round(hoursBetween(p.shift.startsAt, p.shift.endsAt) * rate);
+  };
+  const weekBudget = placed.reduce((n, p) => n + (cost(p) ?? 0), 0);
+  const weekHours = placed.reduce((n, p) => n + hoursBetween(p.shift.startsAt, p.shift.endsAt), 0);
   const rows = positions.filter((pos) => placed.some((p) => p.shift.positionId === pos.id));
   return (
     <WeekGrid days={days} corner="Position">
@@ -99,19 +110,77 @@ export function PositionView({
         const total = mine.reduce((sum, p) => sum + hoursBetween(p.shift.startsAt, p.shift.endsAt), 0);
         const people = new Set(mine.map((p) => p.shift.personId).filter(Boolean)).size;
         const open = mine.filter((p) => !p.shift.personId).length;
+        const costs = mine.map(cost);
+        const budget = costs.reduce<number>((n, c) => n + (c ?? 0), 0);
+        const unpriced = costs.some((c) => c == null);
         return (
           <PositionRow key={pos.id} days={days} shifts={mine}>
             <div className="min-w-0">
               <p className="font-medium">{pos.name}</p>
-              <p className="text-xs text-slate-500">
-                {hours(total)} · {people} {people === 1 ? "person" : "people"}
-                {open > 0 && <span className="font-semibold text-amber-700"> · {open} open</span>}
-              </p>
+              <PositionTotals hours={total} people={people} budget={unpriced && !budget ? null : budget} />
+              {open > 0 && <p className="text-xs font-semibold text-amber-700">{open} open</p>}
+              {unpriced && <p className="text-[11px] text-slate-400">{budget > 0 ? "Some shifts have no pay rate" : "No pay rate set"}</p>}
             </div>
           </PositionRow>
         );
       })}
+      <RowLabel>
+        <div className="min-w-0">
+          <p className="font-semibold">Week total</p>
+          <PositionTotals hours={weekHours} people={new Set(placed.map((p) => p.shift.personId).filter(Boolean)).size} budget={weekBudget} />
+        </div>
+      </RowLabel>
+      {days.map((d) => {
+        const dayShifts = placed.filter((p) => dayKey(p.shift.startsAt) === d);
+        const dayBudget = dayShifts.reduce((n, p) => n + (cost(p) ?? 0), 0);
+        const dayHours = dayShifts.reduce((n, p) => n + hoursBetween(p.shift.startsAt, p.shift.endsAt), 0);
+        return (
+          <div key={d} className="border-b border-slate-100 bg-slate-50 p-2 text-xs text-slate-600 tabular-nums">
+            {dayShifts.length > 0 && (
+              <>
+                <p>{dayHours.toFixed(2)} hrs</p>
+                <p className="font-medium text-slate-800">{money(dayBudget)}</p>
+              </>
+            )}
+          </div>
+        );
+      })}
     </WeekGrid>
+  );
+}
+
+/** Hours, people, and budget for a row, with small icons like Humanity's position totals. */
+function PositionTotals({ hours: h, people, budget }: { hours: number; people: number; budget: number | null }) {
+  const icon = "h-3.5 w-3.5 shrink-0";
+  return (
+    <p className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-slate-600 tabular-nums">
+      <span className="inline-flex items-center gap-1" title="Total hours">
+        <svg viewBox="0 0 20 20" className={icon} fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
+          <circle cx="10" cy="10" r="7.5" />
+          <path d="M10 6v4l2.5 1.5" />
+        </svg>
+        {h.toFixed(2)}
+        <span className="sr-only">hours</span>
+      </span>
+      <span className="inline-flex items-center gap-1" title="People">
+        <svg viewBox="0 0 20 20" className={icon} fill="currentColor" aria-hidden>
+          <circle cx="10" cy="6.5" r="3.5" />
+          <path d="M3 17c0-3.5 3.1-6 7-6s7 2.5 7 6z" />
+        </svg>
+        {people}
+        <span className="sr-only">{people === 1 ? "person" : "people"}</span>
+      </span>
+      {budget != null && (
+        <span className="inline-flex items-center gap-1 font-medium text-slate-800" title="Budget">
+          <svg viewBox="0 0 20 20" className={icon} fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
+            <rect x="2.5" y="5" width="15" height="10" rx="1.5" />
+            <circle cx="10" cy="10" r="2.2" />
+          </svg>
+          {money(budget)}
+          <span className="sr-only">budget</span>
+        </span>
+      )}
+    </p>
   );
 }
 
