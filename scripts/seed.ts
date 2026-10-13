@@ -1,0 +1,229 @@
+// Fills an empty database with a sample department: positions, crew
+// templates, a roster, and three weeks of events. Run with `npm run seed`.
+import { getDb } from "../src/db";
+import {
+  crewTemplatePositions,
+  crewTemplates,
+  events,
+  people,
+  personPositions,
+  personShowTypes,
+  positions,
+  shifts,
+  showTypes,
+  unavailability,
+} from "../src/db/schema";
+import { addDays, today } from "../src/lib/time";
+
+const POSITIONS = [
+  "Producer",
+  "Director",
+  "Technical Director",
+  "Audio (A1)",
+  "Replay",
+  "Graphics",
+  "Camera",
+  "Utility",
+];
+
+const SHOW_TYPES: [string, string][] = [
+  ["Linear broadcast", "blue"],
+  ["Digital broadcast", "violet"],
+  ["Football videoboard", "orange"],
+  ["Videoboard", "emerald"],
+  ["Special events", "rose"],
+];
+
+const TEMPLATES: Record<string, Record<string, number>> = {
+  "Football: SEC Network+ (6 cameras)": {
+    Producer: 1, Director: 1, "Technical Director": 1, "Audio (A1)": 1, Replay: 2, Graphics: 1, Camera: 6, Utility: 2,
+  },
+  "Basketball: SEC Network+ (4 cameras)": {
+    Producer: 1, Director: 1, "Technical Director": 1, "Audio (A1)": 1, Replay: 1, Graphics: 1, Camera: 4, Utility: 1,
+  },
+  "Baseball / Softball: stream (3 cameras)": {
+    Director: 1, "Technical Director": 1, "Audio (A1)": 1, Graphics: 1, Camera: 3,
+  },
+  "Videoboard only": { Director: 1, "Technical Director": 1, Replay: 1, Graphics: 1 },
+};
+
+const ROSTER: { name: string; type: "full_time" | "tes" | "student"; positions: string[] }[] = [
+  { name: "Alex Rivera", type: "full_time", positions: ["Producer", "Director"] },
+  { name: "Jordan Lee", type: "full_time", positions: ["Director", "Technical Director"] },
+  { name: "Sam Patel", type: "full_time", positions: ["Technical Director", "Replay"] },
+  { name: "Casey Brooks", type: "tes", positions: ["Audio (A1)"] },
+  { name: "Morgan Hayes", type: "tes", positions: ["Audio (A1)", "Utility"] },
+  { name: "Taylor Nguyen", type: "student", positions: ["Graphics", "Replay"] },
+  { name: "Riley Carter", type: "student", positions: ["Camera", "Utility"] },
+  { name: "Drew Martin", type: "student", positions: ["Camera"] },
+  { name: "Avery Johnson", type: "student", positions: ["Camera", "Graphics"] },
+  { name: "Quinn Walker", type: "student", positions: ["Camera", "Utility"] },
+  { name: "Jamie Scott", type: "tes", positions: ["Camera", "Replay"] },
+  { name: "Parker Hill", type: "student", positions: ["Camera"] },
+  { name: "Reese Adams", type: "student", positions: ["Utility", "Camera"] },
+  { name: "Cameron Price", type: "tes", positions: ["Producer", "Graphics"] },
+];
+
+async function main() {
+  const db = await getDb();
+  const existing = await db.select().from(positions).limit(1);
+  if (existing.length) {
+    console.log("Database already has data; skipping seed.");
+    return;
+  }
+
+  const posRows = await db
+    .insert(positions)
+    .values(POSITIONS.map((name, i) => ({ name, sortOrder: i })))
+    .returning();
+  const pos = Object.fromEntries(posRows.map((p) => [p.name, p.id]));
+
+  const showRows = await db
+    .insert(showTypes)
+    .values(SHOW_TYPES.map(([name, color], i) => ({ name, color, sortOrder: i })))
+    .returning();
+  const show = Object.fromEntries(showRows.map((s) => [s.name, s.id]));
+
+  const templateIds: Record<string, number> = {};
+  for (const [name, counts] of Object.entries(TEMPLATES)) {
+    const [t] = await db.insert(crewTemplates).values({ name }).returning();
+    templateIds[name] = t.id;
+    await db
+      .insert(crewTemplatePositions)
+      .values(Object.entries(counts).map(([p, count]) => ({ templateId: t.id, positionId: pos[p], count })));
+  }
+
+  const start = today();
+  const personRows = await db
+    .insert(people)
+    .values(
+      ROSTER.map((r, i) => ({
+        firstName: r.name.split(" ")[0],
+        lastName: r.name.split(" ").slice(1).join(" "),
+        type: r.type,
+        bannerId: r.type === "student" ? `9040${String(10000 + i).padStart(5, "0")}` : null,
+        employeeId: `E${String(1001 + i)}`,
+        phone: `(334) 555-01${String(10 + i)}`,
+        email: `${r.name.toLowerCase().replace(/[^a-z]+/g, ".")}@example.edu`,
+        // A few birthdays land in the coming week so the dashboard has some to show.
+        birthday: i % 5 === 0 ? `${1990 + i}-${addDays(start, i % 7).slice(5)}` : `${1995 + i}-0${(i % 9) + 1}-1${i % 9}`,
+      })),
+    )
+    .returning();
+  // Full-time staff are approved for everything; students and TES for a subset.
+  await db.insert(personShowTypes).values(
+    ROSTER.flatMap((r, i) =>
+      showRows
+        .filter((t, j) => r.type === "full_time" || (r.type === "student" ? j !== 0 : j % 2 === i % 2))
+        .map((t) => ({ personId: personRows[i].id, showTypeId: t.id })),
+    ),
+  );
+  await db.insert(personPositions).values(
+    ROSTER.flatMap((r, i) => r.positions.map((p) => ({ personId: personRows[i].id, positionId: pos[p] }))),
+  );
+
+  // Three weeks of events starting today.
+  const plan: { day: number; show: string; title: string; sport: string; outlet: string; venue: string; call: string; start: string; end: string; template: string }[] = [
+    { day: 1, show: "Digital broadcast", title: "Volleyball vs. Florida", sport: "Volleyball", outlet: "SEC Network+", venue: "Neville Arena", call: "16:00", start: "18:00", end: "20:30", template: "Baseball / Softball: stream (3 cameras)" },
+    { day: 3, show: "Digital broadcast", title: "Soccer vs. Texas A&M", sport: "Soccer", outlet: "SEC Network+", venue: "Auburn Soccer Complex", call: "16:30", start: "18:00", end: "20:00", template: "Baseball / Softball: stream (3 cameras)" },
+    { day: 5, show: "Linear broadcast", title: "Football vs. Kentucky", sport: "Football", outlet: "SEC Network", venue: "Jordan-Hare Stadium", call: "08:00", start: "11:45", end: "15:30", template: "Football: SEC Network+ (6 cameras)" },
+    { day: 5, show: "Football videoboard", title: "Football vs. Kentucky (videoboard)", sport: "Football", outlet: "Videoboard", venue: "Jordan-Hare Stadium", call: "07:30", start: "11:45", end: "15:30", template: "Videoboard only" },
+    { day: 8, show: "Special events", title: "Hall of Fame banquet", sport: "", outlet: "In-house", venue: "Auburn Arena club level", call: "16:00", start: "18:30", end: "21:00", template: "Videoboard only" },
+    { day: 9, show: "Videoboard", title: "Men's Basketball exhibition", sport: "Basketball", outlet: "Videoboard", venue: "Neville Arena", call: "16:00", start: "19:00", end: "21:30", template: "Videoboard only" },
+    { day: 12, show: "Football videoboard", title: "Football vs. Georgia", sport: "Football", outlet: "Videoboard", venue: "Jordan-Hare Stadium", call: "10:00", start: "14:30", end: "18:30", template: "Videoboard only" },
+    { day: 16, show: "Linear broadcast", title: "Women's Basketball vs. Samford", sport: "Basketball", outlet: "SEC Network", venue: "Neville Arena", call: "15:00", start: "18:00", end: "20:30", template: "Basketball: SEC Network+ (4 cameras)" },
+  ];
+
+  const usedByDay: Record<string, Set<number>> = {};
+  for (const p of plan) {
+    const day = addDays(start, p.day);
+    const [event] = await db
+      .insert(events)
+      .values({
+        title: p.title,
+        showTypeId: show[p.show],
+        sport: p.sport || null,
+        outlet: p.outlet,
+        venue: p.venue,
+        callTime: `${day} ${p.call}:00`,
+        startsAt: `${day} ${p.start}:00`,
+        endsAt: `${day} ${p.end}:00`,
+      })
+      .returning();
+    const counts = TEMPLATES[p.template];
+    // Nobody works two events on the same day in the sample data.
+    const used = (usedByDay[day] ??= new Set<number>());
+    for (const [position, count] of Object.entries(counts)) {
+      for (let i = 0; i < count; i++) {
+        // Fill the first events mostly, leave later ones more open.
+        const qualified = ROSTER.map((r, idx) => ({ r, idx })).filter(
+          ({ r, idx }) => r.positions.includes(position) && !used.has(idx),
+        );
+        const pick = p.day < 10 && qualified.length ? qualified[0] : null;
+        if (pick) used.add(pick.idx);
+        await db.insert(shifts).values({
+          eventId: event.id,
+          positionId: pos[position],
+          personId: pick ? personRows[pick.idx].id : null,
+          status: pick ? (p.day < 4 ? "confirmed" : "offered") : "open",
+          startsAt: event.callTime,
+          endsAt: event.endsAt,
+        });
+      }
+    }
+  }
+
+  await db.insert(unavailability).values([
+    { personId: personRows[7].id, day: addDays(start, 9), reason: "Exam" },
+    { personId: personRows[3].id, day: addDays(start, 12), reason: "Booked elsewhere" },
+  ]);
+
+  // Past confirmed work so Reports has something to show.
+  for (let w = 1; w <= 2; w++) {
+    const day = addDays(start, -7 * w + 1);
+    const [event] = await db
+      .insert(events)
+      .values({
+        title: w === 1 ? "Volleyball vs. Ole Miss" : "Football vs. Vanderbilt",
+        showTypeId: show["Digital broadcast"],
+        sport: w === 1 ? "Volleyball" : "Football",
+        outlet: "SEC Network+",
+        venue: w === 1 ? "Neville Arena" : "Jordan-Hare Stadium",
+        callTime: `${day} 15:00:00`,
+        startsAt: `${day} 18:00:00`,
+        endsAt: `${day} 21:00:00`,
+      })
+      .returning();
+    const crew: [string, number][] = [["Director", 1], ["Technical Director", 2], ["Audio (A1)", 3], ["Graphics", 5], ["Camera", 6], ["Camera", 7], ["Camera", 8]];
+    await db.insert(shifts).values(
+      crew.map(([position, idx]) => ({
+        eventId: event.id,
+        positionId: pos[position],
+        personId: personRows[idx].id,
+        status: "confirmed" as const,
+        startsAt: event.callTime,
+        endsAt: event.endsAt,
+      })),
+    );
+  }
+
+  // One new hire who signed up and is waiting for approval.
+  await db.insert(people).values({
+    firstName: "Logan",
+    lastName: "Reed",
+    email: "logan.reed@example.edu",
+    type: "student",
+    bannerId: "904099999",
+    approved: false,
+  });
+
+  console.log(`Seeded ${personRows.length} people and ${plan.length + 2} events.`);
+}
+
+main().then(
+  () => process.exit(0),
+  (err) => {
+    console.error(err);
+    process.exit(1);
+  },
+);

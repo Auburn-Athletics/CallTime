@@ -1,36 +1,51 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Crew Scheduler
 
-## Getting Started
+Scheduling for sports production departments: events by show type, crew
+assignments, staff approvals, and hours for payroll. Built as a responsive web
+app that installs to an iPhone or Android home screen; App Store and Google
+Play builds come later from the same code.
 
-First, run the development server:
+## Run it locally
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run seed   # sample department: roster, show types, three weeks of events
+npm run dev    # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+With no `DATABASE_URL`, the app uses an embedded Postgres stored in `.data/`,
+so nothing else needs installing. Set `DATABASE_URL` to a Postgres connection
+string (for example Supabase) to use a real database; migrations run on start.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+`APP_TIME_ZONE` sets the department's time zone (default `America/Chicago`).
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## What's here
 
-## Learn More
+- **Dashboard**: who's working today, events in the next 7 days, birthdays this
+  week, open positions. Each person can hide and reorder panels.
+- **Schedule**: day, week, month, and timeline views, filterable by show type.
+  The timeline has one lane per show type and a start and end date picker.
+- **Events**: create from a crew template, assign people (approved, qualified,
+  and free people listed first; conflicts and unavailability flagged), and
+  record confirmations.
+- **Staff**: master list filterable by show type approval, position, and
+  employee type. New hires create their own profile at `/join`; schedulers
+  review, set positions and show types, and approve.
+- **Reports**: confirmed hours per person and event coverage, with CSV export.
+- **Setup**: show types, positions, and crew templates.
 
-To learn more about Next.js, take a look at the following resources:
+## Not yet
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- Sign-in and per-user permissions (anyone with the link can use it today).
+- Crew confirming shifts themselves, push and email notifications.
+- Calendar feed, Kronos payroll integration, native app builds.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Scripts
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Development server |
+| `npm run build && npm start` | Production build |
+| `npm run seed` | Load sample data into an empty database |
+| `npm run db:generate` | Create a migration after editing `src/db/schema.ts` |
+| `npm run typecheck` / `npm run lint` | Checks |

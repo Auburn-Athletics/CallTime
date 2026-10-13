@@ -1,0 +1,164 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  customType,
+  date,
+  integer,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  serial,
+  text,
+  timestamp,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
+
+// Times are stored as wall-clock local time (no time zone). The pilot runs in
+// one department, so every event and shift is in that department's local time.
+const localTime = (name: string) => timestamp(name, { mode: "string" });
+
+// Employment type: full-time staff, TES (temporary employee), or student worker.
+export const personType = pgEnum("person_type", ["full_time", "tes", "student"]);
+
+const bytea = customType<{ data: Uint8Array }>({ dataType: () => "bytea" });
+export const shiftStatus = pgEnum("shift_status", ["open", "offered", "confirmed", "declined"]);
+
+// How an event is produced, e.g. "Linear broadcast" or "Football videoboard".
+// Each department manages its own list.
+export const showTypes = pgTable("show_types", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull().unique(),
+  color: text("color").notNull().default("slate"),
+  sortOrder: integer("sort_order").notNull().default(0),
+});
+
+export const people = pgTable("people", {
+  id: serial("id").primaryKey(),
+  firstName: text("first_name").notNull(),
+  lastName: text("last_name").notNull(),
+  name: text("name")
+    .notNull()
+    .generatedAlwaysAs(sql`first_name || ' ' || last_name`),
+  email: text("email"), // preferred email
+  phone: text("phone"),
+  bannerId: text("banner_id"), // Auburn student ID
+  employeeId: text("employee_id"),
+  birthday: date("birthday", { mode: "string" }),
+  type: personType("type").notNull().default("full_time"),
+  active: boolean("active").notNull().default(true),
+  // False for profiles new hires created themselves until a scheduler approves them.
+  approved: boolean("approved").notNull().default(true),
+  notes: text("notes"),
+});
+
+export const personPhotos = pgTable("person_photos", {
+  personId: integer("person_id")
+    .primaryKey()
+    .references(() => people.id, { onDelete: "cascade" }),
+  contentType: text("content_type").notNull(),
+  data: bytea("data").notNull(),
+  updatedAt: timestamp("updated_at", { mode: "string" }).notNull().defaultNow(),
+});
+
+export const positions = pgTable("positions", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull().unique(),
+  sortOrder: integer("sort_order").notNull().default(0),
+});
+
+// Which positions a person is qualified to work.
+export const personPositions = pgTable(
+  "person_positions",
+  {
+    personId: integer("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    positionId: integer("position_id")
+      .notNull()
+      .references(() => positions.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.personId, t.positionId] })],
+);
+
+// Which show types a person is approved to work (e.g. cleared for linear
+// broadcasts but not football videoboard).
+export const personShowTypes = pgTable(
+  "person_show_types",
+  {
+    personId: integer("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    showTypeId: integer("show_type_id")
+      .notNull()
+      .references(() => showTypes.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.personId, t.showTypeId] })],
+);
+
+// Dates a person has said they cannot work.
+export const unavailability = pgTable(
+  "unavailability",
+  {
+    id: serial("id").primaryKey(),
+    personId: integer("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    day: date("day", { mode: "string" }).notNull(),
+    reason: text("reason"),
+  },
+  (t) => [uniqueIndex("unavailability_person_day").on(t.personId, t.day)],
+);
+
+// Reusable crew lists, e.g. "Football ESPN+ 6-camera".
+export const crewTemplates = pgTable("crew_templates", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull().unique(),
+});
+
+export const crewTemplatePositions = pgTable("crew_template_positions", {
+  id: serial("id").primaryKey(),
+  templateId: integer("template_id")
+    .notNull()
+    .references(() => crewTemplates.id, { onDelete: "cascade" }),
+  positionId: integer("position_id")
+    .notNull()
+    .references(() => positions.id, { onDelete: "cascade" }),
+  count: integer("count").notNull().default(1),
+});
+
+export const events = pgTable("events", {
+  id: serial("id").primaryKey(),
+  title: text("title").notNull(),
+  showTypeId: integer("show_type_id").references(() => showTypes.id, { onDelete: "set null" }),
+  sport: text("sport"),
+  venue: text("venue"),
+  outlet: text("outlet"), // network or stream, e.g. "SEC Network+"
+  callTime: localTime("call_time").notNull(),
+  startsAt: localTime("starts_at").notNull(),
+  endsAt: localTime("ends_at").notNull(),
+  notes: text("notes"),
+});
+
+// One position to fill on one event. Shift times default to the event's
+// call time and end time; hours worked come from these.
+export const shifts = pgTable("shifts", {
+  id: serial("id").primaryKey(),
+  eventId: integer("event_id")
+    .notNull()
+    .references(() => events.id, { onDelete: "cascade" }),
+  positionId: integer("position_id")
+    .notNull()
+    .references(() => positions.id),
+  personId: integer("person_id").references(() => people.id, { onDelete: "set null" }),
+  status: shiftStatus("status").notNull().default("open"),
+  startsAt: localTime("starts_at").notNull(),
+  endsAt: localTime("ends_at").notNull(),
+});
+
+export type ShowType = typeof showTypes.$inferSelect;
+export type Person = typeof people.$inferSelect;
+export type Position = typeof positions.$inferSelect;
+export type Event = typeof events.$inferSelect;
+export type Shift = typeof shifts.$inferSelect;
+export type ShiftStatus = (typeof shiftStatus.enumValues)[number];
+export type PersonType = (typeof personType.enumValues)[number];
