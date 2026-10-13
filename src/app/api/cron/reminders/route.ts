@@ -15,6 +15,12 @@ export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET?.trim();
   const bearer = req.headers.get("authorization")?.replace(/^\s*bearer\s+/i, "");
   const key = new URL(req.url).searchParams.get("key");
-  if (!secret || !(matches(bearer, secret) || matches(key, secret))) return new Response("Not allowed", { status: 401 });
+  // Plain-English reasons so whoever sets up the scheduler can tell what to fix; never echoes the secret.
+  if (!secret) return new Response("CRON_SECRET is not set on the server. Add it in Vercel and redeploy.", { status: 401 });
+  if (!bearer && !key) return new Response("No key sent. Add ?key=<CRON_SECRET> to the address.", { status: 401 });
+  if (!(matches(bearer, secret) || matches(key, secret)))
+    return new Response(`Key does not match CRON_SECRET (sent ${(key ?? bearer ?? "").trim().length} characters, expected ${secret.length}).`, {
+      status: 401,
+    });
   return Response.json({ sent: await sendShiftReminders() });
 }
