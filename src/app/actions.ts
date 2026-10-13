@@ -28,6 +28,7 @@ import { eligibleByPosition, getEvent, openPunch, personByScheduleToken, shiftTo
 import { parsePrefs, PREFS_COOKIE, type WidgetId } from "@/lib/dashboard-prefs";
 import { SHOW_TYPE_COLORS } from "@/lib/show-colors";
 import { parseRate } from "@/lib/money";
+import { currentPerson, SESSION_COOKIE } from "@/lib/session";
 import { addDays, fromInputValue, nowLocal, today } from "@/lib/time";
 
 const optional = z
@@ -844,4 +845,38 @@ export async function deleteAvailability(_prev: { error?: string; ok?: string } 
   await db.delete(availabilitySlots).where(and(eq(availabilitySlots.id, slotId), eq(availabilitySlots.personId, personId)));
   revalidatePath("/", "layout");
   return { ok: "Removed." };
+}
+
+/** Signs in by email (a stand-in until real sign-in), then goes to `next`. */
+export async function signIn(_prev: { error?: string } | null, form: FormData) {
+  const email = String(form.get("email") ?? "").trim().toLowerCase();
+  if (!email) return { error: "Enter your email." };
+  const db = await getDb();
+  const match = (await db.select().from(people).where(and(eq(people.approved, true), eq(people.active, true)))).find((p) => p.email?.toLowerCase() === email);
+  if (!match) return { error: "No active staff profile uses that email." };
+  (await cookies()).set(SESSION_COOKIE, match.scheduleToken, { path: "/", httpOnly: true, sameSite: "lax", maxAge: 60 * 60 * 24 * 30 });
+  const next = String(form.get("next") ?? "");
+  redirect(next.startsWith("/") && !next.startsWith("//") ? next : "/");
+}
+
+export async function signOut() {
+  (await cookies()).delete(SESSION_COOKIE);
+  redirect("/sign-in");
+}
+
+/**
+ * The signed-in person updating what they gave at sign-up, and their photo.
+ * Scheduler-only fields (notes, join date, positions) are left alone.
+ */
+export async function updateMyProfile(form: FormData) {
+  const me = await currentPerson();
+  if (!me) redirect("/sign-in?next=/profile");
+  const { notes, joinedOn, ...data } = personInput.parse(fields(form));
+  void notes;
+  void joinedOn;
+  const db = await getDb();
+  await db.update(people).set(data).where(eq(people.id, me.id));
+  await savePhoto(me.id, form);
+  revalidatePath("/", "layout");
+  redirect("/profile?saved=1");
 }
