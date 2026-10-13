@@ -9,6 +9,8 @@ export const WIDGETS = [
   { id: "anniversaries", label: "Work anniversaries in the next 7 days" },
   { id: "open", label: "Open positions" },
   { id: "files", label: "Shared files" },
+  { id: "slack", label: "Slack" },
+  { id: "instagram", label: "Instagram" },
 ] as const;
 
 export type WidgetId = (typeof WIDGETS)[number]["id"];

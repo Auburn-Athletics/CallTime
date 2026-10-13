@@ -6,6 +6,8 @@ import { requirePage, ROLE_LABEL } from "@/lib/permissions";
 import { getBranding, NAV_COLOR_CHOICES } from "@/lib/settings";
 import { ColorForm, LogoForm } from "./branding";
 import { PermissionsList } from "./permissions";
+import { InstagramForm, SlackForm } from "./social";
+import { socialStatus } from "@/lib/social";
 
 export const metadata = { title: "Admin settings" };
 
@@ -13,7 +15,8 @@ export const metadata = { title: "Admin settings" };
 export default async function AdminSettingsPage() {
   const me = await requirePage("admin");
   const db = await getDb();
-  const [branding, staff, showTypes, positions, scopeShows, scopePositions] = await Promise.all([
+  const [social, branding, staff, showTypes, positions, scopeShows, scopePositions] = await Promise.all([
+    socialStatus(),
     getBranding(),
     listPeople({ includeInactive: true }),
     listShowTypes(),
@@ -62,6 +65,18 @@ export default async function AdminSettingsPage() {
         <h2 className="text-lg font-semibold">Logo</h2>
         <p className="mb-4 text-sm text-slate-500">Shown in the top left of every page. A wide PNG with a see-through background looks best.</p>
         <LogoForm logoUrl={branding.logoUrl} navColor={branding.navColor} navText={branding.navText} />
+      </section>
+
+      <section id="slack" className="card mb-6 scroll-mt-4 p-5">
+        <h2 className="text-lg font-semibold">Slack</h2>
+        <p className="mb-4 text-sm text-slate-500">Shows the newest messages from your department channel on everyone&apos;s Dashboard.</p>
+        <SlackForm channel={social.slack?.channel ?? null} />
+      </section>
+
+      <section id="instagram" className="card mb-6 scroll-mt-4 p-5">
+        <h2 className="text-lg font-semibold">Instagram</h2>
+        <p className="mb-4 text-sm text-slate-500">Shows the newest posts from your department account on everyone&apos;s Dashboard.</p>
+        <InstagramForm username={social.instagram ? social.instagram.username : null} />
       </section>
 
       <section id="permissions" className="card scroll-mt-4 p-5">

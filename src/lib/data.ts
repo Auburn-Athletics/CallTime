@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, notInArray, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { pickRate, ratesOf } from "@/lib/pay";
+import { personRate, ratesOf } from "@/lib/pay";
 import {
   documents,
   events,
@@ -58,7 +58,10 @@ export async function listPositions(): Promise<Position[]> {
 export async function listShowTypes(): Promise<ShowType[]> {
   const db = await getDb();
   // Alphabetical, ignoring capitals (Jake, 2026-10-13).
-  return db.select().from(showTypes).orderBy(sql`lower(${showTypes.name})`);
+  return db
+    .select()
+    .from(showTypes)
+    .orderBy(sql`lower(${showTypes.name})`);
 }
 
 /** Approved, active people by default: the ones a scheduler can put on shifts. */
@@ -758,14 +761,19 @@ export async function positionRates() {
  */
 export async function payRateLookup() {
   const db = await getDb();
-  const [own, list] = await Promise.all([db.select().from(personPositions), listPositions()]);
+  const [own, list, staff] = await Promise.all([
+    db.select().from(personPositions),
+    listPositions(),
+    db.select({ id: people.id, type: people.type }).from(people),
+  ]);
   const mine = new Map(own.map((r) => [`${r.personId}:${r.positionId}`, r]));
+  const typeOf = new Map(staff.map((p) => [p.id, p.type]));
   const base = new Map(list.map((p) => [p.id, p]));
   return (personId: number | null, positionId: number | null, showTypeName: string | null | undefined) => {
     if (positionId == null) return null;
     const m = personId == null ? undefined : mine.get(`${personId}:${positionId}`);
     const b = base.get(positionId);
-    return pickRate(showTypeName, ratesOf(m, b));
+    return personRate(personId == null ? null : typeOf.get(personId), showTypeName, ratesOf(m, b));
   };
 }
 

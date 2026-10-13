@@ -5,6 +5,8 @@ import { ClockCard } from "@/components/clock-card";
 import { ConfirmButton } from "@/components/confirm-button";
 import { OpenShifts } from "@/components/open-shifts";
 import { EventCard } from "@/components/event-card";
+import { InstagramPanel, SlackPanel } from "@/components/social-panels";
+import { instagramFeed, slackFeed } from "@/lib/social";
 import { Avatar, Empty, PageHeader, StatusBadge } from "@/components/ui";
 import {
   anniversariesWithin,
@@ -39,6 +41,8 @@ export default async function DashboardPage() {
     anniversaries: () => Anniversaries(day),
     open: () => OpenPositions(day),
     files: () => SharedFiles(isAdmin(viewer)),
+    slack: async () => <SlackPanel feed={await slackFeed()} admin={isAdmin(viewer)} />,
+    instagram: async () => <InstagramPanel feed={await instagramFeed()} admin={isAdmin(viewer)} />,
   };
   const rendered = await Promise.all(visible.map((id) => panels[id]()));
 
@@ -286,7 +290,8 @@ async function SharedFiles(admin: boolean) {
 
 /** An employee's dashboard: the time clock and their next few shifts. */
 async function EmployeeHome({ me, clock, offers, day }: { me: Viewer; clock: ClockState; offers: OpenShiftOffer[]; day: string }) {
-  const shifts = (await upcomingShiftsFor(me.id, day, { publishedOnly: true })).slice(0, 5);
+  const [all, slack, instagram] = await Promise.all([upcomingShiftsFor(me.id, day, { publishedOnly: true }), slackFeed(), instagramFeed()]);
+  const shifts = all.slice(0, 5);
   return (
     <div className="mx-auto max-w-xl">
       <PageHeader title={`Hi, ${me.firstName}`} subtitle={formatDay(`${day} 00:00:00`)} />
@@ -312,6 +317,19 @@ async function EmployeeHome({ me, clock, offers, day }: { me: Viewer; clock: Clo
         </ul>
       ) : (
         <Empty>You have no upcoming shifts.</Empty>
+      )}
+      {/* Only once an administrator has connected them. */}
+      {slack && (
+        <section className="mt-8">
+          <h2 className="mb-3 font-semibold">Slack</h2>
+          <SlackPanel feed={slack} admin={false} />
+        </section>
+      )}
+      {instagram && (
+        <section className="mt-8">
+          <h2 className="mb-3 font-semibold">Instagram</h2>
+          <InstagramPanel feed={instagram} admin={false} />
+        </section>
       )}
     </div>
   );

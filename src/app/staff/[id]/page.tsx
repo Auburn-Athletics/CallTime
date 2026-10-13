@@ -7,7 +7,7 @@ import { Avatar, Empty, PERSON_TYPE_LABEL, SeenEye, StatusBadge } from "@/compon
 import { getPerson, hoursWorked, listPositions, listShowTypesWithPositions, recentShiftsFor, upcomingShiftsFor } from "@/lib/data";
 import { graduationLabel } from "@/lib/staff-list";
 import { money } from "@/lib/money";
-import { payBasis, payFor, pickRate, rateLabel, ratesOf, type Rate } from "@/lib/pay";
+import { payBasis, payFor, paysNothing, personRate, rateLabel, ratesOf, type Rate } from "@/lib/pay";
 import { addDays, formatDay, formatTime, hoursBetween, timeSince, today, toDate } from "@/lib/time";
 import { PositionAssignments } from "./position-assignments";
 import { isAdmin, requirePage, ROLE_LABEL } from "@/lib/permissions";
@@ -82,9 +82,11 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
 
   // The rate they're paid for a position in a show type (Linear or Football per game, else hourly): their own, else the position's.
+  // Full-time staff are paid $0.
   const ownRate = new Map(person.positionRates.map((r) => [r.positionId, r]));
   const rateOf = (positionId: number, showTypeId: number | null) =>
-    pickRate(
+    personRate(
+      person.type,
       showTypes.find((t) => t.id === showTypeId)?.name,
       ratesOf(
         ownRate.get(positionId),
@@ -285,6 +287,11 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
             <h2 className="border-b border-slate-100 p-4 font-semibold">
               Position assignments <span className="font-normal text-slate-400">({person.positionRates.length})</span>
             </h2>
+            {paysNothing(person.type) && (
+              <p className="border-b border-slate-100 bg-slate-50 px-4 py-2 text-xs text-slate-600">
+                Full-time staff are paid $0 for shifts, whatever the rates below.
+              </p>
+            )}
             <PositionAssignments
               readOnly={!admin}
               personId={person.id}

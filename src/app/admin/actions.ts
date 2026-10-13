@@ -8,6 +8,7 @@ import { people, personRole, schedulerPositions, schedulerShowTypes } from "@/db
 import { requireRole } from "@/lib/permissions";
 import { normalizeHex } from "@/lib/colors";
 import { setSettings } from "@/lib/settings";
+import { checkInstagram, checkSlack, clearSocialCache } from "@/lib/social";
 
 type Result = { error?: string; ok?: string } | null;
 
@@ -99,4 +100,47 @@ export async function savePermissions(_prev: Result, form: FormData): Promise<Re
   }
   revalidatePath("/", "layout");
   return { ok: "Saved." };
+}
+
+/** The department Slack channel on the Dashboard: a bot token and a channel ID, checked with Slack before saving. */
+export async function saveSlack(_prev: Result, form: FormData): Promise<Result> {
+  await requireRole("admin");
+  if (form.get("remove") === "1") {
+    await setSettings({ slackToken: null, slackChannel: null, slackChannelName: null });
+    clearSocialCache();
+    revalidatePath("/", "layout");
+    return { ok: "Slack is disconnected." };
+  }
+  const token = String(form.get("token") ?? "").trim();
+  const channel = String(form.get("channel") ?? "")
+    .trim()
+    .replace(/^.*\/archives\/([A-Z0-9]+).*$/i, "$1")
+    .toUpperCase();
+  if (!token.startsWith("xox")) return { error: "Paste the Bot User OAuth Token. It starts with xoxb-." };
+  if (!/^[CG][A-Z0-9]{6,}$/.test(channel)) return { error: "Paste the channel ID. It starts with C and is at the bottom of the channel's details." };
+  const check = await checkSlack(token, channel);
+  if (check.error) return { error: check.error };
+  await setSettings({ slackToken: token, slackChannel: channel, slackChannelName: check.name ?? null });
+  clearSocialCache();
+  revalidatePath("/", "layout");
+  return { ok: `Connected to #${check.name ?? channel}. Its newest messages are on the Dashboard.` };
+}
+
+/** The department Instagram account on the Dashboard: an access token, checked with Instagram before saving. */
+export async function saveInstagram(_prev: Result, form: FormData): Promise<Result> {
+  await requireRole("admin");
+  if (form.get("remove") === "1") {
+    await setSettings({ igToken: null, igTokenSavedAt: null, igUsername: null });
+    clearSocialCache();
+    revalidatePath("/", "layout");
+    return { ok: "Instagram is disconnected." };
+  }
+  const token = String(form.get("token") ?? "").trim();
+  if (token.length < 20) return { error: "Paste the Instagram access token." };
+  const check = await checkInstagram(token);
+  if (check.error) return { error: check.error };
+  await setSettings({ igToken: token, igTokenSavedAt: String(Date.now()), igUsername: check.username ?? null });
+  clearSocialCache();
+  revalidatePath("/", "layout");
+  return { ok: `Connected to @${check.username}. Its newest posts are on the Dashboard.` };
 }

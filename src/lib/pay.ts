@@ -50,6 +50,13 @@ export const pickRate = (showTypeName: string | null | undefined, rates: RateSet
   return cents == null ? null : { basis, cents };
 };
 
+/** Full-time staff aren't paid any of these rates for their shifts (Jake, 2026-10-13), so theirs show as $0. */
+export const paysNothing = (personType: string | null | undefined) => personType === "full_time";
+
+/** The rate a person is paid on a shift: $0 for full-time staff, else the picked rate. */
+export const personRate = (personType: string | null | undefined, showTypeName: string | null | undefined, rates: RateSet): Rate | null =>
+  paysNothing(personType) ? { basis: payBasis(showTypeName), cents: 0 } : pickRate(showTypeName, rates);
+
 type RateRow = { hourlyRateCents?: number | null; vbRateCents?: number | null; linearRateCents?: number | null; footballRateCents?: number | null };
 
 /** A position's rates from its row (or a person's own, each falling back to the position's). */
