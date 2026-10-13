@@ -173,6 +173,33 @@ export function parseMonth(v: Cell | undefined): string | null | undefined {
   return day ? day.slice(0, 7) : null;
 }
 
+/**
+ * An expected graduation as YYYY-MM on the term months the profile uses
+ * (Spring = May, Summer = Aug, Fall = Dec). Reads Spring 2027, a year alone
+ * (Spring), May-30 or Dec-26 (Excel's month-year), 5/18/2030 and the forms
+ * parseMonth knows. Placeholders like "-", "N/A" or "TES" count as blank.
+ */
+export function parseGraduation(v: Cell | undefined): string | null | undefined {
+  if (v == null) return undefined;
+  if (typeof v === "string") {
+    const s = v.replace(/^'+/, "").replace(/\s+/g, " ").trim();
+    if (!s || /^(-+|—|–|n\/?a|none|tbd|tes|full[- ]?time|staff)$/i.test(s)) return undefined;
+    if (/^\d{4}$/.test(s)) return `${s}-05`;
+    const m = s.match(/^([a-z]{3})[a-z]*[-/ ]'?(\d{2})$/i);
+    if (m && MONTHS.includes(m[1].toLowerCase())) return toTerm(`${year(m[2])}-${pad(MONTHS.indexOf(m[1].toLowerCase()) + 1)}`);
+    const month = parseMonth(s);
+    return month ? toTerm(month) : month;
+  }
+  const month = parseMonth(v);
+  return month ? toTerm(month) : month;
+}
+
+/** YYYY-MM onto its term: January–May Spring, June–August Summer, September–December Fall. */
+const toTerm = (ym: string) => {
+  const [y, m] = ym.split("-").map(Number);
+  return `${y}-${pad(m <= 5 ? 5 : m <= 8 ? 8 : 12)}`;
+};
+
 /** Student, TES or Full-time, from however the sheet spells it. */
 export function parseType(v: Cell | undefined): PersonType | null | undefined {
   if (v == null || v === "") return undefined;

@@ -7,7 +7,7 @@ import { people, personPositions, personPositionShowTypes, positions, showTypes,
 import { startingHourly } from "@/lib/pay";
 import { requireRole } from "@/lib/permissions";
 import { PERSON_TYPE_LABEL } from "@/lib/people";
-import { listCell, nameKey, parseDay, parseMonth, parseType, readStaffFile, splitName } from "@/lib/staff-import";
+import { listCell, nameKey, parseDay, parseGraduation, parseType, readStaffFile, splitName } from "@/lib/staff-import";
 import { today } from "@/lib/time";
 
 export type ImportNote = { line: number; name: string; message: string };
@@ -20,7 +20,9 @@ export type ImportResult = {
   updating: number;
   problems: ImportNote[];
   warnings: ImportNote[];
-  sample: { line: number; name: string; email: string; type: string; action: "Add" | "Update" }[];
+  sample: { line: number; name: string; email: string; type: string; action: "Add" | "Update" | "Add for approval" }[];
+  /** New people coming in waiting for approval (no positions or expected graduation yet). */
+  pending?: number;
 } | null;
 
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -38,6 +40,7 @@ type Person = {
   graduationDate?: string | null;
   joinedOn?: string;
   notes?: string | null;
+  approved?: boolean;
 };
 
 /**
@@ -147,11 +150,8 @@ async function checkOrImport(_prev: ImportResult, form: FormData): Promise<Impor
       fail(`Couldn't read the join date "${String(cells.joinedOn)}". Use a date like 8/15/2024.`);
       continue;
     }
-    const graduation = parseMonth(cells.graduation);
-    if (graduation === null) {
-      fail(`Couldn't read the expected graduation "${String(cells.graduation)}". Use a term like Spring 2027 or Fall 2027.`);
-      continue;
-    }
+    const graduation = kind === "student" ? parseGraduation(cells.graduation) : undefined;
+    if (graduation === null) warn(`Couldn't read the expected graduation "${String(cells.graduation)}", so it was left blank.`);
 
     const person: Person = { firstName, lastName, email };
     if (cells.phone != null) person.phone = String(cells.phone);
@@ -163,23 +163,18 @@ async function checkOrImport(_prev: ImportResult, form: FormData): Promise<Impor
     }
     if (birthday) person.birthday = birthday;
     if (joinedOn) person.joinedOn = joinedOn;
-    if (graduation) {
-      if (kind === "student") person.graduationDate = `${graduation}-01`;
-      else warn("Only students have an expected graduation, so it was left off.");
-    }
+    if (graduation) person.graduationDate = `${graduation}-01`;
     if (kind !== "student" && type && match) person.graduationDate = null;
     if (kind === "tes" && type && match) person.bannerId = null;
     if (typeof cells.notes === "string") person.notes = cells.notes.slice(0, 2000);
 
-    // Students need an expected graduation (Jake, 2026-10-13): in the file, or already on their profile.
-    if (kind === "student" && !graduation && (!match || (type === "student" && match.type !== "student") || !match.graduationDate)) {
-      fail("Students need an Expected graduation, like Spring 2027.");
-      continue;
-    }
-    if (!match) {
-      const missing = [!birthday && "birthday", kind === "student" && !bannerRaw && "Banner ID"].filter(Boolean);
-      if (missing.length) warn(`No ${missing.join(", ")} yet. Add it on their profile.`);
-    }
+    // Students need an expected graduation and everyone needs a position (Jake, 2026-10-13). New people
+    // missing either come in waiting for approval, to finish on their profile and approve.
+    const needs: string[] = [];
+    if (kind === "student" && !graduation && (!match || (type === "student" && match.type !== "student") || !match.graduationDate))
+      needs.push("an expected graduation");
+    // Optional details they don't have yet, mentioned so they can be added on the profile.
+    const later = match ? [] : ([!birthday && "a birthday", kind === "student" && !bannerRaw && "a Banner ID"].filter(Boolean) as string[]);
 
     const pick = <T extends { id: number }>(names: string[], lookup: Map<string, T>, what: string) =>
       names.flatMap((n) => {
@@ -188,11 +183,12 @@ async function checkOrImport(_prev: ImportResult, form: FormData): Promise<Impor
         return found ? [found.id] : [];
       });
     const positionIds = pick(listCell(cells.positions), positionByName, "position");
-    // Everyone needs at least one position (Jake, 2026-10-13): in the file, or one they already have.
-    if (!positionIds.length && !(match && hasPosition.has(match.id))) {
-      fail(cells.positions ? "None of the positions listed match a position here." : "Needs at least one position in the Positions column.");
-      continue;
-    }
+    if (!positionIds.length && !(match && hasPosition.has(match.id))) needs.unshift("positions");
+    const pending = !match && needs.length > 0;
+    const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+    if (pending) warn(`Waiting for approval: add ${list(needs)} on their profile${later.length ? ` (and ${list(later)})` : ""}, then approve.`);
+    else if (needs.length || later.length) warn(`Still needs ${list([...needs, ...later])}. Add it on their profile.`);
+    if (pending) person.approved = false;
     plan.push({
       line,
       person,
@@ -209,13 +205,14 @@ async function checkOrImport(_prev: ImportResult, form: FormData): Promise<Impor
     problems,
     // Notes only for rows that will be imported.
     warnings: warnings.filter((w) => !problems.some((p) => p.line === w.line)),
-    sample: plan.slice(0, 8).map((p) => ({
+    sample: plan.slice(0, 200).map((p) => ({
       line: p.line,
       name: `${p.person.firstName} ${p.person.lastName}`,
       email: p.person.email,
       type: p.person.type ? PERSON_TYPE_LABEL[p.person.type] : "No change",
-      action: p.existingId ? ("Update" as const) : ("Add" as const),
+      action: p.existingId ? ("Update" as const) : p.person.approved === false ? ("Add for approval" as const) : ("Add" as const),
     })),
+    pending: plan.filter((p) => p.person.approved === false).length,
   };
   if (form.get("confirm") !== "1" || !plan.length) return summary;
 

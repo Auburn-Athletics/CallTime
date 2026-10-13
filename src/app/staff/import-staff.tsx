@@ -3,6 +3,9 @@
 import { startTransition, useActionState, useRef, useState } from "react";
 import { importStaff, type ImportNote } from "./import/actions";
 
+/** The most a file can be once empty rows are dropped; the site takes a little over 4 MB per upload. */
+const UPLOAD_LIMIT = 4 * 1024 * 1024;
+
 /** The Import button on Staff › Employees and its pop-up: pick a CSV or Excel file, check it, then import. */
 export function ImportStaff() {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -57,10 +60,24 @@ function ImportForm({ close }: { close: () => void }) {
   const [state, action, pending] = useActionState(importStaff, null);
   const [confirming, setConfirming] = useState(false);
   const form = useRef<HTMLFormElement>(null);
+  const [tooBig, setTooBig] = useState(false);
   // Sent by hand so the chosen file stays picked between Check and Import.
-  const send = (confirm: boolean) => {
+  const send = async (confirm: boolean) => {
     if (!form.current) return;
     const data = new FormData(form.current);
+    const file = data.get("file");
+    // Excel often saves a CSV with a million empty rows after the real ones (Jake's was 6 MB for 119 people),
+    // which is over what the site accepts in one upload. Drop the empty lines before sending.
+    if (file instanceof File && file.name.toLowerCase().endsWith(".csv")) {
+      const text = (await file.text())
+        .split(/\r?\n/)
+        .filter((line) => /[^\s,;"']/.test(line))
+        .join("\n");
+      data.set("file", new File([text], file.name, { type: "text/csv" }));
+    }
+    const size = (data.get("file") as File | null)?.size ?? 0;
+    setTooBig(size > UPLOAD_LIMIT);
+    if (size > UPLOAD_LIMIT) return;
     if (confirm) data.set("confirm", "1");
     setConfirming(confirm);
     startTransition(() => action(data));
@@ -88,8 +105,9 @@ function ImportForm({ close }: { close: () => void }) {
         <div className="text-sm text-slate-600">
           <p>
             Upload an Excel (.xlsx) or CSV (.csv) file with one person per row. The first row names the columns. First name, Last name, Email, Status
-            (Student, TES or Full-time) and Positions are needed, plus Expected graduation for students. Phone, Banner ID, Birthday, Join date, Show
-            types and Notes are optional. Separate several positions or show types with a semicolon.
+            (Student, TES or Full-time) and Positions are needed, plus Expected graduation for students. New people missing positions or a graduation
+            come in waiting for approval. Phone, Banner ID, Birthday, Join date, Show types and Notes are optional. Separate several positions or show
+            types with a semicolon.
           </p>
           <p className="mt-2">
             People already here (matched by email) get the columns you fill in updated. Positions and show types are added to the ones they have.
@@ -118,13 +136,18 @@ function ImportForm({ close }: { close: () => void }) {
           />
         </label>
 
-        {state?.error && (
+        {tooBig && (
+          <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
+            That file is over 4 MB. Delete empty rows and extra columns, or split it into smaller files.
+          </p>
+        )}
+        {!tooBig && state?.error && (
           <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
             {state.error}
           </p>
         )}
 
-        {state && !state.error && (
+        {!tooBig && state && !state.error && (
           <div className="space-y-3">
             {state.done ? (
               <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">
@@ -137,14 +160,16 @@ function ImportForm({ close }: { close: () => void }) {
                 {state.updating} {state.updating === 1 ? "update" : "updates"}.
                 {state.problems.length > 0 &&
                   ` ${state.problems.length} ${state.problems.length === 1 ? "row has" : "rows have"} problems and will be skipped.`}
+                {!!state.pending &&
+                  ` ${state.pending} of the new people ${state.pending === 1 ? "has" : "have"} no positions or expected graduation yet, so they come in waiting for approval. Finish their profiles, then approve them.`}
               </p>
             )}
             <Notes title={state.done ? "Skipped" : "Will be skipped"} notes={state.problems} tone="red" />
             <Notes title="Notes" notes={state.warnings} tone="amber" />
             {!state.done && state.sample.length > 0 && (
-              <div className="overflow-x-auto rounded-xl border border-slate-200">
+              <div className="max-h-72 overflow-auto rounded-xl border border-slate-200">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 text-slate-500">
+                  <thead className="sticky top-0 bg-slate-50 text-slate-500">
                     <tr>
                       <th className="px-3 py-2 font-medium">Name</th>
                       <th className="px-3 py-2 font-medium">Email</th>
@@ -158,7 +183,11 @@ function ImportForm({ close }: { close: () => void }) {
                         <td className="px-3 py-1.5 whitespace-nowrap">{r.name}</td>
                         <td className="px-3 py-1.5">{r.email}</td>
                         <td className="px-3 py-1.5">{r.type}</td>
-                        <td className={`px-3 py-1.5 font-medium ${r.action === "Add" ? "text-emerald-700" : "text-sky-700"}`}>{r.action}</td>
+                        <td
+                          className={`px-3 py-1.5 font-medium whitespace-nowrap ${r.action === "Add" ? "text-emerald-700" : r.action === "Update" ? "text-sky-700" : "text-amber-700"}`}
+                        >
+                          {r.action}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
