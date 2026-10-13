@@ -31,10 +31,11 @@ import { SHOW_TYPE_COLORS } from "@/lib/show-colors";
 import { parseRate } from "@/lib/money";
 import { emailConfigured, sendEmail } from "@/lib/email";
 import { canManageGames, canSchedule, isAdmin, PermissionError, requireRole } from "@/lib/permissions";
+import { notify } from "@/lib/notify";
 import { currentPerson } from "@/lib/session";
 import { makeSessionToken, SESSION_COOKIE, SESSION_DAYS } from "@/lib/session-token";
 import { createHash, randomInt, timingSafeEqual } from "node:crypto";
-import { addDays, formatTime, fromInputValue, nowLocal, toDate, toLocal, today } from "@/lib/time";
+import { addDays, formatDay, formatTime, fromInputValue, nowLocal, toDate, toLocal, today } from "@/lib/time";
 
 const optional = z
   .string()
@@ -238,6 +239,13 @@ export async function setPositionCrew(form: FormData) {
   for (const s of current) {
     if (s.personId && !wanted.includes(s.personId)) {
       await db.update(shifts).set({ personId: null, status: "open", seenAt: null, publishedAt: null }).where(eq(shifts.id, s.id));
+      // Someone taken off a shift they could already see hears about it right away.
+      if (s.publishedAt) {
+        await notify(s.personId, "changed", {
+          subject: "Your schedule changed",
+          text: `You're no longer on ${event.title}, ${s.positionName}, ${formatDay(s.startsAt)} ${formatTime(s.startsAt)} – ${formatTime(s.endsAt)}.`,
+        });
+      }
       s.personId = null;
     }
   }
@@ -1092,7 +1100,9 @@ export async function verifySignInCode(_prev: SignInState, form: FormData): Prom
     maxAge: SESSION_DAYS * 86_400,
   });
   const next = String(form.get("next") ?? "");
-  redirect(next.startsWith("/") && !next.startsWith("//") ? next : "/");
+  const to = next.startsWith("/") && !next.startsWith("//") ? next : "/";
+  // The first time they sign in, ask how they want to be notified.
+  redirect(person.notificationsSetAt ? to : `/welcome?next=${encodeURIComponent(to)}`);
 }
 
 export async function signOut() {

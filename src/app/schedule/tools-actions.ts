@@ -4,9 +4,9 @@ import { and, asc, eq, gt, gte, inArray, isNull, lt } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { events, notifications, people, positions, shifts, unavailability } from "@/db/schema";
+import { events, people, positions, shifts, unavailability } from "@/db/schema";
 import { blockedDuring, coverage, eligibleByPosition, getEvent, listEvents } from "@/lib/data";
-import { sendEmail } from "@/lib/email";
+import { notify } from "@/lib/notify";
 import { canManageGames, canSchedule, requireRole, type Viewer } from "@/lib/permissions";
 import { addDays, formatDay, formatShortDay, formatTime, nowLocal, toDate, weekStart } from "@/lib/time";
 
@@ -193,31 +193,26 @@ export async function publishSchedule(input: { from: string; to: string }) {
 
   const db = await getDb();
   const now = nowLocal();
-  await db.update(shifts).set({ publishedAt: now }).where(inArray(shifts.id, rows.map((r) => r.id)));
+  await db.update(shifts).set({ publishedAt: now, everPublished: true }).where(inArray(shifts.id, rows.map((r) => r.id)));
 
   const byPerson = new Map<number, typeof rows>();
   for (const r of rows) if (r.personId) byPerson.set(r.personId, [...(byPerson.get(r.personId) ?? []), r]);
   const range = `${formatShortDay(`${from} 00:00:00`)} – ${formatShortDay(`${addDays(to, -1)} 00:00:00`)}`;
+  const line = (r: (typeof rows)[number]) => `${formatDay(r.startsAt)}: ${r.title}, ${r.positionName}, ${formatTime(r.startsAt)} – ${formatTime(r.endsAt)}`;
 
+  // Each person hears about new shifts ("schedule posted") and changed ones separately, by the ways they picked.
   let emailed = 0;
   for (const [personId, list] of byPerson) {
-    const lines = list.map((r) => `${formatDay(r.startsAt)}: ${r.title}, ${r.positionName}, ${formatTime(r.startsAt)} – ${formatTime(r.endsAt)}`);
-    const message = `Your schedule for ${range} is published. New or changed shifts:\n${lines.join("\n")}`;
-    const [note] = await db.insert(notifications).values({ personId, message, createdAt: now }).returning({ id: notifications.id });
-    if (await emailCrew(list[0].email, list[0].scheduleToken, `Your schedule for ${range}`, message)) {
-      await db.update(notifications).set({ emailedAt: nowLocal() }).where(eq(notifications.id, note.id));
-      emailed++;
-    }
+    const added = list.filter((r) => !r.everPublished);
+    const changed = list.filter((r) => r.everPublished);
+    if (added.length && (await notify(personId, "published", { subject: `Your schedule for ${range} is posted`, text: added.map(line).join("\n") })).email) emailed++;
+    if (changed.length && (await notify(personId, "changed", { subject: "Your schedule changed", text: changed.map(line).join("\n") })).email) emailed++;
   }
   // Open shifts: everyone qualified for the position and free at that time hears about them.
   const offers = await openShiftOffers(rows.filter((r) => r.pickup && !r.personId));
-  for (const [personId, { email, token, lines }] of offers) {
-    const message = `Open shifts you can pick up:\n${lines.join("\n")}\nPick one up from your dashboard or My schedule.`;
-    const [note] = await db.insert(notifications).values({ personId, message, createdAt: now }).returning({ id: notifications.id });
-    if (await emailCrew(email, token, "Open shifts you can pick up", message)) {
-      await db.update(notifications).set({ emailedAt: nowLocal() }).where(eq(notifications.id, note.id));
-      emailed++;
-    }
+  for (const [personId, lines] of offers) {
+    const sent = await notify(personId, "pickup", { subject: "Open shifts you can pick up", text: `${lines.join("\n")}\nPick one up from your dashboard or My schedule.` });
+    if (sent.email) emailed++;
   }
   revalidatePath("/", "layout");
   return { shifts: rows.length, people: byPerson.size, emailed, openNotified: offers.size };
@@ -225,9 +220,7 @@ export async function publishSchedule(input: { from: string; to: string }) {
 
 /** Who to tell about newly published open shifts: per person, a line for each game and position they could pick up. */
 async function openShiftOffers(open: { eventId: number; positionId: number }[]) {
-  const out = new Map<number, { email: string | null; token: string; lines: string[] }>();
-  const db = await getDb();
-  const crew = await db.select({ id: people.id, email: people.email, token: people.scheduleToken }).from(people);
+  const out = new Map<number, string[]>();
   for (const eventId of new Set(open.map((o) => o.eventId))) {
     const event = await getEvent(eventId);
     if (!event) continue;
@@ -239,10 +232,7 @@ async function openShiftOffers(open: { eventId: number; positionId: number }[]) 
       const line = `${formatDay(event.startsAt)}: ${event.title}, ${spots[0].positionName}, ${formatTime(spots[0].startsAt)} – ${formatTime(spots[0].endsAt)} (${spots.length} open)`;
       for (const p of eligible[positionId] ?? []) {
         if (onGame.has(p.id)) continue;
-        const c = crew.find((x) => x.id === p.id)!;
-        const entry = out.get(p.id) ?? { email: c.email, token: c.token, lines: [] };
-        entry.lines.push(line);
-        out.set(p.id, entry);
+        out.set(p.id, [...(out.get(p.id) ?? []), line]);
       }
     }
   }
@@ -264,6 +254,7 @@ async function unpublished(from: string, to: string, v: Viewer) {
       positionId: shifts.positionId,
       eventId: shifts.eventId,
       pickup: shifts.pickup,
+      everPublished: shifts.everPublished,
       email: people.email,
       scheduleToken: people.scheduleToken,
     })
@@ -281,10 +272,4 @@ async function needGames(eventIds: number[]) {
   const db = await getDb();
   const rows = await db.select({ showTypeId: events.showTypeId }).from(events).where(inArray(events.id, eventIds));
   if (!rows.every((r) => canManageGames(v, r.showTypeId))) throw new Error("Those games aren't all in your scheduler permissions.");
-}
-
-/** Emails a crew member, with a link to their schedule when APP_URL is set. */
-function emailCrew(to: string | null, token: string | null, subject: string, text: string) {
-  const link = process.env.APP_URL && token ? `\n\nSee your schedule: ${process.env.APP_URL.replace(/\/$/, "")}/my/${token}` : "";
-  return sendEmail(to, subject, text + link);
 }

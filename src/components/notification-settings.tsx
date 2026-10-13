@@ -1,0 +1,185 @@
+"use client";
+
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
+import { removePushSubscription, saveChannelPrefs, savePushSubscription } from "@/app/notification-actions";
+import type { NotifyChannel, NotifyEvent } from "@/db/schema";
+import { CHANNELS, EVENTS, type NotifyPrefs } from "@/lib/notify-options";
+
+type DeviceState = "checking" | "unsupported" | "blocked" | "off" | "on";
+
+/** The browser's push subscription for this device, and turning it on or off. */
+function usePushDevice(vapidKey: string) {
+  const [state, setState] = useState<DeviceState>("checking");
+  useEffect(() => {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return setState("unsupported");
+    if (Notification.permission === "denied") return setState("blocked");
+    navigator.serviceWorker
+      .register("/sw.js")
+      .then((reg) => reg.pushManager.getSubscription())
+      .then((sub) => setState(sub ? "on" : "off"))
+      .catch(() => setState("unsupported"));
+  }, []);
+
+  const enable = async () => {
+    try {
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") return setState(permission === "denied" ? "blocked" : "off"), false;
+      const reg = await navigator.serviceWorker.register("/sw.js");
+      await navigator.serviceWorker.ready;
+      const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(vapidKey) }));
+      await savePushSubscription(sub.toJSON());
+      setState("on");
+      return true;
+    } catch {
+      setState("unsupported");
+      return false;
+    }
+  };
+  const disable = async () => {
+    const reg = await navigator.serviceWorker.getRegistration("/sw.js");
+    const sub = await reg?.pushManager.getSubscription();
+    if (sub) {
+      await removePushSubscription(sub.endpoint);
+      await sub.unsubscribe();
+    }
+    setState("off");
+  };
+  return { state, enable, disable };
+}
+
+function urlBase64ToUint8Array(base64: string) {
+  const padded = (base64 + "=".repeat((4 - (base64.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/");
+  return Uint8Array.from(atob(padded), (c) => c.charCodeAt(0));
+}
+
+const DEVICE_NOTE: Record<DeviceState, string> = {
+  checking: "",
+  unsupported: "This browser can't get push notifications. On iPhone, add the app to your Home Screen first, then open it from there.",
+  blocked: "Notifications are blocked for this site. Allow them in your browser or phone settings.",
+  off: "Not turned on for this device yet.",
+  on: "On for this device.",
+};
+
+/**
+ * Text message, email and push notification switches. Turning one on (or
+ * tapping it) opens a box to pick what to be notified about.
+ */
+export function NotificationSettings({ prefs, phone, email, vapidKey }: { prefs: NotifyPrefs; phone: string | null; email: string | null; vapidKey: string }) {
+  const [editing, setEditing] = useState<{ channel: NotifyChannel; events: NotifyEvent[]; round: number } | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const push = usePushDevice(vapidKey);
+  const [, quickSave, saving] = useActionState(saveChannelPrefs, null);
+
+  const open = (channel: NotifyChannel, events: NotifyEvent[]) => {
+    setEditing({ channel, events, round: Date.now() });
+    setTimeout(() => dialog.current?.showModal());
+  };
+  const turnOff = (channel: NotifyChannel) => {
+    const form = new FormData();
+    form.set("channel", channel);
+    startTransition(() => quickSave(form));
+    if (channel === "push") push.disable();
+  };
+  const where: Record<NotifyChannel, string> = {
+    sms: phone ? `To ${phone}` : "Add a phone number to your profile first.",
+    email: email ? `To ${email}` : "Add an email to your profile first.",
+    push: DEVICE_NOTE[push.state],
+  };
+
+  return (
+    <div>
+      <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+        {CHANNELS.map((c) => {
+          const on = prefs[c.id].length > 0 && (c.id !== "push" || push.state === "on");
+          return (
+            <li key={c.id} className="flex items-center gap-3 px-4 py-3">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={on}
+                aria-label={c.label}
+                disabled={saving}
+                onClick={async () => {
+                  if (on) return turnOff(c.id);
+                  if (c.id === "push" && push.state !== "on" && !(await push.enable())) return;
+                  open(c.id, prefs[c.id].length ? prefs[c.id] : EVENTS.map((e) => e.id));
+                }}
+                className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${on ? "bg-brand" : "bg-slate-300"}`}
+              >
+                <span className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${on ? "translate-x-5" : ""}`} />
+              </button>
+              <button type="button" onClick={() => (on ? open(c.id, prefs[c.id]) : undefined)} className="min-w-0 flex-1 text-left" disabled={!on}>
+                <span className="block text-sm font-medium">{c.label}</span>
+                <span className="block truncate text-xs text-slate-500">{where[c.id]}</span>
+              </button>
+              {on && (
+                <button type="button" onClick={() => open(c.id, prefs[c.id])} className="shrink-0 text-sm font-medium text-brand hover:underline">
+                  {prefs[c.id].length} of {EVENTS.length} alerts
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+
+      <dialog
+        ref={dialog}
+        aria-label="Notification alerts"
+        onClick={(e) => e.target === dialog.current && dialog.current?.close()}
+        className="m-auto w-[min(26rem,calc(100vw-1.5rem))] rounded-2xl p-0 shadow-xl backdrop:bg-slate-900/40"
+      >
+        {editing && <AlertsForm key={editing.round} channel={editing.channel} initial={editing.events} close={() => dialog.current?.close()} />}
+      </dialog>
+    </div>
+  );
+}
+
+function AlertsForm({ channel, initial, close }: { channel: NotifyChannel; initial: NotifyEvent[]; close: () => void }) {
+  const [picked, setPicked] = useState(new Set(initial));
+  const [state, action, pending] = useActionState(async (prev: { error?: string; ok?: string } | null, form: FormData) => {
+    const r = await saveChannelPrefs(prev, form);
+    if (r?.ok) close();
+    return r;
+  }, null);
+  const label = CHANNELS.find((c) => c.id === channel)!.label;
+  return (
+    <form action={action} className="p-5">
+      <input type="hidden" name="channel" value={channel} />
+      <h2 className="text-lg font-semibold">{label}</h2>
+      <p className="mb-4 text-sm text-slate-500">Notify me when:</p>
+      <div className="space-y-1">
+        {EVENTS.map((e) => (
+          <label key={e.id} className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-sm hover:bg-slate-50">
+            <input
+              type="checkbox"
+              name="events"
+              value={e.id}
+              checked={picked.has(e.id)}
+              onChange={() => {
+                const next = new Set(picked);
+                if (next.has(e.id)) next.delete(e.id);
+                else next.add(e.id);
+                setPicked(next);
+              }}
+              className="h-4 w-4 accent-brand"
+            />
+            {e.label}
+          </label>
+        ))}
+      </div>
+      {state?.error && (
+        <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
+          {state.error}
+        </p>
+      )}
+      <div className="mt-5 flex gap-2">
+        <button className="btn-primary flex-1" disabled={pending}>
+          {pending ? "Saving…" : "Save"}
+        </button>
+        <button type="button" className="btn-secondary" onClick={close}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}

@@ -60,6 +60,8 @@ export const people = pgTable("people", {
   approved: boolean("approved").notNull().default(true),
   notes: text("notes"),
   role: personRole("role").notNull().default("employee"),
+  // When they first reviewed their notification settings (asked right after their first sign-in).
+  notificationsSetAt: localTime("notifications_set_at"),
   // Secret part of the person's "My schedule" link. Opening that link is how
   // the scheduler knows they have seen their shifts (until sign-in exists).
   scheduleToken: text("schedule_token")
@@ -218,6 +220,8 @@ export const shifts = pgTable("shifts", {
   // An open shift: posted for qualified, available crew to pick up themselves
   // (stays true after someone picks it up).
   pickup: boolean("pickup").notNull().default(false),
+  // Published at least once, so publishing it again tells the person it changed.
+  everPublished: boolean("ever_published").notNull().default(false),
 });
 
 // Clock-ins and clock-outs. A punch links to the shift it was for when there
@@ -321,3 +325,51 @@ export const appSettings = pgTable("app_settings", {
 });
 
 export type Role = (typeof personRole.enumValues)[number];
+
+// How each person wants to hear about things. Everything is on by default; a
+// row here turns one alert off for one way of being notified.
+export const notifyChannel = pgEnum("notify_channel", ["sms", "email", "push"]);
+export const notifyEvent = pgEnum("notify_event", ["published", "changed", "pickup", "shift24h", "shift60m"]);
+
+export const notificationOptOuts = pgTable(
+  "notification_opt_outs",
+  {
+    personId: integer("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    channel: notifyChannel("channel").notNull(),
+    event: notifyEvent("event").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.personId, t.channel, t.event] })],
+);
+
+// Browsers and phones that accepted push notifications, one row per device.
+export const pushSubscriptions = pgTable("push_subscriptions", {
+  id: serial("id").primaryKey(),
+  personId: integer("person_id")
+    .notNull()
+    .references(() => people.id, { onDelete: "cascade" }),
+  endpoint: text("endpoint").notNull().unique(),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  createdAt: localTime("created_at").notNull(),
+});
+
+// Shift reminders already sent, so each goes out once.
+export const shiftReminders = pgTable(
+  "shift_reminders",
+  {
+    shiftId: integer("shift_id")
+      .notNull()
+      .references(() => shifts.id, { onDelete: "cascade" }),
+    personId: integer("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    kind: notifyEvent("kind").notNull(),
+    sentAt: localTime("sent_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.shiftId, t.personId, t.kind] })],
+);
+
+export type NotifyChannel = (typeof notifyChannel.enumValues)[number];
+export type NotifyEvent = (typeof notifyEvent.enumValues)[number];

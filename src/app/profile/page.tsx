@@ -3,6 +3,9 @@ import { redirect } from "next/navigation";
 import { updateMyProfile } from "@/app/actions";
 import { ProfileFields } from "@/components/person-form";
 import { Avatar, PERSON_TYPE_LABEL } from "@/components/ui";
+import { NotificationSettings } from "@/components/notification-settings";
+import { notifyPrefs } from "@/lib/notify";
+import { vapidKeys } from "@/lib/push";
 import { currentPerson } from "@/lib/session";
 
 export const metadata = { title: "My profile" };
@@ -12,6 +15,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const me = await currentPerson();
   if (!me) redirect("/sign-in?next=/profile");
   const { saved } = await searchParams;
+  const [prefs, { publicKey }] = await Promise.all([notifyPrefs(me.id), vapidKeys()]);
 
   return (
     <>
@@ -42,6 +46,12 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
         <ProfileFields person={me} photoUrl={me.photoVersion ? `/people/${me.id}/photo?v=${encodeURIComponent(me.photoVersion)}` : null} />
         <button className="btn-primary">Save</button>
       </form>
+
+      <section id="notifications" className="card mt-6 max-w-3xl scroll-mt-4 p-5">
+        <h2 className="font-semibold">Notifications</h2>
+        <p className="mb-4 text-sm text-slate-500">How we let you know about your schedule. Tap one to choose what it tells you about.</p>
+        <NotificationSettings prefs={prefs} phone={me.phone} email={me.email} vapidKey={publicKey} />
+      </section>
     </>
   );
 }

@@ -92,6 +92,13 @@
       "when": 1791873369550,
       "tag": "0012_open_shifts",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1791873857126,
+      "tag": "0013_notification_settings",
+      "breakpoints": true
     }
   ]
 }

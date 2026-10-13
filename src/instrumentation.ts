@@ -1,0 +1,10 @@
+// Runs once when the server starts. On a long-running server (npm start) it
+// checks for due shift reminders every 5 minutes. Hosts that stop idle servers
+// should call /api/cron/reminders on a schedule instead (set CRON_SECRET).
+export async function register() {
+  if (process.env.NEXT_RUNTIME !== "nodejs" || process.env.REMINDERS_TIMER === "off" || process.env.NEXT_PHASE === "phase-production-build") return;
+  const { sendShiftReminders } = await import("@/lib/reminders");
+  const run = () => sendShiftReminders().catch((e) => console.error("Shift reminders failed:", e));
+  setTimeout(run, 15_000);
+  setInterval(run, 5 * 60_000);
+}
