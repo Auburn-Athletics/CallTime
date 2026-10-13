@@ -1,0 +1,130 @@
+import Link from "next/link";
+import { addShowTypePosition, createShowType, deleteShowType, removeShowTypePosition } from "@/app/actions";
+import { ConfirmButton } from "@/components/confirm-button";
+import { PageHeader } from "@/components/ui";
+import { listPeople, listPositions, listShowTypesWithPositions } from "@/lib/data";
+import { SHOW_TYPE_COLORS, showColor } from "@/lib/show-colors";
+import { StaffTabs } from "../tabs";
+import { CountField } from "./count-field";
+
+export const metadata = { title: "Show types & positions" };
+
+/**
+ * Show types, each opening to the positions it uses. Admins add and delete
+ * show types, and add and remove positions within each one.
+ */
+export default async function ShowTypesPage() {
+  const [showTypes, positions, people] = await Promise.all([listShowTypesWithPositions(), listPositions(), listPeople()]);
+  const staffIn = (typeId: number, positionId?: number) =>
+    people.filter((p) => p.showTypeIds.includes(typeId) && (!positionId || p.positionIds.includes(positionId))).length;
+
+  return (
+    <>
+      <PageHeader title="Staff" />
+      <StaffTabs />
+
+      <div className="max-w-3xl space-y-3">
+        <datalist id="position-names">
+          {positions.map((p) => (
+            <option key={p.id} value={p.name} />
+          ))}
+        </datalist>
+
+        {showTypes.map((t) => {
+          const color = showColor(t.color);
+          return (
+            <details key={t.id} className="card group overflow-hidden">
+              <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 hover:bg-slate-50">
+                <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-open:rotate-90" fill="currentColor" aria-hidden>
+                  <path d="M7 5l6 5-6 5z" />
+                </svg>
+                <span className={`h-3 w-3 shrink-0 rounded-full ${color.dot}`} />
+                <span className="min-w-0 flex-1 truncate font-medium">{t.name}</span>
+                <span className="shrink-0 text-xs text-slate-500">
+                  {t.positions.length} {t.positions.length === 1 ? "position" : "positions"} · {staffIn(t.id)} staff
+                </span>
+              </summary>
+
+              <div className="border-t border-slate-100">
+                {t.positions.length === 0 ? (
+                  <p className="px-4 py-3 text-sm text-slate-500">No positions yet. Add the first one below.</p>
+                ) : (
+                  <ul className="divide-y divide-slate-100">
+                    {t.positions.map((p) => (
+                      <li key={p.positionId} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 sm:flex-nowrap">
+                        <span className={`h-4 w-4 shrink-0 rounded ${color.dot}`} aria-hidden />
+                        <span className="min-w-0 flex-1 text-sm font-medium">
+                          {p.positionName}
+                          <Link
+                            href={`/staff?show=${t.id}&position=${p.positionId}`}
+                            className="block text-xs font-normal whitespace-nowrap text-slate-500 hover:text-brand hover:underline sm:ml-2 sm:inline"
+                          >
+                            {staffIn(t.id, p.positionId)} staff
+                          </Link>
+                        </span>
+                        <CountField showTypeId={t.id} positionId={p.positionId} count={p.count} label={`${t.name}: number of ${p.positionName} per game`} />
+                        <form action={removeShowTypePosition}>
+                          <input type="hidden" name="showTypeId" value={t.id} />
+                          <input type="hidden" name="positionId" value={p.positionId} />
+                          <ConfirmButton
+                            message={`Remove ${p.positionName} from ${t.name}? Games already on the schedule keep their shifts.`}
+                            className="rounded-md px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-50"
+                            aria-label={`Remove ${p.positionName} from ${t.name}`}
+                          >
+                            Remove
+                          </ConfirmButton>
+                        </form>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                <form action={addShowTypePosition} className="flex flex-wrap gap-2 border-t border-slate-100 bg-slate-50/60 px-4 py-3">
+                  <input type="hidden" name="showTypeId" value={t.id} />
+                  <input
+                    name="name"
+                    required
+                    maxLength={60}
+                    list="position-names"
+                    placeholder="Position name, e.g. Camera 3"
+                    className="input min-w-0 flex-1"
+                    aria-label={`New ${t.name} position`}
+                  />
+                  <button className="btn-secondary">Add position</button>
+                </form>
+
+                <div className="flex justify-end border-t border-slate-100 px-4 py-2">
+                  <form action={deleteShowType}>
+                    <input type="hidden" name="id" value={t.id} />
+                    <ConfirmButton
+                      message={`Delete the show type "${t.name}"? Its games stay on the schedule without a show type, and staff lose this show type.`}
+                      className="rounded-md px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-50"
+                    >
+                      Delete show type
+                    </ConfirmButton>
+                  </form>
+                </div>
+              </div>
+            </details>
+          );
+        })}
+
+        <form action={createShowType} className="card flex flex-wrap gap-2 p-4">
+          <input name="name" required maxLength={60} placeholder="New show type" className="input min-w-0 basis-full sm:basis-0 sm:flex-1" aria-label="Show type name" />
+          <select name="color" className="input w-auto flex-1 sm:flex-none" aria-label="Color" defaultValue="teal">
+            {SHOW_TYPE_COLORS.map((c) => (
+              <option key={c} value={c}>
+                {c[0].toUpperCase() + c.slice(1)}
+              </option>
+            ))}
+          </select>
+          <button className="btn-primary">Add show type</button>
+        </form>
+        <p className="text-xs text-slate-500">
+          The number next to each position is how many a new game of that show type starts with. Approve staff for show types and positions on their
+          profile.
+        </p>
+      </div>
+    </>
+  );
+}

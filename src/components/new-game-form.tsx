@@ -130,7 +130,7 @@ function PositionPicker({ showType, allPositions }: { showType: ShowTypeWithPosi
         <span className={`h-2 w-2 rounded-full ${showColor(showType.color).dot}`} />
         {showType.positions.length
           ? `${showType.name} positions. Uncheck any this game doesn't need.`
-          : `${showType.name} has no positions set up yet. Add them below, or set defaults in Setup.`}
+          : `${showType.name} has no positions set up yet. Add them below, or set defaults under Staff, Show types & positions.`}
       </p>
       <ul className="grid gap-2 sm:grid-cols-2">
         {listed.map((p) => (

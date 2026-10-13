@@ -65,7 +65,7 @@ string (for example Supabase) to use a real database; migrations run on start.
   the sign-up date is recorded, and each profile shows time in the department
   and hours worked. Schedulers review, set positions and show types, and approve.
 - **Reports**: confirmed hours per person and event coverage, with CSV export.
-- **Setup**: show types with the positions each one needs, and the position list.
+- **Staff › Show types & positions**: collapsible show types; add or delete show types, add or remove the positions in each (and how many a new game starts with). A removed position no show type or shift uses is deleted. /setup redirects here.
 
 ## Not yet
 

@@ -399,6 +399,51 @@ export async function createShowType(form: FormData) {
   revalidatePath("/", "layout");
 }
 
+/**
+ * Adds a position to a show type by name. A name the department hasn't used
+ * before becomes a new position.
+ */
+export async function addShowTypePosition(form: FormData) {
+  const showTypeId = id.parse(form.get("showTypeId"));
+  const name = z.string().trim().min(1).max(60).parse(form.get("name"));
+  const count = z.coerce.number().int().min(1).max(30).catch(1).parse(form.get("count"));
+  const db = await getDb();
+  const all = await db.select().from(positions);
+  let position = all.find((p) => p.name.toLowerCase() === name.toLowerCase());
+  if (!position) [position] = await db.insert(positions).values({ name, sortOrder: 100 }).returning();
+  await db.insert(showTypePositions).values({ showTypeId, positionId: position.id, count }).onConflictDoNothing();
+  revalidatePath("/", "layout");
+}
+
+/** How many of a position a show type's new games start with. */
+export async function setShowTypePositionCount(form: FormData) {
+  const showTypeId = id.parse(form.get("showTypeId"));
+  const positionId = id.parse(form.get("positionId"));
+  const count = z.coerce.number().int().min(1).max(30).catch(1).parse(form.get("count"));
+  const db = await getDb();
+  await db
+    .update(showTypePositions)
+    .set({ count })
+    .where(and(eq(showTypePositions.showTypeId, showTypeId), eq(showTypePositions.positionId, positionId)));
+  revalidatePath("/", "layout");
+}
+
+/**
+ * Takes a position out of a show type. Games already on the schedule keep
+ * their shifts. A position no show type uses any more, and no shift has ever
+ * used, is deleted outright.
+ */
+export async function removeShowTypePosition(form: FormData) {
+  const showTypeId = id.parse(form.get("showTypeId"));
+  const positionId = id.parse(form.get("positionId"));
+  const db = await getDb();
+  await db.delete(showTypePositions).where(and(eq(showTypePositions.showTypeId, showTypeId), eq(showTypePositions.positionId, positionId)));
+  const [elsewhere] = await db.select().from(showTypePositions).where(eq(showTypePositions.positionId, positionId)).limit(1);
+  const [used] = await db.select({ id: shifts.id }).from(shifts).where(eq(shifts.positionId, positionId)).limit(1);
+  if (!elsewhere && !used) await db.delete(positions).where(eq(positions.id, positionId));
+  revalidatePath("/", "layout");
+}
+
 /** Deleting a show type keeps its events; they just lose the label. */
 export async function deleteShowType(form: FormData) {
   const showTypeId = id.parse(form.get("id"));

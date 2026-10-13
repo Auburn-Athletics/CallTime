@@ -4,6 +4,7 @@ import { Avatar, Empty, PageHeader, PERSON_TYPE_LABEL } from "@/components/ui";
 import { graduationLabel, STAFF_LISTS as LISTS, staffList, type StaffList as List, type StaffSearch } from "@/lib/staff-list";
 import { showColor } from "@/lib/show-colors";
 import { ExportMenu } from "./export-menu";
+import { StaffTabs } from "./tabs";
 
 export const metadata = { title: "Staff" };
 
@@ -86,6 +87,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
           </Link>
         }
       />
+      <StaffTabs />
 
       <div className="lg:flex lg:items-start lg:gap-6">
         <aside className="mb-4 lg:sticky lg:top-6 lg:mb-0 lg:w-64 lg:shrink-0">
