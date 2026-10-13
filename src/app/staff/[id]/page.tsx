@@ -8,13 +8,16 @@ import { getPerson, hoursWorked } from "@/lib/data";
 import { graduationLabel } from "@/lib/staff-list";
 import { addDays, formatDay, timeSince, today } from "@/lib/time";
 import { AssignmentsSection, HourLimitSection, profileData, ShiftSections } from "./profile-parts";
-import { isAdmin, requirePage, ROLE_LABEL } from "@/lib/permissions";
+import { isAdmin, requirePage, schedulerScope } from "@/lib/permissions";
+import { PermissionForm } from "@/app/admin/permissions";
 
 export default async function PersonPage({ params }: { params: Promise<{ id: string }> }) {
-  const admin = isAdmin(await requirePage("scheduler"));
+  const me = await requirePage("scheduler");
+  const admin = isAdmin(me);
   const { id } = await params;
   const person = await getPerson(Number(id));
   if (!person) notFound();
+  const scope = admin ? await schedulerScope(person.id) : null;
   const day = today();
   const [data, worked] = await Promise.all([profileData(person, day), hoursWorked(person.id, addDays(day, 1))]);
   const futureOff = person.unavailable.filter((u) => u.day >= day);
@@ -163,13 +166,6 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                     )}
                   </form>
                 </dd>
-                <dt className="text-slate-500">Permissions</dt>
-                <dd className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <span className="font-medium">{ROLE_LABEL[person.role]}</span>
-                  <Link href="/admin#permissions" className="font-medium text-brand hover:underline">
-                    Change in Admin settings
-                  </Link>
-                </dd>
                 <dt className="text-slate-500">My schedule link</dt>
                 <dd className="min-w-0">
                   <details>
@@ -181,6 +177,22 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                   </details>
                 </dd>
               </dl>
+            </section>
+          )}
+
+          {admin && person.approved && scope && (
+            <section className="card" id="permissions">
+              <div className="border-b border-slate-100 p-4">
+                <h2 className="font-semibold">Role and scheduling</h2>
+                <p className="text-xs text-slate-500">Make them a scheduler, then check the show types they can schedule.</p>
+              </div>
+              <PermissionForm
+                person={{ ...person, role: person.role, showTypeIds: scope.showTypeIds, positionIds: scope.positionIds }}
+                isMe={person.id === me.id}
+                showTypes={data.levels.map((t) => ({ id: t.id, name: t.name, color: t.color }))}
+                positions={data.positionRows.map((p) => ({ id: p.id, name: p.name }))}
+                withAccount={false}
+              />
             </section>
           )}
 

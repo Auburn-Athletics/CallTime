@@ -2,6 +2,7 @@
 
 import { startTransition, useActionState, useState } from "react";
 import { Avatar } from "@/components/ui";
+import { showColor } from "@/lib/show-colors";
 import type { Role } from "@/db/schema";
 import { savePermissions } from "./actions";
 
@@ -108,7 +109,24 @@ export function PermissionsList({
   );
 }
 
-function PermissionForm({ person, isMe, showTypes, positions }: { person: Person; isMe: boolean; showTypes: ShowType[]; positions: Position[] }) {
+/**
+ * One person's role, the show types and positions they schedule (schedulers),
+ * and whether their account is on. Also on each staff profile, where the
+ * account switch lives in Admin actions instead (`withAccount` false).
+ */
+export function PermissionForm({
+  person,
+  isMe,
+  showTypes,
+  positions,
+  withAccount = true,
+}: {
+  person: Person;
+  isMe: boolean;
+  showTypes: ShowType[];
+  positions: Position[];
+  withAccount?: boolean;
+}) {
   const [state, action, saving] = useActionState(savePermissions, null);
   const [role, setRole] = useState<Role>(person.role);
   return (
@@ -119,7 +137,7 @@ function PermissionForm({ person, isMe, showTypes, positions }: { person: Person
         const data = new FormData(e.currentTarget);
         startTransition(() => action(data));
       }}
-      className="space-y-4 border-t border-slate-100 bg-slate-50/60 px-3 py-4 sm:px-14"
+      className={withAccount ? "space-y-4 border-t border-slate-100 bg-slate-50/60 px-3 py-4 sm:px-14" : "space-y-4 p-4"}
     >
       <input type="hidden" name="personId" value={person.id} />
       <fieldset>
@@ -145,7 +163,7 @@ function PermissionForm({ person, isMe, showTypes, positions }: { person: Person
               {showTypes.map((t) => (
                 <label key={t.id} className="flex items-center gap-2 text-sm">
                   <input type="checkbox" name="showTypeIds" value={t.id} defaultChecked={person.showTypeIds.includes(t.id)} />
-                  <span className="h-2.5 w-2.5 rounded-full" style={{ background: t.color }} aria-hidden />
+                  <span className={`h-2.5 w-2.5 rounded-full ${showColor(t.color).dot}`} aria-hidden />
                   {t.name}
                 </label>
               ))}
@@ -162,15 +180,23 @@ function PermissionForm({ person, isMe, showTypes, positions }: { person: Person
               ))}
             </div>
           </fieldset>
-          <p className="text-xs text-slate-500 sm:col-span-2">They can crew, and approve clock-outs for, anything checked here.</p>
+          <p className="text-xs text-slate-500 sm:col-span-2">
+            They can add games and pick crew for anything checked here. Only administrators publish, approve time and approve leave.
+          </p>
         </div>
       )}
 
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" name="active" defaultChecked={person.active} disabled={isMe} />
-        Account enabled {isMe && <span className="text-xs text-slate-500">(you can&rsquo;t disable yourself)</span>}
-      </label>
-      {isMe && <input type="hidden" name="active" value="on" />}
+      {withAccount ? (
+        <>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" name="active" defaultChecked={person.active} disabled={isMe} />
+            Account enabled {isMe && <span className="text-xs text-slate-500">(you can&rsquo;t disable yourself)</span>}
+          </label>
+          {isMe && <input type="hidden" name="active" value="on" />}
+        </>
+      ) : (
+        person.active && <input type="hidden" name="active" value="on" />
+      )}
 
       <div className="flex flex-wrap items-center gap-3">
         <button className="btn-primary" disabled={saving}>

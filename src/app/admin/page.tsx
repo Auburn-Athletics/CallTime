@@ -96,12 +96,16 @@ export default async function AdminSettingsPage() {
           <div className="rounded-lg bg-slate-50 p-3">
             <dt className="font-semibold">{ROLE_LABEL.scheduler}</dt>
             <dd className="text-slate-600">
-              Everything an employee can, plus scheduling and approving clock-outs for the show types and positions you pick.
+              Everything an employee can, plus adding games and picking crew for the show types and positions you pick. Clocks in for Office Hours and
+              training.
             </dd>
           </div>
           <div className="rounded-lg bg-slate-50 p-3">
             <dt className="font-semibold">{ROLE_LABEL.admin}</dt>
-            <dd className="text-slate-600">Full rights to everything, including payroll, staff, and enabling or disabling accounts.</dd>
+            <dd className="text-slate-600">
+              Full rights to everything: publishing, the time clock and timesheets, leave approval, positions and show types, payroll, reports, staff,
+              and accounts.
+            </dd>
           </div>
         </dl>
         <PermissionsList

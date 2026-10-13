@@ -18,17 +18,23 @@ const RANK: Record<Role, number> = { employee: 0, scheduler: 1, admin: 2 };
 
 export const ROLE_LABEL: Record<Role, string> = { employee: "Employee", scheduler: "Scheduler", admin: "Administrator" };
 
+/** The show types and positions someone schedules (set when they're a scheduler). */
+export async function schedulerScope(personId: number) {
+  const db = await getDb();
+  const [st, pos] = await Promise.all([
+    db.select({ id: schedulerShowTypes.showTypeId }).from(schedulerShowTypes).where(eq(schedulerShowTypes.personId, personId)),
+    db.select({ id: schedulerPositions.positionId }).from(schedulerPositions).where(eq(schedulerPositions.personId, personId)),
+  ]);
+  return { showTypeIds: st.map((r) => r.id), positionIds: pos.map((r) => r.id) };
+}
+
 /** The signed-in person with their scheduler scope, or null. */
 export async function viewer(): Promise<Viewer | null> {
   const me = await currentPerson();
   if (!me) return null;
   if (me.role !== "scheduler") return { ...me, showTypeIds: new Set(), positionIds: new Set() };
-  const db = await getDb();
-  const [st, pos] = await Promise.all([
-    db.select({ id: schedulerShowTypes.showTypeId }).from(schedulerShowTypes).where(eq(schedulerShowTypes.personId, me.id)),
-    db.select({ id: schedulerPositions.positionId }).from(schedulerPositions).where(eq(schedulerPositions.personId, me.id)),
-  ]);
-  return { ...me, showTypeIds: new Set(st.map((r) => r.id)), positionIds: new Set(pos.map((r) => r.id)) };
+  const scope = await schedulerScope(me.id);
+  return { ...me, showTypeIds: new Set(scope.showTypeIds), positionIds: new Set(scope.positionIds) };
 }
 
 export const atLeast = (v: Pick<Viewer, "role"> | null, role: Role) => !!v && RANK[v.role] >= RANK[role];
