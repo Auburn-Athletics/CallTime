@@ -46,7 +46,25 @@ type Person = {
  * and fills in the columns given for people already here (matched by email).
  * Rows with problems are skipped either way.
  */
-export async function importStaff(_prev: ImportResult, form: FormData): Promise<ImportResult> {
+export async function importStaff(prev: ImportResult, form: FormData): Promise<ImportResult> {
+  // Anything unexpected comes back as a message in the pop-up instead of an error page.
+  try {
+    return await checkOrImport(prev, form);
+  } catch (e) {
+    console.error("Staff import failed", e);
+    const why = e instanceof Error ? e.message : String(e);
+    return {
+      adding: 0,
+      updating: 0,
+      problems: [],
+      warnings: [],
+      sample: [],
+      error: `Something went wrong reading that file (${why}). Send it to Claude to look at.`,
+    };
+  }
+}
+
+async function checkOrImport(_prev: ImportResult, form: FormData): Promise<ImportResult> {
   await requireRole("admin");
   const empty = { adding: 0, updating: 0, problems: [], warnings: [], sample: [] };
   const file = form.get("file");

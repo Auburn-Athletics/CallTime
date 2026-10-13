@@ -79,7 +79,8 @@ function excelValue(v: ExcelJS.CellValue): Cell {
   if (v instanceof Date) return v;
   if (typeof v === "object") {
     if ("result" in v) return excelValue(v.result as ExcelJS.CellValue);
-    if ("text" in v && typeof v.text === "string") return v.text;
+    // Links: their text, which can itself be formatted text.
+    if ("text" in v) return excelValue(v.text as ExcelJS.CellValue);
     if ("richText" in v) return v.richText.map((r) => r.text).join("");
     if ("error" in v) return "";
   }
