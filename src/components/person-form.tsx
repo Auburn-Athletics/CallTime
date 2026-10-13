@@ -146,6 +146,16 @@ export function QualificationFields({
           ))}
         </div>
       </fieldset>
+      <input type="hidden" name="qualifications" value="1" />
+      <JoinedAndNotes notes={notes} joinedOn={joinedOn} />
+    </div>
+  );
+}
+
+/** When someone joined the department, and the scheduler's private notes. */
+export function JoinedAndNotes({ notes, joinedOn }: { notes?: string | null; joinedOn?: string }) {
+  return (
+    <>
       <label className="sm:max-w-xs">
         <span className="label">Joined the department</span>
         <input type="date" name="joinedOn" defaultValue={joinedOn ?? ""} className="input" />
@@ -155,6 +165,6 @@ export function QualificationFields({
         <span className="label">Scheduler notes</span>
         <textarea name="notes" rows={2} defaultValue={notes ?? ""} className="input" />
       </label>
-    </div>
+    </>
   );
 }

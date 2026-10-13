@@ -233,6 +233,7 @@ export async function upcomingShiftsFor(personId: number, fromDay: string, opts:
       id: shifts.id,
       eventId: events.id,
       title: events.title,
+      positionId: shifts.positionId,
       positionName: positions.name,
       status: shifts.status,
       startsAt: shifts.startsAt,
@@ -730,4 +731,27 @@ export async function payRateLookup() {
   const base = new Map(list.map((p) => [p.id, p.hourlyRateCents]));
   return (personId: number, positionId: number | null) =>
     positionId == null ? null : (mine.get(`${personId}:${positionId}`) ?? base.get(positionId) ?? null);
+}
+
+/** Someone's most recent shifts that started before `beforeDay`, newest first. */
+export async function recentShiftsFor(personId: number, beforeDay: string, limit = 10) {
+  const db = await getDb();
+  return db
+    .select({
+      id: shifts.id,
+      eventId: events.id,
+      title: events.title,
+      positionId: shifts.positionId,
+      positionName: positions.name,
+      status: shifts.status,
+      startsAt: shifts.startsAt,
+      endsAt: shifts.endsAt,
+      showTypeId: events.showTypeId,
+    })
+    .from(shifts)
+    .innerJoin(events, eq(events.id, shifts.eventId))
+    .innerJoin(positions, eq(positions.id, shifts.positionId))
+    .where(and(eq(shifts.personId, personId), lt(shifts.startsAt, `${beforeDay} 00:00:00`)))
+    .orderBy(desc(shifts.startsAt))
+    .limit(limit);
 }

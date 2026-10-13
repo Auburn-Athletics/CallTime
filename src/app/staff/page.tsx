@@ -145,9 +145,9 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {people.map((p) => (
-                    <tr key={p.id} className="grid grid-cols-2 gap-x-3 gap-y-1 px-4 py-3 md:table-row md:p-0">
+                    <tr key={p.id} className="relative grid grid-cols-2 gap-x-3 gap-y-1 px-4 py-3 hover:bg-slate-50 md:table-row md:p-0">
                       <td className="col-span-2 md:px-4 md:py-2.5">
-                        <Link href={`/staff/${p.id}`} className="flex items-center gap-3 font-medium text-brand hover:underline">
+                        <Link href={`/staff/${p.id}`} className="flex items-center gap-3 font-medium text-brand after:absolute after:inset-0 hover:underline">
                           <Avatar person={p} size={32} />
                           {p.lastName}, {p.firstName}
                           {!p.active && <span className="text-xs font-normal text-slate-400">Inactive</span>}
@@ -156,7 +156,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                       </td>
                       <td className="text-slate-600 md:px-4 md:py-2.5 md:whitespace-nowrap">
                         {p.phone ? (
-                          <a href={`tel:${p.phone.replace(/[^\d+]/g, "")}`} className="hover:underline">
+                          <a href={`tel:${p.phone.replace(/[^\d+]/g, "")}`} className="relative z-10 hover:underline">
                             {p.phone}
                           </a>
                         ) : (
@@ -165,7 +165,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                       </td>
                       <td className="min-w-0 truncate text-slate-600 md:px-4 md:py-2.5">
                         {p.email ? (
-                          <a href={`mailto:${p.email}`} className="hover:underline">
+                          <a href={`mailto:${p.email}`} className="relative z-10 hover:underline">
                             {p.email}
                           </a>
                         ) : (

@@ -315,9 +315,35 @@ export async function updatePerson(form: FormData) {
   const data = personInput.parse(fields(form));
   const db = await getDb();
   await db.update(people).set(data).where(eq(people.id, personId));
-  await saveQualifications(personId, form);
+  if (form.has("qualifications")) await saveQualifications(personId, form);
   await savePhoto(personId, form);
   revalidatePath("/", "layout");
+  redirect(`/staff/${personId}`);
+}
+
+/**
+ * The profile's position assignments: the show types someone is approved for,
+ * the positions they can work, and their hourly rate for each position.
+ */
+export async function savePositionAssignments(_prev: { error?: string; ok?: string } | null, form: FormData) {
+  const personId = id.parse(form.get("personId"));
+  const positionIds = form.getAll("positionIds").map((v) => id.parse(v));
+  const rates = new Map<number, number | null>();
+  for (const pid of positionIds) {
+    const rate = parseRate(String(form.get(`rate-${pid}`) ?? ""));
+    if (rate === undefined) return { error: "Pay rates have to be dollar amounts, like 12.50." };
+    rates.set(pid, rate);
+  }
+  await saveQualifications(personId, form);
+  const db = await getDb();
+  for (const [positionId, rate] of rates) {
+    await db
+      .update(personPositions)
+      .set({ hourlyRateCents: rate })
+      .where(and(eq(personPositions.personId, personId), eq(personPositions.positionId, positionId)));
+  }
+  revalidatePath("/", "layout");
+  return { ok: "Saved." };
 }
 
 /**
@@ -758,19 +784,4 @@ export async function setPositionRate(_prev: { error?: string; ok?: string } | n
   }
   revalidatePath("/", "layout");
   return { ok: updated ? `Saved, and updated ${updated} ${updated === 1 ? "person" : "people"}.` : "Saved." };
-}
-
-/** One person's hourly rate for one of their positions. */
-export async function setPersonRate(_prev: { error?: string; ok?: string } | null, form: FormData) {
-  const personId = id.parse(form.get("personId"));
-  const positionId = id.parse(form.get("positionId"));
-  const rate = parseRate(String(form.get("rate") ?? ""));
-  if (rate === undefined) return { error: "Enter a dollar amount, like 12.50." };
-  const db = await getDb();
-  await db
-    .update(personPositions)
-    .set({ hourlyRateCents: rate })
-    .where(and(eq(personPositions.personId, personId), eq(personPositions.positionId, positionId)));
-  revalidatePath("/", "layout");
-  return { ok: "Saved." };
 }

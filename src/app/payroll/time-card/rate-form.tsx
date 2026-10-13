@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { setPersonRate, setPositionRate } from "@/app/actions";
+import { setPositionRate } from "@/app/actions";
 
 function Feedback({ state }: { state: { error?: string; ok?: string } | null }) {
   if (state?.error)
@@ -74,22 +74,6 @@ export function PositionRateForm({
           </span>
         </label>
       )}
-      <Feedback state={state} />
-    </form>
-  );
-}
-
-/** One person's rate for one position. */
-export function PersonRateForm({ personId, positionId, label, rate }: { personId: number; positionId: number; label: string; rate: string }) {
-  const [state, action, pending] = useActionState(setPersonRate, null);
-  return (
-    <form action={action} className="flex flex-wrap items-center gap-2">
-      <input type="hidden" name="personId" value={personId} />
-      <input type="hidden" name="positionId" value={positionId} />
-      <RateInput defaultValue={rate} label={label} />
-      <button className="btn-secondary px-3 py-1.5 text-xs" disabled={pending}>
-        {pending ? "Saving…" : "Save"}
-      </button>
       <Feedback state={state} />
     </form>
   );

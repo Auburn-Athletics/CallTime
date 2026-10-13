@@ -1,79 +1,147 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { addUnavailable, approvePerson, rejectPerson, removeUnavailable, setPersonActive, updatePerson } from "@/app/actions";
-import { ConfirmButton } from "@/components/confirm-button";
-import { ProfileFields, QualificationFields } from "@/components/person-form";
 import { headers } from "next/headers";
+import { addUnavailable, approvePerson, rejectPerson, removeUnavailable, setPersonActive } from "@/app/actions";
+import { ConfirmButton } from "@/components/confirm-button";
 import { Avatar, Empty, PERSON_TYPE_LABEL, SeenEye, StatusBadge } from "@/components/ui";
-import { getPerson, hoursWorked, listPositions, listShowTypes, upcomingShiftsFor } from "@/lib/data";
-import { PersonRateForm } from "@/app/payroll/time-card/rate-form";
-import { money, rateInput } from "@/lib/money";
-import { addDays, formatDay, formatTime, timeSince, today } from "@/lib/time";
+import { getPerson, hoursWorked, listPositions, listShowTypesWithPositions, recentShiftsFor, upcomingShiftsFor } from "@/lib/data";
+import { graduationLabel } from "@/lib/staff-list";
+import { money } from "@/lib/money";
+import { addDays, formatDay, formatTime, hoursBetween, timeSince, today, toDate } from "@/lib/time";
+import { PositionAssignments } from "./position-assignments";
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+type ShiftLine = { id: number; eventId: number; title: string; positionId: number; positionName: string; startsAt: string; endsAt: string };
+
+/** One shift as a date block, the time window, the game and position, and what it pays. */
+function ShiftItem({ s, rateOf, aside }: { s: ShiftLine; rateOf: (positionId: number) => number | null; aside?: React.ReactNode }) {
+  const d = toDate(s.startsAt);
+  const rate = rateOf(s.positionId);
+  return (
+    <li className="flex items-center gap-3 px-4 py-2.5">
+      <div className="w-10 shrink-0 border-r border-slate-200 pr-3 text-center leading-tight">
+        <p className="text-xs font-semibold text-slate-500">{MONTHS[d.getUTCMonth()]}</p>
+        <p className="text-lg tabular-nums">{d.getUTCDate()}</p>
+      </div>
+      <div className="min-w-0 flex-1 text-sm">
+        <p className="font-medium tabular-nums">
+          {formatTime(s.startsAt)} – {formatTime(s.endsAt)}
+        </p>
+        <p className="truncate text-slate-600">
+          <Link href={`/events/${s.eventId}`} className="hover:underline">
+            {s.title}
+          </Link>{" "}
+          · {s.positionName}
+        </p>
+        {rate != null && (
+          <p className="text-xs text-slate-500 tabular-nums">
+            {money(rate)}/hr · {money(Math.round(hoursBetween(s.startsAt, s.endsAt) * rate))}
+          </p>
+        )}
+      </div>
+      {aside && <div className="flex shrink-0 items-center gap-2">{aside}</div>}
+    </li>
+  );
+}
 
 export default async function PersonPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const person = await getPerson(Number(id));
   if (!person) notFound();
   const day = today();
-  const [positions, showTypes, upcoming, worked] = await Promise.all([
+  const [positions, showTypes, upcoming, recent, worked] = await Promise.all([
     listPositions(),
-    listShowTypes(),
+    listShowTypesWithPositions(),
     upcomingShiftsFor(person.id, day),
+    recentShiftsFor(person.id, day),
     hoursWorked(person.id, addDays(day, 1)),
   ]);
   const futureOff = person.unavailable.filter((u) => u.day >= day);
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
 
+  // The rate they're paid for a position: their own, else the Time card rate.
+  const ownRate = new Map(person.positionRates.map((r) => [r.positionId, r.rateCents]));
+  const rateOf = (positionId: number) => ownRate.get(positionId) ?? positions.find((p) => p.id === positionId)?.hourlyRateCents ?? null;
+
+  // Show types with their positions; positions no show type uses go last.
+  const inAType = new Set(showTypes.flatMap((t) => t.positions.map((p) => p.positionId)));
+  const groups = [
+    ...showTypes.map((t) => ({
+      id: t.id,
+      name: t.name,
+      color: t.color,
+      positions: t.positions.map((p) => ({ id: p.positionId, name: p.positionName, rateCents: positions.find((x) => x.id === p.positionId)?.hourlyRateCents ?? null })),
+    })),
+    ...(positions.some((p) => !inAType.has(p.id))
+      ? [{ id: null, name: "Other positions", color: null, positions: positions.filter((p) => !inAType.has(p.id)).map((p) => ({ id: p.id, name: p.name, rateCents: p.hourlyRateCents })) }]
+      : []),
+  ];
+
+  const details: [string, React.ReactNode][] = [
+    ["Full name", `${person.lastName}, ${person.firstName}`],
+    ["Employee status", PERSON_TYPE_LABEL[person.type]],
+    [
+      "Phone",
+      person.phone ? (
+        <a href={`tel:${person.phone.replace(/[^\d+]/g, "")}`} className="hover:underline">
+          {person.phone}
+        </a>
+      ) : (
+        "—"
+      ),
+    ],
+    [
+      "Email",
+      <a key="email" href={`mailto:${person.email}`} className="break-all hover:underline">
+        {person.email}
+      </a>,
+    ],
+    ["Expected graduation", person.type === "student" ? graduationLabel(person.graduationDate) || "—" : "—"],
+    ...(person.bannerId ? [["Banner ID", person.bannerId] as [string, string]] : []),
+    ...(person.employeeId ? [["Employee ID", person.employeeId] as [string, string]] : []),
+  ];
+
   return (
     <>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <Avatar person={person} size={64} />
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">{person.name}</h1>
-            <p className="mt-1 text-sm text-slate-500">
-              {[
-                PERSON_TYPE_LABEL[person.type],
-                person.bannerId && `Banner ${person.bannerId}`,
-                person.employeeId && `Employee ${person.employeeId}`,
-                !person.active && "Inactive",
-              ]
-                .filter(Boolean)
-                .join(" · ")}
+      <Link href="/staff" className="mb-3 inline-block text-sm text-brand hover:underline">
+        ‹ Staff
+      </Link>
+
+      <header className="mb-6 overflow-hidden rounded-2xl bg-brand text-white shadow-sm">
+        <div className="flex flex-wrap items-center gap-4 p-5">
+          <div className="rounded-full ring-4 ring-white/20">
+            <Avatar person={person} size={72} />
+          </div>
+          <div className="min-w-0 flex-1">
+            <h1 className="text-2xl font-semibold tracking-tight">
+              {person.lastName}, {person.firstName}
+            </h1>
+            <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-white/80">
+              {PERSON_TYPE_LABEL[person.type]}
+              {!person.active && <span className="rounded-full bg-red-500/90 px-2 py-0.5 text-xs font-medium text-white">Account disabled</span>}
+              {!person.approved && <span className="rounded-full bg-amber-400 px-2 py-0.5 text-xs font-medium text-amber-950">Needs approval</span>}
             </p>
           </div>
         </div>
-        {person.approved && (
-          <form action={setPersonActive}>
-            <input type="hidden" name="id" value={person.id} />
-            <input type="hidden" name="active" value={String(!person.active)} />
-            <button className="btn-secondary">{person.active ? "Mark inactive" : "Reactivate"}</button>
-          </form>
-        )}
-      </div>
-
-      <div className="mb-6 grid grid-cols-3 gap-3">
-        <div className="card p-4">
-          <p className="text-lg font-semibold">{timeSince(person.joinedOn, day)}</p>
-          <p className="text-xs text-slate-500">In the department since {formatDay(`${person.joinedOn} 00:00:00`)}</p>
-        </div>
-        <div className="card p-4">
-          <p className="text-lg font-semibold tabular-nums">{worked.hours.toFixed(1)}</p>
-          <p className="text-xs text-slate-500">Hours worked</p>
-        </div>
-        <div className="card p-4">
-          <p className="text-lg font-semibold tabular-nums">{worked.shifts}</p>
-          <p className="text-xs text-slate-500">Shifts worked</p>
-        </div>
-      </div>
+        <nav className="flex flex-wrap gap-1 bg-black/15 px-3 text-sm" aria-label="Profile">
+          <span className="border-b-2 border-white px-3 py-2 font-medium" aria-current="page">
+            Overview
+          </span>
+          <Link href={`/staff/${person.id}/edit`} className="border-b-2 border-transparent px-3 py-2 text-white/80 hover:text-white">
+            Edit details
+          </Link>
+          <Link href={`/schedule?view=list&person=${person.id}`} className="border-b-2 border-transparent px-3 py-2 text-white/80 hover:text-white">
+            View schedule
+          </Link>
+        </nav>
+      </header>
 
       {!person.approved && (
         <div className="card mb-6 border-amber-200 bg-amber-50 p-4">
           <p className="font-medium text-amber-900">New profile waiting for approval</p>
-          <p className="mt-1 text-sm text-amber-800">
-            Set their positions and approved show types below and save, then approve them to make them schedulable.
-          </p>
+          <p className="mt-1 text-sm text-amber-800">Pick their show types and positions below and save, then approve them to make them schedulable.</p>
           <div className="mt-3 flex gap-2">
             <form action={approvePerson}>
               <input type="hidden" name="id" value={person.id} />
@@ -90,104 +158,135 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
       )}
 
       <div className="grid gap-6 lg:grid-cols-5">
-        <div className="space-y-6 lg:col-span-3">
+        <div className="min-w-0 space-y-6 lg:col-span-3">
           <section className="card">
-            <h2 className="border-b border-slate-100 p-4 font-semibold">Upcoming shifts</h2>
+            <div className="flex items-center justify-between border-b border-slate-100 p-4">
+              <h2 className="font-semibold">Employee details</h2>
+              <Link href={`/staff/${person.id}/edit`} className="text-sm font-medium text-brand hover:underline">
+                Edit
+              </Link>
+            </div>
+            <dl className="grid grid-cols-[minmax(0,9rem)_1fr] gap-x-4 gap-y-2.5 p-4 text-sm">
+              {details.map(([label, value]) => (
+                <div key={label} className="contents">
+                  <dt className="text-slate-500">{label}</dt>
+                  <dd className="min-w-0">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <div className="grid grid-cols-3 border-t border-slate-100 text-center">
+              <div className="p-3">
+                <p className="font-semibold">{timeSince(person.joinedOn, day)}</p>
+                <p className="text-xs text-slate-500">Since {formatDay(`${person.joinedOn} 00:00:00`)}</p>
+              </div>
+              <div className="border-x border-slate-100 p-3">
+                <p className="font-semibold tabular-nums">{worked.hours.toFixed(1)}</p>
+                <p className="text-xs text-slate-500">Hours worked</p>
+              </div>
+              <div className="p-3">
+                <p className="font-semibold tabular-nums">{worked.shifts}</p>
+                <p className="text-xs text-slate-500">Shifts worked</p>
+              </div>
+            </div>
+          </section>
+
+          {person.approved && (
+            <section className="card">
+              <h2 className="border-b border-slate-100 p-4 font-semibold">Admin actions</h2>
+              <dl className="grid grid-cols-[minmax(0,9rem)_1fr] items-center gap-x-4 gap-y-3 p-4 text-sm">
+                <dt className="text-slate-500">Account</dt>
+                <dd className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  {person.active ? (
+                    <span className="font-medium text-emerald-700">Enabled</span>
+                  ) : (
+                    <span className="font-medium text-red-700">Disabled. They can&rsquo;t be scheduled or clock in.</span>
+                  )}
+                  <form action={setPersonActive}>
+                    <input type="hidden" name="id" value={person.id} />
+                    <input type="hidden" name="active" value={String(!person.active)} />
+                    {person.active ? (
+                      <ConfirmButton
+                        message={`Disable ${person.name}'s account? They come off the schedule options and can't clock in. You can enable it again any time.`}
+                        className="font-medium text-red-700 hover:underline"
+                      >
+                        Disable it
+                      </ConfirmButton>
+                    ) : (
+                      <button className="font-medium text-brand hover:underline">Enable it</button>
+                    )}
+                  </form>
+                </dd>
+                <dt className="text-slate-500">My schedule link</dt>
+                <dd className="min-w-0">
+                  <details>
+                    <summary className="cursor-pointer font-medium text-brand">Show link</summary>
+                    <p className="mt-2 mb-2 text-slate-600">
+                      Send this to {person.firstName}. When they open it, their shifts get an eye so you know they have seen them.
+                    </p>
+                    <code className="block rounded-lg bg-slate-100 px-3 py-2 text-xs break-all select-all">{`${origin}/my/${person.scheduleToken}`}</code>
+                  </details>
+                </dd>
+              </dl>
+            </section>
+          )}
+
+          <section className="card">
+            <h2 className="border-b border-slate-100 p-4 font-semibold">
+              Position assignments <span className="font-normal text-slate-400">({person.positionRates.length})</span>
+            </h2>
+            <PositionAssignments personId={person.id} groups={groups} showTypeIds={person.showTypeIds} rates={person.positionRates} />
+          </section>
+        </div>
+
+        <div className="min-w-0 space-y-6 lg:col-span-2">
+          <section className="card">
+            <div className="flex items-center justify-between border-b border-slate-100 p-4">
+              <h2 className="font-semibold">Upcoming shifts</h2>
+              <Link href={`/schedule?view=list&person=${person.id}`} className="text-sm font-medium text-brand hover:underline">
+                View schedule
+              </Link>
+            </div>
             {upcoming.length ? (
               <ul className="divide-y divide-slate-100">
                 {upcoming.map((s) => (
-                  <li key={s.id} className="flex items-center justify-between gap-3 p-4 text-sm">
-                    <div>
-                      <Link href={`/events/${s.eventId}`} className="font-medium hover:underline">
-                        {s.title}
-                      </Link>
-                      <p className="text-slate-500">
-                        {s.positionName} · {formatDay(s.startsAt)} · {formatTime(s.startsAt)} – {formatTime(s.endsAt)}
-                      </p>
-                    </div>
-                    <span className="flex items-center gap-2 text-slate-500">
-                      <SeenEye seenAt={s.seenAt} />
-                      <StatusBadge status={s.status} />
-                    </span>
-                  </li>
+                  <ShiftItem
+                    key={s.id}
+                    s={s}
+                    rateOf={rateOf}
+                    aside={
+                      <>
+                        {s.startsAt.startsWith(day) && <span className="rounded-full bg-brand px-2 py-0.5 text-xs font-medium text-white">Today</span>}
+                        <SeenEye seenAt={s.seenAt} />
+                        <StatusBadge status={s.status} />
+                      </>
+                    }
+                  />
                 ))}
               </ul>
             ) : (
               <p className="p-4 text-sm text-slate-500">No upcoming shifts.</p>
             )}
-            {person.approved && (
-              <details className="border-t border-slate-100 p-4 text-sm">
-                <summary className="cursor-pointer font-medium text-brand">My schedule link</summary>
-                <p className="mt-2 mb-2 text-slate-600">
-                  Send this to {person.firstName}. When they open it, their shifts get an eye so you know they have seen them.
-                </p>
-                <code className="block rounded-lg bg-slate-100 px-3 py-2 break-all select-all">{`${origin}/my/${person.scheduleToken}`}</code>
-              </details>
-            )}
           </section>
 
-          <form action={updatePerson} className="card space-y-6 p-5">
-            <h2 className="font-semibold">Profile</h2>
-            <input type="hidden" name="id" value={person.id} />
-            <ProfileFields
-              person={person}
-              photoUrl={person.photoVersion ? `/people/${person.id}/photo?v=${encodeURIComponent(person.photoVersion)}` : null}
-            />
-            <hr className="border-slate-100" />
-            <QualificationFields
-              positions={positions}
-              showTypes={showTypes}
-              positionIds={person.positionIds}
-              showTypeIds={person.showTypeIds}
-              notes={person.notes}
-              joinedOn={person.joinedOn}
-            />
-            <button className="btn-primary">Save</button>
-          </form>
-        </div>
-
-        <div className="space-y-6 lg:col-span-2">
           <section className="card">
-            <div className="flex items-baseline justify-between gap-2 border-b border-slate-100 p-4">
-              <h2 className="font-semibold">Pay rates</h2>
-              <Link href="/payroll/time-card" className="text-xs font-medium text-brand hover:underline">
-                Time card
-              </Link>
-            </div>
-            {person.positionRates.length ? (
+            <h2 className="border-b border-slate-100 p-4 font-semibold">Recent shifts</h2>
+            {recent.length ? (
               <ul className="divide-y divide-slate-100">
-                {person.positionRates.map((r) => {
-                  const position = positions.find((p) => p.id === r.positionId);
-                  if (!position) return null;
-                  return (
-                    <li key={r.positionId} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm">
-                      <span className="min-w-0">
-                        <span className="font-medium">{position.name}</span>
-                        {position.hourlyRateCents != null && position.hourlyRateCents !== r.rateCents && (
-                          <span className="block text-xs text-slate-500">Position rate {money(position.hourlyRateCents)}</span>
-                        )}
-                      </span>
-                      <PersonRateForm
-                        personId={person.id}
-                        positionId={r.positionId}
-                        label={`${position.name} hourly rate for ${person.name}`}
-                        rate={rateInput(r.rateCents)}
-                      />
-                    </li>
-                  );
-                })}
+                {recent.map((s) => (
+                  <ShiftItem key={s.id} s={s} rateOf={rateOf} />
+                ))}
               </ul>
             ) : (
-              <p className="p-4 text-sm text-slate-500">Approve {person.firstName} for positions under Profile to give them pay rates.</p>
+              <p className="p-4 text-sm text-slate-500">No shifts yet.</p>
             )}
           </section>
 
-          <section className="card h-fit">
+          <section className="card">
             <h2 className="border-b border-slate-100 p-4 font-semibold">Unavailable dates</h2>
             <form action={addUnavailable} className="flex flex-wrap gap-2 border-b border-slate-100 p-4">
               <input type="hidden" name="personId" value={person.id} />
               <input type="date" name="day" required min={day} className="input w-auto" aria-label="Date" />
-              <input name="reason" placeholder="Reason (optional)" className="input w-auto flex-1" aria-label="Reason" />
+              <input name="reason" placeholder="Reason (optional)" className="input w-auto min-w-0 flex-1" aria-label="Reason" />
               <button className="btn-secondary">Add</button>
             </form>
             <div className="p-4">
