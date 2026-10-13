@@ -618,6 +618,23 @@ export async function rejectPerson(form: FormData) {
   redirect("/staff");
 }
 
+/**
+ * Permanently deletes someone who was made inactive, with their profile,
+ * availability, leave and clock-ins. Their past shifts stay on the games as
+ * open spots. Only for inactive people, so it takes two steps.
+ */
+export async function deletePerson(form: FormData) {
+  const me = await requireRole("admin");
+  const personId = id.parse(form.get("id"));
+  if (personId === me.id) return;
+  const db = await getDb();
+  const [person] = await db.select({ active: people.active }).from(people).where(eq(people.id, personId));
+  if (!person || person.active) return;
+  await db.delete(people).where(eq(people.id, personId));
+  revalidatePath("/", "layout");
+  if (form.get("from") === "profile") redirect("/staff?list=inactive");
+}
+
 export async function setPersonActive(form: FormData) {
   const me = await requireRole("admin");
   const personId = id.parse(form.get("id"));

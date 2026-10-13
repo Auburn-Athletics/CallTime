@@ -7,6 +7,9 @@ import { ExportMenu } from "./export-menu";
 import { StaffTabs } from "./tabs";
 import { ImportStaff } from "./import-staff";
 import { isAdmin, requirePage } from "@/lib/permissions";
+import { deletePerson } from "@/app/actions";
+import { ConfirmButton } from "@/components/confirm-button";
+import { deleteMessage, TrashIcon } from "@/components/delete-person";
 
 export const metadata = { title: "Staff" };
 
@@ -167,6 +170,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                     <th className="px-4 py-2">Email</th>
                     <th className="px-4 py-2">Status</th>
                     <th className="px-4 py-2">Expected graduation</th>
+                    {admin && list === "inactive" && <th className="px-4 py-2" aria-label="Delete" />}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -208,6 +212,21 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                         <span className="text-xs text-slate-400 md:hidden">Graduates </span>
                         {graduationLabel(p.graduationDate) || "—"}
                       </td>
+                      {admin && !p.active && list === "inactive" && (
+                        <td className="absolute top-2 right-2 md:static md:px-4 md:py-2.5 md:text-right">
+                          <form action={deletePerson} className="relative z-10">
+                            <input type="hidden" name="id" value={p.id} />
+                            <ConfirmButton
+                              message={deleteMessage(p.firstName, p.lastName)}
+                              title={`Delete ${p.firstName} ${p.lastName} permanently`}
+                              aria-label={`Delete ${p.firstName} ${p.lastName} permanently`}
+                              className="rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-700"
+                            >
+                              <TrashIcon />
+                            </ConfirmButton>
+                          </form>
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>

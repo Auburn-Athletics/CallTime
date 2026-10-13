@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
-import { addUnavailable, approvePerson, rejectPerson, removeUnavailable, setPersonActive } from "@/app/actions";
+import { addUnavailable, approvePerson, deletePerson, rejectPerson, removeUnavailable, setPersonActive } from "@/app/actions";
+import { deleteMessage, TrashIcon } from "@/components/delete-person";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Avatar, Empty, PERSON_TYPE_LABEL } from "@/components/ui";
 import { getPerson, hoursWorked } from "@/lib/data";
@@ -165,6 +166,19 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                       <button className="font-medium text-brand hover:underline">Enable it</button>
                     )}
                   </form>
+                  {!person.active && person.id !== me.id && (
+                    <form action={deletePerson}>
+                      <input type="hidden" name="id" value={person.id} />
+                      <input type="hidden" name="from" value="profile" />
+                      <ConfirmButton
+                        message={deleteMessage(person.firstName, person.lastName)}
+                        className="inline-flex items-center gap-1 font-medium text-red-700 hover:underline"
+                      >
+                        <TrashIcon />
+                        Delete permanently
+                      </ConfirmButton>
+                    </form>
+                  )}
                 </dd>
                 <dt className="text-slate-500">My schedule link</dt>
                 <dd className="min-w-0">
