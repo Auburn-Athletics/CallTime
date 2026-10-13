@@ -1,7 +1,7 @@
 import "server-only";
 import { inArray } from "drizzle-orm";
 import { getDb } from "@/db";
-import { appSettings } from "@/db/schema";
+import { appSettings, type PersonType } from "@/db/schema";
 import { DEFAULT_NAV_COLOR, normalizeHex, textOn } from "@/lib/colors";
 
 export { NAV_COLOR_CHOICES } from "@/lib/colors";
@@ -48,4 +48,32 @@ export async function setSettings(values: Record<string, string | null>) {
     if (value == null) await db.delete(appSettings).where(inArray(appSettings.key, [key]));
     else await db.insert(appSettings).values({ key, value }).onConflictDoUpdate({ target: appSettings.key, set: { value } });
   }
+}
+
+// The most hours each kind of employee may be scheduled in a week (Sunday to
+// Saturday), set on Admin settings. Picking up a released or open shift that
+// would go over it isn't offered. null means no limit.
+export type WeeklyLimits = Record<PersonType, number | null>;
+export const DEFAULT_WEEKLY_LIMITS: WeeklyLimits = { student: 20, tes: 29, full_time: null };
+const LIMIT_KEYS: Record<PersonType, string> = { student: "hoursLimitStudent", tes: "hoursLimitTes", full_time: "hoursLimitFullTime" };
+
+export async function weeklyLimits(): Promise<WeeklyLimits> {
+  const db = await getDb();
+  const rows = await db
+    .select()
+    .from(appSettings)
+    .where(inArray(appSettings.key, Object.values(LIMIT_KEYS)));
+  const out = { ...DEFAULT_WEEKLY_LIMITS };
+  for (const type of Object.keys(LIMIT_KEYS) as PersonType[]) {
+    const row = rows.find((r) => r.key === LIMIT_KEYS[type]);
+    // Stored as "" for no limit, so a cleared box doesn't fall back to the default.
+    if (row) out[type] = row.value === "" ? null : Number(row.value);
+  }
+  return out;
+}
+
+export async function setWeeklyLimits(limits: WeeklyLimits) {
+  await setSettings(
+    Object.fromEntries((Object.keys(LIMIT_KEYS) as PersonType[]).map((t) => [LIMIT_KEYS[t], limits[t] == null ? "" : String(limits[t])])),
+  );
 }

@@ -73,7 +73,10 @@ export async function deleteGames(input: { eventIds: number[]; what: string }): 
   if (what === "games") {
     await db.delete(events).where(inArray(events.id, eventIds));
   } else {
-    await db.update(shifts).set({ personId: null, status: "open", seenAt: null, publishedAt: null }).where(inArray(shifts.eventId, eventIds));
+    await db
+      .update(shifts)
+      .set({ personId: null, status: "open", seenAt: null, publishedAt: null, releasedById: null, releasedAt: null, releaseNote: null })
+      .where(inArray(shifts.eventId, eventIds));
   }
   revalidatePath("/", "layout");
   return { count: eventIds.length };
@@ -106,7 +109,12 @@ export async function copyGames(input: {
   const db = await getDb();
   const source = (await listEvents(sourceStart, addDays(sourceStart, m === "week" ? 7 : 1))).filter((e) => eventIds.includes(e.id));
   const activeIds = new Set(
-    (await db.select({ id: people.id }).from(people).where(and(eq(people.active, true), eq(people.approved, true)))).map((p) => p.id),
+    (
+      await db
+        .select({ id: people.id })
+        .from(people)
+        .where(and(eq(people.active, true), eq(people.approved, true)))
+    ).map((p) => p.id),
   );
 
   let assigned = 0;
@@ -164,12 +172,7 @@ async function isFree(personId: number, startsAt: string, endsAt: string) {
     .select({ id: shifts.id })
     .from(shifts)
     .where(
-      and(
-        eq(shifts.personId, personId),
-        inArray(shifts.status, ["offered", "confirmed"]),
-        lt(shifts.startsAt, endsAt),
-        gt(shifts.endsAt, startsAt),
-      ),
+      and(eq(shifts.personId, personId), inArray(shifts.status, ["offered", "confirmed"]), lt(shifts.startsAt, endsAt), gt(shifts.endsAt, startsAt)),
     );
   return !busy;
 }
@@ -193,25 +196,42 @@ export async function publishSchedule(input: { from: string; to: string }) {
 
   const db = await getDb();
   const now = nowLocal();
-  await db.update(shifts).set({ publishedAt: now, everPublished: true }).where(inArray(shifts.id, rows.map((r) => r.id)));
+  await db
+    .update(shifts)
+    .set({ publishedAt: now, everPublished: true })
+    .where(
+      inArray(
+        shifts.id,
+        rows.map((r) => r.id),
+      ),
+    );
 
   const byPerson = new Map<number, typeof rows>();
   for (const r of rows) if (r.personId) byPerson.set(r.personId, [...(byPerson.get(r.personId) ?? []), r]);
   const range = `${formatShortDay(`${from} 00:00:00`)} – ${formatShortDay(`${addDays(to, -1)} 00:00:00`)}`;
-  const line = (r: (typeof rows)[number]) => `${formatDay(r.startsAt)}: ${r.title}, ${r.positionName}, ${formatTime(r.startsAt)} – ${formatTime(r.endsAt)}`;
+  const line = (r: (typeof rows)[number]) =>
+    `${formatDay(r.startsAt)}: ${r.title}, ${r.positionName}, ${formatTime(r.startsAt)} – ${formatTime(r.endsAt)}`;
 
   // Each person hears about new shifts ("schedule posted") and changed ones separately, by the ways they picked.
   let emailed = 0;
   for (const [personId, list] of byPerson) {
     const added = list.filter((r) => !r.everPublished);
     const changed = list.filter((r) => r.everPublished);
-    if (added.length && (await notify(personId, "published", { subject: `Your schedule for ${range} is posted`, text: added.map(line).join("\n") })).email) emailed++;
-    if (changed.length && (await notify(personId, "changed", { subject: "Your schedule changed", text: changed.map(line).join("\n") })).email) emailed++;
+    if (
+      added.length &&
+      (await notify(personId, "published", { subject: `Your schedule for ${range} is posted`, text: added.map(line).join("\n") })).email
+    )
+      emailed++;
+    if (changed.length && (await notify(personId, "changed", { subject: "Your schedule changed", text: changed.map(line).join("\n") })).email)
+      emailed++;
   }
   // Open shifts: everyone qualified for the position and free at that time hears about them.
   const offers = await openShiftOffers(rows.filter((r) => r.pickup && !r.personId));
   for (const [personId, lines] of offers) {
-    const sent = await notify(personId, "pickup", { subject: "Open shifts you can pick up", text: `${lines.join("\n")}\nPick one up from your dashboard or My schedule.` });
+    const sent = await notify(personId, "pickup", {
+      subject: "Open shifts you can pick up",
+      text: `${lines.join("\n")}\nPick one up from your dashboard or My schedule.`,
+    });
     if (sent.email) emailed++;
   }
   revalidatePath("/", "layout");

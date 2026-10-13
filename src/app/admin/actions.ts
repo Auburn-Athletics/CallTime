@@ -7,7 +7,7 @@ import { getDb } from "@/db";
 import { people, personRole, schedulerPositions, schedulerShowTypes } from "@/db/schema";
 import { requireRole } from "@/lib/permissions";
 import { normalizeHex } from "@/lib/colors";
-import { setSettings } from "@/lib/settings";
+import { setSettings, setWeeklyLimits, type WeeklyLimits } from "@/lib/settings";
 import { checkSlack, clearSlackCache, savedSlackToken } from "@/lib/slack";
 
 type Result = { error?: string; ok?: string } | null;
@@ -138,4 +138,20 @@ export async function saveSlack(_prev: Result, form: FormData): Promise<Result> 
   clearSlackCache();
   revalidatePath("/", "layout");
   return { ok: `Connected to ${channels.map((c) => `#${c.name}`).join(", ")}. Their newest messages are on the Dashboard.` };
+}
+
+/** The most hours students, TES and full-time staff may be scheduled in a week. A blank box means no limit. */
+export async function saveWeeklyLimits(_prev: Result, form: FormData): Promise<Result> {
+  await requireRole("admin");
+  const read = (name: string) => {
+    const raw = String(form.get(name) ?? "").trim();
+    if (!raw) return null;
+    const n = Number(raw);
+    return Number.isFinite(n) && n > 0 && n <= 168 ? Math.round(n * 4) / 4 : undefined;
+  };
+  const limits = { student: read("student"), tes: read("tes"), full_time: read("full_time") };
+  if (Object.values(limits).includes(undefined)) return { error: "Enter hours between 1 and 168, or leave a box blank for no limit." };
+  await setWeeklyLimits(limits as WeeklyLimits);
+  revalidatePath("/", "layout");
+  return { ok: "Saved." };
 }

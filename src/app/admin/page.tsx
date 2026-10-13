@@ -3,7 +3,8 @@ import { getDb } from "@/db";
 import { schedulerPositions, schedulerShowTypes } from "@/db/schema";
 import { listPeople, listPositions, listShowTypes } from "@/lib/data";
 import { requirePage, ROLE_LABEL } from "@/lib/permissions";
-import { getBranding, NAV_COLOR_CHOICES } from "@/lib/settings";
+import { getBranding, NAV_COLOR_CHOICES, weeklyLimits } from "@/lib/settings";
+import { WeeklyLimitsForm } from "./weekly-limits";
 import { ColorForm, LogoForm } from "./branding";
 import { PermissionsList } from "./permissions";
 import { SlackForm } from "./social";
@@ -15,7 +16,8 @@ export const metadata = { title: "Admin settings" };
 export default async function AdminSettingsPage() {
   const me = await requirePage("admin");
   const db = await getDb();
-  const [slack, branding, staff, showTypes, positions, scopeShows, scopePositions] = await Promise.all([
+  const [limits, slack, branding, staff, showTypes, positions, scopeShows, scopePositions] = await Promise.all([
+    weeklyLimits(),
     slackStatus(),
     getBranding(),
     listPeople({ includeInactive: true }),
@@ -71,6 +73,15 @@ export default async function AdminSettingsPage() {
         <h2 className="text-lg font-semibold">Slack</h2>
         <p className="mb-4 text-sm text-slate-500">Shows the newest messages from your department channels on everyone&apos;s Dashboard.</p>
         <SlackForm hasToken={slack.hasToken} channels={slack.channels} />
+      </section>
+
+      <section id="hours" className="card mb-6 scroll-mt-4 p-5">
+        <h2 className="text-lg font-semibold">Weekly hour limits</h2>
+        <p className="mb-4 text-sm text-slate-500">
+          The most hours each kind of employee can be scheduled Sunday to Saturday. Released and open shifts are only offered to people with enough
+          hours left that week. Leave a box blank for no limit.
+        </p>
+        <WeeklyLimitsForm limits={limits} />
       </section>
 
       <section id="permissions" className="card scroll-mt-4 p-5">

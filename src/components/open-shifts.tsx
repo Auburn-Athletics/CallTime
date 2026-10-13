@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { pickUpShift } from "@/app/actions";
 import type { OpenShiftOffer } from "@/lib/data";
 import { formatDay, formatTime } from "@/lib/time";
@@ -27,20 +27,30 @@ export function OpenShifts({ offers, token }: { offers: OpenShiftOffer[]; token?
       </h2>
       <ul className="card divide-y divide-slate-100">
         {offers.map((o) => (
-          <Offer key={`${o.eventId}-${o.positionId}`} offer={o} token={token} action={action} pending={pending} />
+          <Offer key={o.released ? `r${o.shiftId}` : `${o.eventId}-${o.positionId}`} offer={o} token={token} action={action} pending={pending} />
         ))}
       </ul>
     </section>
   );
 }
 
+const hrs = (h: number) => `${Math.round(h * 10) / 10} ${h === 1 ? "hr" : "hrs"}`;
+
 function Offer({ offer, token, action, pending }: { offer: OpenShiftOffer; token?: string; action: (form: FormData) => void; pending: boolean }) {
+  // Picking up takes two taps: Pick up, then Accept.
+  const [asking, setAsking] = useState(false);
   return (
     <li className="p-4 text-sm">
       <form action={action} className="flex flex-wrap items-center justify-between gap-3">
         {token && <input type="hidden" name="token" value={token} />}
         <input type="hidden" name="eventId" value={offer.eventId} />
         <input type="hidden" name="positionId" value={offer.positionId} />
+        {offer.released && (
+          <>
+            <input type="hidden" name="released" value="1" />
+            <input type="hidden" name="shiftId" value={offer.shiftId} />
+          </>
+        )}
         <div className="min-w-0">
           <p className="font-semibold text-brand">{formatDay(offer.startsAt)}</p>
           <p className="font-medium">{offer.title}</p>
@@ -48,13 +58,35 @@ function Offer({ offer, token, action, pending }: { offer: OpenShiftOffer; token
             {offer.positionName} · {formatTime(offer.startsAt)} – {formatTime(offer.endsAt)}
             {offer.venue && ` · ${offer.venue}`}
           </p>
-          <p className="text-xs text-sky-800">
-            {offer.spots} open {offer.spots === 1 ? "spot" : "spots"}
+          {offer.released ? (
+            <p className="text-xs text-violet-800">
+              Released by {offer.released.byName}
+              {offer.released.note && <span className="text-slate-600">: &ldquo;{offer.released.note}&rdquo;</span>}
+            </p>
+          ) : (
+            <p className="text-xs text-sky-800">
+              {offer.spots} open {offer.spots === 1 ? "spot" : "spots"}
+            </p>
+          )}
+          <p className="text-xs text-slate-500">
+            {hrs(offer.hours)} shift
+            {offer.hoursLeft != null && ` · You have ${hrs(offer.hoursLeft)} left that week`}
           </p>
         </div>
-        <button className="btn-primary" disabled={pending}>
-          {pending ? "Picking up…" : "Pick up"}
-        </button>
+        {asking ? (
+          <div className="flex gap-2">
+            <button type="button" className="btn-secondary" onClick={() => setAsking(false)} disabled={pending}>
+              Cancel
+            </button>
+            <button className="btn-primary" disabled={pending}>
+              {pending ? "Picking up…" : "Accept shift"}
+            </button>
+          </div>
+        ) : (
+          <button type="button" className="btn-primary" onClick={() => setAsking(true)}>
+            Pick up
+          </button>
+        )}
       </form>
     </li>
   );

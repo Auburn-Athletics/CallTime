@@ -25,7 +25,8 @@ import {
   type ShowType,
 } from "@/db/schema";
 import { blocks, occursOn } from "@/lib/availability";
-import { addDays, dayKey, formatTime, hoursBetween, toDate, toLocal } from "@/lib/time";
+import { addDays, dayKey, formatTime, hoursBetween, toDate, toLocal, weekStart } from "@/lib/time";
+import { weeklyLimits } from "@/lib/settings";
 
 export type ShiftRow = {
   id: number;
@@ -40,6 +41,9 @@ export type ShiftRow = {
   seenAt: string | null;
   publishedAt: string | null;
   pickup: boolean;
+  releasedById: number | null;
+  releasedAt: string | null;
+  releaseNote: string | null;
 };
 
 export type EventWithShifts = Event & { shifts: ShiftRow[] };
@@ -148,6 +152,9 @@ async function shiftsFor(eventIds: number[]): Promise<ShiftRow[]> {
       seenAt: shifts.seenAt,
       publishedAt: shifts.publishedAt,
       pickup: shifts.pickup,
+      releasedById: shifts.releasedById,
+      releasedAt: shifts.releasedAt,
+      releaseNote: shifts.releaseNote,
     })
     .from(shifts)
     .innerJoin(positions, eq(positions.id, shifts.positionId))
@@ -242,6 +249,8 @@ export async function upcomingShiftsFor(personId: number, fromDay: string, opts:
       showTypeId: events.showTypeId,
       venue: events.venue,
       notes: events.notes,
+      publishedAt: shifts.publishedAt,
+      releasedAt: shifts.releasedAt,
     })
     .from(shifts)
     .innerJoin(events, eq(events.id, shifts.eventId))
@@ -912,41 +921,194 @@ export type OpenShiftOffer = {
   endsAt: string;
   venue: string | null;
   spots: number;
+  /** Length of the shift in hours. */
+  hours: number;
+  /** Hours the person has left that week under their limit (null: no limit). */
+  hoursLeft: number | null;
+  /** Set when a coworker released the shift (rather than it being posted open). */
+  released?: { byName: string; note: string | null };
 };
 
+/** Scheduled hours (offered or confirmed shifts) per person in the Sunday-to-Saturday week containing `day`. */
+export async function weekHours(personIds: number[], day: string): Promise<Map<number, number>> {
+  const out = new Map<number, number>(personIds.map((id) => [id, 0]));
+  if (!personIds.length) return out;
+  const db = await getDb();
+  const from = weekStart(day);
+  const rows = await db
+    .select({ personId: shifts.personId, startsAt: shifts.startsAt, endsAt: shifts.endsAt })
+    .from(shifts)
+    .where(
+      and(
+        inArray(shifts.personId, personIds),
+        inArray(shifts.status, ["offered", "confirmed"]),
+        gte(shifts.startsAt, `${from} 00:00:00`),
+        lt(shifts.startsAt, `${addDays(from, 7)} 00:00:00`),
+      ),
+    );
+  for (const r of rows) out.set(r.personId!, (out.get(r.personId!) ?? 0) + hoursBetween(r.startsAt, r.endsAt));
+  return out;
+}
+
+export type PickupCandidate = Eligible & {
+  /** Hours already scheduled that week. */
+  weekHours: number;
+  limit: number | null;
+  /** Hours left under the weekly limit before this shift (null: no limit). */
+  hoursLeft: number | null;
+};
+
+type PickupShift = { id: number; eventId: number; positionId: number; startsAt: string; endsAt: string; showTypeId: number | null };
+
 /**
- * Published open shifts this person could pick up: still unclaimed, not
- * started, for a position they're qualified for on a show type they're
- * approved for, at a time they're free. One entry per game and position.
+ * Who can pick up a shift someone released (or an open one): active and
+ * approved, qualified for the position, approved for the show type, not
+ * already on that game, free for the shift's whole window (no unavailable
+ * day, availability block, or overlapping shift), and with enough hours left
+ * that week for it under their weekly limit.
+ */
+export async function pickupCandidates(shift: PickupShift): Promise<PickupCandidate[]> {
+  const db = await getDb();
+  const [roster, limits, onGame, overlapping] = await Promise.all([
+    listPeople(),
+    weeklyLimits(),
+    db
+      .select({ personId: shifts.personId })
+      .from(shifts)
+      .where(and(eq(shifts.eventId, shift.eventId), isNotNull(shifts.personId))),
+    db
+      .select({ personId: shifts.personId })
+      .from(shifts)
+      .where(
+        and(
+          lt(shifts.startsAt, shift.endsAt),
+          gt(shifts.endsAt, shift.startsAt),
+          inArray(shifts.status, ["offered", "confirmed"]),
+          isNotNull(shifts.personId),
+        ),
+      ),
+  ]);
+  const days: string[] = [];
+  for (let d = dayKey(shift.startsAt); `${d} 00:00:00` < shift.endsAt; d = addDays(d, 1)) days.push(d);
+  const off = await db
+    .select({ personId: unavailability.personId })
+    .from(unavailability)
+    .where(inArray(unavailability.day, days.length ? days : [dayKey(shift.startsAt)]));
+  const busy = new Set([...onGame, ...overlapping, ...off].map((r) => r.personId));
+  for (const id of await blockedDuring(shift.startsAt, shift.endsAt)) busy.add(id);
+
+  const qualified = roster.filter(
+    (p) => !busy.has(p.id) && p.positionIds.includes(shift.positionId) && (shift.showTypeId == null || p.showTypeIds.includes(shift.showTypeId)),
+  );
+  const hours = await weekHours(
+    qualified.map((p) => p.id),
+    dayKey(shift.startsAt),
+  );
+  const length = hoursBetween(shift.startsAt, shift.endsAt);
+  return qualified
+    .map(({ id, name, firstName, lastName, type, photoVersion }) => {
+      const limit = limits[type];
+      const worked = hours.get(id) ?? 0;
+      return { id, name, firstName, lastName, type, photoVersion, weekHours: worked, limit, hoursLeft: limit == null ? null : limit - worked };
+    })
+    .filter((c) => c.hoursLeft == null || c.hoursLeft + 1e-9 >= length);
+}
+
+/**
+ * Shifts this person could pick up, one entry per game and position for open
+ * shifts and one per released shift: published, not started, and passing
+ * pickupCandidates for them (open shifts use the same rules).
  */
 export async function openShiftsFor(personId: number, now: string): Promise<OpenShiftOffer[]> {
   const db = await getDb();
-  const spots = await db
-    .select({ id: shifts.id, eventId: shifts.eventId, positionId: shifts.positionId })
-    .from(shifts)
-    .where(and(eq(shifts.pickup, true), isNull(shifts.personId), isNotNull(shifts.publishedAt), gt(shifts.startsAt, now)))
-    .orderBy(asc(shifts.startsAt), asc(shifts.id));
+  const [spots, releasedRows] = await Promise.all([
+    db
+      .select({ id: shifts.id, eventId: shifts.eventId, positionId: shifts.positionId })
+      .from(shifts)
+      .where(and(eq(shifts.pickup, true), isNull(shifts.personId), isNotNull(shifts.publishedAt), gt(shifts.startsAt, now)))
+      .orderBy(asc(shifts.startsAt), asc(shifts.id)),
+    releasedShifts(now),
+  ]);
   const offers: OpenShiftOffer[] = [];
-  for (const eventId of new Set(spots.map((s) => s.eventId))) {
-    const event = await getEvent(eventId);
-    if (!event || event.shifts.some((s) => s.personId === personId)) continue;
-    const eligible = await eligibleByPosition(event);
-    for (const positionId of new Set(spots.filter((s) => s.eventId === eventId).map((s) => s.positionId))) {
-      if (!eligible[positionId]?.some((p) => p.id === personId)) continue;
-      const open = event.shifts.filter((s) => s.positionId === positionId && s.pickup && !s.personId && s.publishedAt);
-      if (!open.length) continue;
-      offers.push({
-        shiftId: open[0].id,
-        eventId,
-        title: event.title,
-        positionId,
-        positionName: open[0].positionName,
-        startsAt: open[0].startsAt,
-        endsAt: open[0].endsAt,
-        venue: event.venue,
-        spots: open.length,
-      });
-    }
+  const seen = new Set<string>();
+  for (const spot of spots) {
+    const key = `${spot.eventId}-${spot.positionId}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const event = await getEvent(spot.eventId);
+    if (!event) continue;
+    const open = event.shifts.filter((s) => s.positionId === spot.positionId && s.pickup && !s.personId && s.publishedAt);
+    if (!open.length) continue;
+    const me = (await pickupCandidates({ ...open[0], showTypeId: event.showTypeId })).find((c) => c.id === personId);
+    if (!me) continue;
+    offers.push({
+      shiftId: open[0].id,
+      eventId: event.id,
+      title: event.title,
+      positionId: spot.positionId,
+      positionName: open[0].positionName,
+      startsAt: open[0].startsAt,
+      endsAt: open[0].endsAt,
+      venue: event.venue,
+      spots: open.length,
+      hours: hoursBetween(open[0].startsAt, open[0].endsAt),
+      hoursLeft: me.hoursLeft,
+    });
+  }
+  for (const r of releasedRows) {
+    if (r.personId === personId) continue;
+    const me = (await pickupCandidates(r)).find((c) => c.id === personId);
+    if (!me) continue;
+    offers.push({
+      shiftId: r.id,
+      eventId: r.eventId,
+      title: r.title,
+      positionId: r.positionId,
+      positionName: r.positionName,
+      startsAt: r.startsAt,
+      endsAt: r.endsAt,
+      venue: r.venue,
+      spots: 1,
+      hours: hoursBetween(r.startsAt, r.endsAt),
+      hoursLeft: me.hoursLeft,
+      released: { byName: r.releasedByName, note: r.releaseNote },
+    });
   }
   return offers.sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+}
+
+/** Published shifts that haven't started, released by the person on them and not picked up yet. */
+export async function releasedShifts(now: string, opts: { eventId?: number; shiftId?: number } = {}) {
+  const db = await getDb();
+  return db
+    .select({
+      id: shifts.id,
+      eventId: shifts.eventId,
+      positionId: shifts.positionId,
+      positionName: positions.name,
+      personId: shifts.personId,
+      releasedByName: people.name,
+      releaseNote: shifts.releaseNote,
+      releasedAt: shifts.releasedAt,
+      startsAt: shifts.startsAt,
+      endsAt: shifts.endsAt,
+      title: events.title,
+      venue: events.venue,
+      showTypeId: events.showTypeId,
+    })
+    .from(shifts)
+    .innerJoin(events, eq(events.id, shifts.eventId))
+    .innerJoin(positions, eq(positions.id, shifts.positionId))
+    .innerJoin(people, eq(people.id, shifts.personId))
+    .where(
+      and(
+        isNotNull(shifts.releasedAt),
+        eq(shifts.personId, shifts.releasedById),
+        isNotNull(shifts.publishedAt),
+        gt(shifts.startsAt, now),
+        opts.eventId ? eq(shifts.eventId, opts.eventId) : undefined,
+        opts.shiftId ? eq(shifts.id, opts.shiftId) : undefined,
+      ),
+    )
+    .orderBy(asc(shifts.startsAt), asc(shifts.id));
 }

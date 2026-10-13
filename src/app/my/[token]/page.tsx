@@ -4,7 +4,18 @@ import { Avatar, ShowTypeChip, StatusBadge } from "@/components/ui";
 import { ClockCard } from "@/components/clock-card";
 import { OpenShifts } from "@/components/open-shifts";
 import { RequestLeave } from "@/components/leave-request";
-import { getPhoto, listLeave, listShowTypes, markShiftsSeen, clockState, notificationsFor, openShiftsFor, personByScheduleToken, upcomingShiftsFor } from "@/lib/data";
+import { ReleaseShift } from "@/components/release-shift";
+import {
+  getPhoto,
+  listLeave,
+  listShowTypes,
+  markShiftsSeen,
+  clockState,
+  notificationsFor,
+  openShiftsFor,
+  personByScheduleToken,
+  upcomingShiftsFor,
+} from "@/lib/data";
 import { formatDay, formatTime, nowLocal, today } from "@/lib/time";
 
 export const metadata = { title: "My schedule", robots: { index: false } };
@@ -26,9 +37,14 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
     getPhoto(person.id),
     notificationsFor(person.id, 1),
   ]);
-  const [clock, leave, offers] = await Promise.all([clockState(person.id, nowLocal()), listLeave({ personId: person.id }), openShiftsFor(person.id, nowLocal())]);
+  const [clock, leave, offers] = await Promise.all([
+    clockState(person.id, nowLocal()),
+    listLeave({ personId: person.id }),
+    openShiftsFor(person.id, nowLocal()),
+  ]);
   const myLeave = leave.filter((l) => l.endDay >= day);
   const typeById = new Map(showTypes.map((t) => [t.id, t]));
+  const now = nowLocal();
 
   return (
     <div className="mx-auto max-w-xl">
@@ -81,6 +97,7 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
                 </div>
               </div>
               {s.notes && <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-sm whitespace-pre-line text-slate-700">{s.notes}</p>}
+              {s.startsAt > now && <ReleaseShift shiftId={s.id} released={!!s.releasedAt} token={token} />}
             </li>
           ))}
         </ul>

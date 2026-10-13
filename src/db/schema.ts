@@ -225,6 +225,12 @@ export const shifts = pgTable("shifts", {
   pickup: boolean("pickup").notNull().default(false),
   // Published at least once, so publishing it again tells the person it changed.
   everPublished: boolean("ever_published").notNull().default(false),
+  // Released by the person on it: it stays theirs until someone qualified and
+  // free picks it up. releasedAt is cleared on pickup; releasedById stays so
+  // the game shows who it was picked up from.
+  releasedById: integer("released_by_id").references(() => people.id, { onDelete: "set null" }),
+  releasedAt: localTime("released_at"),
+  releaseNote: text("release_note"),
 });
 
 // Clock-ins and clock-outs. A punch links to the shift it was for when there

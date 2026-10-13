@@ -4,6 +4,7 @@ import { deleteDocument, updateDashboard, uploadDocument } from "@/app/actions";
 import { ClockCard } from "@/components/clock-card";
 import { ConfirmButton } from "@/components/confirm-button";
 import { OpenShifts } from "@/components/open-shifts";
+import { ReleaseShift } from "@/components/release-shift";
 import { EventCard } from "@/components/event-card";
 import { BirthdayBanner, BirthdayList } from "@/components/birthdays";
 import { SlackPanel } from "@/components/slack-panel";
@@ -296,6 +297,7 @@ async function EmployeeHome({
 }) {
   const [all, slack] = await Promise.all([upcomingShiftsFor(me.id, day, { publishedOnly: true }), slackFeeds()]);
   const shifts = all.slice(0, 5);
+  const now = nowLocal();
   return (
     <div className="mx-auto max-w-xl">
       <PageHeader title={`Hi, ${me.firstName}`} subtitle={formatDay(`${day} 00:00:00`)} />
@@ -317,6 +319,7 @@ async function EmployeeHome({
               <p className="text-slate-600">
                 {s.positionName} · {formatTime(s.startsAt)} – {formatTime(s.endsAt)}
               </p>
+              {s.startsAt > now && <ReleaseShift shiftId={s.id} released={!!s.releasedAt} />}
             </li>
           ))}
         </ul>

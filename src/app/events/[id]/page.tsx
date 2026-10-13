@@ -3,8 +3,18 @@ import { notFound } from "next/navigation";
 import { addShift, removeShift, setShiftStatus } from "@/app/actions";
 import { CrewPicker } from "@/components/crew-picker";
 import { CoverageBar, PageHeader, SeenEye, ShowTypeChip, StatusBadge } from "@/components/ui";
-import { coverage, eligibleByPosition, getEvent, listPositions, listShowTypes, type ShiftRow } from "@/lib/data";
-import { formatDay, formatTime } from "@/lib/time";
+import {
+  coverage,
+  eligibleByPosition,
+  getEvent,
+  listPeople,
+  listPositions,
+  listShowTypes,
+  pickupCandidates,
+  type PickupCandidate,
+  type ShiftRow,
+} from "@/lib/data";
+import { formatDay, formatTime, nowLocal } from "@/lib/time";
 import { canManageGames, canSchedule, requirePage } from "@/lib/permissions";
 
 export default async function EventPage({ params }: { params: Promise<{ id: string }> }) {
@@ -12,7 +22,19 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   const { id } = await params;
   const event = await getEvent(Number(id));
   if (!event) notFound();
-  const [eligible, allPositions, showTypes] = await Promise.all([eligibleByPosition(event), listPositions(), listShowTypes()]);
+  const [eligible, allPositions, showTypes, staff] = await Promise.all([
+    eligibleByPosition(event),
+    listPositions(),
+    listShowTypes(),
+    listPeople({ includeInactive: true }),
+  ]);
+  const nameOf = new Map(staff.map((p) => [p.id, p.name]));
+  // Released shifts not picked up yet, with who could pick each one up and their hours left that week.
+  const now = nowLocal();
+  const takers = new Map<number, PickupCandidate[]>();
+  for (const s of event.shifts)
+    if (s.releasedAt && s.personId === s.releasedById && s.publishedAt && s.startsAt > now)
+      takers.set(s.id, await pickupCandidates({ ...s, showTypeId: event.showTypeId }));
   const showType = showTypes.find((t) => t.id === event.showTypeId);
   const c = coverage(event);
   const canGame = canManageGames(viewer, event.showTypeId);
@@ -111,7 +133,17 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
                     <span className={s.personName ? "font-medium" : "text-slate-400"}>
                       {s.personName ?? "Open"}
                       {s.personId && <SeenEye seenAt={s.seenAt} className="ml-1.5 text-slate-500" />}
-                      {s.pickup && s.personId && <span className="ml-2 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-normal text-sky-800">Picked up</span>}
+                      {s.releasedAt && s.personId === s.releasedById && (
+                        <span className="ml-2 rounded-full bg-violet-50 px-2 py-0.5 text-xs font-normal text-violet-800">Released</span>
+                      )}
+                      {s.releasedById && s.personId !== s.releasedById ? (
+                        <span className="ml-2 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-normal text-sky-800">
+                          Picked up from {nameOf.get(s.releasedById) ?? "a coworker"}
+                        </span>
+                      ) : (
+                        s.pickup &&
+                        s.personId && <span className="ml-2 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-normal text-sky-800">Picked up</span>
+                      )}
                       {(s.startsAt !== event.callTime || s.endsAt !== event.endsAt) && (
                         <span className="ml-2 text-xs font-normal text-slate-500">
                           {formatTime(s.startsAt)} – {formatTime(s.endsAt)}
@@ -135,6 +167,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
                         </>
                       )}
                     </span>
+                    {takers.has(s.id) && <Takers note={s.releaseNote} list={takers.get(s.id)!} />}
                   </li>
                 ))}
               </ul>
@@ -168,5 +201,34 @@ function StatusButton({ shiftId, status, label }: { shiftId: number; status: str
       <input type="hidden" name="status" value={status} />
       <button className="btn-secondary px-2 py-1 text-xs">{label}</button>
     </form>
+  );
+}
+
+const hrs = (h: number) => `${Math.round(h * 10) / 10} ${h === 1 ? "hr" : "hrs"}`;
+
+/** Under a released shift: who was told about it and can pick it up, with the hours each has left that week. */
+function Takers({ note, list }: { note: string | null; list: PickupCandidate[] }) {
+  return (
+    <div className="w-full rounded-lg bg-violet-50/60 px-3 py-2 text-xs text-violet-900">
+      {note && <p className="mb-1">Note: &ldquo;{note}&rdquo;</p>}
+      {list.length ? (
+        <>
+          <p className="mb-1 font-medium">
+            {list.length} {list.length === 1 ? "person" : "people"} can pick it up (hours left that week):
+          </p>
+          <ul className="flex flex-wrap gap-1.5">
+            {[...list]
+              .sort((a, b) => (b.hoursLeft ?? Infinity) - (a.hoursLeft ?? Infinity) || a.name.localeCompare(b.name))
+              .map((c) => (
+                <li key={c.id} className="rounded-full bg-white px-2 py-0.5 ring-1 ring-violet-200">
+                  {c.name} · {c.hoursLeft == null ? "no limit" : hrs(c.hoursLeft)}
+                </li>
+              ))}
+          </ul>
+        </>
+      ) : (
+        <p>No one qualified is free for this shift with hours left that week.</p>
+      )}
+    </div>
   );
 }

@@ -29,6 +29,8 @@ import {
   CLOCK_IN_EARLY_MINUTES,
   clockState,
   openShiftsFor,
+  pickupCandidates,
+  releasedShifts,
   eligibleByPosition,
   getEvent,
   openPunch,
@@ -46,7 +48,7 @@ import { notify } from "@/lib/notify";
 import { currentPerson } from "@/lib/session";
 import { makeSessionToken, SESSION_COOKIE, SESSION_DAYS } from "@/lib/session-token";
 import { createHash, randomInt, timingSafeEqual } from "node:crypto";
-import { addDays, formatDay, formatTime, fromInputValue, nowLocal, toDate, toLocal, today } from "@/lib/time";
+import { addDays, formatDay, formatTime, fromInputValue, hoursBetween, nowLocal, toDate, toLocal, today } from "@/lib/time";
 
 const optional = z
   .string()
@@ -261,7 +263,10 @@ export async function setPositionCrew(form: FormData) {
   const current = event.shifts.filter((s) => s.positionId === positionId);
   for (const s of current) {
     if (s.personId && !wanted.includes(s.personId)) {
-      await db.update(shifts).set({ personId: null, status: "open", seenAt: null, publishedAt: null }).where(eq(shifts.id, s.id));
+      await db
+        .update(shifts)
+        .set({ personId: null, status: "open", seenAt: null, publishedAt: null, ...NOT_RELEASED })
+        .where(eq(shifts.id, s.id));
       // Someone taken off a shift they could already see hears about it right away.
       if (s.publishedAt) {
         await notify(s.personId, "changed", {
@@ -277,7 +282,10 @@ export async function setPositionCrew(form: FormData) {
   for (const personId of wanted.filter((p) => !current.some((s) => s.personId === p))) {
     const slot = open.shift();
     if (slot) {
-      await db.update(shifts).set({ personId, status: "offered", seenAt: null, publishedAt: null }).where(eq(shifts.id, slot.id));
+      await db
+        .update(shifts)
+        .set({ personId, status: "offered", seenAt: null, publishedAt: null, ...NOT_RELEASED })
+        .where(eq(shifts.id, slot.id));
     } else {
       await db.insert(shifts).values({
         eventId,
@@ -315,6 +323,9 @@ export async function setPositionCrew(form: FormData) {
   }
   revalidatePath("/", "layout");
 }
+
+/** Clears a shift's release when a scheduler changes who is on it. */
+const NOT_RELEASED = { releasedById: null, releasedAt: null, releaseNote: null };
 
 /** The most open shifts one position on a game can have. */
 const MAX_OPEN_SHIFTS = 100;
@@ -937,16 +948,18 @@ export async function clockOut(_prev: ClockResult, form: FormData): Promise<Cloc
 }
 
 /**
- * Crew picking up an open shift from their dashboard or My schedule. They
- * must still be qualified and free; if someone beat them to that spot, they
- * get another open spot for the same game and position when there is one.
+ * Crew picking up an open shift or a shift a coworker released, from their
+ * dashboard or My schedule. They must still pass pickupCandidates. For open
+ * shifts, if someone beat them to that spot, they get another open spot for
+ * the same game and position when there is one.
  */
 export async function pickUpShift(_prev: ClockResult, form: FormData): Promise<ClockResult> {
   const person = await clockPerson(form);
   if (!person) return { error: "Sign in again, then pick up the shift." };
+  if (form.get("released") === "1") return pickUpReleased(person, Number(form.get("shiftId")));
   const eventId = Number(form.get("eventId"));
   const positionId = Number(form.get("positionId"));
-  const offer = (await openShiftsFor(person.id, nowLocal())).find((o) => o.eventId === eventId && o.positionId === positionId);
+  const offer = (await openShiftsFor(person.id, nowLocal())).find((o) => !o.released && o.eventId === eventId && o.positionId === positionId);
   if (!offer) return { error: "That open shift isn't available to you anymore." };
   const db = await getDb();
   const spots = await db
@@ -967,6 +980,117 @@ export async function pickUpShift(_prev: ClockResult, form: FormData): Promise<C
     }
   }
   return { error: "Someone else just picked up the last spot." };
+}
+
+const shiftLine = (s: { title: string; positionName: string; startsAt: string; endsAt: string }) =>
+  `${s.title}, ${s.positionName}, ${formatDay(s.startsAt)} ${formatTime(s.startsAt)} – ${formatTime(s.endsAt)}`;
+const hoursText = (h: number) => `${Math.round(h * 10) / 10} ${h === 1 ? "hr" : "hrs"}`;
+
+/**
+ * Taking a released shift: it becomes the picker's (confirmed), and the
+ * person who released it is marked unavailable for that time on their
+ * Availability (Jake, 2026-10-13) and told who picked it up.
+ */
+async function pickUpReleased(person: { id: number; name: string }, shiftId: number): Promise<ClockResult> {
+  const [shift] = await releasedShifts(nowLocal(), { shiftId });
+  if (!shift) return { error: "Someone else already picked up that shift, or it was taken back." };
+  if (!(await pickupCandidates(shift)).some((c) => c.id === person.id)) return { error: "That shift isn't available to you anymore." };
+  const db = await getDb();
+  const now = nowLocal();
+  const [taken] = await db
+    .update(shifts)
+    .set({ personId: person.id, status: "confirmed", seenAt: now, releasedAt: null, releaseNote: null })
+    .where(and(eq(shifts.id, shift.id), eq(shifts.personId, shift.personId!), isNotNull(shifts.releasedAt)))
+    .returning({ id: shifts.id });
+  if (!taken) return { error: "Someone else just picked up that shift." };
+
+  // The shift's window becomes unavailable time for the person who released it,
+  // split at midnight when the shift runs past it.
+  const startDay = shift.startsAt.slice(0, 10);
+  const endDay = shift.endsAt.slice(0, 10);
+  const endTime = shift.endsAt.slice(11, 16);
+  const notes = `Released shift: ${shift.title}, ${shift.positionName}`;
+  const slots = [{ startDay, startTime: shift.startsAt.slice(11, 16), endTime: endDay === startDay ? endTime : "23:59" }];
+  if (endDay !== startDay && endTime !== "00:00") slots.push({ startDay: endDay, startTime: "00:00", endTime });
+  await db.insert(availabilitySlots).values(slots.map((x) => ({ ...x, personId: shift.personId!, notes, createdAt: now })));
+
+  await notify(shift.personId!, "changed", {
+    subject: "Your released shift was picked up",
+    text: `${person.name} picked up ${shiftLine(shift)}. It's off your schedule, and you're marked unavailable for that time.`,
+  });
+  revalidatePath("/", "layout");
+  return { ok: `You picked up ${shift.title}, ${shift.positionName} from ${shift.releasedByName}. It's on your schedule.` };
+}
+
+/**
+ * Crew releasing one of their published, upcoming shifts. It stays theirs
+ * until someone picks it up; everyone who could pick it up (qualified, free
+ * for the whole shift, with hours left that week) is notified.
+ */
+export async function releaseShift(_prev: ClockResult, form: FormData): Promise<ClockResult> {
+  const person = await clockPerson(form);
+  if (!person) return { error: "Sign in again, then release the shift." };
+  const shiftId = id.safeParse(form.get("shiftId")).data;
+  const note =
+    z
+      .string()
+      .trim()
+      .max(500)
+      .safeParse(form.get("note") ?? "").data || null;
+  const db = await getDb();
+  const now = nowLocal();
+  const [shift] = await db
+    .select()
+    .from(shifts)
+    .where(eq(shifts.id, shiftId ?? 0));
+  if (!shift || shift.personId !== person.id || !shift.publishedAt) return { error: "That shift isn't on your schedule anymore." };
+  if (shift.startsAt <= now) return { error: "That shift has already started, so it can't be released. Talk to your scheduler." };
+  if (shift.releasedAt) return { ok: "That shift is already released." };
+  const open = await openPunch(person.id);
+  if (open?.shiftId === shift.id) return { error: "You're clocked in for that shift, so it can't be released." };
+  await db.update(shifts).set({ releasedById: person.id, releasedAt: now, releaseNote: note }).where(eq(shifts.id, shift.id));
+
+  const [released] = await releasedShifts(now, { shiftId: shift.id });
+  const candidates = released ? await pickupCandidates(released) : [];
+  // A few at a time, so a long list doesn't send dozens of emails at once.
+  for (let i = 0; i < candidates.length; i += 5) {
+    await Promise.all(
+      candidates.slice(i, i + 5).map((c) =>
+        notify(c.id, "pickup", {
+          subject: `Shift available: ${released.title}`,
+          text: [
+            `${person.firstName} ${person.lastName} released ${shiftLine(released)} (${hoursText(hoursBetween(released.startsAt, released.endsAt))}).`,
+            note && `Note: ${note}`,
+            c.hoursLeft != null && `You have ${hoursText(c.hoursLeft)} left that week.`,
+            "Pick it up from your dashboard or My schedule.",
+          ]
+            .filter(Boolean)
+            .join("\n"),
+        }),
+      ),
+    );
+  }
+  revalidatePath("/", "layout");
+  return {
+    ok: candidates.length
+      ? `Your shift is released. ${candidates.length} ${candidates.length === 1 ? "person who can work it was" : "people who can work it were"} notified. It stays yours until someone picks it up.`
+      : "Your shift is released, but no one qualified is free then right now. It stays yours until someone picks it up, so let your scheduler know.",
+  };
+}
+
+/** Taking back a released shift before anyone picks it up. */
+export async function takeBackShift(_prev: ClockResult, form: FormData): Promise<ClockResult> {
+  const person = await clockPerson(form);
+  if (!person) return { error: "Sign in again, then take the shift back." };
+  const shiftId = id.safeParse(form.get("shiftId")).data ?? 0;
+  const db = await getDb();
+  const [back] = await db
+    .update(shifts)
+    .set(NOT_RELEASED)
+    .where(and(eq(shifts.id, shiftId), eq(shifts.personId, person.id), isNotNull(shifts.releasedAt)))
+    .returning({ id: shifts.id });
+  revalidatePath("/", "layout");
+  return back ? { ok: "You took the shift back. It's no longer up for pickup." } : { error: "Someone already picked up that shift." };
 }
 
 /** A scheduler clocking someone in or out by hand from the Time Clock tab. */
