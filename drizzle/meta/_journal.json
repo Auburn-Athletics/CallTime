@@ -120,6 +120,13 @@
       "when": 1791887796161,
       "tag": "0016_vb_rates",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1791887856161,
+      "tag": "0017_rate_card_2026_27",
+      "breakpoints": true
     }
   ]
 }
