@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { addShowTypePosition, createShowType, deleteShowType, removeShowTypePosition } from "@/app/actions";
+import { addShowTypePosition, deleteShowType, removeShowTypePosition } from "@/app/actions";
 import { ConfirmButton } from "@/components/confirm-button";
 import { PageHeader } from "@/components/ui";
 import { listPeople, listPositions, listShowTypesWithPositions } from "@/lib/data";
-import { SHOW_TYPE_COLORS, showColor } from "@/lib/show-colors";
+import { showColor } from "@/lib/show-colors";
 import { StaffTabs } from "../tabs";
+import { AddShowType } from "./add-show-type";
 import { CountField } from "./count-field";
 
 export const metadata = { title: "Show types & positions" };
@@ -20,7 +21,7 @@ export default async function ShowTypesPage() {
 
   return (
     <>
-      <PageHeader title="Staff" />
+      <PageHeader title="Staff" actions={<AddShowType positions={positions.map((p) => ({ id: p.id, name: p.name }))} />} />
       <StaffTabs />
 
       <div className="max-w-3xl space-y-3">
@@ -109,17 +110,6 @@ export default async function ShowTypesPage() {
           );
         })}
 
-        <form action={createShowType} className="card flex flex-wrap gap-2 p-4">
-          <input name="name" required maxLength={60} placeholder="New show type" className="input min-w-0 basis-full sm:basis-0 sm:flex-1" aria-label="Show type name" />
-          <select name="color" className="input w-auto flex-1 sm:flex-none" aria-label="Color" defaultValue="teal">
-            {SHOW_TYPE_COLORS.map((c) => (
-              <option key={c} value={c}>
-                {c[0].toUpperCase() + c.slice(1)}
-              </option>
-            ))}
-          </select>
-          <button className="btn-primary">Add show type</button>
-        </form>
         <p className="text-xs text-slate-500">
           The number next to each position is how many a new game of that show type starts with. Approve staff for show types and positions on their
           profile.

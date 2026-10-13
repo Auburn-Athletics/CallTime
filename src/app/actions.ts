@@ -444,6 +444,39 @@ export async function removeShowTypePosition(form: FormData) {
   revalidatePath("/", "layout");
 }
 
+/**
+ * The Add show type pop-up: a name, a color, and the positions it needs
+ * (checked existing ones with how many of each, plus any new position names).
+ */
+export async function addShowType(_prev: { error?: string; ok?: string } | null, form: FormData) {
+  const name = String(form.get("name") ?? "").trim();
+  if (!name) return { error: "Give the show type a name." };
+  if (name.length > 60) return { error: "Keep the name under 60 characters." };
+  const color = z.enum(SHOW_TYPE_COLORS).catch("slate").parse(form.get("color"));
+  const count = (key: string) => z.coerce.number().int().min(1).max(30).catch(1).parse(form.get(key));
+  const picked = form
+    .getAll("positionIds")
+    .map((v) => Number(v))
+    .filter((n) => Number.isInteger(n) && n > 0)
+    .map((positionId) => ({ positionId, count: count(`count-${positionId}`) }));
+  const newNames = [...new Set(form.getAll("newPositions").map((v) => String(v).trim()).filter((v) => v && v.length <= 60))];
+
+  const db = await getDb();
+  const existing = await db.select().from(showTypes);
+  if (existing.some((t) => t.name.toLowerCase() === name.toLowerCase())) return { error: `There's already a show type called ${name}.` };
+  const [type] = await db.insert(showTypes).values({ name, color, sortOrder: existing.length }).returning();
+
+  const all = await db.select().from(positions);
+  for (const n of newNames) {
+    let position = all.find((p) => p.name.toLowerCase() === n.toLowerCase());
+    if (!position) [position] = await db.insert(positions).values({ name: n, sortOrder: 100 }).returning();
+    if (!picked.some((p) => p.positionId === position.id)) picked.push({ positionId: position.id, count: 1 });
+  }
+  if (picked.length) await db.insert(showTypePositions).values(picked.map((p) => ({ ...p, showTypeId: type.id }))).onConflictDoNothing();
+  revalidatePath("/", "layout");
+  return { ok: `${name} added with ${picked.length} ${picked.length === 1 ? "position" : "positions"}.` };
+}
+
 /** Deleting a show type keeps its events; they just lose the label. */
 export async function deleteShowType(form: FormData) {
   const showTypeId = id.parse(form.get("id"));
