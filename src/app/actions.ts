@@ -286,6 +286,25 @@ export async function addShift(form: FormData) {
 }
 
 /**
+ * Adds spots for a position on a game from the schedule (Jake, 2026-10-13), for
+ * one that was forgotten. They use the position's times on the game if it has
+ * spots already, else the game's call and end time.
+ */
+export async function addPositionShifts(eventId: number, positionId: number, count: number) {
+  const event = await getEvent(id.parse(eventId));
+  if (!event) return { error: "That game is gone. Refresh the page." };
+  await needSchedule(event.showTypeId, id.parse(positionId));
+  const n = z.coerce.number().int().min(1).max(30).catch(1).parse(count);
+  const base = event.shifts.find((s) => s.positionId === positionId && !s.pickup);
+  const startsAt = base?.startsAt ?? event.callTime;
+  const endsAt = base?.endsAt ?? event.endsAt;
+  const db = await getDb();
+  await db.insert(shifts).values(Array.from({ length: n }, () => ({ eventId, positionId, startsAt, endsAt })));
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/**
  * The crew picker's Delete shift (Jake, 2026-10-13): takes the position off the
  * game, every spot for it. People who could already see their shift are told.
  */

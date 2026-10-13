@@ -7,6 +7,7 @@ import { money } from "@/lib/money";
 import { showColor } from "@/lib/show-colors";
 import { dayKey, formatTime, hoursBetween, toDate, today } from "@/lib/time";
 import { PickBlock } from "./pick-block";
+import { AddShift, type AddShiftGame } from "./add-shift";
 
 // Week views that answer "who and what": one row per position or per person,
 // one column per day, plus a plain list grouped by day.
@@ -92,17 +93,32 @@ export function PositionView({
   typeById,
   rateOf,
   canPick,
+  games,
 }: {
   days: string[];
   events: EventWithShifts[];
   positions: Position[];
   typeById: TypeMap;
+  /** The week's games the viewer can add shifts to, for Add shift and each cell's +. */
+  games: AddShiftGame[];
   canPick: CanPick;
   /** The rate for a person (or an open spot) in a position and show type: theirs, else the position's. */
   rateOf: (personId: number | null, positionId: number, showTypeName: string | null | undefined) => Rate | null;
 }) {
   const placed = placeShifts(events, typeById);
-  if (!placed.length) return <Empty>No shifts this week.</Empty>;
+  const positionList = positions.map((p) => ({ id: p.id, name: p.name }));
+  const addBar = games.length > 0 && (
+    <div className="mb-3 flex justify-end">
+      <AddShift games={games} positions={positionList} />
+    </div>
+  );
+  if (!placed.length)
+    return (
+      <>
+        {addBar}
+        <Empty>No shifts this week.</Empty>
+      </>
+    );
   // Budget: each shift's pay at the rate of whoever works it (Linear or Football per game, or hourly, by show type); open shifts use the position's rate.
   const cost = (p: Placed) => {
     const rate = rateOf(p.shift.personId, p.shift.positionId, p.type?.name);
@@ -112,48 +128,51 @@ export function PositionView({
   const weekHours = placed.reduce((n, p) => n + hoursBetween(p.shift.startsAt, p.shift.endsAt), 0);
   const rows = positions.filter((pos) => placed.some((p) => p.shift.positionId === pos.id));
   return (
-    <WeekGrid days={days} corner="Position">
-      {rows.map((pos) => {
-        const mine = placed.filter((p) => p.shift.positionId === pos.id);
-        const total = mine.reduce((sum, p) => sum + hoursBetween(p.shift.startsAt, p.shift.endsAt), 0);
-        const people = new Set(mine.map((p) => p.shift.personId).filter(Boolean)).size;
-        const open = mine.filter((p) => !p.shift.personId).length;
-        const costs = mine.map(cost);
-        const budget = costs.reduce<number>((n, c) => n + (c ?? 0), 0);
-        const unpriced = costs.some((c) => c == null);
-        return (
-          <PositionRow key={pos.id} days={days} shifts={mine} canPick={canPick}>
-            <div className="min-w-0">
-              <p className="font-medium">{pos.name}</p>
-              <PositionTotals hours={total} people={people} budget={unpriced && !budget ? null : budget} />
-              {open > 0 && <p className="text-xs font-semibold text-amber-700">{open} open</p>}
-              {unpriced && <p className="text-[11px] text-slate-400">{budget > 0 ? "Some shifts have no pay rate" : "No pay rate set"}</p>}
-            </div>
-          </PositionRow>
-        );
-      })}
-      <RowLabel>
-        <div className="min-w-0">
-          <p className="font-semibold">Week total</p>
-          <PositionTotals hours={weekHours} people={new Set(placed.map((p) => p.shift.personId).filter(Boolean)).size} budget={weekBudget} />
-        </div>
-      </RowLabel>
-      {days.map((d) => {
-        const dayShifts = placed.filter((p) => dayKey(p.shift.startsAt) === d);
-        const dayBudget = dayShifts.reduce((n, p) => n + (cost(p) ?? 0), 0);
-        const dayHours = dayShifts.reduce((n, p) => n + hoursBetween(p.shift.startsAt, p.shift.endsAt), 0);
-        return (
-          <div key={d} className="border-b border-slate-100 bg-slate-50 p-2 text-xs text-slate-600 tabular-nums">
-            {dayShifts.length > 0 && (
-              <>
-                <p>{dayHours.toFixed(2)} hrs</p>
-                <p className="font-medium text-slate-800">{money(dayBudget)}</p>
-              </>
-            )}
+    <>
+      {addBar}
+      <WeekGrid days={days} corner="Position">
+        {rows.map((pos) => {
+          const mine = placed.filter((p) => p.shift.positionId === pos.id);
+          const total = mine.reduce((sum, p) => sum + hoursBetween(p.shift.startsAt, p.shift.endsAt), 0);
+          const people = new Set(mine.map((p) => p.shift.personId).filter(Boolean)).size;
+          const open = mine.filter((p) => !p.shift.personId).length;
+          const costs = mine.map(cost);
+          const budget = costs.reduce<number>((n, c) => n + (c ?? 0), 0);
+          const unpriced = costs.some((c) => c == null);
+          return (
+            <PositionRow key={pos.id} days={days} shifts={mine} canPick={canPick} games={games} position={pos} positions={positionList}>
+              <div className="min-w-0">
+                <p className="font-medium">{pos.name}</p>
+                <PositionTotals hours={total} people={people} budget={unpriced && !budget ? null : budget} />
+                {open > 0 && <p className="text-xs font-semibold text-amber-700">{open} open</p>}
+                {unpriced && <p className="text-[11px] text-slate-400">{budget > 0 ? "Some shifts have no pay rate" : "No pay rate set"}</p>}
+              </div>
+            </PositionRow>
+          );
+        })}
+        <RowLabel>
+          <div className="min-w-0">
+            <p className="font-semibold">Week total</p>
+            <PositionTotals hours={weekHours} people={new Set(placed.map((p) => p.shift.personId).filter(Boolean)).size} budget={weekBudget} />
           </div>
-        );
-      })}
-    </WeekGrid>
+        </RowLabel>
+        {days.map((d) => {
+          const dayShifts = placed.filter((p) => dayKey(p.shift.startsAt) === d);
+          const dayBudget = dayShifts.reduce((n, p) => n + (cost(p) ?? 0), 0);
+          const dayHours = dayShifts.reduce((n, p) => n + hoursBetween(p.shift.startsAt, p.shift.endsAt), 0);
+          return (
+            <div key={d} className="border-b border-slate-100 bg-slate-50 p-2 text-xs text-slate-600 tabular-nums">
+              {dayShifts.length > 0 && (
+                <>
+                  <p>{dayHours.toFixed(2)} hrs</p>
+                  <p className="font-medium text-slate-800">{money(dayBudget)}</p>
+                </>
+              )}
+            </div>
+          );
+        })}
+      </WeekGrid>
+    </>
   );
 }
 
@@ -192,17 +211,41 @@ function PositionTotals({ hours: h, people, budget }: { hours: number; people: n
   );
 }
 
-function PositionRow({ days, shifts, canPick, children }: { days: string[]; shifts: Placed[]; canPick: CanPick; children: React.ReactNode }) {
+function PositionRow({
+  days,
+  shifts,
+  canPick,
+  games,
+  position,
+  positions,
+  children,
+}: {
+  days: string[];
+  shifts: Placed[];
+  canPick: CanPick;
+  games: AddShiftGame[];
+  position: Position;
+  positions: { id: number; name: string }[];
+  children: React.ReactNode;
+}) {
   return (
     <>
       <RowLabel>{children}</RowLabel>
       {days.map((d) => (
-        <div key={d} className="space-y-1 border-b border-slate-100 p-1">
+        <div key={d} className="group space-y-1 border-b border-slate-100 p-1">
           {shifts
             .filter((p) => dayKey(p.shift.startsAt) === d)
             .map((p) => (
               <ShiftBlock key={p.shift.id} p={p} detail={p.shift.personName ?? "Open"} pick={canPick(p.event.showTypeId, p.shift.positionId)} />
             ))}
+          {/* Add a forgotten shift for this position on one of the day's games. */}
+          <AddShift
+            games={games.filter((g) => g.day === d && (g.positionIds === "all" || g.positionIds.includes(position.id)))}
+            positions={positions}
+            day={d}
+            positionId={position.id}
+            compact
+          />
         </div>
       ))}
     </>

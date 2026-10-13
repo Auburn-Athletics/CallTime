@@ -258,7 +258,22 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
             <MonthView days={daysIn(from, to)} month={date.slice(0, 7)} byDay={byDay} typeById={typeById} showId={showId} focused={!!focus} />
           )}
           {view === "positions" && crew && !noShifts && (
-            <PositionView days={daysIn(from, to)} events={events} positions={crew[0]} typeById={typeById} rateOf={crew[2]} canPick={canPick} />
+            <PositionView
+              days={daysIn(from, to)}
+              events={events}
+              positions={crew[0]}
+              typeById={typeById}
+              rateOf={crew[2]}
+              canPick={canPick}
+              games={events.flatMap((e) => {
+                const ids = isAdmin(viewer) ? ("all" as const) : crew[0].filter((p) => canPick(e.showTypeId, p.id)).map((p) => p.id);
+                if (ids !== "all" && !ids.length) return [];
+                const type = typeById.get(e.showTypeId ?? -1)?.name;
+                const day = dayKey(e.callTime);
+                const weekday = toDate(day).toLocaleDateString("en-US", { weekday: "short", month: "numeric", day: "numeric", timeZone: "UTC" });
+                return [{ id: e.id, title: e.title, day, label: `${weekday} · ${e.title}${type ? ` (${type})` : ""}`, positionIds: ids }];
+              })}
+            />
           )}
           {view === "employees" && crew && (
             <EmployeeView
