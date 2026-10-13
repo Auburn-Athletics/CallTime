@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, notInArray, or } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, notInArray, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { pickRate, ratesOf } from "@/lib/pay";
 import {
@@ -57,7 +57,8 @@ export async function listPositions(): Promise<Position[]> {
 
 export async function listShowTypes(): Promise<ShowType[]> {
   const db = await getDb();
-  return db.select().from(showTypes).orderBy(asc(showTypes.sortOrder), asc(showTypes.name));
+  // Alphabetical, ignoring capitals (Jake, 2026-10-13).
+  return db.select().from(showTypes).orderBy(sql`lower(${showTypes.name})`);
 }
 
 /** Approved, active people by default: the ones a scheduler can put on shifts. */
