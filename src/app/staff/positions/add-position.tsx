@@ -1,9 +1,9 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { addPosition } from "@/app/actions";
 
-/** The Add position button and its pop-up: a name, an hourly rate, and the show types that use it. */
+/** The Add position button and its pop-up: one or more positions (name and hourly rate) and the show types that use them. */
 export function AddPosition({ showTypes }: { showTypes: { id: number; name: string }[] }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [round, setRound] = useState(0);
@@ -34,6 +34,8 @@ export function AddPosition({ showTypes }: { showTypes: { id: number; name: stri
 function AddPositionForm({ showTypes, close }: { showTypes: { id: number; name: string }[]; close: () => void }) {
   const [state, action, pending] = useActionState(addPosition, null);
   const [checked, setChecked] = useState<Set<number>>(new Set());
+  const [rows, setRows] = useState([0]);
+  const addRow = () => setRows((r) => [...r, Math.max(...r) + 1]);
   useEffect(() => {
     if (state?.ok) setTimeout(close, 1200);
   }, [state, close]);
@@ -46,7 +48,15 @@ function AddPositionForm({ showTypes, close }: { showTypes: { id: number; name: 
     });
 
   return (
-    <form action={action} className="flex max-h-[90vh] flex-col">
+    <form
+      // Submitted by hand so a "name taken" error doesn't wipe the rows already typed.
+      onSubmit={(e) => {
+        e.preventDefault();
+        const data = new FormData(e.currentTarget);
+        startTransition(() => action(data));
+      }}
+      className="flex max-h-[90vh] flex-col"
+    >
       <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
         <h2 className="text-lg font-semibold">Add position</h2>
         <button type="button" onClick={close} className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="Close">
@@ -55,20 +65,54 @@ function AddPositionForm({ showTypes, close }: { showTypes: { id: number; name: 
       </div>
 
       <div className="space-y-4 overflow-y-auto p-5">
-        <div className="flex gap-2">
-          <label className="block min-w-0 flex-1 text-sm">
-            <span className="label">Position name</span>
-            <input name="name" required maxLength={60} className="input" placeholder="e.g. Drone operator" autoFocus />
-          </label>
-          <label className="block w-28 text-sm">
-            <span className="label">Hourly rate</span>
-            <input name="rate" inputMode="decimal" className="input" placeholder="$0.00" />
-          </label>
-        </div>
+        <fieldset>
+          <legend className="sr-only">Positions</legend>
+          <div className="space-y-2">
+            {rows.map((key, i) => (
+              <div key={key} className="flex items-end gap-2">
+                <label className="block min-w-0 flex-1 text-sm">
+                  <span className={i ? "sr-only" : "label"}>Position name</span>
+                  <input
+                    name="name"
+                    required
+                    maxLength={60}
+                    className="input"
+                    placeholder={i ? "Another position" : "e.g. Drone operator"}
+                    autoFocus={i === rows.length - 1}
+                    aria-label={`Position ${i + 1} name`}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        addRow();
+                      }
+                    }}
+                  />
+                </label>
+                <label className="block w-24 text-sm">
+                  <span className={i ? "sr-only" : "label"}>Hourly rate</span>
+                  <input name="rate" inputMode="decimal" className="input" placeholder="$0.00" aria-label={`Position ${i + 1} hourly rate`} />
+                </label>
+                {rows.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => setRows(rows.filter((k) => k !== key))}
+                    className="mb-1 rounded-md px-2 py-1.5 text-slate-400 hover:bg-red-50 hover:text-red-700"
+                    aria-label={`Remove position ${i + 1}`}
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+          <button type="button" onClick={addRow} className="mt-2 text-sm font-medium text-brand hover:underline">
+            + Add another position
+          </button>
+        </fieldset>
 
         {showTypes.length > 0 && (
           <fieldset>
-            <legend className="label">Show types that use it</legend>
+            <legend className="label">Show types that use {rows.length > 1 ? "them" : "it"}</legend>
             <p className="mb-2 text-xs text-slate-500">Optional. Check each show type and how many a game needs.</p>
             <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
               {showTypes.map((t) => (
@@ -113,12 +157,12 @@ function AddPositionForm({ showTypes, close }: { showTypes: { id: number; name: 
         )}
       </div>
 
-      <div className="flex justify-end gap-2 border-t border-slate-100 px-5 py-3">
+      <div className="flex items-center justify-end gap-2 border-t border-slate-100 px-5 py-3">
         <button type="button" className="btn-secondary" onClick={close}>
           Cancel
         </button>
         <button className="btn-primary" disabled={pending || !!state?.ok}>
-          {pending ? "Adding…" : "Add position"}
+          {pending ? "Adding…" : rows.length > 1 ? `Add ${rows.length} positions` : "Add position"}
         </button>
       </div>
     </form>

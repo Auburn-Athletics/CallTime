@@ -658,16 +658,29 @@ export async function addShowType(_prev: { error?: string; ok?: string } | null,
 }
 
 /**
- * The Add position pop-up: a name, an optional hourly rate, and the show types
- * that use it (with how many a game needs).
+ * The Add position pop-up: one or more positions, each with a name and an
+ * optional hourly rate, and the show types that use them (with how many a
+ * game needs). Saves all of them or none.
  */
 export async function addPosition(_prev: { error?: string; ok?: string } | null, form: FormData) {
   await requireRole("admin");
-  const name = String(form.get("name") ?? "").trim();
-  if (!name) return { error: "Give the position a name." };
-  if (name.length > 60) return { error: "Keep the name under 60 characters." };
-  const rate = parseRate(String(form.get("rate") ?? ""));
-  if (rate === undefined) return { error: "Enter the hourly rate as a dollar amount, like 12.50, or leave it blank." };
+  const names = form.getAll("name").map((v) => String(v).trim());
+  const rates = form.getAll("rate").map((v) => String(v));
+  const rows = names.map((name, i) => ({ name, rateText: rates[i] ?? "" })).filter((r) => r.name || r.rateText.trim());
+  if (!rows.length) return { error: "Give the position a name." };
+  const db = await getDb();
+  const taken = new Set((await db.select({ name: positions.name }).from(positions)).map((p) => p.name.toLowerCase()));
+  const values: { name: string; sortOrder: number; hourlyRateCents: number | null }[] = [];
+  for (const [i, r] of rows.entries()) {
+    const which = rows.length > 1 ? ` (row ${i + 1})` : "";
+    if (!r.name) return { error: `Give every position a name${which}.` };
+    if (r.name.length > 60) return { error: `Keep names under 60 characters${which}.` };
+    const rate = parseRate(r.rateText);
+    if (rate === undefined) return { error: `Enter the hourly rate for ${r.name} as a dollar amount, like 12.50, or leave it blank.` };
+    if (taken.has(r.name.toLowerCase())) return { error: `There's already a position called ${r.name}.` };
+    taken.add(r.name.toLowerCase());
+    values.push({ name: r.name, sortOrder: 100, hourlyRateCents: rate });
+  }
   const count = (key: string) => z.coerce.number().int().min(1).max(30).catch(1).parse(form.get(key));
   const picked = form
     .getAll("showTypeIds")
@@ -675,17 +688,15 @@ export async function addPosition(_prev: { error?: string; ok?: string } | null,
     .filter((n) => Number.isInteger(n) && n > 0)
     .map((showTypeId) => ({ showTypeId, count: count(`count-${showTypeId}`) }));
 
-  const db = await getDb();
-  const all = await db.select().from(positions);
-  if (all.some((p) => p.name.toLowerCase() === name.toLowerCase())) return { error: `There's already a position called ${name}.` };
-  const [position] = await db.insert(positions).values({ name, sortOrder: 100, hourlyRateCents: rate }).returning();
+  const added = await db.insert(positions).values(values).returning();
   if (picked.length)
     await db
       .insert(showTypePositions)
-      .values(picked.map((p) => ({ ...p, positionId: position.id })))
+      .values(added.flatMap((p) => picked.map((t) => ({ ...t, positionId: p.id }))))
       .onConflictDoNothing();
   revalidatePath("/", "layout");
-  return { ok: `${name} added${picked.length ? ` to ${picked.length} ${picked.length === 1 ? "show type" : "show types"}` : ""}.` };
+  const what = added.length === 1 ? added[0].name : `${added.length} positions`;
+  return { ok: `${what} added${picked.length ? ` to ${picked.length} ${picked.length === 1 ? "show type" : "show types"}` : ""}.` };
 }
 
 export async function renamePosition(_prev: { error?: string; ok?: string } | null, form: FormData) {
