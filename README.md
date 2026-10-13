@@ -45,6 +45,7 @@ string (for example Supabase) to use a real database; migrations run on start.
 - **Staff**: side menu with All staff, Waiting for approval, Inactive, and each
   show type (with counts) opening to its positions. The list always shows name,
   phone, email, status (Student / TES / Full-time), and expected graduation.
+  Export downloads the list that is showing as Excel (.xlsx) or CSV.
 - **Leave**: Request leave (employee, start and end date, notes) from the Leave
   tab or a crew member's My schedule page. Admins approve or deny; approving
   marks every day unavailable (so the crew picker skips them) and flags any

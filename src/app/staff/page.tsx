@@ -1,52 +1,23 @@
 import Link from "next/link";
 import { headers } from "next/headers";
 import { Avatar, Empty, PageHeader, PERSON_TYPE_LABEL } from "@/components/ui";
-import { listPeople, listPositions, listShowTypesWithPositions, type PersonWithPositions } from "@/lib/data";
+import { graduationLabel, STAFF_LISTS as LISTS, staffList, type StaffList as List, type StaffSearch } from "@/lib/staff-list";
 import { showColor } from "@/lib/show-colors";
+import { ExportMenu } from "./export-menu";
 
 export const metadata = { title: "Staff" };
-
-type Search = { q?: string; list?: string; show?: string; position?: string };
-const LISTS = { all: "All staff", pending: "Waiting for approval", inactive: "Inactive" } as const;
-type List = keyof typeof LISTS;
-
-const graduation = (d: string | null) =>
-  d ? new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" }) : "—";
 
 /**
  * The staff master list. The side menu narrows it to everyone, people waiting
  * for approval, inactive people, or one show type and a position within it.
  */
-export default async function StaffPage({ searchParams }: { searchParams: Promise<Search> }) {
+export default async function StaffPage({ searchParams }: { searchParams: Promise<StaffSearch> }) {
   const search = await searchParams;
-  const q = search.q?.trim() ?? "";
-  const list: List = search.list && search.list in LISTS ? (search.list as List) : "all";
-  const [everyone, pending, positions, showTypes] = await Promise.all([
-    listPeople({ includeInactive: true }),
-    listPeople({ pendingOnly: true }),
-    listPositions(),
-    listShowTypesWithPositions(),
-  ]);
-  const active = everyone.filter((p) => p.active);
-  const inactive = everyone.filter((p) => !p.active);
+  const { q, list, show, positionId, people, heading, active, inactive, pending, showTypes, positionsOf, inShow } = await staffList(search);
   const h = await headers();
   const joinUrl = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}/join`;
 
-  const showId = Number(search.show) || undefined;
-  const show = showTypes.find((t) => t.id === showId);
-  const positionId = show ? Number(search.position) || undefined : undefined;
-  // Positions listed under a show type: the ones it uses, or all of them if it has none set.
-  const positionsOf = (t: (typeof showTypes)[number]) =>
-    t.positions.length ? t.positions.map((p) => ({ id: p.positionId, name: p.positionName })) : positions.map((p) => ({ id: p.id, name: p.name }));
-  const inShow = (p: PersonWithPositions, typeId: number, posId?: number) =>
-    p.showTypeIds.includes(typeId) && (!posId || p.positionIds.includes(posId));
-
-  const base = show ? active.filter((p) => inShow(p, show.id, positionId)) : list === "pending" ? pending : list === "inactive" ? inactive : active;
-  const people = q ? base.filter((p) => `${p.firstName} ${p.lastName} ${p.lastName}, ${p.firstName}`.toLowerCase().includes(q.toLowerCase())) : base;
-  const positionName = positionId ? positionsOf(show!).find((p) => p.id === positionId)?.name : undefined;
-  const heading = show ? `${show.name}${positionName ? ` · ${positionName}` : ""}` : LISTS[list];
-
-  const href = (over: Search) => {
+  const href = (over: StaffSearch) => {
     const params = new URLSearchParams(Object.entries(over).filter(([, v]) => v) as [string, string][]);
     const qs = params.toString();
     return qs ? `/staff?${qs}` : "/staff";
@@ -139,6 +110,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
               <input type="search" name="q" defaultValue={q} placeholder="Search by name" className="input sm:w-64" aria-label="Search by name" />
               <button className="btn-secondary">Search</button>
             </form>
+            <ExportMenu query={new URLSearchParams(Object.entries(search).filter(([, v]) => v) as [string, string][]).toString()} count={people.length} />
           </div>
 
           {list !== "pending" && pending.length > 0 && (
@@ -203,7 +175,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                       </td>
                       <td className="text-slate-600 md:px-4 md:py-2.5">
                         <span className="text-xs text-slate-400 md:hidden">Graduates </span>
-                        {graduation(p.graduationDate)}
+                        {graduationLabel(p.graduationDate) || "—"}
                       </td>
                     </tr>
                   ))}
