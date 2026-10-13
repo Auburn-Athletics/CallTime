@@ -1,3 +1,4 @@
+import { worksAt } from "@/lib/people";
 import Link from "next/link";
 import { addShowTypePosition, deleteShowType, removeShowTypePosition } from "@/app/actions";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -19,7 +20,7 @@ export default async function ShowTypesPage() {
   await requirePage("admin");
   const [showTypes, positions, people] = await Promise.all([listShowTypesWithPositions(), listPositions(), listPeople()]);
   const staffIn = (typeId: number, positionId?: number) =>
-    people.filter((p) => p.showTypeIds.includes(typeId) && (!positionId || p.positionIds.includes(positionId))).length;
+    people.filter((p) => (positionId ? worksAt(p, positionId, typeId) : p.showTypeIds.includes(typeId))).length;
 
   return (
     <>

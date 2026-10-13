@@ -1,3 +1,4 @@
+import { worksAt } from "@/lib/people";
 import { listPeople, listPositions, listShowTypesWithPositions } from "@/lib/data";
 import { today } from "@/lib/time";
 import { AddClockTimeForm, type AddPerson } from "./add-form";
@@ -20,7 +21,7 @@ export default async function AddClockTimePage() {
         return {
           id: t.id,
           name: t.name,
-          positions: ids.filter((id) => p.positionIds.includes(id)).map((id) => ({ id, name: positionName.get(id) ?? "" })),
+          positions: ids.filter((id) => worksAt(p, id, t.id)).map((id) => ({ id, name: positionName.get(id) ?? "" })),
         };
       }),
   }));

@@ -12,7 +12,7 @@ import {
   people,
   personPhotos,
   personPositions,
-  personShowTypes,
+  personPositionShowTypes,
   personType,
   positions,
   shifts,
@@ -403,10 +403,19 @@ async function savePhoto(personId: number, form: FormData) {
     .onConflictDoUpdate({ target: personPhotos.personId, set: { contentType: file.type, data, updatedAt } });
 }
 
-/** Saves the positions a person can work and the show types they're approved for. */
+/**
+ * Saves the positions a person can work and the show levels (show types) for
+ * each: "levels" values like "12:3" from Position assignments, or, from Add
+ * person, every picked position on every picked show type.
+ */
 async function saveQualifications(personId: number, form: FormData) {
-  const positionIds = form.getAll("positionIds").map((v) => id.parse(v));
-  const showTypeIds = form.getAll("showTypeIds").map((v) => id.parse(v));
+  const positionIds = [...new Set(form.getAll("positionIds").map((v) => id.parse(v)))];
+  const levels = form.has("levelsSent")
+    ? form
+        .getAll("levels")
+        .map((v) => String(v).split(":").map(Number))
+        .filter(([p, t]) => positionIds.includes(p) && Number.isInteger(t) && t > 0)
+    : positionIds.flatMap((p) => form.getAll("showTypeIds").map((t) => [p, id.parse(t)]));
   const db = await getDb();
   // Positions they keep keep their pay rate; new ones start at the position's rate.
   const had = await db.select().from(personPositions).where(eq(personPositions.personId, personId));
@@ -441,9 +450,12 @@ async function saveQualifications(personId: number, form: FormData) {
       }),
     );
   }
-  await db.delete(personShowTypes).where(eq(personShowTypes.personId, personId));
-  if (showTypeIds.length) {
-    await db.insert(personShowTypes).values(showTypeIds.map((showTypeId) => ({ personId, showTypeId })));
+  await db.delete(personPositionShowTypes).where(eq(personPositionShowTypes.personId, personId));
+  if (levels.length) {
+    await db
+      .insert(personPositionShowTypes)
+      .values(levels.map(([positionId, showTypeId]) => ({ personId, positionId, showTypeId })))
+      .onConflictDoNothing();
   }
 }
 
@@ -1165,13 +1177,15 @@ export async function addClockTime(_prev: { error?: string; ok?: string } | null
   const db = await getDb();
   const [approved] = await db
     .select()
-    .from(personShowTypes)
-    .where(and(eq(personShowTypes.personId, personId), eq(personShowTypes.showTypeId, showTypeId)));
-  const [qualified] = await db
-    .select()
-    .from(personPositions)
-    .where(and(eq(personPositions.personId, personId), eq(personPositions.positionId, positionId)));
-  if (!approved || !qualified) return { error: "That person isn't set up for that show type and position." };
+    .from(personPositionShowTypes)
+    .where(
+      and(
+        eq(personPositionShowTypes.personId, personId),
+        eq(personPositionShowTypes.positionId, positionId),
+        eq(personPositionShowTypes.showTypeId, showTypeId),
+      ),
+    );
+  if (!approved) return { error: "That person isn't set up for that show type and position." };
   if (!clockOut && (await openPunch(personId))) return { error: "They're already on the clock. Clock them out first." };
 
   // Link the scheduled shift this time covers, when there is one for that position.

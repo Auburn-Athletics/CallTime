@@ -8,7 +8,7 @@ import {
   people,
   personPhotos,
   personPositions,
-  personShowTypes,
+  personPositionShowTypes,
   positions,
   shifts,
   showTypePositions,
@@ -27,6 +27,7 @@ import {
 import { blocks, occursOn } from "@/lib/availability";
 import { addDays, dayKey, formatTime, hoursBetween, toDate, toLocal, weekStart } from "@/lib/time";
 import { weeklyLimits } from "@/lib/settings";
+import { worksAt } from "@/lib/people";
 
 export type ShiftRow = {
   id: number;
@@ -50,7 +51,10 @@ export type EventWithShifts = Event & { shifts: ShiftRow[] };
 
 export type PersonWithPositions = Person & {
   positionIds: number[];
+  /** Show types they're approved for in at least one position. */
   showTypeIds: number[];
+  /** Show levels as "positionId:showTypeId" (see worksAt). */
+  levelKeys: string[];
   photoVersion: string | null; // set when the person has a profile picture
 };
 
@@ -77,14 +81,19 @@ export async function listPeople(opts: { includeInactive?: boolean; pendingOnly?
     .where(opts.pendingOnly ? eq(people.approved, false) : and(eq(people.approved, true), opts.includeInactive ? undefined : eq(people.active, true)))
     .orderBy(asc(people.lastName), asc(people.firstName));
   const links = await db.select().from(personPositions);
-  const approvals = await db.select().from(personShowTypes);
+  const levels = await db.select().from(personPositionShowTypes);
   const photos = await db.select({ personId: personPhotos.personId, updatedAt: personPhotos.updatedAt }).from(personPhotos);
   return rows.map((p) => ({
     ...p,
     photoVersion: photos.find((ph) => ph.personId === p.id)?.updatedAt ?? null,
     positionIds: links.filter((l) => l.personId === p.id).map((l) => l.positionId),
-    showTypeIds: approvals.filter((a) => a.personId === p.id).map((a) => a.showTypeId),
+    ...levelsOf(levels.filter((l) => l.personId === p.id)),
   }));
+}
+
+/** A person's show levels as "positionId:showTypeId" keys, and the show types they cover. */
+function levelsOf(rows: { positionId: number; showTypeId: number }[]) {
+  return { levelKeys: rows.map((l) => `${l.positionId}:${l.showTypeId}`), showTypeIds: [...new Set(rows.map((l) => l.showTypeId))] };
 }
 
 export async function getPerson(id: number) {
@@ -92,7 +101,7 @@ export async function getPerson(id: number) {
   const [person] = await db.select().from(people).where(eq(people.id, id));
   if (!person) return null;
   const links = await db.select().from(personPositions).where(eq(personPositions.personId, id));
-  const approvals = await db.select().from(personShowTypes).where(eq(personShowTypes.personId, id));
+  const levels = await db.select().from(personPositionShowTypes).where(eq(personPositionShowTypes.personId, id));
   const [photo] = await db.select({ updatedAt: personPhotos.updatedAt }).from(personPhotos).where(eq(personPhotos.personId, id));
   const off = await db.select().from(unavailability).where(eq(unavailability.personId, id)).orderBy(asc(unavailability.day));
   return {
@@ -105,7 +114,7 @@ export async function getPerson(id: number) {
       linearRateCents: l.linearRateCents,
       footballRateCents: l.footballRateCents,
     })),
-    showTypeIds: approvals.map((a) => a.showTypeId),
+    ...levelsOf(levels),
     photoVersion: photo?.updatedAt ?? null,
     unavailable: off,
   };
@@ -223,10 +232,8 @@ export async function eligibleByPosition(event: EventWithShifts): Promise<Record
     result[positionId] = roster
       .filter((p) => {
         if (onThisPosition.has(p.id)) return true;
-        const qualified = p.positionIds.includes(positionId);
-        const approved = event.showTypeId == null || p.showTypeIds.includes(event.showTypeId);
         const free = !offIds.has(p.id) && !busy.some((b) => b.personId === p.id);
-        return qualified && approved && free;
+        return worksAt(p, positionId, event.showTypeId) && free;
       })
       .map(({ id, name, firstName, lastName, type, photoVersion }) => ({ id, name, firstName, lastName, type, photoVersion }));
   }
@@ -1006,9 +1013,7 @@ export async function pickupCandidates(shift: PickupShift): Promise<PickupCandid
   const busy = new Set([...onGame, ...overlapping, ...off].map((r) => r.personId));
   for (const id of await blockedDuring(shift.startsAt, shift.endsAt)) busy.add(id);
 
-  const qualified = roster.filter(
-    (p) => !busy.has(p.id) && p.positionIds.includes(shift.positionId) && (shift.showTypeId == null || p.showTypeIds.includes(shift.showTypeId)),
-  );
+  const qualified = roster.filter((p) => !busy.has(p.id) && worksAt(p, shift.positionId, shift.showTypeId));
   const hours = await weekHours(
     qualified.map((p) => p.id),
     dayKey(shift.startsAt),

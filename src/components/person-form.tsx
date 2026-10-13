@@ -156,6 +156,9 @@ export function QualificationFields({
       </fieldset>
       <fieldset>
         <legend className="label">Show types they&apos;re approved to work</legend>
+        <p className="mb-2 text-xs text-slate-500">
+          Each position starts on every show type checked here. Change show levels per position on their profile.
+        </p>
         <div className="flex flex-wrap gap-2">
           {showTypes.map((t) => (
             <label key={t.id} className={chip}>

@@ -1,6 +1,6 @@
 // Fills an empty database with a sample department: positions, crew
 // show types with their positions, a roster, and three weeks of events. Run with `npm run seed`.
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { getDb } from "../src/db";
 import {
   documents,
@@ -154,6 +154,11 @@ async function main() {
         footballRateCents: RATES[p] ? RATES[p] * 6 : null,
       })),
     ),
+  );
+  // Show levels: each of their positions on each show type they're approved for.
+  await db.execute(
+    sql`INSERT INTO person_position_show_types (person_id, position_id, show_type_id)
+        SELECT pp.person_id, pp.position_id, pst.show_type_id FROM person_positions pp JOIN person_show_types pst ON pst.person_id = pp.person_id`,
   );
 
   // Roles: Alex runs the department; Jordan schedules digital broadcasts and every Camera spot.

@@ -1,5 +1,5 @@
 import "server-only";
-import { graduationTerm } from "@/lib/people";
+import { graduationTerm, worksAt } from "@/lib/people";
 import { listPeople, listPositions, listShowTypesWithPositions, type PersonWithPositions } from "@/lib/data";
 
 export type StaffSearch = { q?: string; list?: string; show?: string; position?: string };
@@ -28,8 +28,7 @@ export async function staffList(search: StaffSearch) {
   // Positions listed under a show type: the ones it uses, or all of them if it has none set.
   const positionsOf = (t: (typeof showTypes)[number]) =>
     t.positions.length ? t.positions.map((p) => ({ id: p.positionId, name: p.positionName })) : positions.map((p) => ({ id: p.id, name: p.name }));
-  const inShow = (p: PersonWithPositions, typeId: number, posId?: number) =>
-    p.showTypeIds.includes(typeId) && (!posId || p.positionIds.includes(posId));
+  const inShow = (p: PersonWithPositions, typeId: number, posId?: number) => (posId ? worksAt(p, posId, typeId) : p.showTypeIds.includes(typeId));
 
   const base = show ? active.filter((p) => inShow(p, show.id, positionId)) : list === "pending" ? pending : list === "inactive" ? inactive : active;
   const people = q ? base.filter((p) => `${p.firstName} ${p.lastName} ${p.lastName}, ${p.firstName}`.toLowerCase().includes(q.toLowerCase())) : base;

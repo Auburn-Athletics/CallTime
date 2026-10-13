@@ -269,11 +269,12 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
 
 type TypeMap = Map<number, ShowType>;
 
-/** Approved for a picked show type, and qualified for one of its picked positions. */
-function fitsFilter(person: { showTypeIds: number[]; positionIds: number[] }, filter: ScheduleFilter) {
-  return person.showTypeIds.some((t) => {
+/** Approved for one of a picked show type's picked positions at that show level. */
+function fitsFilter(person: { levelKeys: string[] }, filter: ScheduleFilter) {
+  return person.levelKeys.some((k) => {
+    const [p, t] = k.split(":").map(Number);
     const positions = filter.get(t);
-    return positions === "all" || (!!positions && person.positionIds.some((p) => positions.includes(p)));
+    return positions === "all" || (!!positions && positions.includes(p));
   });
 }
 

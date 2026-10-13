@@ -108,8 +108,27 @@ export const personPositions = pgTable(
   (t) => [primaryKey({ columns: [t.personId, t.positionId] })],
 );
 
-// Which show types a person is approved to work (e.g. cleared for linear
-// broadcasts but not football videoboard).
+// Show levels: the show types a person is approved to work in each of their
+// positions (Jake, 2026-10-13), e.g. Camera on every show type but Director
+// only on digital broadcasts.
+export const personPositionShowTypes = pgTable(
+  "person_position_show_types",
+  {
+    personId: integer("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    positionId: integer("position_id")
+      .notNull()
+      .references(() => positions.id, { onDelete: "cascade" }),
+    showTypeId: integer("show_type_id")
+      .notNull()
+      .references(() => showTypes.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.personId, t.positionId, t.showTypeId] })],
+);
+
+// Before show levels: which show types a person was approved to work, for
+// every position at once. No longer read; person_position_show_types replaced it.
 export const personShowTypes = pgTable(
   "person_show_types",
   {

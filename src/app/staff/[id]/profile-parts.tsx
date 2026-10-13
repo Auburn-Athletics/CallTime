@@ -24,7 +24,7 @@ type ShiftLine = {
   showTypeId: number | null;
 };
 
-/** What the profile sections need: position groups by show type, pay rates, shifts, and the weekly hour limit. */
+/** What the profile sections need: positions and show levels, pay rates, shifts, and the weekly hour limit. */
 export async function profileData(person: Person, day: string) {
   const [positions, showTypes, upcoming, recent, hourLimit] = await Promise.all([
     listPositions(),
@@ -51,32 +51,15 @@ export async function profileData(person: Person, day: string) {
       ? { hourlyOnly: true, rates: { hourly: startingHourly(x, person.type), vb: null, linear: null, football: null } }
       : { rates: ratesOf(x) };
 
-  // Show types with their positions; positions no show type uses go last.
-  const inAType = new Set(showTypes.flatMap((t) => t.positions.map((p) => p.positionId)));
-  const groups = [
-    ...showTypes.map((t) => ({
-      id: t.id,
-      name: t.name,
-      color: t.color,
-      basis: payBasis(t.name),
-      positions: t.positions.map((p) => {
-        const x = positions.find((x) => x.id === p.positionId);
-        return { id: p.positionId, name: p.positionName, ...assignmentRates(x) };
-      }),
-    })),
-    ...(positions.some((p) => !inAType.has(p.id))
-      ? [
-          {
-            id: null,
-            name: "Other positions",
-            color: null,
-            basis: "hourly" as const,
-            positions: positions.filter((p) => !inAType.has(p.id)).map((p) => ({ id: p.id, name: p.name, ...assignmentRates(p) })),
-          },
-        ]
-      : []),
-  ];
-  return { groups, rateOf, upcoming, recent, hourLimit };
+  // Every position with the show types that use it, and every show type as a show level with the rate it pays.
+  const positionRows = positions.map((x) => ({
+    id: x.id,
+    name: x.name,
+    ...assignmentRates(x),
+    usedBy: showTypes.filter((t) => t.positions.some((p) => p.positionId === x.id)).map((t) => t.id),
+  }));
+  const levels = showTypes.map((t) => ({ id: t.id, name: t.name, color: t.color, basis: payBasis(t.name) }));
+  return { positionRows, levels, rateOf, upcoming, recent, hourLimit };
 }
 
 type Data = Awaited<ReturnType<typeof profileData>>;
@@ -207,7 +190,7 @@ export function HourLimitSection({ personId, data, editable }: { personId: numbe
   );
 }
 
-/** Position assignments grouped by show type, like Humanity's. Read-only unless `editable`. */
+/** Position assignments: positions, each with its show levels. Read-only unless `editable`. */
 export function AssignmentsSection({ person, data, editable }: { person: Person; data: Data; editable: boolean }) {
   return (
     <section className="card">
@@ -222,8 +205,9 @@ export function AssignmentsSection({ person, data, editable }: { person: Person;
       <PositionAssignments
         readOnly={!editable}
         personId={person.id}
-        groups={data.groups}
-        showTypeIds={person.showTypeIds}
+        positions={data.positionRows}
+        showTypes={data.levels}
+        levelKeys={person.levelKeys}
         rates={person.positionRates.map((r) => ({ positionId: r.positionId, rates: ratesOf(r) }))}
       />
     </section>

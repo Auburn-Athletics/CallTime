@@ -3,7 +3,7 @@
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/db";
-import { people, personPositions, personShowTypes, positions, showTypes, type PersonType } from "@/db/schema";
+import { people, personPositions, personPositionShowTypes, positions, showTypes, type PersonType } from "@/db/schema";
 import { startingHourly } from "@/lib/pay";
 import { requireRole } from "@/lib/permissions";
 import { PERSON_TYPE_LABEL } from "@/lib/people";
@@ -235,10 +235,11 @@ export async function importStaff(_prev: ImportResult, form: FormData): Promise<
         )
         .onConflictDoNothing();
     }
-    if (p.showTypeIds.length)
+    // Show levels: each position in the file on each show type in the file.
+    if (p.showTypeIds.length && p.positionIds.length)
       await db
-        .insert(personShowTypes)
-        .values(p.showTypeIds.map((showTypeId) => ({ personId: personId!, showTypeId })))
+        .insert(personPositionShowTypes)
+        .values(p.positionIds.flatMap((positionId) => p.showTypeIds.map((showTypeId) => ({ personId: personId!, positionId, showTypeId }))))
         .onConflictDoNothing();
   }
   revalidatePath("/", "layout");

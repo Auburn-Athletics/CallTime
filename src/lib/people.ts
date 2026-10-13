@@ -27,3 +27,11 @@ export function graduationTerm(d: string | null | undefined) {
   if (term) return `${term} ${year}`;
   return new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
 }
+
+/**
+ * Whether someone can be crewed in a position on a show type: approved for
+ * that position at that show level (Jake, 2026-10-13). Games with no show type
+ * only need the position.
+ */
+export const worksAt = (p: { positionIds: number[]; levelKeys: string[] }, positionId: number, showTypeId: number | null | undefined) =>
+  p.positionIds.includes(positionId) && (showTypeId == null || p.levelKeys.includes(`${positionId}:${showTypeId}`));
