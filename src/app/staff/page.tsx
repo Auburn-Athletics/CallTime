@@ -7,7 +7,7 @@ import { ExportMenu } from "./export-menu";
 import { StaffTabs } from "./tabs";
 import { ImportStaff } from "./import-staff";
 import { isAdmin, requirePage } from "@/lib/permissions";
-import { deletePerson } from "@/app/actions";
+import { approvePeople, deletePerson } from "@/app/actions";
 import { ConfirmButton } from "@/components/confirm-button";
 import { deleteMessage, TrashIcon } from "@/components/delete-person";
 
@@ -153,7 +153,24 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
             </Link>
           )}
           {list === "pending" && !show && people.length > 0 && (
-            <p className="mb-3 text-sm text-amber-800">New hires who signed up. Open a profile to review and approve it.</p>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm text-amber-800">
+                New hires who signed up or were imported. Open a profile to review it, or approve everyone here.
+              </p>
+              {admin && (
+                <form action={approvePeople}>
+                  {people.map((p) => (
+                    <input key={p.id} type="hidden" name="ids" value={p.id} />
+                  ))}
+                  <ConfirmButton
+                    message={`Approve all ${people.length} ${people.length === 1 ? "person" : "people"} listed? They can sign in and be scheduled in the positions on their profiles.`}
+                    className="btn-primary"
+                  >
+                    Approve all ({people.length})
+                  </ConfirmButton>
+                </form>
+              )}
+            </div>
           )}
 
           {people.length === 0 ? (

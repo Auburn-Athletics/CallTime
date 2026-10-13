@@ -609,6 +609,19 @@ export async function approvePerson(form: FormData) {
   redirect(`/staff/${personId}`);
 }
 
+/** Approve all on Staff › Waiting for approval: approves everyone listed there. */
+export async function approvePeople(form: FormData) {
+  await requireRole("admin");
+  const ids = [...new Set(form.getAll("ids").map((v) => id.parse(v)))];
+  if (!ids.length) return;
+  const db = await getDb();
+  await db
+    .update(people)
+    .set({ approved: true })
+    .where(and(inArray(people.id, ids), eq(people.approved, false)));
+  revalidatePath("/", "layout");
+}
+
 export async function rejectPerson(form: FormData) {
   await requireRole("admin");
   const personId = id.parse(form.get("id"));
