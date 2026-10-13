@@ -1,7 +1,8 @@
 import "server-only";
-import { and, asc, eq, gt, gte, inArray, lt } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, lt } from "drizzle-orm";
 import { getDb } from "@/db";
 import {
+  documents,
   events,
   people,
   personPhotos,
@@ -323,8 +324,33 @@ export async function birthdaysWithin(fromDay: string, days: number) {
   const window = Array.from({ length: days }, (_, i) => addDays(fromDay, i));
   return roster
     .filter((p) => p.birthday)
-    .map((p) => ({ id: p.id, name: p.name, birthday: p.birthday!, on: window.find((d) => d.slice(5) === p.birthday!.slice(5)) }))
+    .map((p) => ({
+      id: p.id,
+      name: p.name,
+      firstName: p.firstName,
+      lastName: p.lastName,
+      photoVersion: p.photoVersion,
+      birthday: p.birthday!,
+      on: window.find((d) => d.slice(5) === p.birthday!.slice(5)),
+    }))
     .filter((p): p is typeof p & { on: string } => !!p.on)
+    .sort((a, b) => a.on.localeCompare(b.on));
+}
+
+/**
+ * Active people reaching a whole year in the department within `days` days
+ * from `fromDay`, soonest first. First-day "anniversaries" (year 0) are left out.
+ */
+export async function anniversariesWithin(fromDay: string, days: number) {
+  const roster = await listPeople();
+  const window = Array.from({ length: days }, (_, i) => addDays(fromDay, i));
+  return roster
+    .map((p) => {
+      const on = window.find((d) => d.slice(5) === p.joinedOn.slice(5));
+      const years = on ? Number(on.slice(0, 4)) - Number(p.joinedOn.slice(0, 4)) : 0;
+      return { id: p.id, name: p.name, firstName: p.firstName, lastName: p.lastName, photoVersion: p.photoVersion, on, years };
+    })
+    .filter((p): p is typeof p & { on: string } => !!p.on && p.years > 0)
     .sort((a, b) => a.on.localeCompare(b.on));
 }
 
@@ -339,4 +365,36 @@ export async function getPhoto(personId: number) {
   const db = await getDb();
   const [photo] = await db.select().from(personPhotos).where(eq(personPhotos.personId, personId));
   return photo ?? null;
+}
+
+/** Confirmed shifts and hours a person has worked since they joined, up to `beforeDay`. */
+export async function hoursWorked(personId: number, beforeDay: string) {
+  const db = await getDb();
+  const rows = await db
+    .select({ startsAt: shifts.startsAt, endsAt: shifts.endsAt })
+    .from(shifts)
+    .where(and(eq(shifts.personId, personId), eq(shifts.status, "confirmed"), lt(shifts.startsAt, `${beforeDay} 00:00:00`)));
+  return { shifts: rows.length, hours: rows.reduce((n, r) => n + hoursBetween(r.startsAt, r.endsAt), 0) };
+}
+
+/** Shared documents, newest first, without their contents. */
+export async function listDocuments() {
+  const db = await getDb();
+  return db
+    .select({
+      id: documents.id,
+      title: documents.title,
+      fileName: documents.fileName,
+      contentType: documents.contentType,
+      size: documents.size,
+      uploadedAt: documents.uploadedAt,
+    })
+    .from(documents)
+    .orderBy(desc(documents.uploadedAt));
+}
+
+export async function getDocument(id: number) {
+  const db = await getDb();
+  const [doc] = await db.select().from(documents).where(eq(documents.id, id));
+  return doc ?? null;
 }

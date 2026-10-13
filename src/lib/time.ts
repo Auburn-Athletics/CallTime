@@ -39,6 +39,25 @@ export function today(timeZone = process.env.APP_TIME_ZONE ?? "America/Chicago")
   );
 }
 
+/** The current wall-clock time in the department's time zone, as a stored string. */
+export function nowLocal(timeZone = process.env.APP_TIME_ZONE ?? "America/Chicago"): string {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23",
+    })
+      .formatToParts(new Date())
+      .map((p) => [p.type, p.value]),
+  );
+  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}:${parts.second}`;
+}
+
 export function formatTime(local: string): string {
   const d = toDate(local);
   const h = d.getUTCHours();
@@ -71,4 +90,20 @@ export function toInputValue(local: string): string {
 export function fromInputValue(value: string): string {
   const v = value.replace("T", " ");
   return v.length === 16 ? `${v}:00` : v;
+}
+
+/** How long since `fromDay`, e.g. "2 yrs 3 mos", "5 mos", "12 days". */
+export function timeSince(fromDay: string, toDay: string): string {
+  const [fy, fm, fd] = fromDay.split("-").map(Number);
+  const [ty, tm, td] = toDay.split("-").map(Number);
+  let months = (ty - fy) * 12 + (tm - fm) - (td < fd ? 1 : 0);
+  if (months < 1) {
+    const days = Math.max(0, Math.round((toDate(toDay).getTime() - toDate(fromDay).getTime()) / 86_400_000));
+    return `${days} ${days === 1 ? "day" : "days"}`;
+  }
+  const years = Math.floor(months / 12);
+  months %= 12;
+  const y = years ? `${years} ${years === 1 ? "yr" : "yrs"}` : "";
+  const m = months ? `${months} ${months === 1 ? "mo" : "mos"}` : "";
+  return [y, m].filter(Boolean).join(" ");
 }

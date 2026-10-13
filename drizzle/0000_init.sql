@@ -1,5 +1,15 @@
 CREATE TYPE "public"."person_type" AS ENUM('full_time', 'tes', 'student');--> statement-breakpoint
 CREATE TYPE "public"."shift_status" AS ENUM('open', 'offered', 'confirmed', 'declined');--> statement-breakpoint
+CREATE TABLE "documents" (
+	"id" serial PRIMARY KEY NOT NULL,
+	"title" text NOT NULL,
+	"file_name" text NOT NULL,
+	"content_type" text NOT NULL,
+	"size" integer NOT NULL,
+	"data" "bytea" NOT NULL,
+	"uploaded_at" timestamp DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "events" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"title" text NOT NULL,
@@ -23,6 +33,7 @@ CREATE TABLE "people" (
 	"banner_id" text,
 	"employee_id" text,
 	"birthday" date,
+	"joined_on" date DEFAULT now() NOT NULL,
 	"type" "person_type" DEFAULT 'full_time' NOT NULL,
 	"active" boolean DEFAULT true NOT NULL,
 	"approved" boolean DEFAULT true NOT NULL,

@@ -2,8 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   serverExternalPackages: ["@electric-sql/pglite"],
-  // Room for a profile picture in form submissions.
-  experimental: { serverActions: { bodySizeLimit: "5mb" } },
+  // Room for profile pictures and shared documents in form submissions.
+  experimental: { serverActions: { bodySizeLimit: "11mb" } },
 };
 
 export default nextConfig;

@@ -21,8 +21,9 @@ string (for example Supabase) to use a real database; migrations run on start.
 
 ## What's here
 
-- **Dashboard**: who's working today, events in the next 7 days, birthdays this
-  week, open positions. Each person can hide and reorder panels.
+- **Dashboard**: who's working today, events in the next 7 days, birthdays and
+  work anniversaries in the next 7 days, open positions, and shared files that
+  admins upload. Each person can hide and reorder panels.
 - **Schedule**: day, week, month, and timeline views, filterable by show type.
   The timeline has one lane per show type and a start and end date picker.
 - **Games**: click a day on the schedule, pick the show type, keep the
@@ -31,8 +32,10 @@ string (for example Supabase) to use a real database; migrations run on start.
   lists only people qualified for the position, approved for the show type,
   and free at that time; choose any number and press Done.
 - **Staff**: master list filterable by show type approval, position, and
-  employee type. New hires create their own profile at `/join`; schedulers
-  review, set positions and show types, and approve.
+  employee type. New hires create their own profile at `/join` (name, email,
+  phone, birthday, employee type, Employee ID, Banner ID for students, photo);
+  the sign-up date is recorded, and each profile shows time in the department
+  and hours worked. Schedulers review, set positions and show types, and approve.
 - **Reports**: confirmed hours per person and event coverage, with CSV export.
 - **Setup**: show types with the positions each one needs, and the position list.
 

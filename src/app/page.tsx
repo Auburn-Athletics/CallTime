@@ -1,9 +1,10 @@
 import { cookies } from "next/headers";
 import Link from "next/link";
-import { updateDashboard } from "@/app/actions";
+import { deleteDocument, updateDashboard, uploadDocument } from "@/app/actions";
+import { ConfirmButton } from "@/components/confirm-button";
 import { EventCard } from "@/components/event-card";
-import { Empty, PageHeader, StatusBadge } from "@/components/ui";
-import { birthdaysWithin, listEvents, listShowTypes, openShiftsSoon, workingOn } from "@/lib/data";
+import { Avatar, Empty, PageHeader, StatusBadge } from "@/components/ui";
+import { anniversariesWithin, birthdaysWithin, listDocuments, listEvents, listShowTypes, openShiftsSoon, workingOn } from "@/lib/data";
 import { parsePrefs, PREFS_COOKIE, WIDGETS, type WidgetId } from "@/lib/dashboard-prefs";
 import { addDays, formatDay, formatShortDay, formatTime, today } from "@/lib/time";
 
@@ -16,7 +17,9 @@ export default async function DashboardPage() {
     working: () => WorkingToday(day),
     events: () => UpcomingEvents(day),
     birthdays: () => Birthdays(day),
+    anniversaries: () => Anniversaries(day),
     open: () => OpenPositions(day),
+    files: () => SharedFiles(),
   };
   const rendered = await Promise.all(visible.map((id) => panels[id]()));
 
@@ -27,7 +30,7 @@ export default async function DashboardPage() {
         subtitle={formatDay(`${day} 00:00:00`)}
         actions={
           <Link href="/events/new" className="btn-primary">
-            New event
+            New game
           </Link>
         }
       />
@@ -132,19 +135,45 @@ async function UpcomingEvents(day: string) {
   );
 }
 
+function when(on: string, day: string) {
+  return on === day ? "Today" : formatDay(`${on} 00:00:00`);
+}
+
 async function Birthdays(day: string) {
   const list = await birthdaysWithin(day, 7);
-  if (!list.length) return <Empty>No birthdays this week.</Empty>;
+  if (!list.length) return <Empty>No birthdays in the next 7 days.</Empty>;
   return (
     <ul className="card divide-y divide-slate-100">
       {list.map((b) => (
-        <li key={b.id} className="flex items-center justify-between px-4 py-3 text-sm">
-          <Link href={`/staff/${b.id}`} className="font-medium hover:underline">
+        <li key={b.id} className="flex items-center gap-3 px-4 py-3 text-sm">
+          <Avatar person={b} size={32} />
+          <Link href={`/staff/${b.id}`} className="flex-1 font-medium hover:underline">
             {b.name}
           </Link>
-          <span className={b.on === day ? "font-semibold text-accent" : "text-slate-500"}>
-            {b.on === day ? "Today" : formatDay(`${b.on} 00:00:00`)}
+          <span className={b.on === day ? "font-semibold text-accent" : "text-slate-500"}>{when(b.on, day)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+async function Anniversaries(day: string) {
+  const list = await anniversariesWithin(day, 7);
+  if (!list.length) return <Empty>No work anniversaries in the next 7 days.</Empty>;
+  return (
+    <ul className="card divide-y divide-slate-100">
+      {list.map((a) => (
+        <li key={a.id} className="flex items-center gap-3 px-4 py-3 text-sm">
+          <Avatar person={a} size={32} />
+          <span className="flex-1">
+            <Link href={`/staff/${a.id}`} className="font-medium hover:underline">
+              {a.name}
+            </Link>
+            <span className="block text-slate-500">
+              {a.years} {a.years === 1 ? "year" : "years"} in the department
+            </span>
           </span>
+          <span className={a.on === day ? "font-semibold text-accent" : "text-slate-500"}>{when(a.on, day)}</span>
         </li>
       ))}
     </ul>
@@ -170,5 +199,67 @@ async function OpenPositions(day: string) {
         </li>
       ))}
     </ul>
+  );
+}
+
+function fileSize(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+function fileKind(name: string) {
+  return (name.split(".").pop() ?? "").slice(0, 4).toUpperCase() || "FILE";
+}
+
+async function SharedFiles() {
+  const docs = await listDocuments();
+  return (
+    <div className="card">
+      {docs.length ? (
+        <ul className="divide-y divide-slate-100">
+          {docs.map((d) => (
+            <li key={d.id} className="flex items-center gap-3 px-4 py-3 text-sm">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-light text-[10px] font-bold text-brand">
+                {fileKind(d.fileName)}
+              </span>
+              <a href={`/files/${d.id}`} target="_blank" rel="noopener" className="min-w-0 flex-1">
+                <span className="block truncate font-medium hover:underline">{d.title}</span>
+                <span className="block text-xs text-slate-500">
+                  {fileSize(d.size)} · Added {formatShortDay(d.uploadedAt)}
+                </span>
+              </a>
+              <form action={deleteDocument}>
+                <input type="hidden" name="id" value={d.id} />
+                <ConfirmButton message={`Remove "${d.title}" for everyone?`} className="text-xs text-slate-400 hover:text-red-600">
+                  Remove
+                </ConfirmButton>
+              </form>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="p-4 text-sm text-slate-500">No shared files yet.</p>
+      )}
+      <details className="border-t border-slate-100">
+        <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-brand">Add a file (admins)</summary>
+        <form action={uploadDocument} className="flex flex-wrap items-end gap-2 px-4 pb-4">
+          <label className="min-w-48 flex-1">
+            <span className="label">Title</span>
+            <input name="title" placeholder="e.g. Crew handbook 2026" className="input" />
+          </label>
+          <label className="min-w-48 flex-1">
+            <span className="label">File (up to 10 MB)</span>
+            <input
+              type="file"
+              name="file"
+              required
+              className="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-light file:px-3 file:py-2 file:text-sm file:font-medium file:text-brand"
+            />
+          </label>
+          <button className="btn-primary">Upload</button>
+        </form>
+      </details>
+    </div>
   );
 }

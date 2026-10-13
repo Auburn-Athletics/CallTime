@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db";
 import {
+  documents,
   events,
   people,
   personPhotos,
@@ -23,7 +24,7 @@ import {
 import { eligibleByPosition, getEvent } from "@/lib/data";
 import { parsePrefs, PREFS_COOKIE, type WidgetId } from "@/lib/dashboard-prefs";
 import { SHOW_TYPE_COLORS } from "@/lib/show-colors";
-import { addDays, fromInputValue } from "@/lib/time";
+import { addDays, fromInputValue, nowLocal, today } from "@/lib/time";
 
 const optional = z
   .string()
@@ -224,7 +225,12 @@ const personInput = z
     phone: optional,
     bannerId: optional,
     employeeId: optional,
-    birthday: optional,
+    birthday: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Birthday is required"),
+    joinedOn: z
+      .string()
+      .regex(/^(\d{4}-\d{2}-\d{2})?$/)
+      .optional()
+      .transform((v) => v || undefined),
     type: z.enum(personType.enumValues),
     notes: optional,
   })
@@ -270,7 +276,10 @@ async function saveQualifications(personId: number, form: FormData) {
 export async function createPerson(form: FormData) {
   const data = personInput.parse(fields(form));
   const db = await getDb();
-  const [person] = await db.insert(people).values(data).returning();
+  const [person] = await db
+    .insert(people)
+    .values({ ...data, joinedOn: data.joinedOn ?? today() })
+    .returning();
   await saveQualifications(person.id, form);
   await savePhoto(person.id, form);
   revalidatePath("/staff");
@@ -296,7 +305,7 @@ export async function submitProfile(form: FormData) {
   const db = await getDb();
   const [person] = await db
     .insert(people)
-    .values({ ...data, notes: null, approved: false })
+    .values({ ...data, joinedOn: today(), notes: null, approved: false })
     .returning();
   await savePhoto(person.id, form);
   revalidatePath("/staff");
@@ -400,5 +409,32 @@ export async function updateDashboard(form: FormData) {
     [prefs.order[i + 1], prefs.order[i]] = [prefs.order[i], prefs.order[i + 1]];
   }
   store.set(PREFS_COOKIE, JSON.stringify(prefs), { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
+  revalidatePath("/");
+}
+
+const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
+
+/** Adds a shared document for the whole department. */
+export async function uploadDocument(form: FormData) {
+  const file = form.get("file");
+  if (!(file instanceof File) || file.size === 0) throw new Error("Choose a file to upload");
+  if (file.size > MAX_DOCUMENT_BYTES) throw new Error("Files must be under 10 MB");
+  const title = z.string().trim().parse(form.get("title") ?? "") || file.name.replace(/\.[^.]+$/, "");
+  const db = await getDb();
+  await db.insert(documents).values({
+    title,
+    fileName: file.name,
+    contentType: file.type || "application/octet-stream",
+    size: file.size,
+    data: new Uint8Array(await file.arrayBuffer()),
+    uploadedAt: nowLocal(),
+  });
+  revalidatePath("/");
+}
+
+export async function deleteDocument(form: FormData) {
+  const docId = id.parse(form.get("id"));
+  const db = await getDb();
+  await db.delete(documents).where(eq(documents.id, docId));
   revalidatePath("/");
 }

@@ -90,10 +90,8 @@ export function ProfileFields({ person, photoUrl }: { person?: Person; photoUrl?
         </label>
       )}
       <label>
-        <span className="label">
-          Birthday <span className="font-normal text-slate-400">(optional)</span>
-        </span>
-        <input type="date" name="birthday" defaultValue={person?.birthday ?? ""} className="input" />
+        <span className="label">Birthday</span>
+        <input type="date" name="birthday" required defaultValue={person?.birthday ?? ""} className="input" />
       </label>
     </div>
   );
@@ -106,12 +104,14 @@ export function QualificationFields({
   positionIds = [],
   showTypeIds = [],
   notes,
+  joinedOn,
 }: {
   positions: Position[];
   showTypes: ShowType[];
   positionIds?: number[];
   showTypeIds?: number[];
   notes?: string | null;
+  joinedOn?: string;
 }) {
   const chip =
     "inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm has-[:checked]:border-brand has-[:checked]:bg-brand-light";
@@ -140,6 +140,11 @@ export function QualificationFields({
           ))}
         </div>
       </fieldset>
+      <label className="sm:max-w-xs">
+        <span className="label">Joined the department</span>
+        <input type="date" name="joinedOn" defaultValue={joinedOn ?? ""} className="input" />
+        <span className="mt-1 block text-xs text-slate-500">Set automatically to the day they sign up or are added. Change it for people who started earlier.</span>
+      </label>
       <label>
         <span className="label">Scheduler notes</span>
         <textarea name="notes" rows={2} defaultValue={notes ?? ""} className="input" />

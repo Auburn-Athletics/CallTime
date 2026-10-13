@@ -44,6 +44,9 @@ export const people = pgTable("people", {
   bannerId: text("banner_id"), // Auburn student ID
   employeeId: text("employee_id"),
   birthday: date("birthday", { mode: "string" }),
+  // The day they signed up or were added; schedulers can correct it for people
+  // who worked here before the app existed.
+  joinedOn: date("joined_on", { mode: "string" }).notNull().defaultNow(),
   type: personType("type").notNull().default("full_time"),
   active: boolean("active").notNull().default(true),
   // False for profiles new hires created themselves until a scheduler approves them.
@@ -152,6 +155,18 @@ export const shifts = pgTable("shifts", {
   status: shiftStatus("status").notNull().default("open"),
   startsAt: localTime("starts_at").notNull(),
   endsAt: localTime("ends_at").notNull(),
+});
+
+// Key documents admins share with the whole department (handbooks, call
+// sheets, parking maps), shown on the dashboard.
+export const documents = pgTable("documents", {
+  id: serial("id").primaryKey(),
+  title: text("title").notNull(),
+  fileName: text("file_name").notNull(),
+  contentType: text("content_type").notNull(),
+  size: integer("size").notNull(),
+  data: bytea("data").notNull(),
+  uploadedAt: timestamp("uploaded_at", { mode: "string" }).notNull().defaultNow(),
 });
 
 export type ShowType = typeof showTypes.$inferSelect;

@@ -4,18 +4,19 @@ import { addUnavailable, approvePerson, rejectPerson, removeUnavailable, setPers
 import { ConfirmButton } from "@/components/confirm-button";
 import { ProfileFields, QualificationFields } from "@/components/person-form";
 import { Avatar, Empty, PERSON_TYPE_LABEL, StatusBadge } from "@/components/ui";
-import { getPerson, listPositions, listShowTypes, upcomingShiftsFor } from "@/lib/data";
-import { formatDay, formatTime, today } from "@/lib/time";
+import { getPerson, hoursWorked, listPositions, listShowTypes, upcomingShiftsFor } from "@/lib/data";
+import { addDays, formatDay, formatTime, timeSince, today } from "@/lib/time";
 
 export default async function PersonPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const person = await getPerson(Number(id));
   if (!person) notFound();
   const day = today();
-  const [positions, showTypes, upcoming] = await Promise.all([
+  const [positions, showTypes, upcoming, worked] = await Promise.all([
     listPositions(),
     listShowTypes(),
     upcomingShiftsFor(person.id, day),
+    hoursWorked(person.id, addDays(day, 1)),
   ]);
   const futureOff = person.unavailable.filter((u) => u.day >= day);
 
@@ -45,6 +46,21 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
             <button className="btn-secondary">{person.active ? "Mark inactive" : "Reactivate"}</button>
           </form>
         )}
+      </div>
+
+      <div className="mb-6 grid grid-cols-3 gap-3">
+        <div className="card p-4">
+          <p className="text-lg font-semibold">{timeSince(person.joinedOn, day)}</p>
+          <p className="text-xs text-slate-500">In the department since {formatDay(`${person.joinedOn} 00:00:00`)}</p>
+        </div>
+        <div className="card p-4">
+          <p className="text-lg font-semibold tabular-nums">{worked.hours.toFixed(1)}</p>
+          <p className="text-xs text-slate-500">Hours worked</p>
+        </div>
+        <div className="card p-4">
+          <p className="text-lg font-semibold tabular-nums">{worked.shifts}</p>
+          <p className="text-xs text-slate-500">Shifts worked</p>
+        </div>
       </div>
 
       {!person.approved && (
@@ -107,6 +123,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
               positionIds={person.positionIds}
               showTypeIds={person.showTypeIds}
               notes={person.notes}
+              joinedOn={person.joinedOn}
             />
             <button className="btn-primary">Save</button>
           </form>

@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { Avatar, Empty, PageHeader, PERSON_TYPE_LABEL } from "@/components/ui";
 import { listPeople, listPositions, listShowTypes } from "@/lib/data";
 import { showColor } from "@/lib/show-colors";
+import { formatShortDay, timeSince, today } from "@/lib/time";
 
 export const metadata = { title: "Staff" };
 
@@ -19,6 +20,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
   ]);
   const h = await headers();
   const joinUrl = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}/join`;
+  const day = today();
   const positionName = new Map(allPositions.map((p) => [p.id, p.name]));
   const positionId = Number(position) || undefined;
   const showId = Number(show) || undefined;
@@ -142,6 +144,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                 <th className="px-4 py-2">Type</th>
                 <th className="px-4 py-2">Positions</th>
                 <th className="px-4 py-2">Approved show types</th>
+                <th className="px-4 py-2">Joined</th>
                 <th className="px-4 py-2">Contact</th>
               </tr>
             </thead>
@@ -180,6 +183,11 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                         ))}
                       {p.showTypeIds.length === 0 && <span className="text-xs text-slate-400">None yet</span>}
                     </div>
+                  </td>
+                  <td className="text-slate-500 md:px-4 md:py-3">
+                    <span className="md:hidden">Joined </span>
+                    {formatShortDay(`${p.joinedOn} 00:00:00`)} {p.joinedOn.slice(0, 4)}
+                    <span className="block text-xs">{timeSince(p.joinedOn, day)}</span>
                   </td>
                   <td className="text-slate-500 md:px-4 md:py-3">
                     {p.email && (

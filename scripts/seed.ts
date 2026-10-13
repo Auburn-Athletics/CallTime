@@ -2,6 +2,7 @@
 // show types with their positions, a roster, and three weeks of events. Run with `npm run seed`.
 import { getDb } from "../src/db";
 import {
+  documents,
   events,
   people,
   personPositions,
@@ -12,7 +13,7 @@ import {
   showTypes,
   unavailability,
 } from "../src/db/schema";
-import { addDays, today } from "../src/lib/time";
+import { addDays, nowLocal, today } from "../src/lib/time";
 
 const POSITIONS = [
   "Producer",
@@ -97,6 +98,8 @@ async function main() {
         type: r.type,
         bannerId: r.type === "student" ? `9040${String(10000 + i).padStart(5, "0")}` : null,
         employeeId: `E${String(1001 + i)}`,
+        // Staggered start dates, a few months to several years back.
+        joinedOn: i % 4 === 1 ? `${2022 - (i % 3)}-${addDays(start, i % 6).slice(5)}` : addDays(start, -(60 + i * 97)),
         phone: `(334) 555-01${String(10 + i)}`,
         email: `${r.name.toLowerCase().replace(/[^a-z]+/g, ".")}@example.edu`,
         // A few birthdays land in the coming week so the dashboard has some to show.
@@ -208,7 +211,18 @@ async function main() {
     email: "logan.reed@example.edu",
     type: "student",
     bannerId: "904099999",
+    birthday: "2005-04-18",
     approved: false,
+  });
+
+  const handbook = new TextEncoder().encode("Crew handbook\n\nArrive at crew call. Check in with the director.\n");
+  await db.insert(documents).values({
+    title: "Crew handbook (sample)",
+    fileName: "crew-handbook.txt",
+    contentType: "text/plain",
+    size: handbook.length,
+    data: handbook,
+    uploadedAt: nowLocal(),
   });
 
   console.log(`Seeded ${personRows.length} people and ${plan.length + 2} events.`);
