@@ -37,12 +37,21 @@ function DayHeader({ day }: { day: string }) {
   );
 }
 
+/** A day's cell: blocks stacked in a week, side by side when one day has the whole width. */
+const cell = (days: string[]) => (days.length === 1 ? "grid content-start gap-1 sm:grid-cols-[repeat(auto-fill,minmax(12rem,1fr))]" : "space-y-1");
+
 /** A sticky grid with a label column and one column per day; scrolls sideways on phones. */
 function WeekGrid({ days, corner, children }: { days: string[]; corner: string; children: React.ReactNode }) {
   return (
     <div className="card overflow-x-auto">
-      {/* Always one week: a narrow name column on phones so a day or two fits beside it. */}
-      <div className="grid min-w-max grid-cols-[8rem_repeat(7,7.5rem)] sm:grid-cols-[11rem_repeat(7,minmax(8rem,1fr))] lg:min-w-0">
+      {/* A week: a narrow name column on phones so a day or two fits beside it. One day gets the full width. */}
+      <div
+        className={
+          days.length === 1
+            ? "grid grid-cols-[8rem_1fr] sm:grid-cols-[11rem_1fr]"
+            : "grid min-w-max grid-cols-[8rem_repeat(7,7.5rem)] sm:grid-cols-[11rem_repeat(7,minmax(8rem,1fr))] lg:min-w-0"
+        }
+      >
         <div className="sticky left-0 z-10 border-r border-b border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-500">{corner}</div>
         {days.map((d) => (
           <DayHeader key={d} day={d} />
@@ -232,7 +241,7 @@ function PositionRow({
     <>
       <RowLabel>{children}</RowLabel>
       {days.map((d) => (
-        <div key={d} className="group space-y-1 border-b border-slate-100 p-1">
+        <div key={d} className={`group border-b border-slate-100 p-1 ${cell(days)}`}>
           {shifts
             .filter((p) => dayKey(p.shift.startsAt) === d)
             .map((p) => (
@@ -295,7 +304,7 @@ export function EmployeeView({
             <span className="font-medium">Open shifts</span>
           </RowLabel>
           {days.map((d) => (
-            <div key={d} className="space-y-1 border-b border-slate-200 bg-amber-50/40 p-1">
+            <div key={d} className={`border-b border-slate-200 bg-amber-50/40 p-1 ${cell(days)}`}>
               {groupOpen(open.filter((p) => dayKey(p.shift.startsAt) === d)).map(({ p, count }) => (
                 <ShiftBlock
                   key={p.shift.id}
@@ -352,7 +361,7 @@ function EmployeeRow({
         const off = unavailable(d);
         const allDay = off.includes("");
         return (
-          <div key={d} className={`space-y-1 border-b border-slate-100 p-1 ${allDay ? "bg-slate-100" : ""}`}>
+          <div key={d} className={`border-b border-slate-100 p-1 ${cell(days)} ${allDay ? "bg-slate-100" : ""}`}>
             {allDay ? (
               <p className="px-1 text-[11px] text-slate-500">Unavailable</p>
             ) : (

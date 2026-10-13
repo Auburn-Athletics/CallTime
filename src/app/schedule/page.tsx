@@ -40,22 +40,34 @@ const VIEW_GROUPS: { label: string; views: View[]; on: string; border: string }[
   { label: "Calendar", views: ["day", "week", "month", "timeline"], on: "bg-brand text-white", border: "border-slate-300" },
 ];
 /** Views that always cover one Sunday-to-Saturday week. */
-const WEEK_VIEWS: View[] = ["week", "positions", "employees", "list"];
+const WEEK_VIEWS: View[] = ["week"];
+/** The crew views show a day, a week (the default) or a month (Jake, 2026-10-13). */
+const CREW_VIEWS: View[] = ["positions", "employees", "list"];
+const SPANS = ["day", "week", "month"] as const;
+type Span = (typeof SPANS)[number];
+/** The span a view covers: crew views pick theirs; day, week and month are their own. */
+function spanOf(view: View, search: Search): Span | null {
+  if (CREW_VIEWS.includes(view)) return SPANS.includes(search.span as Span) ? (search.span as Span) : "week";
+  return view === "day" || view === "week" || view === "month" ? view : null;
+}
 const MAX_TIMELINE_DAYS = 92;
 const isDay = (v?: string) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
-type Search = { view?: string; date?: string; from?: string; to?: string; f?: string; person?: string };
+type Search = { view?: string; date?: string; from?: string; to?: string; f?: string; person?: string; span?: string };
 
 /** The date range a view covers: [from, to). */
 function rangeFor(view: View, date: string, search: Search): { from: string; to: string } {
-  if (view === "day") return { from: date, to: addDays(date, 1) };
-  if (WEEK_VIEWS.includes(view)) {
+  const span = spanOf(view, search);
+  if (span === "day") return { from: date, to: addDays(date, 1) };
+  if (span === "week") {
     const from = weekStart(date);
     return { from, to: addDays(from, 7) };
   }
-  if (view === "month") {
+  if (span === "month") {
     const first = `${date.slice(0, 7)}-01`;
     const from = weekStart(first);
+    // The calendar shows six weeks; the crew views show the weeks that touch the month.
+    if (view !== "month") return { from, to: addDays(weekStart(addDays(shiftDate("month", first, 1), -1)), 7) };
     return { from, to: addDays(from, 42) };
   }
   let from = isDay(search.from) ? search.from! : date;
@@ -65,18 +77,18 @@ function rangeFor(view: View, date: string, search: Search): { from: string; to:
   return { from, to: addDays(to > last ? last : to, 1) };
 }
 
-function shiftDate(view: View, date: string, dir: 1 | -1): string {
-  if (view === "day") return addDays(date, dir);
-  if (WEEK_VIEWS.includes(view)) return addDays(date, 7 * dir);
+function shiftDate(view: View, date: string, dir: 1 | -1, span: Span | null = spanOf(view, {})): string {
+  if (span === "day") return addDays(date, dir);
+  if (span === "week" || WEEK_VIEWS.includes(view)) return addDays(date, 7 * dir);
   const d = toDate(date);
   d.setUTCDate(1);
   d.setUTCMonth(d.getUTCMonth() + dir);
   return d.toISOString().slice(0, 10);
 }
 
-function title(view: View, date: string, from: string, to: string) {
-  if (view === "day") return formatDay(`${date} 00:00:00`);
-  if (view === "month") {
+function title(view: View, date: string, from: string, to: string, span: Span | null) {
+  if (span === "day") return formatDay(`${date} 00:00:00`);
+  if (span === "month") {
     return toDate(date).toLocaleString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
   }
   return `${formatShortDay(`${from} 00:00:00`)} – ${formatShortDay(`${addDays(to, -1)} 00:00:00`)}`;
@@ -100,6 +112,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   // A new game starts on the show type being looked at, when there is just one.
   const showId = filter?.size === 1 ? [...filter.keys()][0] : undefined;
   const { from, to } = rangeFor(view, date, search);
+  const span = spanOf(view, search);
 
   const [showTypes, allEvents, people] = await Promise.all([listShowTypesWithPositions(), listEvents(from, to), listPeople()]);
   const crew =
@@ -118,6 +131,9 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
     ? filtered.map((e) => ({ ...e, shifts: e.shifts.filter((s) => s.personId === focus.id) })).filter((e) => e.shifts.length > 0)
     : filtered;
   const noShifts = !!focus && events.length === 0;
+  // A month on the Positions and Employees views is one grid per week, stacked.
+  const allDays = daysIn(from, to);
+  const chunks = span === "month" ? Array.from({ length: allDays.length / 7 }, (_, i) => allDays.slice(i * 7, i * 7 + 7)) : [allDays];
   const wide = view === "positions" || view === "employees" || view === "timeline";
   const typeById = new Map(showTypes.map((t) => [t.id, t]));
   const byDay = new Map<string, EventWithShifts[]>();
@@ -129,9 +145,33 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   // Builds a link that keeps the current view, date, and filter unless overridden.
   const href = (over: Partial<Record<keyof Search, string | undefined>>) => {
     const params = new URLSearchParams();
-    const merged: Search = { view, date, f: search.f, person: focus ? String(focus.id) : undefined, from: search.from, to: search.to, ...over };
+    const merged: Search = {
+      view,
+      date,
+      f: search.f,
+      person: focus ? String(focus.id) : undefined,
+      from: search.from,
+      to: search.to,
+      span: search.span,
+      ...over,
+    };
     for (const [k, v] of Object.entries(merged)) if (v) params.set(k, v);
     return `/schedule?${params}`;
+  };
+
+  // Crew views (Positions, Employees, List) pair with Day, Week or Month (Jake, 2026-10-13): with a crew view on,
+  // those calendar buttons set how much it shows. Clicking the lit crew view again goes back to the plain calendar.
+  const crewOn = CREW_VIEWS.includes(view);
+  const asSpan = (v: View) => (v === "week" ? undefined : v);
+  const viewButton = (v: View): { link: string; on: boolean; hint?: string } => {
+    const reset = { from: undefined, to: undefined };
+    if (CREW_VIEWS.includes(v)) {
+      if (v === view) return { link: href({ ...reset, view: span ?? "week", span: undefined }), on: true, hint: "Click again for the calendar" };
+      const keep = crewOn ? search.span : view === "day" || view === "month" ? view : undefined;
+      return { link: href({ ...reset, view: v, span: keep }), on: false };
+    }
+    if (crewOn && (v === "day" || v === "week" || v === "month")) return { link: href({ span: asSpan(v) }), on: span === v };
+    return { link: href({ ...reset, view: v, span: undefined }), on: v === view };
   };
 
   const newEventHref = newGameHref(view === "day" ? date : today(), showId);
@@ -140,7 +180,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
     <>
       <PageHeader
         title="Schedule"
-        subtitle={title(view, date, from, to)}
+        subtitle={title(view, date, from, to, span)}
         actions={
           <>
             {(isAdmin(viewer) || viewer.showTypeIds.size > 0) && (
@@ -166,11 +206,25 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
           <details className={wide ? "" : "lg:hidden"}>
             <summary className="btn-secondary w-full cursor-pointer list-none">Pick a date</summary>
             <div className="mt-2">
-              <MiniCalendar selected={date} today={today()} view={view} f={search.f} person={focus?.id} />
+              <MiniCalendar
+                selected={date}
+                today={today()}
+                view={view}
+                f={search.f}
+                person={focus?.id}
+                span={CREW_VIEWS.includes(view) ? search.span : undefined}
+              />
             </div>
           </details>
           <div className={wide ? "hidden" : "hidden lg:block"}>
-            <MiniCalendar selected={date} today={today()} view={view} f={search.f} person={focus?.id} />
+            <MiniCalendar
+              selected={date}
+              today={today()}
+              view={view}
+              f={search.f}
+              person={focus?.id}
+              span={CREW_VIEWS.includes(view) ? search.span : undefined}
+            />
           </div>
         </aside>
 
@@ -184,17 +238,21 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
                   <div className="flex items-center gap-2">
                     <span className="text-[11px] font-semibold tracking-wide text-slate-400 uppercase">{g.label}</span>
                     <div className={`flex flex-wrap rounded-lg border bg-white p-0.5 ${g.border}`} role="tablist" aria-label={`${g.label} views`}>
-                      {g.views.map((v) => (
-                        <Link
-                          key={v}
-                          href={href({ view: v, from: undefined, to: undefined })}
-                          role="tab"
-                          aria-selected={v === view}
-                          className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium ${v === view ? g.on : "text-slate-600 hover:bg-slate-100"}`}
-                        >
-                          {VIEW_LABELS[v]}
-                        </Link>
-                      ))}
+                      {g.views.map((v) => {
+                        const { link, on, hint } = viewButton(v);
+                        return (
+                          <Link
+                            key={v}
+                            href={link}
+                            role="tab"
+                            aria-selected={on}
+                            title={hint}
+                            className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium ${on ? g.on : "text-slate-600 hover:bg-slate-100"}`}
+                          >
+                            {VIEW_LABELS[v]}
+                          </Link>
+                        );
+                      })}
                     </div>
                   </div>
                 </div>
@@ -217,16 +275,18 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
                 <button className="btn-secondary">Show</button>
               </form>
             ) : (
-              <div className="flex items-center gap-1">
-                <Link href={href({ date: shiftDate(view, date, -1) })} className="btn-secondary" aria-label="Previous">
-                  ‹
-                </Link>
-                <Link href={href({ date: today() })} className="btn-secondary">
-                  Today
-                </Link>
-                <Link href={href({ date: shiftDate(view, date, 1) })} className="btn-secondary" aria-label="Next">
-                  ›
-                </Link>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-1">
+                  <Link href={href({ date: shiftDate(view, date, -1, span) })} className="btn-secondary" aria-label="Previous">
+                    ‹
+                  </Link>
+                  <Link href={href({ date: today() })} className="btn-secondary">
+                    Today
+                  </Link>
+                  <Link href={href({ date: shiftDate(view, date, 1, span) })} className="btn-secondary" aria-label="Next">
+                    ›
+                  </Link>
+                </div>
               </div>
             )}
           </div>
@@ -257,35 +317,52 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
           {view === "month" && (
             <MonthView days={daysIn(from, to)} month={date.slice(0, 7)} byDay={byDay} typeById={typeById} showId={showId} focused={!!focus} />
           )}
-          {view === "positions" && crew && !noShifts && (
-            <PositionView
-              days={daysIn(from, to)}
-              events={events}
-              positions={crew[0]}
-              typeById={typeById}
-              rateOf={crew[2]}
-              canPick={canPick}
-              games={events.flatMap((e) => {
-                const ids = isAdmin(viewer) ? ("all" as const) : crew[0].filter((p) => canPick(e.showTypeId, p.id)).map((p) => p.id);
-                if (ids !== "all" && !ids.length) return [];
-                const type = typeById.get(e.showTypeId ?? -1)?.name;
-                const day = dayKey(e.callTime);
-                const weekday = toDate(day).toLocaleDateString("en-US", { weekday: "short", month: "numeric", day: "numeric", timeZone: "UTC" });
-                return [{ id: e.id, title: e.title, day, label: `${weekday} · ${e.title}${type ? ` (${type})` : ""}`, positionIds: ids }];
-              })}
-            />
-          )}
-          {view === "employees" && crew && (
-            <EmployeeView
-              days={daysIn(from, to)}
-              events={events}
-              people={focus ? [focus] : filter ? people.filter((p) => fitsFilter(p, filter)) : people}
-              typeById={typeById}
-              unavailable={crew[1]}
-              hideOpen={!!focus}
-              canPick={canPick}
-            />
-          )}
+          {view === "positions" &&
+            crew &&
+            !noShifts &&
+            chunks.map((days) => {
+              const inWeek = events.filter((e) => days.includes(dayKey(e.callTime)));
+              return (
+                <ChunkHeading key={days[0]} days={days} month={span === "month"}>
+                  <PositionView
+                    days={days}
+                    events={inWeek}
+                    positions={crew[0]}
+                    typeById={typeById}
+                    rateOf={crew[2]}
+                    canPick={canPick}
+                    games={inWeek.flatMap((e) => {
+                      const ids = isAdmin(viewer) ? ("all" as const) : crew[0].filter((p) => canPick(e.showTypeId, p.id)).map((p) => p.id);
+                      if (ids !== "all" && !ids.length) return [];
+                      const type = typeById.get(e.showTypeId ?? -1)?.name;
+                      const day = dayKey(e.callTime);
+                      const weekday = toDate(day).toLocaleDateString("en-US", {
+                        weekday: "short",
+                        month: "numeric",
+                        day: "numeric",
+                        timeZone: "UTC",
+                      });
+                      return [{ id: e.id, title: e.title, day, label: `${weekday} · ${e.title}${type ? ` (${type})` : ""}`, positionIds: ids }];
+                    })}
+                  />
+                </ChunkHeading>
+              );
+            })}
+          {view === "employees" &&
+            crew &&
+            chunks.map((days) => (
+              <ChunkHeading key={days[0]} days={days} month={span === "month"}>
+                <EmployeeView
+                  days={days}
+                  events={events.filter((e) => days.includes(dayKey(e.callTime)))}
+                  people={focus ? [focus] : filter ? people.filter((p) => fitsFilter(p, filter)) : people}
+                  typeById={typeById}
+                  unavailable={crew[1]}
+                  hideOpen={!!focus}
+                  canPick={canPick}
+                />
+              </ChunkHeading>
+            ))}
           {view === "list" && !noShifts && <ListView days={daysIn(from, to)} events={events} typeById={typeById} canPick={canPick} />}
           {view === "timeline" && (
             <TimelineView
@@ -593,5 +670,18 @@ function Lane({ lane, days, focused }: { lane: { type: ShowType | null; events: 
         </div>
       ))}
     </>
+  );
+}
+
+/** A week's heading over its grid when a crew view shows a month. */
+function ChunkHeading({ days, month, children }: { days: string[]; month: boolean; children: React.ReactNode }) {
+  if (!month) return <>{children}</>;
+  return (
+    <section className="mb-8">
+      <h3 className="mb-2 text-sm font-semibold text-slate-600">
+        Week of {formatShortDay(`${days[0]} 00:00:00`)} – {formatShortDay(`${days[days.length - 1]} 00:00:00`)}
+      </h3>
+      {children}
+    </section>
   );
 }

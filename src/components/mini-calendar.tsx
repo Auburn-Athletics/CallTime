@@ -33,6 +33,7 @@ export function MiniCalendar({
   view,
   f,
   person,
+  span,
   base = "/schedule",
   weekOnly,
 }: {
@@ -41,6 +42,8 @@ export function MiniCalendar({
   view: string;
   f?: string;
   person?: number;
+  /** Day, Week or Month on the crew views (Positions, Employees, List). */
+  span?: string;
   /** The page the links open, for calendars outside the Schedule tab. */
   base?: string;
   /** Every day link opens its whole week, like the Availability tab. */
@@ -57,7 +60,7 @@ export function MiniCalendar({
   // The positions, employees, and list views stay put and jump to the picked week.
   const keepView = weekOnly || ["positions", "employees", "list"].includes(view);
   const href = (v: string, date: string) =>
-    `${base}?view=${v}&date=${date}${f ? `&f=${encodeURIComponent(f)}` : ""}${person ? `&person=${person}` : ""}`;
+    `${base}?view=${v}&date=${date}${f ? `&f=${encodeURIComponent(f)}` : ""}${person ? `&person=${person}` : ""}${span ? `&span=${span}` : ""}`;
   const step = (dir: 1 | -1) => {
     const m = month + dir;
     setMonth((m + 12) % 12);
