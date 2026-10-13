@@ -10,7 +10,7 @@ import { requirePage } from "@/lib/permissions";
 import { showColor } from "@/lib/show-colors";
 import { StaffTabs } from "../tabs";
 import { AddPosition } from "./add-position";
-import { RenamePosition } from "./rename-position";
+import { EditPosition } from "./edit-position";
 
 export const metadata = { title: "Positions" };
 
@@ -43,7 +43,7 @@ export default async function PositionsPage() {
               return (
                 <li key={p.id} className="flex flex-wrap items-start gap-x-3 gap-y-2 px-4 py-3 sm:flex-nowrap">
                   <div className="min-w-0 flex-1">
-                    <RenamePosition id={p.id} name={p.name} />
+                    <EditPosition id={p.id} name={p.name} rateCents={p.hourlyRateCents} staff={staff} />
                     <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
                       {usedIn.length ? (
                         usedIn.map((t) => (

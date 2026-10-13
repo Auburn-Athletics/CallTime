@@ -699,17 +699,25 @@ export async function addPosition(_prev: { error?: string; ok?: string } | null,
   return { ok: `${what} added${picked.length ? ` to ${picked.length} ${picked.length === 1 ? "show type" : "show types"}` : ""}.` };
 }
 
-export async function renamePosition(_prev: { error?: string; ok?: string } | null, form: FormData) {
+/**
+ * The Edit form on Staff › Positions: a position's name and hourly rate. With
+ * "applyToStaff", everyone already approved for it gets the new rate too.
+ */
+export async function editPosition(_prev: { error?: string; ok?: string } | null, form: FormData) {
   await requireRole("admin");
   const positionId = id.parse(form.get("id"));
   const name = String(form.get("name") ?? "").trim();
   if (!name) return { error: "Give the position a name." };
   if (name.length > 60) return { error: "Keep the name under 60 characters." };
+  const rate = parseRate(String(form.get("rate") ?? ""));
+  if (rate === undefined) return { error: "Enter the hourly rate as a dollar amount, like 12.50, or leave it blank." };
   const db = await getDb();
   const all = await db.select().from(positions);
   if (all.some((p) => p.id !== positionId && p.name.toLowerCase() === name.toLowerCase()))
     return { error: `There's already a position called ${name}.` };
-  await db.update(positions).set({ name }).where(eq(positions.id, positionId));
+  await db.update(positions).set({ name, hourlyRateCents: rate }).where(eq(positions.id, positionId));
+  if (form.get("applyToStaff") === "on")
+    await db.update(personPositions).set({ hourlyRateCents: rate }).where(eq(personPositions.positionId, positionId));
   revalidatePath("/", "layout");
   return { ok: "Saved." };
 }
