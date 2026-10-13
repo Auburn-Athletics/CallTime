@@ -113,6 +113,13 @@
       "when": 1791887736161,
       "tag": "0015_linear_football_rates",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1791887796161,
+      "tag": "0016_vb_rates",
+      "breakpoints": true
     }
   ]
 }

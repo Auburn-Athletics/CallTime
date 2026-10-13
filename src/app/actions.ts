@@ -38,6 +38,7 @@ import {
 import { parsePrefs, PREFS_COOKIE, type WidgetId } from "@/lib/dashboard-prefs";
 import { SHOW_TYPE_COLORS } from "@/lib/show-colors";
 import { parseRate } from "@/lib/money";
+import { RATE_FIELD, RATE_KINDS, type RateKind } from "@/lib/pay";
 import { emailConfigured, sendEmail } from "@/lib/email";
 import { canManageGames, canSchedule, isAdmin, PermissionError, requireRole } from "@/lib/permissions";
 import { notify } from "@/lib/notify";
@@ -411,6 +412,7 @@ async function saveQualifications(personId: number, form: FormData) {
           personId,
           positionId,
           hourlyRateCents: r?.hourlyRateCents ?? null,
+          vbRateCents: r?.vbRateCents ?? null,
           linearRateCents: r?.linearRateCents ?? null,
           footballRateCents: r?.footballRateCents ?? null,
         };
@@ -451,8 +453,8 @@ export async function updatePerson(form: FormData) {
 
 /**
  * The profile's position assignments: the show types someone is approved for,
- * the positions they can work, and their hourly, linear and football rates
- * for each position.
+ * the positions they can work, and their digital, VB, linear and football
+ * rates for each position.
  */
 export async function savePositionAssignments(_prev: { error?: string; ok?: string } | null, form: FormData) {
   await requireRole("admin");
@@ -476,16 +478,17 @@ export async function savePositionAssignments(_prev: { error?: string; ok?: stri
   return { ok: "Saved." };
 }
 
-type RateColumns = { hourlyRateCents: number | null; linearRateCents: number | null; footballRateCents: number | null };
+type RateColumns = { hourlyRateCents: number | null; vbRateCents: number | null; linearRateCents: number | null; footballRateCents: number | null };
 
-/** A position's three rates from boxes named rate, linear and football (plus a suffix); undefined if one isn't a dollar amount. */
+/** A position's four rates from their boxes (see RATE_FIELD, plus a suffix); undefined if one isn't a dollar amount. */
 function formRates(form: FormData, suffix = "", at?: number): RateColumns | undefined {
-  const read = (key: string) => String((at == null ? form.get(key + suffix) : form.getAll(key + suffix)[at]) ?? "");
-  const hourly = parseRate(read("rate"));
-  const linear = parseRate(read("linear"));
-  const football = parseRate(read("football"));
-  if (hourly === undefined || linear === undefined || football === undefined) return undefined;
-  return { hourlyRateCents: hourly, linearRateCents: linear, footballRateCents: football };
+  const read = (k: RateKind) => {
+    const key = RATE_FIELD[k] + suffix;
+    return parseRate(String((at == null ? form.get(key) : form.getAll(key)[at]) ?? ""));
+  };
+  const [hourly, vb, linear, football] = RATE_KINDS.map(read);
+  if ([hourly, vb, linear, football].includes(undefined)) return undefined;
+  return { hourlyRateCents: hourly!, vbRateCents: vb!, linearRateCents: linear!, footballRateCents: football! };
 }
 
 /**
@@ -681,7 +684,7 @@ export async function addShowType(_prev: { error?: string; ok?: string } | null,
 
 /**
  * The Add position pop-up: one or more positions, each with a name and
- * optional hourly, linear and football rates, and the show types that use them (with how many a
+ * optional digital, VB, linear and football rates, and the show types that use them (with how many a
  * game needs). Saves all of them or none.
  */
 export async function addPosition(_prev: { error?: string; ok?: string } | null, form: FormData) {
@@ -689,7 +692,7 @@ export async function addPosition(_prev: { error?: string; ok?: string } | null,
   const rows = form
     .getAll("name")
     .map((v, i) => ({ name: String(v).trim(), i }))
-    .filter((r) => r.name || ["rate", "linear", "football"].some((k) => String(form.getAll(k)[r.i] ?? "").trim()));
+    .filter((r) => r.name || RATE_KINDS.some((k) => String(form.getAll(RATE_FIELD[k])[r.i] ?? "").trim()));
   if (!rows.length) return { error: "Give the position a name." };
   const db = await getDb();
   const taken = new Set((await db.select({ name: positions.name }).from(positions)).map((p) => p.name.toLowerCase()));
@@ -723,8 +726,8 @@ export async function addPosition(_prev: { error?: string; ok?: string } | null,
 }
 
 /**
- * The Edit form on Staff › Positions: a position's name and its hourly, linear
- * and football rates. With "applyToStaff", everyone already approved for it gets them too.
+ * The Edit form on Staff › Positions: a position's name and its digital, VB,
+ * linear and football rates. With "applyToStaff", everyone already approved for it gets them too.
  */
 export async function editPosition(_prev: { error?: string; ok?: string } | null, form: FormData) {
   await requireRole("admin");
@@ -1115,7 +1118,7 @@ export async function denyLeave(form: FormData) {
 }
 
 /**
- * Sets a position's hourly, linear and football pay rates (the time card). Staff approved for the
+ * Sets a position's digital, VB, linear and football pay rates (the time card). Staff approved for the
  * position later get this rate; with "applyToStaff" everyone who already has
  * the position gets it too.
  */

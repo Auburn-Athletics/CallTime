@@ -74,6 +74,8 @@ export const positions = pgTable("positions", {
   // The department's hourly pay for the position, in cents. A person approved
   // for the position gets this rate copied onto their own record.
   hourlyRateCents: integer("hourly_rate_cents"),
+  // The department's hourly pay for videoboard show types, in cents.
+  vbRateCents: integer("vb_rate_cents"),
   // The department's flat pay per game for the position, in cents: one for
   // linear show types and one for football (see src/lib/pay.ts).
   linearRateCents: integer("linear_rate_cents"),
@@ -90,8 +92,9 @@ export const personPositions = pgTable(
     positionId: integer("position_id")
       .notNull()
       .references(() => positions.id, { onDelete: "cascade" }),
-    // This person's hourly, linear (per game) and football (per game) pay for the position, in cents.
+    // This person's digital and VB hourly, linear (per game) and football (per game) pay for the position, in cents.
     hourlyRateCents: integer("hourly_rate_cents"),
+    vbRateCents: integer("vb_rate_cents"),
     linearRateCents: integer("linear_rate_cents"),
     footballRateCents: integer("football_rate_cents"),
   },

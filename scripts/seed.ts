@@ -92,6 +92,7 @@ async function main() {
         name,
         sortOrder: i,
         hourlyRateCents: RATES[name] ?? null,
+        vbRateCents: RATES[name] ? RATES[name] - 100 : null,
         linearRateCents: RATES[name] ? RATES[name] * 5 : null,
         footballRateCents: RATES[name] ? RATES[name] * 6 : null,
       })),
@@ -142,19 +143,18 @@ async function main() {
           .map((t) => ({ personId: personRows[i].id, showTypeId: t.id })),
       ),
     );
-  await db
-    .insert(personPositions)
-    .values(
-      ROSTER.flatMap((r, i) =>
-        r.positions.map((p) => ({
-          personId: personRows[i].id,
-          positionId: pos[p],
-          hourlyRateCents: RATES[p] ?? null,
-          linearRateCents: RATES[p] ? RATES[p] * 5 : null,
-          footballRateCents: RATES[p] ? RATES[p] * 6 : null,
-        })),
-      ),
-    );
+  await db.insert(personPositions).values(
+    ROSTER.flatMap((r, i) =>
+      r.positions.map((p) => ({
+        personId: personRows[i].id,
+        positionId: pos[p],
+        hourlyRateCents: RATES[p] ?? null,
+        vbRateCents: RATES[p] ? RATES[p] - 100 : null,
+        linearRateCents: RATES[p] ? RATES[p] * 5 : null,
+        footballRateCents: RATES[p] ? RATES[p] * 6 : null,
+      })),
+    ),
+  );
 
   // Roles: Alex runs the department; Jordan schedules digital broadcasts and every Camera spot.
   await db.update(people).set({ role: "admin" }).where(eq(people.id, personRows[0].id));

@@ -93,6 +93,7 @@ export async function getPerson(id: number) {
     positionRates: links.map((l) => ({
       positionId: l.positionId,
       hourlyRateCents: l.hourlyRateCents,
+      vbRateCents: l.vbRateCents,
       linearRateCents: l.linearRateCents,
       footballRateCents: l.footballRateCents,
     })),
@@ -732,6 +733,7 @@ export async function positionRates() {
         firstName: people.firstName,
         lastName: people.lastName,
         hourlyRateCents: personPositions.hourlyRateCents,
+        vbRateCents: personPositions.vbRateCents,
         linearRateCents: personPositions.linearRateCents,
         footballRateCents: personPositions.footballRateCents,
       })
@@ -748,8 +750,8 @@ export async function positionRates() {
 }
 
 /**
- * The rate a person is paid for a position in a show type: the Linear or
- * Football rate per game for those show types, hourly otherwise
+ * The rate a person is paid for a position in a show type: Linear or Football
+ * per game, VB or Digital per hour
  * (src/lib/pay.ts). Their own rate wins, else the position's. Null when
  * neither is set.
  */

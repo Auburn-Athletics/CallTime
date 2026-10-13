@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { setPositionRate } from "@/app/actions";
 import { rateInput } from "@/lib/money";
-import { RATE_KIND_LABEL, RATE_KINDS, type RateKind, type RateSet } from "@/lib/pay";
+import { perHour, RATE_FIELD, RATE_KIND_LABEL, RATE_KINDS, type RateKind, type RateSet } from "@/lib/pay";
 
 function Feedback({ state }: { state: { error?: string; ok?: string } | null }) {
   if (state?.error)
@@ -22,14 +22,14 @@ function Feedback({ state }: { state: { error?: string; ok?: string } | null }) 
 }
 
 function RateInput({ kind, rates, label }: { kind: RateKind; rates: RateSet; label: string }) {
-  const unit = kind === "hourly" ? "/hr" : "/game";
+  const unit = perHour(kind) ? "/hr" : "/game";
   return (
     <label className="block text-xs text-slate-500">
       {RATE_KIND_LABEL[kind]}
       <span className="relative mt-0.5 flex items-center">
         <span className="pointer-events-none absolute left-3 text-sm text-slate-500">$</span>
         <input
-          name={kind === "hourly" ? "rate" : kind}
+          name={RATE_FIELD[kind]}
           inputMode="decimal"
           defaultValue={rateInput(rates[kind])}
           placeholder="0.00"
@@ -42,7 +42,7 @@ function RateInput({ kind, rates, label }: { kind: RateKind; rates: RateSet; lab
   );
 }
 
-/** A position's per hour, linear and football rates, with the option to give them to everyone already in the position. */
+/** A position's digital, VB, linear and football rates, with the option to give them to everyone already in the position. */
 export function PositionRateForm({
   positionId,
   name,
@@ -60,7 +60,7 @@ export function PositionRateForm({
   return (
     <form action={action} className="space-y-2">
       <input type="hidden" name="positionId" value={positionId} />
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {RATE_KINDS.map((k) => (
           <RateInput key={k} kind={k} rates={rates} label={name} />
         ))}

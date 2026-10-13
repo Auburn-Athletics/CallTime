@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { savePositionAssignments } from "@/app/actions";
-import { RATE_KINDS, type RateKind, type RateSet } from "@/lib/pay";
+import { perHour, RATE_FIELD, RATE_KIND_LABEL, RATE_KINDS, type RateKind, type RateSet } from "@/lib/pay";
 import { SHOW_COLOR_CLASSES, showColor } from "@/lib/show-colors";
 
 type Group = {
@@ -107,7 +107,7 @@ export function PositionAssignments({
           <span key={p}>
             <input type="hidden" name="positionIds" value={p} />
             {RATE_KINDS.map((k) => (
-              <input key={k} type="hidden" name={`${k === "hourly" ? "rate" : k}-${p}`} value={rateText[`${k}-${p}`] ?? ""} />
+              <input key={k} type="hidden" name={`${RATE_FIELD[k]}-${p}`} value={rateText[`${k}-${p}`] ?? ""} />
             ))}
           </span>
         ))}
@@ -169,7 +169,7 @@ export function PositionAssignments({
                   <ul className="pb-2">
                     {g.positions.map((p) => {
                       const on = picked.has(p.id);
-                      const flat = g.basis !== "hourly";
+                      const flat = !perHour(g.basis);
                       const key = `${g.basis}-${p.id}`;
                       return (
                         <li key={p.id} className="flex items-center gap-3 py-1.5 pr-4 pl-10">
@@ -187,7 +187,7 @@ export function PositionAssignments({
                                 onChange={(e) => change(() => setRateText({ ...rateText, [key]: e.target.value }))}
                                 placeholder="0.00"
                                 className={`rounded-lg border border-slate-300 py-1 pl-5 text-right text-sm tabular-nums ${flat ? "w-28 pr-12" : "w-24 pr-8"}`}
-                                aria-label={`${p.name} ${g.basis} rate (${g.name})`}
+                                aria-label={`${p.name} ${RATE_KIND_LABEL[g.basis].toLowerCase()} rate (${g.name})`}
                               />
                               <span className="pointer-events-none absolute right-2.5 text-xs text-slate-500">{flat ? "/game" : "/hr"}</span>
                             </span>
@@ -218,8 +218,8 @@ export function PositionAssignments({
           </span>
         ) : null}
         <span className="basis-full text-xs text-slate-500">
-          Linear and football show types pay their own rate per game; the others pay by the hour. Rates start at the position&rsquo;s rates and are
-          used every time they&rsquo;re crewed in it.
+          Linear and football show types pay their own rate per game; videoboard show types pay the VB rate per hour, and the rest the Digital rate
+          per hour. Rates start at the position&rsquo;s rates and are used every time they&rsquo;re crewed in it.
         </span>
       </div>
     </form>

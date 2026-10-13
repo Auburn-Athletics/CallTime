@@ -22,9 +22,9 @@ export default async function TimeCardPage() {
     <>
       <PayrollHeader path="/payroll/time-card" />
       <p className="mb-4 max-w-3xl text-sm text-slate-600">
-        Set the pay for each position. Linear show types pay the Linear rate per game, football show types the Football rate per game, and the others
-        pay by the hour. When an employee is approved for a position on their staff profile, they get that position&rsquo;s rate. You can change one
-        person&rsquo;s rate on their profile.
+        Set the pay for each position. Linear show types pay the Linear rate per game and football show types the Football rate per game; videoboard
+        show types pay the VB rate per hour, and the rest the Digital rate per hour. When an employee is approved for a position on their staff
+        profile, they get that position&rsquo;s rate. You can change one person&rsquo;s rate on their profile.
       </p>
       {missing > 0 && (
         <p className="mb-4 max-w-3xl rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">

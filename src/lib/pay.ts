@@ -1,32 +1,45 @@
 import { money } from "@/lib/money";
 
 /**
- * How a show type pays, by its name: a show type with "linear" in it pays the
- * position's Linear rate per game, one with "football" in it pays the Football
- * rate per game, and everything else pays by the hour.
+ * How a show type pays, by its name: "linear" pays the position's Linear rate
+ * per game, "football" its Football rate per game, "videoboard" (or "VB") its
+ * VB rate per hour, and everything else its Digital rate per hour.
  */
-export const RATE_KINDS = ["hourly", "linear", "football"] as const;
+export const RATE_KINDS = ["hourly", "vb", "linear", "football"] as const;
 export type RateKind = (typeof RATE_KINDS)[number];
 
-/** Column headings for the three rates. */
-export const RATE_KIND_LABEL: Record<RateKind, string> = { hourly: "Per hour", linear: "Linear", football: "Football" };
+/** Box headings for the four rates. "hourly" is the Digital rate (the default for any other show type). */
+export const RATE_KIND_LABEL: Record<RateKind, string> = { hourly: "Digital per hour", vb: "VB per hour", linear: "Linear", football: "Football" };
 
-export const payBasis = (showTypeName: string | null | undefined): RateKind =>
-  /linear/i.test(showTypeName ?? "") ? "linear" : /football/i.test(showTypeName ?? "") ? "football" : "hourly";
+/** Form field names for the four rates (the Digital box predates the others and is "rate"). */
+export const RATE_FIELD: Record<RateKind, string> = { hourly: "rate", vb: "vb", linear: "linear", football: "football" };
 
-/** A position's (or a person's) three rates in cents. */
+/** Rates paid by the hour; the rest are paid once per game. */
+export const perHour = (kind: RateKind) => kind === "hourly" || kind === "vb";
+
+export const payBasis = (showTypeName: string | null | undefined): RateKind => {
+  const name = showTypeName ?? "";
+  if (/linear/i.test(name)) return "linear";
+  if (/football/i.test(name)) return "football";
+  if (/videoboard|\bvb\b/i.test(name)) return "vb";
+  return "hourly";
+};
+
+/** A position's (or a person's) four rates in cents. */
 export type RateSet = Record<RateKind, number | null | undefined>;
 
 /** A rate in cents and which kind it is. */
 export type Rate = { basis: RateKind; cents: number };
 
-/** What a shift pays: the per-game amount, or hours times the hourly rate. */
-export const payFor = (rate: Rate, hours: number) => (rate.basis === "hourly" ? Math.round(hours * rate.cents) : rate.cents);
+/** What a shift pays: hours times an hourly rate, or the per-game amount. */
+export const payFor = (rate: Rate, hours: number) => (perHour(rate.basis) ? Math.round(hours * rate.cents) : rate.cents);
 
-/** "$15.50/hr", "$75.00 linear" or "$90.00 football". */
-export const rateLabel = (rate: Rate) => `${money(rate.cents)}${rate.basis === "hourly" ? "/hr" : ` ${rate.basis}`}`;
+const SHORT: Record<RateKind, string> = { hourly: "/hr digital", vb: "/hr VB", linear: " linear", football: " football" };
 
-/** "$15.50/hr · $75.00 linear · $90.00 football", whichever are set, or "No rate set". */
+/** "$15.50/hr digital", "$14.00/hr VB", "$75.00 linear" or "$90.00 football". */
+export const rateLabel = (rate: Rate) => `${money(rate.cents)}${SHORT[rate.basis]}`;
+
+/** Every rate that's set, joined with dots, or "No rate set". */
 export const ratesLabel = (rates: RateSet) =>
   RATE_KINDS.flatMap((k) => (rates[k] == null ? [] : [rateLabel({ basis: k, cents: rates[k]! })])).join(" · ") || "No rate set";
 
@@ -37,12 +50,12 @@ export const pickRate = (showTypeName: string | null | undefined, rates: RateSet
   return cents == null ? null : { basis, cents };
 };
 
-/** A position's rates from its row (or a person's own, falling back to the position's). */
-export const ratesOf = (
-  own: { hourlyRateCents?: number | null; linearRateCents?: number | null; footballRateCents?: number | null } | null | undefined,
-  base?: { hourlyRateCents?: number | null; linearRateCents?: number | null; footballRateCents?: number | null } | null,
-): RateSet => ({
+type RateRow = { hourlyRateCents?: number | null; vbRateCents?: number | null; linearRateCents?: number | null; footballRateCents?: number | null };
+
+/** A position's rates from its row (or a person's own, each falling back to the position's). */
+export const ratesOf = (own: RateRow | null | undefined, base?: RateRow | null): RateSet => ({
   hourly: own?.hourlyRateCents ?? base?.hourlyRateCents ?? null,
+  vb: own?.vbRateCents ?? base?.vbRateCents ?? null,
   linear: own?.linearRateCents ?? base?.linearRateCents ?? null,
   football: own?.footballRateCents ?? base?.footballRateCents ?? null,
 });
