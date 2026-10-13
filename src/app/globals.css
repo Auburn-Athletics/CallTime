@@ -40,3 +40,45 @@ body {
 .nav-item-active {
   background: color-mix(in srgb, currentColor 16%, transparent);
 }
+
+/* Birthday confetti on the Dashboard: falls once, and not at all for people who prefer less motion. */
+@keyframes confetti-fall {
+  0% {
+    transform: translateY(-20px) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(160px) rotate(540deg);
+    opacity: 0;
+  }
+}
+.confetti-piece {
+  position: absolute;
+  top: 0;
+  width: 7px;
+  height: 11px;
+  border-radius: 2px;
+  opacity: 0;
+  animation: confetti-fall 2.6s ease-in forwards;
+}
+@keyframes balloon-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+.balloon {
+  display: inline-block;
+  animation: balloon-bob 2.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .confetti-piece {
+    display: none;
+  }
+  .balloon {
+    animation: none;
+  }
+}

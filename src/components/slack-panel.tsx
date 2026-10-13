@@ -7,12 +7,37 @@ import type { SlackChannelFeed } from "@/lib/slack";
 
 const stamp = (d: Date) => new Date(d).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
+/** Slack's four-color mark, beside the channel names. */
+function SlackLogo({ className = "h-5 w-5" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 54 54" className={className} role="img" aria-label="Slack">
+      <path
+        fill="#36C5F0"
+        d="M19.712.133a5.381 5.381 0 0 0-5.376 5.387 5.381 5.381 0 0 0 5.376 5.386h5.376V5.52A5.381 5.381 0 0 0 19.712.133m0 14.365H5.376A5.381 5.381 0 0 0 0 19.884a5.381 5.381 0 0 0 5.376 5.387h14.336a5.381 5.381 0 0 0 5.376-5.387 5.381 5.381 0 0 0-5.376-5.386"
+      />
+      <path
+        fill="#2EB67D"
+        d="M53.76 19.884a5.381 5.381 0 0 0-5.376-5.386 5.381 5.381 0 0 0-5.376 5.386v5.387h5.376a5.381 5.381 0 0 0 5.376-5.387m-14.336 0V5.52A5.381 5.381 0 0 0 34.048.133a5.381 5.381 0 0 0-5.376 5.387v14.364a5.381 5.381 0 0 0 5.376 5.387 5.381 5.381 0 0 0 5.376-5.387"
+      />
+      <path
+        fill="#ECB22E"
+        d="M34.048 54a5.381 5.381 0 0 0 5.376-5.387 5.381 5.381 0 0 0-5.376-5.386h-5.376v5.386A5.381 5.381 0 0 0 34.048 54m0-14.365h14.336a5.381 5.381 0 0 0 5.376-5.386 5.381 5.381 0 0 0-5.376-5.387H34.048a5.381 5.381 0 0 0-5.376 5.387 5.381 5.381 0 0 0 5.376 5.386"
+      />
+      <path
+        fill="#E01E5A"
+        d="M0 34.249a5.381 5.381 0 0 0 5.376 5.386 5.381 5.381 0 0 0 5.376-5.386v-5.387H5.376A5.381 5.381 0 0 0 0 34.25m14.336-.001v14.364A5.381 5.381 0 0 0 19.712 54a5.381 5.381 0 0 0 5.376-5.387V34.25a5.381 5.381 0 0 0-5.376-5.387 5.381 5.381 0 0 0-5.376 5.387"
+      />
+    </svg>
+  );
+}
+
 /** The newest messages in the department's Slack channels, one tab per channel. */
 export function SlackPanel({ feeds, admin }: { feeds: SlackChannelFeed[] | null; admin: boolean }) {
   const [pick, setPick] = useState(0);
   if (!feeds)
     return (
       <Empty>
+        <SlackLogo className="mx-auto mb-2 h-7 w-7" />
         Slack isn&apos;t connected yet.
         {admin && (
           <>
@@ -27,7 +52,8 @@ export function SlackPanel({ feeds, admin }: { feeds: SlackChannelFeed[] | null;
   const feed = feeds[Math.min(pick, feeds.length - 1)];
   return (
     <div className="card overflow-hidden">
-      <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-2">
+      <div className="flex items-start gap-3 border-b border-slate-100 px-4 py-2">
+        <SlackLogo className="mt-1.5 h-5 w-5 shrink-0" />
         {feeds.length > 1 ? (
           <div className="-mx-1 flex min-w-0 flex-wrap gap-1" role="tablist" aria-label="Slack channels">
             {feeds.map((f, i) => (
@@ -43,13 +69,13 @@ export function SlackPanel({ feeds, admin }: { feeds: SlackChannelFeed[] | null;
             ))}
           </div>
         ) : (
-          <span className="truncate py-1 text-sm font-semibold">#{feed.name}</span>
+          <span className="min-w-0 truncate py-1 text-sm font-semibold">#{feed.name}</span>
         )}
         <a
           href={`https://slack.com/app_redirect?channel=${feed.id}`}
           target="_blank"
           rel="noreferrer"
-          className="shrink-0 py-1 text-sm font-medium text-brand hover:underline"
+          className="ml-auto shrink-0 py-1 text-sm font-medium text-brand hover:underline"
           aria-label={`Open #${feed.name} in Slack`}
         >
           Open ›

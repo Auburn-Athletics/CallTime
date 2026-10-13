@@ -5,6 +5,7 @@ import { ClockCard } from "@/components/clock-card";
 import { ConfirmButton } from "@/components/confirm-button";
 import { OpenShifts } from "@/components/open-shifts";
 import { EventCard } from "@/components/event-card";
+import { BirthdayBanner, BirthdayList } from "@/components/birthdays";
 import { SlackPanel } from "@/components/slack-panel";
 import { slackFeeds } from "@/lib/slack";
 import { Avatar, Empty, PageHeader, StatusBadge } from "@/components/ui";
@@ -29,8 +30,13 @@ import { isAdmin, requirePage, type Viewer } from "@/lib/permissions";
 export default async function DashboardPage() {
   const viewer = await requirePage("employee");
   const day = today();
-  const [clock, offers] = await Promise.all([clockState(viewer.id, nowLocal()), openShiftsFor(viewer.id, nowLocal())]);
-  if (viewer.role === "employee") return <EmployeeHome me={viewer} clock={clock} offers={offers} day={day} />;
+  const [clock, offers, birthdaysToday] = await Promise.all([
+    clockState(viewer.id, nowLocal()),
+    openShiftsFor(viewer.id, nowLocal()),
+    birthdaysWithin(day, 1),
+  ]);
+  const banner = <BirthdayBanner today={birthdaysToday} meId={viewer.id} />;
+  if (viewer.role === "employee") return <EmployeeHome me={viewer} clock={clock} offers={offers} day={day} banner={banner} />;
   const prefs = parsePrefs((await cookies()).get(PREFS_COOKIE)?.value);
   const visible = prefs.order.filter((id) => !prefs.hidden.includes(id));
 
@@ -48,6 +54,7 @@ export default async function DashboardPage() {
   return (
     <>
       <PageHeader title="Dashboard" subtitle={formatDay(`${day} 00:00:00`)} />
+      {banner}
 
       {(clock.open || clock.shift) && <ClockCard state={clock} />}
       <OpenShifts offers={offers} />
@@ -161,21 +168,7 @@ function when(on: string, day: string) {
 }
 
 async function Birthdays(day: string) {
-  const list = await birthdaysWithin(day, 7);
-  if (!list.length) return <Empty>No birthdays in the next 7 days.</Empty>;
-  return (
-    <ul className="card divide-y divide-slate-100">
-      {list.map((b) => (
-        <li key={b.id} className="flex items-center gap-3 px-4 py-3 text-sm">
-          <Avatar person={b} size={32} />
-          <Link href={`/staff/${b.id}`} className="flex-1 font-medium hover:underline">
-            {b.name}
-          </Link>
-          <span className={b.on === day ? "font-semibold text-accent" : "text-slate-500"}>{when(b.on, day)}</span>
-        </li>
-      ))}
-    </ul>
-  );
+  return <BirthdayList list={await birthdaysWithin(day, 7)} day={day} />;
 }
 
 async function Anniversaries(day: string) {
@@ -288,12 +281,25 @@ async function SharedFiles(admin: boolean) {
 }
 
 /** An employee's dashboard: the time clock and their next few shifts. */
-async function EmployeeHome({ me, clock, offers, day }: { me: Viewer; clock: ClockState; offers: OpenShiftOffer[]; day: string }) {
+async function EmployeeHome({
+  me,
+  clock,
+  offers,
+  day,
+  banner,
+}: {
+  me: Viewer;
+  clock: ClockState;
+  offers: OpenShiftOffer[];
+  day: string;
+  banner: React.ReactNode;
+}) {
   const [all, slack] = await Promise.all([upcomingShiftsFor(me.id, day, { publishedOnly: true }), slackFeeds()]);
   const shifts = all.slice(0, 5);
   return (
     <div className="mx-auto max-w-xl">
       <PageHeader title={`Hi, ${me.firstName}`} subtitle={formatDay(`${day} 00:00:00`)} />
+      {banner}
       <ClockCard state={clock} />
       <OpenShifts offers={offers} />
       <div className="mb-3 flex items-center justify-between">
