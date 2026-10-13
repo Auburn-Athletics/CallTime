@@ -623,64 +623,76 @@ export async function approvePeople(form: FormData) {
 }
 
 /**
- * Staff › Bulk edit (admins): adds the checked people to a position on the
- * picked show types, or takes them off. New positions start at the
- * position's rates, as on Add person. Removing with no show types picked
- * takes the position off them entirely.
+ * Staff › Bulk edit (admins): adds the checked people to the picked positions
+ * on the picked show types, or takes them off. Each position gets the picked
+ * show types that use it. New positions start at the position's rates, as on
+ * Add person. Taking off with no show types picked removes the positions.
  */
 export async function bulkAssign(_prev: { error?: string; ok?: string } | null, form: FormData) {
   await requireRole("admin");
-  const personIds = [...new Set(form.getAll("personIds").map((v) => id.parse(v)))];
-  const positionId = Number(form.get("positionId"));
-  const showTypeIds = [...new Set(form.getAll("showTypeIds").map((v) => id.parse(v)))];
+  const ids = (key: string) => [...new Set(form.getAll(key).map((v) => id.parse(v)))];
+  const personIds = ids("personIds");
+  const positionIds = ids("positionIds");
+  const showTypeIds = ids("showTypeIds");
   const remove = form.get("mode") === "remove";
   if (!personIds.length) return { error: "Check at least one person first." };
-  if (!Number.isInteger(positionId) || positionId < 1) return { error: "Pick a position." };
+  if (!positionIds.length) return { error: "Pick at least one position." };
   const db = await getDb();
-  const [position] = await db.select().from(positions).where(eq(positions.id, positionId));
-  if (!position) return { error: "That position no longer exists." };
-  if (!remove && !position.hourlyOnly && !showTypeIds.length) return { error: "Pick at least one show type." };
-  const who = await db.select({ id: people.id, type: people.type }).from(people).where(inArray(people.id, personIds));
+  const [picked, who, uses] = await Promise.all([
+    db.select().from(positions).where(inArray(positions.id, positionIds)),
+    db.select({ id: people.id, type: people.type }).from(people).where(inArray(people.id, personIds)),
+    showTypeIds.length ? db.select().from(showTypePositions).where(inArray(showTypePositions.showTypeId, showTypeIds)) : [],
+  ]);
+  if (!picked.length) return { error: "Those positions no longer exist." };
   const n = who.length;
   const many = `${n} ${n === 1 ? "person" : "people"}`;
+  const names = picked.length === 1 ? picked[0].name : `${picked.length} positions`;
 
   if (remove) {
-    const levels = and(inArray(personPositionShowTypes.personId, personIds), eq(personPositionShowTypes.positionId, positionId));
+    const levels = and(inArray(personPositionShowTypes.personId, personIds), inArray(personPositionShowTypes.positionId, positionIds));
     if (showTypeIds.length) {
       await db.delete(personPositionShowTypes).where(and(levels, inArray(personPositionShowTypes.showTypeId, showTypeIds)));
     } else {
       await db.delete(personPositionShowTypes).where(levels);
-      await db.delete(personPositions).where(and(inArray(personPositions.personId, personIds), eq(personPositions.positionId, positionId)));
+      await db.delete(personPositions).where(and(inArray(personPositions.personId, personIds), inArray(personPositions.positionId, positionIds)));
     }
     revalidatePath("/", "layout");
-    return { ok: showTypeIds.length ? `Updated ${many}.` : `Took ${position.name} off ${many}.` };
+    return { ok: showTypeIds.length ? `Updated ${many}.` : `Took ${names} off ${many}.` };
   }
 
-  // People who already have the position keep their own pay rates.
+  // The picked show types each position works on: ones that use it, or that have no positions set.
+  const setUp = new Set(uses.map((u) => u.showTypeId));
+  const showsFor = (positionId: number) =>
+    showTypeIds.filter((t) => !setUp.has(t) || uses.some((u) => u.showTypeId === t && u.positionId === positionId));
+  const missing = picked.filter((p) => !p.hourlyOnly && !showsFor(p.id).length);
+  if (missing.length) return { error: `Check a show type for ${missing.map((p) => p.name).join(", ")}.` };
+
+  // People who already have a position keep their own pay rates.
   await db
     .insert(personPositions)
     .values(
-      who.map((p) =>
-        position.hourlyOnly
-          ? { personId: p.id, positionId, hourlyRateCents: startingHourly(position, p.type) }
-          : {
-              personId: p.id,
-              positionId,
-              hourlyRateCents: position.hourlyRateCents,
-              vbRateCents: position.vbRateCents,
-              linearRateCents: position.linearRateCents,
-              footballRateCents: position.footballRateCents,
-            },
+      who.flatMap((p) =>
+        picked.map((position) =>
+          position.hourlyOnly
+            ? { personId: p.id, positionId: position.id, hourlyRateCents: startingHourly(position, p.type) }
+            : {
+                personId: p.id,
+                positionId: position.id,
+                hourlyRateCents: position.hourlyRateCents,
+                vbRateCents: position.vbRateCents,
+                linearRateCents: position.linearRateCents,
+                footballRateCents: position.footballRateCents,
+              },
+        ),
       ),
     )
     .onConflictDoNothing();
-  if (showTypeIds.length)
-    await db
-      .insert(personPositionShowTypes)
-      .values(who.flatMap((p) => showTypeIds.map((showTypeId) => ({ personId: p.id, positionId, showTypeId }))))
-      .onConflictDoNothing();
+  const levels = who.flatMap((p) =>
+    picked.filter((x) => !x.hourlyOnly).flatMap((x) => showsFor(x.id).map((showTypeId) => ({ personId: p.id, positionId: x.id, showTypeId }))),
+  );
+  if (levels.length) await db.insert(personPositionShowTypes).values(levels).onConflictDoNothing();
   revalidatePath("/", "layout");
-  return { ok: `Added ${position.name} to ${many}.` };
+  return { ok: `Added ${names} to ${many}.` };
 }
 
 export async function rejectPerson(form: FormData) {

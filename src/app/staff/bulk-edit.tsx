@@ -92,7 +92,7 @@ function BulkEditForm({ positions, showTypes, close }: { positions: Position[]; 
   const { checked, set, shown, picked } = useBulk();
   const [state, action, pending] = useActionState(bulkAssign, null);
   const [mode, setMode] = useState<"add" | "remove">("add");
-  const [positionId, setPositionId] = useState(0);
+  const [chosenPositions, setPositions] = useState<Set<number>>(new Set());
   const [types, setTypes] = useState<Set<number>>(new Set());
   useEffect(() => {
     if (state?.ok) {
@@ -103,18 +103,23 @@ function BulkEditForm({ positions, showTypes, close }: { positions: Position[]; 
   }, [state]);
 
   const unchecked = shown.filter((p) => !checked.has(p.id)).length;
-  const position = positions.find((p) => p.id === positionId);
-  // Show types that use the position (a show type with no positions set uses them all).
-  const fits = showTypes.filter((t) => !t.positionIds.length || t.positionIds.includes(positionId));
-  const toggleType = (id: number) =>
-    setTypes((c) => {
+  const toggle = (set: typeof setTypes, id: number) =>
+    set((c) => {
       const next = new Set(c);
       if (next.has(id)) next.delete(id);
       else next.add(id);
       return next;
     });
+  const picks = positions.filter((p) => chosenPositions.has(p.id));
+  const leveled = picks.filter((p) => !p.hourlyOnly);
+  // A show type works for a position it uses (one with no positions set uses them all).
+  const uses = (t: ShowType, positionId: number) => !t.positionIds.length || t.positionIds.includes(positionId);
+  const fits = showTypes.filter((t) => leveled.some((p) => uses(t, p.id)));
   const chosen = fits.filter((t) => types.has(t.id));
-  const ready = picked.length > 0 && !!position && (mode === "remove" || position.hourlyOnly || chosen.length > 0);
+  // Positions none of the checked show types use, which would be added with nowhere to work.
+  const missing = leveled.filter((p) => !chosen.some((t) => uses(t, p.id)));
+  const ready = picked.length > 0 && picks.length > 0 && (mode === "remove" || !missing.length);
+  const named = picks.length === 1 ? picks[0].name : "these positions";
 
   return (
     <form action={action} className="flex max-h-[90vh] flex-col">
@@ -169,72 +174,90 @@ function BulkEditForm({ positions, showTypes, close }: { positions: Position[]; 
                 className={`flex cursor-pointer items-center justify-center rounded-lg border px-3 py-2 text-sm font-medium ${mode === m ? "border-brand bg-brand text-white" : "border-slate-200 text-slate-700 hover:bg-slate-50"}`}
               >
                 <input type="radio" name="mode" value={m} checked={mode === m} onChange={() => setMode(m)} className="sr-only" />
-                {m === "add" ? "Add to position" : "Take off position"}
+                {m === "add" ? "Add to positions" : "Take off positions"}
               </label>
             ))}
           </div>
         </fieldset>
 
-        <label className="block text-sm">
-          <span className="label">Position</span>
-          <select
-            name="positionId"
-            className="input"
-            value={positionId || ""}
-            onChange={(e) => {
-              setPositionId(Number(e.target.value));
-              setTypes(new Set());
-            }}
-          >
-            <option value="" disabled>
-              Pick a position
-            </option>
+        <fieldset>
+          <div className="mb-1 flex items-center justify-between">
+            <legend className="label mb-0">Positions{picks.length ? ` (${picks.length})` : ""}</legend>
+            {picks.length > 0 && (
+              <button type="button" className="text-sm font-medium text-slate-500 hover:underline" onClick={() => setPositions(new Set())}>
+                Clear
+              </button>
+            )}
+          </div>
+          <div className="max-h-56 gap-x-2 overflow-y-auto rounded-lg border border-slate-200 p-1 sm:columns-2">
             {positions.map((p) => (
-              <option key={p.id} value={p.id}>
+              <label key={p.id} className="flex break-inside-avoid items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-slate-50">
+                <input
+                  type="checkbox"
+                  name="positionIds"
+                  value={p.id}
+                  checked={chosenPositions.has(p.id)}
+                  onChange={() => toggle(setPositions, p.id)}
+                />
                 {p.name}
-              </option>
+              </label>
             ))}
-          </select>
-        </label>
+          </div>
+          {picks.some((p) => p.hourlyOnly) && (
+            <p className="mt-1 text-xs text-slate-500">
+              {picks
+                .filter((p) => p.hourlyOnly)
+                .map((p) => p.name)
+                .join(", ")}{" "}
+              {picks.filter((p) => p.hourlyOnly).length === 1 ? "is" : "are"} paid by the hour and not tied to show types.
+            </p>
+          )}
+        </fieldset>
 
-        {position &&
-          (position.hourlyOnly ? (
-            <p className="text-sm text-slate-600">{position.name} is paid by the hour and isn&apos;t tied to show types.</p>
-          ) : (
-            <fieldset>
-              <div className="mb-1 flex items-center justify-between">
-                <legend className="label mb-0">Show types</legend>
-                {fits.length > 1 && (
-                  <button
-                    type="button"
-                    className="text-sm font-medium text-brand hover:underline"
-                    onClick={() => setTypes(chosen.length === fits.length ? new Set() : new Set(fits.map((t) => t.id)))}
-                  >
-                    {chosen.length === fits.length ? "Uncheck all" : "Check all"}
-                  </button>
-                )}
+        {leveled.length > 0 && (
+          <fieldset>
+            <div className="mb-1 flex items-center justify-between">
+              <legend className="label mb-0">Show types</legend>
+              {fits.length > 1 && (
+                <button
+                  type="button"
+                  className="text-sm font-medium text-brand hover:underline"
+                  onClick={() => setTypes(chosen.length === fits.length ? new Set() : new Set(fits.map((t) => t.id)))}
+                >
+                  {chosen.length === fits.length ? "Uncheck all" : "Check all"}
+                </button>
+              )}
+            </div>
+            {fits.length ? (
+              <div className="grid gap-1 sm:grid-cols-2">
+                {fits.map((t) => (
+                  <label key={t.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-slate-50">
+                    <input type="checkbox" name="showTypeIds" value={t.id} checked={types.has(t.id)} onChange={() => toggle(setTypes, t.id)} />
+                    {t.name}
+                  </label>
+                ))}
               </div>
-              {fits.length ? (
-                <div className="grid gap-1 sm:grid-cols-2">
-                  {fits.map((t) => (
-                    <label key={t.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-slate-50">
-                      <input type="checkbox" name="showTypeIds" value={t.id} checked={types.has(t.id)} onChange={() => toggleType(t.id)} />
-                      {t.name}
-                    </label>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-sm text-slate-600">No show type uses {position.name} yet.</p>
-              )}
-              {mode === "remove" && (
-                <p className="mt-1 text-xs text-slate-500">
-                  {chosen.length
-                    ? `They keep ${position.name} on any other show types.`
-                    : `With no show types checked, ${position.name} comes off them completely.`}
-                </p>
-              )}
-            </fieldset>
-          ))}
+            ) : (
+              <p className="text-sm text-slate-600">No show type uses {named} yet.</p>
+            )}
+            {mode === "add" && chosen.length > 0 && missing.length > 0 && (
+              <p className="mt-1 text-xs text-amber-700">
+                None of the checked show types use {missing.map((p) => p.name).join(", ")}. Check one that does, or uncheck{" "}
+                {missing.length === 1 ? "that position" : "those positions"}.
+              </p>
+            )}
+            {mode === "add" && picks.length > 1 && chosen.length > 0 && !missing.length && (
+              <p className="mt-1 text-xs text-slate-500">Each position goes on the checked show types that use it.</p>
+            )}
+            {mode === "remove" && (
+              <p className="mt-1 text-xs text-slate-500">
+                {chosen.length
+                  ? `They keep ${named} on any other show types.`
+                  : `With no show types checked, ${named} come${picks.length === 1 ? "s" : ""} off them completely.`}
+              </p>
+            )}
+          </fieldset>
+        )}
 
         {state?.error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{state.error}</p>}
         {state?.ok && <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{state.ok}</p>}
