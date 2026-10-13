@@ -285,6 +285,32 @@ export async function addShift(form: FormData) {
   revalidatePath(`/events/${eventId}`);
 }
 
+/**
+ * The crew picker's Delete shift (Jake, 2026-10-13): takes the position off the
+ * game, every spot for it. People who could already see their shift are told.
+ */
+export async function deletePositionShifts(eventId: number, positionId: number) {
+  const event = await getEvent(id.parse(eventId));
+  if (!event) return;
+  await needSchedule(event.showTypeId, id.parse(positionId));
+  const gone = event.shifts.filter((s) => s.positionId === positionId);
+  if (!gone.length) return;
+  const db = await getDb();
+  await db.delete(shifts).where(
+    inArray(
+      shifts.id,
+      gone.map((s) => s.id),
+    ),
+  );
+  for (const s of gone)
+    if (s.personId && s.publishedAt)
+      await notify(s.personId, "changed", {
+        subject: "Your schedule changed",
+        text: `You're no longer on ${event.title}, ${s.positionName}, ${formatDay(s.startsAt)} ${formatTime(s.startsAt)} – ${formatTime(s.endsAt)}. That shift was removed.`,
+      });
+  revalidatePath("/", "layout");
+}
+
 export async function removeShift(form: FormData) {
   const shiftId = id.parse(form.get("shiftId"));
   await needShift(shiftId);

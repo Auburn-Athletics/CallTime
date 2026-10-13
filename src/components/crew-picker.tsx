@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
-import { saveCrew } from "@/app/actions";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { deletePositionShifts, saveCrew } from "@/app/actions";
 import type { Eligible } from "@/lib/data";
 import { Avatar } from "./ui";
 
@@ -16,7 +16,8 @@ const hrs = (h: number) => `${Math.round(h * 10) / 10}h`;
  * working (remove with the red button) and Available (add with the green one),
  * each with their scheduled hours that week. Only people qualified for the
  * position at this show level and free at that time are available.
- * Update saves who's on it; Publish saves and notifies them; Go back closes.
+ * Update saves who's on it; Publish saves and notifies them; Go back closes;
+ * Delete shift takes the position off the game.
  */
 export function CrewPicker({
   eventId,
@@ -57,6 +58,18 @@ export function CrewPicker({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [state, action, pending] = useActionState(saveCrew, null);
+  const [deleting, startDelete] = useTransition();
+  const deleteShift = () => {
+    const spots = needed + openCount;
+    const message = `Delete ${positionName} from this game? ${spots === 1 ? "Its spot is" : `All ${spots} spots are`} removed${
+      assignedIds.length ? `, and the ${assignedIds.length === 1 ? "person" : `${assignedIds.length} people`} on it come off the schedule` : ""
+    }.`;
+    if (!confirm(message)) return;
+    startDelete(async () => {
+      await deletePositionShifts(eventId, positionId);
+      dialog.current?.close();
+    });
+  };
   const [picked, setPicked] = useState<number[]>(assignedIds);
   const [query, setQuery] = useState("");
   const [openShifts, setOpenShifts] = useState(String(openCount));
@@ -287,11 +300,21 @@ export function CrewPicker({
                 </button>
               )}
             </div>
-            <p className="mt-2 text-xs text-slate-500">
-              {canPublish
-                ? "Update adds them to the shift. Publish also sends them a notification."
-                : "Update adds them to the shift. An administrator publishes the schedule and notifies them."}
-            </p>
+            <div className="mt-2 flex items-start justify-between gap-3">
+              <p className="text-xs text-slate-500">
+                {canPublish
+                  ? "Update adds them to the shift. Publish also sends them a notification."
+                  : "Update adds them to the shift. An administrator publishes the schedule and notifies them."}
+              </p>
+              <button
+                type="button"
+                onClick={deleteShift}
+                disabled={deleting || pending}
+                className="shrink-0 text-xs font-medium whitespace-nowrap text-red-700 hover:underline disabled:opacity-50"
+              >
+                {deleting ? "Deleting…" : "Delete shift"}
+              </button>
+            </div>
           </div>
         </form>
       </dialog>
