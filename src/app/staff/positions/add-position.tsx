@@ -2,8 +2,9 @@
 
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { addPosition } from "@/app/actions";
+import { RateBoxes } from "./rate-boxes";
 
-/** The Add position button and its pop-up: one or more positions (name, hourly and flat rates) and the show types that use them. */
+/** The Add position button and its pop-up: one or more positions (name and per hour, linear and football rates) and the show types that use them. */
 export function AddPosition({ showTypes }: { showTypes: { id: number; name: string }[] }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [round, setRound] = useState(0);
@@ -69,43 +70,38 @@ function AddPositionForm({ showTypes, close }: { showTypes: { id: number; name: 
           <legend className="sr-only">Positions</legend>
           <div className="space-y-2">
             {rows.map((key, i) => (
-              <div key={key} className="flex items-end gap-2">
-                <label className="block min-w-0 flex-1 text-sm">
-                  <span className={i ? "sr-only" : "label"}>Position name</span>
-                  <input
-                    name="name"
-                    required
-                    maxLength={60}
-                    className="input"
-                    placeholder={i ? "Another position" : "e.g. Drone operator"}
-                    autoFocus={i === rows.length - 1}
-                    aria-label={`Position ${i + 1} name`}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        addRow();
-                      }
-                    }}
-                  />
-                </label>
-                <label className="block w-22 text-sm">
-                  <span className={i ? "sr-only" : "label"}>Per hour</span>
-                  <input name="rate" inputMode="decimal" className="input" placeholder="$0.00" aria-label={`Position ${i + 1} hourly rate`} />
-                </label>
-                <label className="block w-22 text-sm">
-                  <span className={i ? "sr-only" : "label"}>Flat</span>
-                  <input name="flat" inputMode="decimal" className="input" placeholder="$0.00" aria-label={`Position ${i + 1} flat rate`} />
-                </label>
-                {rows.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => setRows(rows.filter((k) => k !== key))}
-                    className="mb-1 rounded-md px-2 py-1.5 text-slate-400 hover:bg-red-50 hover:text-red-700"
-                    aria-label={`Remove position ${i + 1}`}
-                  >
-                    ✕
-                  </button>
-                )}
+              <div key={key} className="space-y-2 rounded-xl border border-slate-200 p-3">
+                <div className="flex items-end gap-2">
+                  <label className="block min-w-0 flex-1 text-sm">
+                    <span className="label">{rows.length > 1 ? `Position ${i + 1}` : "Position name"}</span>
+                    <input
+                      name="name"
+                      required
+                      maxLength={60}
+                      className="input"
+                      placeholder={i ? "Another position" : "e.g. Drone operator"}
+                      autoFocus={i === rows.length - 1}
+                      aria-label={`Position ${i + 1} name`}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          addRow();
+                        }
+                      }}
+                    />
+                  </label>
+                  {rows.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setRows(rows.filter((k) => k !== key))}
+                      className="mb-1 rounded-md px-2 py-1.5 text-slate-400 hover:bg-red-50 hover:text-red-700"
+                      aria-label={`Remove position ${i + 1}`}
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+                <RateBoxes label={`Position ${i + 1}`} />
               </div>
             ))}
           </div>

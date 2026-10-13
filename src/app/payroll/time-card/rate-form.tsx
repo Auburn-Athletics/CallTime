@@ -2,6 +2,8 @@
 
 import { useActionState } from "react";
 import { setPositionRate } from "@/app/actions";
+import { rateInput } from "@/lib/money";
+import { RATE_KIND_LABEL, RATE_KINDS, type RateKind, type RateSet } from "@/lib/pay";
 
 function Feedback({ state }: { state: { error?: string; ok?: string } | null }) {
   if (state?.error)
@@ -19,36 +21,38 @@ function Feedback({ state }: { state: { error?: string; ok?: string } | null }) 
   return null;
 }
 
-function RateInput({ name, defaultValue, label, unit }: { name: string; defaultValue: string; label: string; unit: string }) {
+function RateInput({ kind, rates, label }: { kind: RateKind; rates: RateSet; label: string }) {
+  const unit = kind === "hourly" ? "/hr" : "/game";
   return (
-    <span className="relative inline-flex items-center">
-      <span className="pointer-events-none absolute left-3 text-sm text-slate-500">$</span>
-      <input
-        name={name}
-        inputMode="decimal"
-        defaultValue={defaultValue}
-        placeholder="0.00"
-        className="input w-28 pr-10 pl-6 text-right tabular-nums"
-        aria-label={label}
-      />
-      <span className="pointer-events-none absolute right-3 text-xs text-slate-500">{unit}</span>
-    </span>
+    <label className="block text-xs text-slate-500">
+      {RATE_KIND_LABEL[kind]}
+      <span className="relative mt-0.5 flex items-center">
+        <span className="pointer-events-none absolute left-3 text-sm text-slate-500">$</span>
+        <input
+          name={kind === "hourly" ? "rate" : kind}
+          inputMode="decimal"
+          defaultValue={rateInput(rates[kind])}
+          placeholder="0.00"
+          className="input w-full pr-12 pl-6 text-right tabular-nums"
+          aria-label={`${label} ${RATE_KIND_LABEL[kind].toLowerCase()} rate`}
+        />
+        <span className="pointer-events-none absolute right-3 text-xs text-slate-500">{unit}</span>
+      </span>
+    </label>
   );
 }
 
-/** A position's hourly and flat rates, with the option to give them to everyone already in the position. */
+/** A position's per hour, linear and football rates, with the option to give them to everyone already in the position. */
 export function PositionRateForm({
   positionId,
   name,
-  rate,
-  flat,
+  rates,
   staffCount,
   differ,
 }: {
   positionId: number;
   name: string;
-  rate: string;
-  flat: string;
+  rates: RateSet;
   staffCount: number;
   differ: number;
 }) {
@@ -56,13 +60,14 @@ export function PositionRateForm({
   return (
     <form action={action} className="space-y-2">
       <input type="hidden" name="positionId" value={positionId} />
-      <div className="flex flex-wrap items-center gap-2">
-        <RateInput name="rate" defaultValue={rate} label={`${name} hourly rate`} unit="/hr" />
-        <RateInput name="flat" defaultValue={flat} label={`${name} flat rate`} unit="flat" />
-        <button className="btn-primary" disabled={pending}>
-          {pending ? "Saving…" : "Save"}
-        </button>
+      <div className="grid grid-cols-3 gap-2">
+        {RATE_KINDS.map((k) => (
+          <RateInput key={k} kind={k} rates={rates} label={name} />
+        ))}
       </div>
+      <button className="btn-primary" disabled={pending}>
+        {pending ? "Saving…" : "Save"}
+      </button>
       {staffCount > 0 && (
         <label className="flex items-start gap-2 text-xs text-slate-600">
           <input type="checkbox" name="applyToStaff" className="mt-0.5 h-4 w-4 accent-brand" />

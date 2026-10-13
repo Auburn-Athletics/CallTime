@@ -116,5 +116,4 @@ string (for example Supabase) to use a real database; migrations run on start.
 
 ## Pay rates
 
-Every position has an hourly rate and a flat (per game) rate, set on Staff › Positions or Payroll › Time card; staff approved for a position get both, and can be given their own on their profile. Which one a shift pays depends on its show type (src/lib/pay.ts): any show type whose name contains "linear" or "football" pays the flat rate, the rest pay hours × the hourly rate. Time sheets, the approved-hours CSV (with a "Rate type" column), profile shift pay and schedule budgets all use this.
-
+Every position has three rates: Per hour, Linear (per game) and Football (per game), set on Staff › Positions or Payroll › Time card; staff approved for a position get them, and can be given their own on their profile. Which one a shift pays depends on its show type's name (src/lib/pay.ts): a name containing "linear" pays the Linear rate, one containing "football" the Football rate, and the rest pay hours × the hourly rate. Time sheets, the approved-hours CSV (with a "Rate type" column), profile shift pay and schedule budgets all use this.

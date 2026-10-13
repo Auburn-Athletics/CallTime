@@ -21,16 +21,7 @@ import {
 } from "../src/db/schema";
 import { addDays, nowLocal, today } from "../src/lib/time";
 
-const POSITIONS = [
-  "Producer",
-  "Director",
-  "Technical Director",
-  "Audio (A1)",
-  "Replay",
-  "Graphics",
-  "Camera",
-  "Utility",
-];
+const POSITIONS = ["Producer", "Director", "Technical Director", "Audio (A1)", "Replay", "Graphics", "Camera", "Utility"];
 
 const SHOW_TYPES: [string, string][] = [
   ["Linear broadcast", "blue"],
@@ -54,7 +45,14 @@ const RATES: Record<string, number> = {
 
 const SHOW_TYPE_POSITIONS: Record<string, Record<string, number>> = {
   "Linear broadcast": {
-    Producer: 1, Director: 1, "Technical Director": 1, "Audio (A1)": 1, Replay: 2, Graphics: 1, Camera: 6, Utility: 2,
+    Producer: 1,
+    Director: 1,
+    "Technical Director": 1,
+    "Audio (A1)": 1,
+    Replay: 2,
+    Graphics: 1,
+    Camera: 6,
+    Utility: 2,
   },
   "Digital broadcast": { Producer: 1, Director: 1, "Technical Director": 1, "Audio (A1)": 1, Graphics: 1, Camera: 3 },
   "Football videoboard": { Director: 1, "Technical Director": 1, Replay: 2, Graphics: 1, Camera: 4, Utility: 1 },
@@ -89,7 +87,15 @@ async function main() {
 
   const posRows = await db
     .insert(positions)
-    .values(POSITIONS.map((name, i) => ({ name, sortOrder: i, hourlyRateCents: RATES[name] ?? null, flatRateCents: RATES[name] ? RATES[name] * 5 : null })))
+    .values(
+      POSITIONS.map((name, i) => ({
+        name,
+        sortOrder: i,
+        hourlyRateCents: RATES[name] ?? null,
+        linearRateCents: RATES[name] ? RATES[name] * 5 : null,
+        footballRateCents: RATES[name] ? RATES[name] * 6 : null,
+      })),
+    )
     .returning();
   const pos = Object.fromEntries(posRows.map((p) => [p.name, p.id]));
 
@@ -99,11 +105,13 @@ async function main() {
     .returning();
   const show = Object.fromEntries(showRows.map((s) => [s.name, s.id]));
 
-  await db.insert(showTypePositions).values(
-    Object.entries(SHOW_TYPE_POSITIONS).flatMap(([showName, counts]) =>
-      Object.entries(counts).map(([p, count]) => ({ showTypeId: show[showName], positionId: pos[p], count })),
-    ),
-  );
+  await db
+    .insert(showTypePositions)
+    .values(
+      Object.entries(SHOW_TYPE_POSITIONS).flatMap(([showName, counts]) =>
+        Object.entries(counts).map(([p, count]) => ({ showTypeId: show[showName], positionId: pos[p], count })),
+      ),
+    );
 
   const start = today();
   const personRows = await db
@@ -125,16 +133,28 @@ async function main() {
     )
     .returning();
   // Full-time staff are approved for everything; students and TES for a subset.
-  await db.insert(personShowTypes).values(
-    ROSTER.flatMap((r, i) =>
-      showRows
-        .filter((t, j) => r.type === "full_time" || (r.type === "student" ? j !== 0 : j % 2 === i % 2))
-        .map((t) => ({ personId: personRows[i].id, showTypeId: t.id })),
-    ),
-  );
-  await db.insert(personPositions).values(
-    ROSTER.flatMap((r, i) => r.positions.map((p) => ({ personId: personRows[i].id, positionId: pos[p], hourlyRateCents: RATES[p] ?? null, flatRateCents: RATES[p] ? RATES[p] * 5 : null }))),
-  );
+  await db
+    .insert(personShowTypes)
+    .values(
+      ROSTER.flatMap((r, i) =>
+        showRows
+          .filter((t, j) => r.type === "full_time" || (r.type === "student" ? j !== 0 : j % 2 === i % 2))
+          .map((t) => ({ personId: personRows[i].id, showTypeId: t.id })),
+      ),
+    );
+  await db
+    .insert(personPositions)
+    .values(
+      ROSTER.flatMap((r, i) =>
+        r.positions.map((p) => ({
+          personId: personRows[i].id,
+          positionId: pos[p],
+          hourlyRateCents: RATES[p] ?? null,
+          linearRateCents: RATES[p] ? RATES[p] * 5 : null,
+          footballRateCents: RATES[p] ? RATES[p] * 6 : null,
+        })),
+      ),
+    );
 
   // Roles: Alex runs the department; Jordan schedules digital broadcasts and every Camera spot.
   await db.update(people).set({ role: "admin" }).where(eq(people.id, personRows[0].id));
@@ -143,16 +163,97 @@ async function main() {
   await db.insert(schedulerPositions).values({ personId: personRows[1].id, positionId: pos["Camera"] });
 
   // Three weeks of events starting today.
-  const plan: { day: number; show: string; title: string; sport: string; outlet: string; venue: string; call: string; start: string; end: string }[] = [
-    { day: 1, show: "Digital broadcast", title: "Volleyball vs. Florida", sport: "Volleyball", outlet: "SEC Network+", venue: "Neville Arena", call: "16:00", start: "18:00", end: "20:30" },
-    { day: 3, show: "Digital broadcast", title: "Soccer vs. Texas A&M", sport: "Soccer", outlet: "SEC Network+", venue: "Auburn Soccer Complex", call: "16:30", start: "18:00", end: "20:00" },
-    { day: 5, show: "Linear broadcast", title: "Football vs. Kentucky", sport: "Football", outlet: "SEC Network", venue: "Jordan-Hare Stadium", call: "08:00", start: "11:45", end: "15:30" },
-    { day: 5, show: "Football videoboard", title: "Football vs. Kentucky (videoboard)", sport: "Football", outlet: "Videoboard", venue: "Jordan-Hare Stadium", call: "07:30", start: "11:45", end: "15:30" },
-    { day: 8, show: "Special events", title: "Hall of Fame banquet", sport: "", outlet: "In-house", venue: "Auburn Arena club level", call: "16:00", start: "18:30", end: "21:00" },
-    { day: 9, show: "Videoboard", title: "Men's Basketball exhibition", sport: "Basketball", outlet: "Videoboard", venue: "Neville Arena", call: "16:00", start: "19:00", end: "21:30" },
-    { day: 12, show: "Football videoboard", title: "Football vs. Georgia", sport: "Football", outlet: "Videoboard", venue: "Jordan-Hare Stadium", call: "10:00", start: "14:30", end: "18:30" },
-    { day: 16, show: "Linear broadcast", title: "Women's Basketball vs. Samford", sport: "Basketball", outlet: "SEC Network", venue: "Neville Arena", call: "15:00", start: "18:00", end: "20:30" },
-  ];
+  const plan: { day: number; show: string; title: string; sport: string; outlet: string; venue: string; call: string; start: string; end: string }[] =
+    [
+      {
+        day: 1,
+        show: "Digital broadcast",
+        title: "Volleyball vs. Florida",
+        sport: "Volleyball",
+        outlet: "SEC Network+",
+        venue: "Neville Arena",
+        call: "16:00",
+        start: "18:00",
+        end: "20:30",
+      },
+      {
+        day: 3,
+        show: "Digital broadcast",
+        title: "Soccer vs. Texas A&M",
+        sport: "Soccer",
+        outlet: "SEC Network+",
+        venue: "Auburn Soccer Complex",
+        call: "16:30",
+        start: "18:00",
+        end: "20:00",
+      },
+      {
+        day: 5,
+        show: "Linear broadcast",
+        title: "Football vs. Kentucky",
+        sport: "Football",
+        outlet: "SEC Network",
+        venue: "Jordan-Hare Stadium",
+        call: "08:00",
+        start: "11:45",
+        end: "15:30",
+      },
+      {
+        day: 5,
+        show: "Football videoboard",
+        title: "Football vs. Kentucky (videoboard)",
+        sport: "Football",
+        outlet: "Videoboard",
+        venue: "Jordan-Hare Stadium",
+        call: "07:30",
+        start: "11:45",
+        end: "15:30",
+      },
+      {
+        day: 8,
+        show: "Special events",
+        title: "Hall of Fame banquet",
+        sport: "",
+        outlet: "In-house",
+        venue: "Auburn Arena club level",
+        call: "16:00",
+        start: "18:30",
+        end: "21:00",
+      },
+      {
+        day: 9,
+        show: "Videoboard",
+        title: "Men's Basketball exhibition",
+        sport: "Basketball",
+        outlet: "Videoboard",
+        venue: "Neville Arena",
+        call: "16:00",
+        start: "19:00",
+        end: "21:30",
+      },
+      {
+        day: 12,
+        show: "Football videoboard",
+        title: "Football vs. Georgia",
+        sport: "Football",
+        outlet: "Videoboard",
+        venue: "Jordan-Hare Stadium",
+        call: "10:00",
+        start: "14:30",
+        end: "18:30",
+      },
+      {
+        day: 16,
+        show: "Linear broadcast",
+        title: "Women's Basketball vs. Samford",
+        sport: "Basketball",
+        outlet: "SEC Network",
+        venue: "Neville Arena",
+        call: "15:00",
+        start: "18:00",
+        end: "20:30",
+      },
+    ];
 
   const usedByDay: Record<string, Set<number>> = {};
   for (const p of plan) {
@@ -176,9 +277,7 @@ async function main() {
     for (const [position, count] of Object.entries(counts)) {
       for (let i = 0; i < count; i++) {
         // Fill the first events mostly, leave later ones more open.
-        const qualified = ROSTER.map((r, idx) => ({ r, idx })).filter(
-          ({ r, idx }) => r.positions.includes(position) && !used.has(idx),
-        );
+        const qualified = ROSTER.map((r, idx) => ({ r, idx })).filter(({ r, idx }) => r.positions.includes(position) && !used.has(idx));
         const pick = p.day < 10 && qualified.length ? qualified[0] : null;
         if (pick) used.add(pick.idx);
         await db.insert(shifts).values({
@@ -204,8 +303,26 @@ async function main() {
 
   // A student's class schedule (Mon/Wed/Fri mornings) and a one-off appointment.
   await db.insert(availabilitySlots).values([
-    { personId: personRows[8].id, startDay: start, startTime: "09:00", endTime: "11:50", repeatDays: "1,3,5", untilDay: addDays(start, 60), notes: "Classes", createdAt: nowLocal() },
-    { personId: personRows[8].id, startDay: addDays(start, 2), startTime: "14:00", endTime: "15:30", repeatDays: "", untilDay: null, notes: "Dentist", createdAt: nowLocal() },
+    {
+      personId: personRows[8].id,
+      startDay: start,
+      startTime: "09:00",
+      endTime: "11:50",
+      repeatDays: "1,3,5",
+      untilDay: addDays(start, 60),
+      notes: "Classes",
+      createdAt: nowLocal(),
+    },
+    {
+      personId: personRows[8].id,
+      startDay: addDays(start, 2),
+      startTime: "14:00",
+      endTime: "15:30",
+      repeatDays: "",
+      untilDay: null,
+      notes: "Dentist",
+      createdAt: nowLocal(),
+    },
   ]);
 
   // Past confirmed work so Reports has something to show.
@@ -224,7 +341,15 @@ async function main() {
         endsAt: `${day} 21:00:00`,
       })
       .returning();
-    const crew: [string, number][] = [["Director", 1], ["Technical Director", 2], ["Audio (A1)", 3], ["Graphics", 5], ["Camera", 6], ["Camera", 7], ["Camera", 8]];
+    const crew: [string, number][] = [
+      ["Director", 1],
+      ["Technical Director", 2],
+      ["Audio (A1)", 3],
+      ["Graphics", 5],
+      ["Camera", 6],
+      ["Camera", 7],
+      ["Camera", 8],
+    ];
     const past = await db
       .insert(shifts)
       .values(
@@ -281,7 +406,14 @@ async function main() {
     .returning();
   await db
     .insert(unavailability)
-    .values([10, 11].map((n) => ({ personId: personRows[5].id, day: addDays(start, n), reason: "Leave: Conference trip", leaveRequestId: approvedLeave.id })))
+    .values(
+      [10, 11].map((n) => ({
+        personId: personRows[5].id,
+        day: addDays(start, n),
+        reason: "Leave: Conference trip",
+        leaveRequestId: approvedLeave.id,
+      })),
+    )
     .onConflictDoNothing();
 
   // One new hire who signed up and is waiting for approval.

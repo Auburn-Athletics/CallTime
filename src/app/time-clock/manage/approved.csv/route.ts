@@ -1,6 +1,6 @@
 import { isAdmin, viewer } from "@/lib/permissions";
 import { payRateLookup, punchesBetween } from "@/lib/data";
-import { payFor } from "@/lib/pay";
+import { payFor, RATE_KIND_LABEL } from "@/lib/pay";
 import { addDays, hoursBetween, today } from "@/lib/time";
 
 const isDay = (v: string | null) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -29,7 +29,7 @@ export async function GET(req: Request) {
       p.clockOut!.slice(0, 16),
       hoursBetween(p.clockIn, p.clockOut!).toFixed(2),
       rate(p) == null ? "" : (rate(p)!.cents / 100).toFixed(2),
-      rate(p)?.basis === "flat" ? "Flat" : rate(p) ? "Hourly" : "",
+      rate(p) ? RATE_KIND_LABEL[rate(p)!.basis] : "",
       rate(p) == null ? "" : (payFor(rate(p)!, hoursBetween(p.clockIn, p.clockOut!)) / 100).toFixed(2),
       p.showTypeName,
       p.positionName,

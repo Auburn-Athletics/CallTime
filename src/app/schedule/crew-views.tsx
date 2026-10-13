@@ -90,7 +90,7 @@ export function PositionView({
 }) {
   const placed = placeShifts(events, typeById);
   if (!placed.length) return <Empty>No shifts this week.</Empty>;
-  // Budget: each shift's pay at the rate of whoever works it (flat or hourly by show type); open shifts use the position's rate.
+  // Budget: each shift's pay at the rate of whoever works it (Linear or Football per game, or hourly, by show type); open shifts use the position's rate.
   const cost = (p: Placed) => {
     const rate = rateOf(p.shift.personId, p.shift.positionId, p.type?.name);
     return rate == null ? null : payFor(rate, hoursBetween(p.shift.startsAt, p.shift.endsAt));

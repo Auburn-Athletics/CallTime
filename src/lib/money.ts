@@ -11,7 +11,3 @@ export const money = (cents: number) => `$${(cents / 100).toLocaleString("en-US"
 
 /** Cents as the plain "15.50" an input box shows. */
 export const rateInput = (cents: number | null | undefined) => (cents == null ? "" : (cents / 100).toFixed(2));
-
-/** "$15.50/hr · $75.00 flat", either part alone, or "No rate set". */
-export const ratesLabel = (hourly: number | null | undefined, flat: number | null | undefined) =>
-  [hourly != null && `${money(hourly)}/hr`, flat != null && `${money(flat)} flat`].filter(Boolean).join(" · ") || "No rate set";

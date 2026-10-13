@@ -2,16 +2,16 @@
 
 import { useActionState, useState } from "react";
 import { savePositionAssignments } from "@/app/actions";
-import type { PayBasis } from "@/lib/pay";
+import { RATE_KINDS, type RateKind, type RateSet } from "@/lib/pay";
 import { SHOW_COLOR_CLASSES, showColor } from "@/lib/show-colors";
 
 type Group = {
   id: number | null;
   name: string;
   color: string | null;
-  /** Flat (per game) for linear and football show types, else hourly; decides which of the two rates the box under it edits. */
-  basis: PayBasis;
-  positions: { id: number; name: string; rateCents: number | null; flatCents: number | null }[];
+  /** Which of a position's rates this show type pays (Linear, Football or hourly); the rate box under it edits that one. */
+  basis: RateKind;
+  positions: { id: number; name: string; rates: RateSet }[];
 };
 
 const dollars = (cents: number | null | undefined) => (cents == null ? "" : (cents / 100).toFixed(2));
@@ -32,23 +32,16 @@ export function PositionAssignments({
   readOnly?: boolean;
   groups: Group[];
   showTypeIds: number[];
-  rates: { positionId: number; rateCents: number | null; flatCents: number | null }[];
+  rates: { positionId: number; rates: RateSet }[];
 }) {
   const [state, action, pending] = useActionState(savePositionAssignments, null);
   const [types, setTypes] = useState(new Set(showTypeIds));
   const [picked, setPicked] = useState(new Set(rates.map((r) => r.positionId)));
-  // Rate boxes keyed "h-<position>" (hourly) and "f-<position>" (flat).
+  // Rate boxes keyed "<kind>-<position>", e.g. "linear-12".
   const [rateText, setRateText] = useState<Record<string, string>>(() => {
     const out: Record<string, string> = {};
-    for (const g of groups)
-      for (const p of g.positions) {
-        out[`h-${p.id}`] = dollars(p.rateCents);
-        out[`f-${p.id}`] = dollars(p.flatCents);
-      }
-    for (const r of rates) {
-      out[`h-${r.positionId}`] = dollars(r.rateCents);
-      out[`f-${r.positionId}`] = dollars(r.flatCents);
-    }
+    for (const g of groups) for (const p of g.positions) for (const k of RATE_KINDS) out[`${k}-${p.id}`] = dollars(p.rates[k]);
+    for (const r of rates) for (const k of RATE_KINDS) out[`${k}-${r.positionId}`] = dollars(r.rates[k]);
     return out;
   });
   // Show types they're approved for start open; the rest start folded.
@@ -113,8 +106,9 @@ export function PositionAssignments({
         {[...picked].map((p) => (
           <span key={p}>
             <input type="hidden" name="positionIds" value={p} />
-            <input type="hidden" name={`rate-${p}`} value={rateText[`h-${p}`] ?? ""} />
-            <input type="hidden" name={`flat-${p}`} value={rateText[`f-${p}`] ?? ""} />
+            {RATE_KINDS.map((k) => (
+              <input key={k} type="hidden" name={`${k === "hourly" ? "rate" : k}-${p}`} value={rateText[`${k}-${p}`] ?? ""} />
+            ))}
           </span>
         ))}
 
@@ -175,8 +169,8 @@ export function PositionAssignments({
                   <ul className="pb-2">
                     {g.positions.map((p) => {
                       const on = picked.has(p.id);
-                      const flat = g.basis === "flat";
-                      const key = `${flat ? "f" : "h"}-${p.id}`;
+                      const flat = g.basis !== "hourly";
+                      const key = `${g.basis}-${p.id}`;
                       return (
                         <li key={p.id} className="flex items-center gap-3 py-1.5 pr-4 pl-10">
                           <label className="flex min-w-0 flex-1 items-center gap-2 text-sm">
@@ -192,10 +186,10 @@ export function PositionAssignments({
                                 value={rateText[key] ?? ""}
                                 onChange={(e) => change(() => setRateText({ ...rateText, [key]: e.target.value }))}
                                 placeholder="0.00"
-                                className={`rounded-lg border border-slate-300 py-1 pl-5 text-right text-sm tabular-nums ${flat ? "w-28 pr-10" : "w-24 pr-8"}`}
-                                aria-label={`${p.name} ${flat ? "flat rate" : "hourly rate"} (${g.name})`}
+                                className={`rounded-lg border border-slate-300 py-1 pl-5 text-right text-sm tabular-nums ${flat ? "w-28 pr-12" : "w-24 pr-8"}`}
+                                aria-label={`${p.name} ${g.basis} rate (${g.name})`}
                               />
-                              <span className="pointer-events-none absolute right-2.5 text-xs text-slate-500">{flat ? "flat" : "/hr"}</span>
+                              <span className="pointer-events-none absolute right-2.5 text-xs text-slate-500">{flat ? "/game" : "/hr"}</span>
                             </span>
                           )}
                         </li>
@@ -224,8 +218,8 @@ export function PositionAssignments({
           </span>
         ) : null}
         <span className="basis-full text-xs text-slate-500">
-          Linear and football show types pay a flat rate per game; the others pay by the hour. Rates start at the position&rsquo;s rates and are used
-          every time they&rsquo;re crewed in it.
+          Linear and football show types pay their own rate per game; the others pay by the hour. Rates start at the position&rsquo;s rates and are
+          used every time they&rsquo;re crewed in it.
         </span>
       </div>
     </form>

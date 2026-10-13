@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, notInArray, or } from "drizzle-orm";
 import { getDb } from "@/db";
-import { pickRate } from "@/lib/pay";
+import { pickRate, ratesOf } from "@/lib/pay";
 import {
   documents,
   events,
@@ -90,7 +90,12 @@ export async function getPerson(id: number) {
   return {
     ...person,
     positionIds: links.map((l) => l.positionId),
-    positionRates: links.map((l) => ({ positionId: l.positionId, rateCents: l.hourlyRateCents, flatCents: l.flatRateCents })),
+    positionRates: links.map((l) => ({
+      positionId: l.positionId,
+      hourlyRateCents: l.hourlyRateCents,
+      linearRateCents: l.linearRateCents,
+      footballRateCents: l.footballRateCents,
+    })),
     showTypeIds: approvals.map((a) => a.showTypeId),
     photoVersion: photo?.updatedAt ?? null,
     unavailable: off,
@@ -726,8 +731,9 @@ export async function positionRates() {
         personId: people.id,
         firstName: people.firstName,
         lastName: people.lastName,
-        rateCents: personPositions.hourlyRateCents,
-        flatCents: personPositions.flatRateCents,
+        hourlyRateCents: personPositions.hourlyRateCents,
+        linearRateCents: personPositions.linearRateCents,
+        footballRateCents: personPositions.footballRateCents,
       })
       .from(personPositions)
       .innerJoin(people, eq(people.id, personPositions.personId))
@@ -742,9 +748,10 @@ export async function positionRates() {
 }
 
 /**
- * The rate a person is paid for a position in a show type: flat per game for
- * linear and football show types, hourly otherwise (src/lib/pay.ts). Their own
- * rate wins, else the position's. Null when neither is set.
+ * The rate a person is paid for a position in a show type: the Linear or
+ * Football rate per game for those show types, hourly otherwise
+ * (src/lib/pay.ts). Their own rate wins, else the position's. Null when
+ * neither is set.
  */
 export async function payRateLookup() {
   const db = await getDb();
@@ -755,7 +762,7 @@ export async function payRateLookup() {
     if (positionId == null) return null;
     const m = personId == null ? undefined : mine.get(`${personId}:${positionId}`);
     const b = base.get(positionId);
-    return pickRate(showTypeName, m?.hourlyRateCents ?? b?.hourlyRateCents, m?.flatRateCents ?? b?.flatRateCents);
+    return pickRate(showTypeName, ratesOf(m, b));
   };
 }
 

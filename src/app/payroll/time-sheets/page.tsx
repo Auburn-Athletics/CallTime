@@ -26,7 +26,7 @@ export default async function ConfirmedTimeSheetsPage({ searchParams }: { search
   const rows = [...approved].reverse();
   const hoursOf = (p: Punch) => hoursBetween(p.clockIn, p.clockOut!);
   const total = rows.reduce((n, p) => n + hoursOf(p), 0);
-  // Pay in cents: the person's flat rate for linear and football show types, else hours times their hourly rate.
+  // Pay in cents: the person's Linear or Football rate per game for those show types, else hours times their hourly rate.
   const rate = (p: Punch) => rateOf(p.personId, p.positionId, p.showTypeName);
   const payOf = (p: Punch) => {
     const r = rate(p);

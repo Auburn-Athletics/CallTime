@@ -7,7 +7,7 @@ import { Avatar, Empty, PERSON_TYPE_LABEL, SeenEye, StatusBadge } from "@/compon
 import { getPerson, hoursWorked, listPositions, listShowTypesWithPositions, recentShiftsFor, upcomingShiftsFor } from "@/lib/data";
 import { graduationLabel } from "@/lib/staff-list";
 import { money } from "@/lib/money";
-import { payBasis, payFor, pickRate, rateLabel, type Rate } from "@/lib/pay";
+import { payBasis, payFor, pickRate, rateLabel, ratesOf, type Rate } from "@/lib/pay";
 import { addDays, formatDay, formatTime, hoursBetween, timeSince, today, toDate } from "@/lib/time";
 import { PositionAssignments } from "./position-assignments";
 import { isAdmin, requirePage, ROLE_LABEL } from "@/lib/permissions";
@@ -81,13 +81,16 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
 
-  // The rate they're paid for a position in a show type (flat for linear and football, else hourly): their own, else the position's.
+  // The rate they're paid for a position in a show type (Linear or Football per game, else hourly): their own, else the position's.
   const ownRate = new Map(person.positionRates.map((r) => [r.positionId, r]));
-  const rateOf = (positionId: number, showTypeId: number | null) => {
-    const own = ownRate.get(positionId);
-    const base = positions.find((p) => p.id === positionId);
-    return pickRate(showTypes.find((t) => t.id === showTypeId)?.name, own?.rateCents ?? base?.hourlyRateCents, own?.flatCents ?? base?.flatRateCents);
-  };
+  const rateOf = (positionId: number, showTypeId: number | null) =>
+    pickRate(
+      showTypes.find((t) => t.id === showTypeId)?.name,
+      ratesOf(
+        ownRate.get(positionId),
+        positions.find((p) => p.id === positionId),
+      ),
+    );
 
   // Show types with their positions; positions no show type uses go last.
   const inAType = new Set(showTypes.flatMap((t) => t.positions.map((p) => p.positionId)));
@@ -99,7 +102,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
       basis: payBasis(t.name),
       positions: t.positions.map((p) => {
         const x = positions.find((x) => x.id === p.positionId);
-        return { id: p.positionId, name: p.positionName, rateCents: x?.hourlyRateCents ?? null, flatCents: x?.flatRateCents ?? null };
+        return { id: p.positionId, name: p.positionName, rates: ratesOf(x) };
       }),
     })),
     ...(positions.some((p) => !inAType.has(p.id))
@@ -109,9 +112,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
             name: "Other positions",
             color: null,
             basis: "hourly" as const,
-            positions: positions
-              .filter((p) => !inAType.has(p.id))
-              .map((p) => ({ id: p.id, name: p.name, rateCents: p.hourlyRateCents, flatCents: p.flatRateCents })),
+            positions: positions.filter((p) => !inAType.has(p.id)).map((p) => ({ id: p.id, name: p.name, rates: ratesOf(p) })),
           },
         ]
       : []),
@@ -289,7 +290,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
               personId={person.id}
               groups={groups}
               showTypeIds={person.showTypeIds}
-              rates={person.positionRates}
+              rates={person.positionRates.map((r) => ({ positionId: r.positionId, rates: ratesOf(r) }))}
             />
           </section>
         </div>
