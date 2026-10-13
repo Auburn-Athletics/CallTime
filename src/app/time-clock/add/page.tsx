@@ -1,10 +1,12 @@
 import { listPeople, listPositions, listShowTypesWithPositions } from "@/lib/data";
 import { today } from "@/lib/time";
 import { AddClockTimeForm, type AddPerson } from "./add-form";
+import { requirePage } from "@/lib/permissions";
 
 export const metadata = { title: "Add clock time" };
 
 export default async function AddClockTimePage() {
+  await requirePage("scheduler");
   const [people, showTypes, positions] = await Promise.all([listPeople(), listShowTypesWithPositions(), listPositions()]);
   const positionName = new Map(positions.map((p) => [p.id, p.name]));
   // Each person's approved show types, each with the positions they are qualified for in it.

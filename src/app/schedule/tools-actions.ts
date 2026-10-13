@@ -7,6 +7,7 @@ import { getDb } from "@/db";
 import { events, notifications, people, positions, shifts, unavailability } from "@/db/schema";
 import { blockedDuring, coverage, listEvents } from "@/lib/data";
 import { sendEmail } from "@/lib/email";
+import { canManageGames, canSchedule, requireRole, type Viewer } from "@/lib/permissions";
 import { addDays, formatDay, formatShortDay, formatTime, nowLocal, toDate, weekStart } from "@/lib/time";
 
 // The schedule's Tools menu: delete a day or week of games, or copy them to
@@ -37,7 +38,9 @@ export async function gamesInRange(input: { mode: string; date: string }): Promi
   const m = mode.parse(input.mode);
   const from = rangeStart(m, day.parse(input.date));
   const to = addDays(from, m === "week" ? 7 : 1);
-  const list = await listEvents(from, to);
+  // Schedulers only see (and so only delete or copy) games of their show types.
+  const v = await requireRole("scheduler");
+  const list = (await listEvents(from, to)).filter((e) => canManageGames(v, e.showTypeId));
   return {
     from,
     to,
@@ -65,6 +68,7 @@ export async function deleteGames(input: { eventIds: number[]; what: string }): 
   const eventIds = ids.parse(input.eventIds);
   const what = z.enum(["games", "crew"]).parse(input.what);
   if (!eventIds.length) return { count: 0 };
+  await needGames(eventIds);
   const db = await getDb();
   if (what === "games") {
     await db.delete(events).where(inArray(events.id, eventIds));
@@ -97,6 +101,7 @@ export async function copyGames(input: {
   const targetStart = rangeStart(m, day.parse(input.to));
   const offset = Math.round((toDate(targetStart).getTime() - toDate(sourceStart).getTime()) / 86_400_000);
   if (!eventIds.length || offset === 0) return { games: 0, assigned: 0, leftOpen: 0 };
+  await needGames(eventIds);
 
   const db = await getDb();
   const source = (await listEvents(sourceStart, addDays(sourceStart, m === "week" ? 7 : 1))).filter((e) => eventIds.includes(e.id));
@@ -170,7 +175,7 @@ async function isFree(personId: number, startsAt: string, endsAt: string) {
 
 /** Unpublished shifts (new or changed since the last publish) in [from, to), and who they would notify. */
 export async function publishPreview(input: { from: string; to: string }) {
-  const rows = await unpublished(day.parse(input.from), day.parse(input.to));
+  const rows = await unpublished(day.parse(input.from), day.parse(input.to), await requireRole("scheduler"));
   return { shifts: rows.length, people: new Set(rows.map((r) => r.personId).filter(Boolean)).size };
 }
 
@@ -182,7 +187,7 @@ export async function publishPreview(input: { from: string; to: string }) {
 export async function publishSchedule(input: { from: string; to: string }) {
   const from = day.parse(input.from);
   const to = day.parse(input.to);
-  const rows = await unpublished(from, to);
+  const rows = await unpublished(from, to, await requireRole("scheduler"));
   if (!rows.length) return { shifts: 0, people: 0, emailed: 0 };
 
   const db = await getDb();
@@ -207,9 +212,10 @@ export async function publishSchedule(input: { from: string; to: string }) {
   return { shifts: rows.length, people: byPerson.size, emailed };
 }
 
-async function unpublished(from: string, to: string) {
+/** Unpublished shifts in [from, to) that this person may publish (a scheduler: their show types and positions). */
+async function unpublished(from: string, to: string, v: Viewer) {
   const db = await getDb();
-  return db
+  const rows = await db
     .select({
       id: shifts.id,
       personId: shifts.personId,
@@ -217,6 +223,8 @@ async function unpublished(from: string, to: string) {
       endsAt: shifts.endsAt,
       title: events.title,
       positionName: positions.name,
+      showTypeId: events.showTypeId,
+      positionId: shifts.positionId,
       email: people.email,
       scheduleToken: people.scheduleToken,
     })
@@ -226,6 +234,14 @@ async function unpublished(from: string, to: string) {
     .leftJoin(people, eq(people.id, shifts.personId))
     .where(and(isNull(shifts.publishedAt), gte(shifts.startsAt, `${from} 00:00:00`), lt(shifts.startsAt, `${to} 00:00:00`)))
     .orderBy(asc(shifts.startsAt));
+  return rows.filter((r) => canSchedule(v, r.showTypeId, r.positionId));
+}
+
+async function needGames(eventIds: number[]) {
+  const v = await requireRole("scheduler");
+  const db = await getDb();
+  const rows = await db.select({ showTypeId: events.showTypeId }).from(events).where(inArray(events.id, eventIds));
+  if (!rows.every((r) => canManageGames(v, r.showTypeId))) throw new Error("Those games aren't all in your scheduler permissions.");
 }
 
 /** Emails a crew member, with a link to their schedule when APP_URL is set. */

@@ -21,6 +21,11 @@ const localTime = (name: string) => timestamp(name, { mode: "string" });
 export const personType = pgEnum("person_type", ["full_time", "tes", "student"]);
 
 const bytea = customType<{ data: Uint8Array }>({ dataType: () => "bytea" });
+// What a signed-in person can do. Employee: own profile, schedule and
+// availability. Scheduler: also schedules and approves clock-outs for the show
+// types and positions in their scheduler scope. Administrator: everything.
+export const personRole = pgEnum("person_role", ["employee", "scheduler", "admin"]);
+
 export const shiftStatus = pgEnum("shift_status", ["open", "offered", "confirmed", "declined"]);
 
 // How an event is produced, e.g. "Linear broadcast" or "Football videoboard".
@@ -54,6 +59,7 @@ export const people = pgTable("people", {
   // False for profiles new hires created themselves until a scheduler approves them.
   approved: boolean("approved").notNull().default(true),
   notes: text("notes"),
+  role: personRole("role").notNull().default("employee"),
   // Secret part of the person's "My schedule" link. Opening that link is how
   // the scheduler knows they have seen their shifts (until sign-in exists).
   scheduleToken: text("schedule_token")
@@ -277,3 +283,38 @@ export const loginCodes = pgTable("login_codes", {
 });
 
 export type AvailabilitySlot = typeof availabilitySlots.$inferSelect;
+
+// The show types and positions a scheduler may schedule and approve clock-outs for.
+export const schedulerShowTypes = pgTable(
+  "scheduler_show_types",
+  {
+    personId: integer("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    showTypeId: integer("show_type_id")
+      .notNull()
+      .references(() => showTypes.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.personId, t.showTypeId] })],
+);
+
+export const schedulerPositions = pgTable(
+  "scheduler_positions",
+  {
+    personId: integer("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    positionId: integer("position_id")
+      .notNull()
+      .references(() => positions.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.personId, t.positionId] })],
+);
+
+// Department-wide settings an administrator changes on Admin settings (e.g. "navColor").
+export const appSettings = pgTable("app_settings", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+});
+
+export type Role = (typeof personRole.enumValues)[number];

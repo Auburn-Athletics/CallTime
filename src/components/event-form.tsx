@@ -5,8 +5,10 @@ export function EventFields({
   event,
   showTypes,
   defaults,
+  allowNone = true,
 }: {
   event?: Event;
+  allowNone?: boolean;
   showTypes: ShowType[];
   defaults?: { date?: string; showTypeId?: number };
 }) {
@@ -20,7 +22,7 @@ export function EventFields({
       <label>
         <span className="label">Show type</span>
         <select name="showTypeId" defaultValue={event?.showTypeId ?? defaults?.showTypeId ?? ""} className="input">
-          <option value="">None</option>
+          {allowNone && <option value="">None</option>}
           {showTypes.map((t) => (
             <option key={t.id} value={t.id}>
               {t.name}

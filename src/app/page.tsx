@@ -1,15 +1,20 @@
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { deleteDocument, updateDashboard, uploadDocument } from "@/app/actions";
+import { ClockCard } from "@/components/clock-card";
 import { ConfirmButton } from "@/components/confirm-button";
 import { EventCard } from "@/components/event-card";
 import { Avatar, Empty, PageHeader, StatusBadge } from "@/components/ui";
-import { anniversariesWithin, birthdaysWithin, listDocuments, listEvents, listShowTypes, openShiftsSoon, workingOn } from "@/lib/data";
+import { anniversariesWithin, birthdaysWithin, clockState, type ClockState, listDocuments, listEvents, listShowTypes, openShiftsSoon, upcomingShiftsFor, workingOn } from "@/lib/data";
 import { parsePrefs, PREFS_COOKIE, WIDGETS, type WidgetId } from "@/lib/dashboard-prefs";
-import { addDays, formatDay, formatShortDay, formatTime, today } from "@/lib/time";
+import { addDays, formatDay, formatShortDay, formatTime, nowLocal, today } from "@/lib/time";
+import { isAdmin, requirePage, type Viewer } from "@/lib/permissions";
 
 export default async function DashboardPage() {
+  const viewer = await requirePage("employee");
   const day = today();
+  const clock = await clockState(viewer.id, nowLocal());
+  if (viewer.role === "employee") return <EmployeeHome me={viewer} clock={clock} day={day} />;
   const prefs = parsePrefs((await cookies()).get(PREFS_COOKIE)?.value);
   const visible = prefs.order.filter((id) => !prefs.hidden.includes(id));
 
@@ -19,7 +24,7 @@ export default async function DashboardPage() {
     birthdays: () => Birthdays(day),
     anniversaries: () => Anniversaries(day),
     open: () => OpenPositions(day),
-    files: () => SharedFiles(),
+    files: () => SharedFiles(isAdmin(viewer)),
   };
   const rendered = await Promise.all(visible.map((id) => panels[id]()));
 
@@ -29,11 +34,15 @@ export default async function DashboardPage() {
         title="Dashboard"
         subtitle={formatDay(`${day} 00:00:00`)}
         actions={
-          <Link href="/events/new" className="btn-primary">
-            New game
-          </Link>
+          (isAdmin(viewer) || viewer.showTypeIds.size > 0) && (
+            <Link href="/events/new" className="btn-primary">
+              New game
+            </Link>
+          )
         }
       />
+
+      {(clock.open || clock.shift) && <ClockCard state={clock} />}
 
       <details className="group mb-6">
         <summary className="btn-secondary cursor-pointer list-none">Customize dashboard</summary>
@@ -212,7 +221,7 @@ function fileKind(name: string) {
   return (name.split(".").pop() ?? "").slice(0, 4).toUpperCase() || "FILE";
 }
 
-async function SharedFiles() {
+async function SharedFiles(admin: boolean) {
   const docs = await listDocuments();
   return (
     <div className="card">
@@ -229,20 +238,22 @@ async function SharedFiles() {
                   {fileSize(d.size)} · Added {formatShortDay(d.uploadedAt)}
                 </span>
               </a>
-              <form action={deleteDocument}>
-                <input type="hidden" name="id" value={d.id} />
-                <ConfirmButton message={`Remove "${d.title}" for everyone?`} className="text-xs text-slate-400 hover:text-red-600">
-                  Remove
-                </ConfirmButton>
-              </form>
+              {admin && (
+                <form action={deleteDocument}>
+                  <input type="hidden" name="id" value={d.id} />
+                  <ConfirmButton message={`Remove "${d.title}" for everyone?`} className="text-xs text-slate-400 hover:text-red-600">
+                    Remove
+                  </ConfirmButton>
+                </form>
+              )}
             </li>
           ))}
         </ul>
       ) : (
         <p className="p-4 text-sm text-slate-500">No shared files yet.</p>
       )}
-      <details className="border-t border-slate-100">
-        <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-brand">Add a file (admins)</summary>
+      <details className={`border-t border-slate-100 ${admin ? "" : "hidden"}`}>
+        <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-brand">Add a file</summary>
         <form action={uploadDocument} className="flex flex-wrap items-end gap-2 px-4 pb-4">
           <label className="min-w-48 flex-1">
             <span className="label">Title</span>
@@ -260,6 +271,38 @@ async function SharedFiles() {
           <button className="btn-primary">Upload</button>
         </form>
       </details>
+    </div>
+  );
+}
+
+/** An employee's dashboard: the time clock and their next few shifts. */
+async function EmployeeHome({ me, clock, day }: { me: Viewer; clock: ClockState; day: string }) {
+  const shifts = (await upcomingShiftsFor(me.id, day, { publishedOnly: true })).slice(0, 5);
+  return (
+    <div className="mx-auto max-w-xl">
+      <PageHeader title={`Hi, ${me.firstName}`} subtitle={formatDay(`${day} 00:00:00`)} />
+      <ClockCard state={clock} />
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="font-semibold">Upcoming shifts</h2>
+        <Link href={`/my/${me.scheduleToken}`} className="text-sm font-medium text-brand hover:underline">
+          My schedule ›
+        </Link>
+      </div>
+      {shifts.length ? (
+        <ul className="card divide-y divide-slate-100">
+          {shifts.map((s) => (
+            <li key={s.id} className="p-4 text-sm">
+              <p className="font-semibold text-brand">{formatDay(s.startsAt)}</p>
+              <p className="font-medium">{s.title}</p>
+              <p className="text-slate-600">
+                {s.positionName} · {formatTime(s.startsAt)} – {formatTime(s.endsAt)}
+              </p>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Empty>You have no upcoming shifts.</Empty>
+      )}
     </div>
   );
 }

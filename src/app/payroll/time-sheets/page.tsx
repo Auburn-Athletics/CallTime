@@ -4,6 +4,7 @@ import { payRateLookup, punchesBetween, type Punch } from "@/lib/data";
 import { money } from "@/lib/money";
 import { formatDay, formatTime, hoursBetween } from "@/lib/time";
 import { PayrollHeader, payrollWindow, Tile, type WindowSearch } from "../window";
+import { requirePage } from "@/lib/permissions";
 
 export const metadata = { title: "Payroll · Confirmed time sheets" };
 
@@ -14,6 +15,7 @@ const h = (n: number) => n.toFixed(2);
  * approved. Anything not yet approved stays off this page.
  */
 export default async function ConfirmedTimeSheetsPage({ searchParams }: { searchParams: Promise<WindowSearch> }) {
+  await requirePage("admin");
   const { from, to, end } = payrollWindow(await searchParams);
   const [approved, waiting, rateOf] = await Promise.all([
     punchesBetween(from, end, { finishedOnly: true, approved: true }),

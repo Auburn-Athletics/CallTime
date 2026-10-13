@@ -5,6 +5,7 @@ import { graduationLabel, STAFF_LISTS as LISTS, staffList, type StaffList as Lis
 import { showColor } from "@/lib/show-colors";
 import { ExportMenu } from "./export-menu";
 import { StaffTabs } from "./tabs";
+import { isAdmin, requirePage } from "@/lib/permissions";
 
 export const metadata = { title: "Staff" };
 
@@ -13,6 +14,7 @@ export const metadata = { title: "Staff" };
  * for approval, inactive people, or one show type and a position within it.
  */
 export default async function StaffPage({ searchParams }: { searchParams: Promise<StaffSearch> }) {
+  const admin = isAdmin(await requirePage("scheduler"));
   const search = await searchParams;
   const { q, list, show, positionId, people, heading, active, inactive, pending, showTypes, positionsOf, inShow } = await staffList(search);
   const h = await headers();
@@ -82,12 +84,14 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
       <PageHeader
         title="Staff"
         actions={
-          <Link href="/staff/new" className="btn-primary">
-            Add person
-          </Link>
+          admin && (
+            <Link href="/staff/new" className="btn-primary">
+              Add person
+            </Link>
+          )
         }
       />
-      <StaffTabs />
+      {admin && <StaffTabs />}
 
       <div className="lg:flex lg:items-start lg:gap-6">
         <aside className="mb-4 lg:sticky lg:top-6 lg:mb-0 lg:w-64 lg:shrink-0">
@@ -112,10 +116,10 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
               <input type="search" name="q" defaultValue={q} placeholder="Search by name" className="input sm:w-64" aria-label="Search by name" />
               <button className="btn-secondary">Search</button>
             </form>
-            <ExportMenu query={new URLSearchParams(Object.entries(search).filter(([, v]) => v) as [string, string][]).toString()} count={people.length} />
+            {admin && <ExportMenu query={new URLSearchParams(Object.entries(search).filter(([, v]) => v) as [string, string][]).toString()} count={people.length} />}
           </div>
 
-          {list !== "pending" && pending.length > 0 && (
+          {admin && list !== "pending" && pending.length > 0 && (
             <Link href={href({ list: "pending" })} className="mb-4 flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 hover:bg-amber-100">
               <span className="font-medium">
                 {pending.length} new {pending.length === 1 ? "profile" : "profiles"} waiting for approval

@@ -1,3 +1,4 @@
+import { isAdmin, viewer } from "@/lib/permissions";
 import { payRateLookup, punchesBetween } from "@/lib/data";
 import { addDays, hoursBetween, today } from "@/lib/time";
 
@@ -9,6 +10,7 @@ const cell = (v: string | number | null) => {
 
 /** Approved clock-ins as a spreadsheet for payroll (one row per clock-in). */
 export async function GET(req: Request) {
+  if (!isAdmin(await viewer())) return new Response("Only administrators can download this.", { status: 403 });
   const q = new URL(req.url).searchParams;
   const from = isDay(q.get("from")) ? q.get("from")! : addDays(today(), -6);
   const to = isDay(q.get("to")) ? q.get("to")! : today();

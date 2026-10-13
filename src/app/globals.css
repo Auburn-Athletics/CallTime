@@ -32,3 +32,11 @@ body {
 @utility card {
   @apply rounded-xl border border-slate-200 bg-white shadow-sm;
 }
+
+/* Tab bar items take the bar's text color (set from the department color). */
+.nav-item:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.nav-item-active {
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}

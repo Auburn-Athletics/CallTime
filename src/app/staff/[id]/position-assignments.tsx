@@ -18,8 +18,10 @@ export function PositionAssignments({
   groups,
   showTypeIds,
   rates,
+  readOnly = false,
 }: {
   personId: number;
+  readOnly?: boolean;
   groups: Group[];
   showTypeIds: number[];
   rates: { positionId: number; rateCents: number | null }[];
@@ -86,6 +88,8 @@ export function PositionAssignments({
 
   return (
     <form action={action} onSubmit={() => setDirty(false)}>
+      {/* Schedulers see what someone is set up for; only administrators change it. */}
+      <fieldset disabled={readOnly}>
       <input type="hidden" name="personId" value={personId} />
       {[...types].map((t) => (
         <input key={t} type="hidden" name="showTypeIds" value={t} />
@@ -97,7 +101,7 @@ export function PositionAssignments({
         </span>
       ))}
 
-      <div className="border-b border-slate-100 px-4 py-2.5">
+      <div className={`border-b border-slate-100 px-4 py-2.5 ${readOnly ? "hidden" : ""}`}>
         <label className="flex items-center gap-2 text-sm font-medium">
           <input type="checkbox" checked={everything} onChange={selectAll} className="h-4 w-4 accent-brand" />
           Select all
@@ -156,7 +160,7 @@ export function PositionAssignments({
                           <span className={`h-4 w-1 shrink-0 rounded-full ${g.id ? color.dot : SHOW_COLOR_CLASSES.slate.dot}`} aria-hidden />
                           <span className="truncate">{p.name}</span>
                         </label>
-                        {on && (
+                        {on && !readOnly && (
                           <span className="relative inline-flex shrink-0 items-center">
                             <span className="pointer-events-none absolute left-2.5 text-xs text-slate-500">$</span>
                             <input
@@ -180,7 +184,8 @@ export function PositionAssignments({
         })}
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 px-4 py-3">
+      </fieldset>
+      <div className={`flex flex-wrap items-center gap-3 border-t border-slate-100 px-4 py-3 ${readOnly ? "hidden" : ""}`}>
         <button className="btn-primary" disabled={pending}>
           {pending ? "Saving…" : "Save assignments"}
         </button>

@@ -1,3 +1,4 @@
+import { isAdmin, viewer } from "@/lib/permissions";
 import ExcelJS from "exceljs";
 import { PERSON_TYPE_LABEL } from "@/lib/people";
 import { graduationLabel, staffList } from "@/lib/staff-list";
@@ -20,6 +21,7 @@ const safe = (v: string | null | undefined) => (v && /^[=+\-@\t\r]/.test(v) ? `'
 
 /** The staff list as filtered on the Staff tab, as CSV or XLSX. */
 export async function GET(req: Request) {
+  if (!isAdmin(await viewer())) return new Response("Only administrators can download this.", { status: 403 });
   const q = new URL(req.url).searchParams;
   const { people, heading } = await staffList({
     q: q.get("q") ?? undefined,

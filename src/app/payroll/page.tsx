@@ -4,6 +4,7 @@ import { scheduledHours, type ScheduledRow } from "@/lib/data";
 import { showColor } from "@/lib/show-colors";
 import { formatDay, formatTime } from "@/lib/time";
 import { PayrollHeader, payrollWindow, Tile, type WindowSearch } from "./window";
+import { requirePage } from "@/lib/permissions";
 
 export const metadata = { title: "Payroll · Scheduled hours" };
 
@@ -14,6 +15,7 @@ const h = (n: number) => n.toFixed(2);
  * and positions, totaled by employee and by show type and position.
  */
 export default async function ScheduledHoursPage({ searchParams }: { searchParams: Promise<WindowSearch> }) {
+  await requirePage("admin");
   const { from, to, end } = payrollWindow(await searchParams);
   const rows = await scheduledHours(from, end);
   const total = rows.reduce((n, r) => n + r.hours, 0);

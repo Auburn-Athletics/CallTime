@@ -1,23 +1,26 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { deleteEvent, updateEvent } from "@/app/actions";
 import { EventFields } from "@/components/event-form";
 import { ConfirmButton } from "@/components/confirm-button";
 import { PageHeader } from "@/components/ui";
 import { getEvent, listShowTypes } from "@/lib/data";
+import { canManageGames, isAdmin, requirePage } from "@/lib/permissions";
 
 export const metadata = { title: "Edit event" };
 
 export default async function EditEventPage({ params }: { params: Promise<{ id: string }> }) {
+  const viewer = await requirePage("scheduler");
   const { id } = await params;
   const [event, showTypes] = await Promise.all([getEvent(Number(id)), listShowTypes()]);
   if (!event) notFound();
+  if (!canManageGames(viewer, event.showTypeId)) redirect(`/events/${event.id}`);
   return (
     <>
       <PageHeader title="Edit event" subtitle={event.title} />
       <form action={updateEvent} className="card max-w-3xl p-5">
         <input type="hidden" name="id" value={event.id} />
-        <EventFields event={event} showTypes={showTypes} />
+        <EventFields event={event} showTypes={showTypes.filter((t) => canManageGames(viewer, t.id))} allowNone={isAdmin(viewer)} />
         <p className="mt-4 text-xs text-slate-500">Shifts that use the event&apos;s call or end time move with it.</p>
         <div className="mt-6 flex gap-2">
           <button className="btn-primary">Save</button>

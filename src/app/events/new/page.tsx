@@ -1,14 +1,26 @@
 import { NewGameForm } from "@/components/new-game-form";
-import { PageHeader } from "@/components/ui";
+import { Empty, PageHeader } from "@/components/ui";
 import { listPositions, listShowTypesWithPositions } from "@/lib/data";
 import { formatDay, today } from "@/lib/time";
+import { canManageGames, requirePage } from "@/lib/permissions";
 
 export const metadata = { title: "New game" };
 
 export default async function NewGamePage({ searchParams }: { searchParams: Promise<{ date?: string; show?: string }> }) {
+  const viewer = await requirePage("scheduler");
   const { date, show } = await searchParams;
   const day = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : today();
-  const [showTypes, positions] = await Promise.all([listShowTypesWithPositions(), listPositions()]);
+  const [allShowTypes, positions] = await Promise.all([listShowTypesWithPositions(), listPositions()]);
+  // Schedulers add games only for their own show types.
+  const showTypes = allShowTypes.filter((t) => canManageGames(viewer, t.id));
+  if (!showTypes.length) {
+    return (
+      <>
+        <PageHeader title="New game" />
+        <Empty>Adding games needs a show type in your scheduler permissions. Ask an administrator.</Empty>
+      </>
+    );
+  }
   return (
     <>
       <PageHeader title="New game" subtitle={formatDay(`${day} 00:00:00`)} />

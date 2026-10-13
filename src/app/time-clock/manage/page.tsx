@@ -2,6 +2,7 @@ import { Empty } from "@/components/ui";
 import { listPeople, listShowTypes, punchesBetween } from "@/lib/data";
 import { addDays, today } from "@/lib/time";
 import { TimeSheet } from "./time-sheet";
+import { canSchedule, isAdmin, requirePage } from "@/lib/permissions";
 
 export const metadata = { title: "Manage time sheets" };
 
@@ -14,6 +15,7 @@ type Search = { from?: string; to?: string; person?: string; show?: string; stat
  * filtered by dates, approval, employee, and show type.
  */
 export default async function ManageTimeSheetsPage({ searchParams }: { searchParams: Promise<Search> }) {
+  const viewer = await requirePage("scheduler");
   const search = await searchParams;
   let from = isDay(search.from) ? search.from! : addDays(today(), -6);
   let to = isDay(search.to) ? search.to! : today();
@@ -31,7 +33,8 @@ export default async function ManageTimeSheetsPage({ searchParams }: { searchPar
     listPeople({ includeInactive: true }),
     listShowTypes(),
   ]);
-  const punches = showId ? all.filter((p) => p.showTypeId === showId) : all;
+  // Schedulers see (and approve) only clock-outs for their show types and positions.
+  const punches = all.filter((p) => (!showId || p.showTypeId === showId) && canSchedule(viewer, p.showTypeId, p.positionId));
   const csv = new URLSearchParams({ from, to, ...(personId ? { person: String(personId) } : {}), ...(showId ? { show: String(showId) } : {}) });
 
   return (
@@ -78,9 +81,11 @@ export default async function ManageTimeSheetsPage({ searchParams }: { searchPar
           </select>
         </label>
         <button className="btn-secondary">Show</button>
-        <a href={`/time-clock/manage/approved.csv?${csv}`} className="ml-auto text-sm font-medium text-brand hover:underline">
-          Download approved hours (CSV)
-        </a>
+        {isAdmin(viewer) && (
+          <a href={`/time-clock/manage/approved.csv?${csv}`} className="ml-auto text-sm font-medium text-brand hover:underline">
+            Download approved hours (CSV)
+          </a>
+        )}
       </form>
 
       <section className="card">

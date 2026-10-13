@@ -19,6 +19,7 @@ import {
 } from "@/lib/data";
 import { showColor } from "@/lib/show-colors";
 import { addDays, dayKey, formatDay, formatShortDay, formatTime, toDate, today, weekStart } from "@/lib/time";
+import { isAdmin, requirePage } from "@/lib/permissions";
 
 export const metadata = { title: "Schedule" };
 
@@ -83,6 +84,7 @@ function daysIn(from: string, to: string) {
 }
 
 export default async function SchedulePage({ searchParams }: { searchParams: Promise<Search> }) {
+  const viewer = await requirePage("scheduler");
   const search = await searchParams;
   const view: View = VIEWS.includes(search.view as View) ? (search.view as View) : "week";
   const date = isDay(search.date) ? search.date! : today();
@@ -135,9 +137,11 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
         subtitle={title(view, date, from, to)}
         actions={
           <>
-            <Link href={newEventHref} className="btn-secondary">
-              New game
-            </Link>
+            {(isAdmin(viewer) || viewer.showTypeIds.size > 0) && (
+              <Link href={newEventHref} className="btn-secondary">
+                New game
+              </Link>
+            )}
             <ScheduleTools
               date={date}
               from={from}

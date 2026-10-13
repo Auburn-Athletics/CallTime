@@ -5,12 +5,15 @@ import { RequestLeave } from "@/components/leave-request";
 import { Avatar, Empty, PageHeader } from "@/components/ui";
 import { listLeave, listPeople, type LeaveRow } from "@/lib/data";
 import { formatDay, formatShortDay, formatTime, today } from "@/lib/time";
+import { isAdmin, requirePage } from "@/lib/permissions";
 
 export const metadata = { title: "Leave" };
 
 const days = (r: LeaveRow) => Math.round((Date.parse(`${r.endDay}T00:00:00Z`) - Date.parse(`${r.startDay}T00:00:00Z`)) / 86_400_000) + 1;
 const range = (r: LeaveRow) =>
-  r.startDay === r.endDay ? formatDay(`${r.startDay} 00:00:00`) : `${formatShortDay(`${r.startDay} 00:00:00`)} – ${formatShortDay(`${r.endDay} 00:00:00`)}`;
+  r.startDay === r.endDay
+    ? formatDay(`${r.startDay} 00:00:00`)
+    : `${formatShortDay(`${r.startDay} 00:00:00`)} – ${formatShortDay(`${r.endDay} 00:00:00`)}`;
 
 /**
  * Leave requests: anyone can request leave here (or from their My schedule
@@ -18,6 +21,7 @@ const range = (r: LeaveRow) =>
  * so the crew picker stops offering that person.
  */
 export default async function LeavePage() {
+  const admin = isAdmin(await requirePage("scheduler"));
   const day = today();
   const [requests, people] = await Promise.all([listLeave(), listPeople()]);
   const pending = requests.filter((r) => r.status === "pending");
@@ -40,14 +44,18 @@ export default async function LeavePage() {
           <ul className="space-y-3">
             {pending.map((r) => (
               <LeaveCard key={r.id} r={r}>
-                <form action={denyLeave}>
-                  <input type="hidden" name="id" value={r.id} />
-                  <button className="btn-secondary">Deny</button>
-                </form>
-                <form action={approveLeave}>
-                  <input type="hidden" name="id" value={r.id} />
-                  <button className="btn-primary">Approve</button>
-                </form>
+                {admin && (
+                  <>
+                    <form action={denyLeave}>
+                      <input type="hidden" name="id" value={r.id} />
+                      <button className="btn-secondary">Deny</button>
+                    </form>
+                    <form action={approveLeave}>
+                      <input type="hidden" name="id" value={r.id} />
+                      <button className="btn-primary">Approve</button>
+                    </form>
+                  </>
+                )}
               </LeaveCard>
             ))}
           </ul>
@@ -62,12 +70,19 @@ export default async function LeavePage() {
           <ul className="space-y-3">
             {approved.map((r) => (
               <LeaveCard key={r.id} r={r}>
-                <form action={denyLeave}>
-                  <input type="hidden" name="id" value={r.id} />
-                  <ConfirmButton className="text-sm font-medium text-red-700 hover:underline" message="Take back this approval? The days become available again.">
-                    Take back approval
-                  </ConfirmButton>
-                </form>
+                {admin && (
+                  <>
+                    <form action={denyLeave}>
+                      <input type="hidden" name="id" value={r.id} />
+                      <ConfirmButton
+                        className="text-sm font-medium text-red-700 hover:underline"
+                        message="Take back this approval? The days become available again."
+                      >
+                        Take back approval
+                      </ConfirmButton>
+                    </form>
+                  </>
+                )}
               </LeaveCard>
             ))}
           </ul>
@@ -91,7 +106,11 @@ export default async function LeavePage() {
 }
 
 function LeaveCard({ r, children }: { r: LeaveRow; children?: React.ReactNode }) {
-  const tone = { pending: "bg-amber-50 text-amber-800 ring-amber-200", approved: "bg-emerald-50 text-emerald-800 ring-emerald-200", denied: "bg-red-50 text-red-700 ring-red-200" }[r.status];
+  const tone = {
+    pending: "bg-amber-50 text-amber-800 ring-amber-200",
+    approved: "bg-emerald-50 text-emerald-800 ring-emerald-200",
+    denied: "bg-red-50 text-red-700 ring-red-200",
+  }[r.status];
   return (
     <li className="card p-4">
       <div className="flex flex-wrap items-start gap-3">
@@ -129,4 +148,3 @@ function LeaveCard({ r, children }: { r: LeaveRow; children?: React.ReactNode })
     </li>
   );
 }
-

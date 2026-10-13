@@ -9,6 +9,7 @@ import { graduationLabel } from "@/lib/staff-list";
 import { money } from "@/lib/money";
 import { addDays, formatDay, formatTime, hoursBetween, timeSince, today, toDate } from "@/lib/time";
 import { PositionAssignments } from "./position-assignments";
+import { isAdmin, requirePage, ROLE_LABEL } from "@/lib/permissions";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -46,6 +47,7 @@ function ShiftItem({ s, rateOf, aside }: { s: ShiftLine; rateOf: (positionId: nu
 }
 
 export default async function PersonPage({ params }: { params: Promise<{ id: string }> }) {
+  const admin = isAdmin(await requirePage("scheduler"));
   const { id } = await params;
   const person = await getPerson(Number(id));
   if (!person) notFound();
@@ -129,16 +131,18 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
           <span className="border-b-2 border-white px-3 py-2 font-medium" aria-current="page">
             Overview
           </span>
-          <Link href={`/staff/${person.id}/edit`} className="border-b-2 border-transparent px-3 py-2 text-white/80 hover:text-white">
-            Edit details
-          </Link>
+          {admin && (
+            <Link href={`/staff/${person.id}/edit`} className="border-b-2 border-transparent px-3 py-2 text-white/80 hover:text-white">
+              Edit details
+            </Link>
+          )}
           <Link href={`/schedule?view=list&person=${person.id}`} className="border-b-2 border-transparent px-3 py-2 text-white/80 hover:text-white">
             View schedule
           </Link>
         </nav>
       </header>
 
-      {!person.approved && (
+      {admin && !person.approved && (
         <div className="card mb-6 border-amber-200 bg-amber-50 p-4">
           <p className="font-medium text-amber-900">New profile waiting for approval</p>
           <p className="mt-1 text-sm text-amber-800">Pick their show types and positions below and save, then approve them to make them schedulable.</p>
@@ -162,9 +166,11 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
           <section className="card">
             <div className="flex items-center justify-between border-b border-slate-100 p-4">
               <h2 className="font-semibold">Employee details</h2>
-              <Link href={`/staff/${person.id}/edit`} className="text-sm font-medium text-brand hover:underline">
-                Edit
-              </Link>
+              {admin && (
+                <Link href={`/staff/${person.id}/edit`} className="text-sm font-medium text-brand hover:underline">
+                  Edit
+                </Link>
+              )}
             </div>
             <dl className="grid grid-cols-[minmax(0,9rem)_1fr] gap-x-4 gap-y-2.5 p-4 text-sm">
               {details.map(([label, value]) => (
@@ -190,7 +196,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
             </div>
           </section>
 
-          {person.approved && (
+          {admin && person.approved && (
             <section className="card">
               <h2 className="border-b border-slate-100 p-4 font-semibold">Admin actions</h2>
               <dl className="grid grid-cols-[minmax(0,9rem)_1fr] items-center gap-x-4 gap-y-3 p-4 text-sm">
@@ -216,6 +222,13 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                     )}
                   </form>
                 </dd>
+                <dt className="text-slate-500">Permissions</dt>
+                <dd className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="font-medium">{ROLE_LABEL[person.role]}</span>
+                  <Link href="/admin#permissions" className="font-medium text-brand hover:underline">
+                    Change in Admin settings
+                  </Link>
+                </dd>
                 <dt className="text-slate-500">My schedule link</dt>
                 <dd className="min-w-0">
                   <details>
@@ -234,7 +247,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
             <h2 className="border-b border-slate-100 p-4 font-semibold">
               Position assignments <span className="font-normal text-slate-400">({person.positionRates.length})</span>
             </h2>
-            <PositionAssignments personId={person.id} groups={groups} showTypeIds={person.showTypeIds} rates={person.positionRates} />
+            <PositionAssignments readOnly={!admin} personId={person.id} groups={groups} showTypeIds={person.showTypeIds} rates={person.positionRates} />
           </section>
         </div>
 

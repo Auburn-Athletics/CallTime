@@ -3,10 +3,12 @@ import { createPerson } from "@/app/actions";
 import { ProfileFields, QualificationFields } from "@/components/person-form";
 import { PageHeader } from "@/components/ui";
 import { listPositions, listShowTypes } from "@/lib/data";
+import { requirePage } from "@/lib/permissions";
 
 export const metadata = { title: "Add person" };
 
 export default async function NewPersonPage() {
+  await requirePage("admin");
   const [positions, showTypes] = await Promise.all([listPositions(), listShowTypes()]);
   return (
     <>

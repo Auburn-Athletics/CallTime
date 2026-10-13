@@ -1,5 +1,6 @@
 // Fills an empty database with a sample department: positions, crew
 // show types with their positions, a roster, and three weeks of events. Run with `npm run seed`.
+import { eq } from "drizzle-orm";
 import { getDb } from "../src/db";
 import {
   documents,
@@ -15,6 +16,8 @@ import {
   leaveRequests,
   availabilitySlots,
   unavailability,
+  schedulerShowTypes,
+  schedulerPositions,
 } from "../src/db/schema";
 import { addDays, nowLocal, today } from "../src/lib/time";
 
@@ -133,6 +136,12 @@ async function main() {
   await db.insert(personPositions).values(
     ROSTER.flatMap((r, i) => r.positions.map((p) => ({ personId: personRows[i].id, positionId: pos[p], hourlyRateCents: RATES[p] ?? null }))),
   );
+
+  // Roles: Alex runs the department; Jordan schedules digital broadcasts and every Camera spot.
+  await db.update(people).set({ role: "admin" }).where(eq(people.id, personRows[0].id));
+  await db.update(people).set({ role: "scheduler" }).where(eq(people.id, personRows[1].id));
+  await db.insert(schedulerShowTypes).values({ personId: personRows[1].id, showTypeId: show["Digital broadcast"] });
+  await db.insert(schedulerPositions).values({ personId: personRows[1].id, positionId: pos["Camera"] });
 
   // Three weeks of events starting today.
   const plan: { day: number; show: string; title: string; sport: string; outlet: string; venue: string; call: string; start: string; end: string }[] = [

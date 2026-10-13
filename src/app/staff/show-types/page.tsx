@@ -7,6 +7,7 @@ import { showColor } from "@/lib/show-colors";
 import { StaffTabs } from "../tabs";
 import { AddShowType } from "./add-show-type";
 import { CountField } from "./count-field";
+import { requirePage } from "@/lib/permissions";
 
 export const metadata = { title: "Show types & positions" };
 
@@ -15,6 +16,7 @@ export const metadata = { title: "Show types & positions" };
  * show types, and add and remove positions within each one.
  */
 export default async function ShowTypesPage() {
+  await requirePage("admin");
   const [showTypes, positions, people] = await Promise.all([listShowTypesWithPositions(), listPositions(), listPeople()]);
   const staffIn = (typeId: number, positionId?: number) =>
     people.filter((p) => p.showTypeIds.includes(typeId) && (!positionId || p.positionIds.includes(positionId))).length;

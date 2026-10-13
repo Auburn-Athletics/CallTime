@@ -4,6 +4,7 @@ import { money, rateInput } from "@/lib/money";
 import { showColor } from "@/lib/show-colors";
 import { PayrollHeader } from "../window";
 import { PositionRateForm } from "./rate-form";
+import { requirePage } from "@/lib/permissions";
 
 export const metadata = { title: "Payroll · Time card" };
 
@@ -12,6 +13,7 @@ export const metadata = { title: "Payroll · Time card" };
  * approved for a position, they start at that position's rate.
  */
 export default async function TimeCardPage() {
+  await requirePage("admin");
   const rows = await positionRates();
   const missing = rows.filter((p) => p.hourlyRateCents == null).length;
 

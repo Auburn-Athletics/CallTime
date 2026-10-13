@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, or } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, notInArray, or } from "drizzle-orm";
 import { getDb } from "@/db";
 import {
   documents,
@@ -24,7 +24,7 @@ import {
   type ShowType,
 } from "@/db/schema";
 import { blocks, occursOn } from "@/lib/availability";
-import { addDays, dayKey, formatTime, hoursBetween } from "@/lib/time";
+import { addDays, dayKey, formatTime, hoursBetween, toDate, toLocal } from "@/lib/time";
 
 export type ShiftRow = {
   id: number;
@@ -792,4 +792,74 @@ export async function recentShiftsFor(personId: number, beforeDay: string, limit
     .where(and(eq(shifts.personId, personId), lt(shifts.startsAt, `${beforeDay} 00:00:00`)))
     .orderBy(desc(shifts.startsAt))
     .limit(limit);
+}
+
+/** Crew can clock in this many minutes before their shift starts, and not earlier. */
+export const CLOCK_IN_EARLY_MINUTES = 5;
+
+export type ClockState = {
+  now: string;
+  /** On the clock: when they clocked in and for which position. */
+  open: { clockIn: string; positionName: string | null; elapsedSeconds: number } | null;
+  /** Their current or next shift today or later that they haven't clocked in for yet. */
+  shift: { id: number; title: string; startsAt: string; endsAt: string; positionId: number; positionName: string; opensAt: string; canClockIn: boolean } | null;
+  /** The last finished clock-in, today. */
+  lastOut: { clockIn: string; clockOut: string; approved: boolean } | null;
+  /** Positions they're approved to work. */
+  positions: { id: number; name: string }[];
+};
+
+/** Everything the clock card needs for one person. */
+export async function clockState(personId: number, now: string): Promise<ClockState> {
+  const db = await getDb();
+  const open = await openPunch(personId);
+  const positionsRows = await db
+    .select({ id: positions.id, name: positions.name })
+    .from(personPositions)
+    .innerJoin(positions, eq(positions.id, personPositions.positionId))
+    .where(eq(personPositions.personId, personId))
+    .orderBy(asc(positions.sortOrder), asc(positions.name));
+  const punched = db.select({ id: timePunches.shiftId }).from(timePunches).where(and(eq(timePunches.personId, personId), isNotNull(timePunches.shiftId)));
+  const [next] = await db
+    .select({ id: shifts.id, title: events.title, startsAt: shifts.startsAt, endsAt: shifts.endsAt, positionId: shifts.positionId, positionName: positions.name })
+    .from(shifts)
+    .innerJoin(events, eq(events.id, shifts.eventId))
+    .innerJoin(positions, eq(positions.id, shifts.positionId))
+    .where(
+      and(
+        eq(shifts.personId, personId),
+        inArray(shifts.status, ["offered", "confirmed"]),
+        gt(shifts.endsAt, now),
+        // Shifts they already clocked in for are done.
+        notInArray(shifts.id, punched),
+      ),
+    )
+    .orderBy(asc(shifts.startsAt))
+    .limit(1);
+  const [last] = await db
+    .select()
+    .from(timePunches)
+    .where(and(eq(timePunches.personId, personId), isNotNull(timePunches.clockOut), gte(timePunches.clockOut, `${now.slice(0, 10)} 00:00:00`)))
+    .orderBy(desc(timePunches.clockOut))
+    .limit(1);
+  const openPosition = open?.positionId ? positionsRows.find((p) => p.id === open.positionId)?.name ?? null : null;
+  const opensAt = next ? toLocal(new Date(toDate(next.startsAt).getTime() - CLOCK_IN_EARLY_MINUTES * 60_000)) : null;
+  return {
+    now,
+    open: open ? { clockIn: open.clockIn, positionName: openPosition, elapsedSeconds: Math.max(0, Math.round((toDate(now).getTime() - toDate(open.clockIn).getTime()) / 1000)) } : null,
+    shift: next && opensAt ? { ...next, opensAt, canClockIn: opensAt <= now } : null,
+    lastOut: last ? { clockIn: last.clockIn, clockOut: last.clockOut!, approved: !!last.approvedAt } : null,
+    positions: positionsRows,
+  };
+}
+
+/** Finished clock-ins not yet approved, with what they were for: the Time Clock tab's count. */
+export async function clockOutsWaiting() {
+  const db = await getDb();
+  return db
+    .select({ id: timePunches.id, showTypeId: timePunches.showTypeId, positionId: timePunches.positionId, shiftPosition: shifts.positionId, eventShowType: events.showTypeId })
+    .from(timePunches)
+    .leftJoin(shifts, eq(shifts.id, timePunches.shiftId))
+    .leftJoin(events, eq(events.id, shifts.eventId))
+    .where(and(isNotNull(timePunches.clockOut), isNull(timePunches.approvedAt)));
 }

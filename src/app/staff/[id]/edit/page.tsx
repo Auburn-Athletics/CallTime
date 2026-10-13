@@ -4,10 +4,12 @@ import { updatePerson } from "@/app/actions";
 import { JoinedAndNotes, ProfileFields } from "@/components/person-form";
 import { PageHeader } from "@/components/ui";
 import { getPerson } from "@/lib/data";
+import { requirePage } from "@/lib/permissions";
 
 export const metadata = { title: "Edit details" };
 
 export default async function EditPersonPage({ params }: { params: Promise<{ id: string }> }) {
+  await requirePage("admin");
   const { id } = await params;
   const person = await getPerson(Number(id));
   if (!person) notFound();

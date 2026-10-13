@@ -3,7 +3,7 @@ import { readSessionToken, SESSION_COOKIE } from "@/lib/session-token";
 
 // Pages anyone can open: signing in, new-hire sign-up, a crew member's private
 // My schedule link, and profile pictures those pages show.
-const PUBLIC = [/^\/sign-in/, /^\/join(\/|$)/, /^\/my\//, /^\/people\/\d+\/photo$/, /^\/manifest\.webmanifest$/, /^\/(icon|apple-icon)/, /^\/favicon\.ico$/];
+const PUBLIC = [/^\/sign-in/, /^\/join(\/|$)/, /^\/my\//, /^\/people\/\d+\/photo$/, /^\/brand\/logo$/, /^\/manifest\.webmanifest$/, /^\/(icon|apple-icon)/, /^\/favicon\.ico$/];
 
 /** Everything else needs a signed-in staff member. */
 export function middleware(req: NextRequest) {

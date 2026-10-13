@@ -5,14 +5,19 @@ import { CrewPicker } from "@/components/crew-picker";
 import { CoverageBar, PageHeader, SeenEye, ShowTypeChip, StatusBadge } from "@/components/ui";
 import { coverage, eligibleByPosition, getEvent, listPositions, listShowTypes, type ShiftRow } from "@/lib/data";
 import { formatDay, formatTime } from "@/lib/time";
+import { canManageGames, canSchedule, requirePage } from "@/lib/permissions";
 
 export default async function EventPage({ params }: { params: Promise<{ id: string }> }) {
+  const viewer = await requirePage("scheduler");
   const { id } = await params;
   const event = await getEvent(Number(id));
   if (!event) notFound();
   const [eligible, allPositions, showTypes] = await Promise.all([eligibleByPosition(event), listPositions(), listShowTypes()]);
   const showType = showTypes.find((t) => t.id === event.showTypeId);
   const c = coverage(event);
+  const canGame = canManageGames(viewer, event.showTypeId);
+  const can = (positionId: number) => canSchedule(viewer, event.showTypeId, positionId);
+  const addable = allPositions.filter((p) => can(p.id));
 
   // One group per position, in the order shifts come back (position order).
   const groups: { positionId: number; positionName: string; shifts: ShiftRow[] }[] = [];
@@ -30,9 +35,11 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
           event.callTime !== event.startsAt ? ` · Crew call ${formatTime(event.callTime)}` : ""
         }`}
         actions={
-          <Link href={`/events/${event.id}/edit`} className="btn-secondary">
-            Edit game
-          </Link>
+          canGame && (
+            <Link href={`/events/${event.id}/edit`} className="btn-secondary">
+              Edit game
+            </Link>
+          )
         }
       />
 
@@ -73,14 +80,16 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
                     {filled.length} of {g.shifts.length} filled
                   </p>
                 </div>
-                <CrewPicker
-                  eventId={event.id}
-                  positionId={g.positionId}
-                  positionName={g.positionName}
-                  needed={g.shifts.length}
-                  eligible={eligible[g.positionId] ?? []}
-                  assignedIds={assignedIds}
-                />
+                {can(g.positionId) && (
+                  <CrewPicker
+                    eventId={event.id}
+                    positionId={g.positionId}
+                    positionName={g.positionName}
+                    needed={g.shifts.length}
+                    eligible={eligible[g.positionId] ?? []}
+                    assignedIds={assignedIds}
+                  />
+                )}
               </div>
               <ul className="divide-y divide-slate-100">
                 {g.shifts.map((s) => (
@@ -96,15 +105,19 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
                     </span>
                     <span className="flex items-center gap-2">
                       <StatusBadge status={s.status} />
-                      {s.personId && s.status !== "confirmed" && <StatusButton shiftId={s.id} status="confirmed" label="Mark confirmed" />}
-                      {s.personId && s.status !== "declined" && <StatusButton shiftId={s.id} status="declined" label="Declined" />}
-                      {!s.personId && (
-                        <form action={removeShift}>
-                          <input type="hidden" name="shiftId" value={s.id} />
-                          <button className="btn px-2 py-1 text-xs text-slate-400 hover:text-red-600" title="Remove this open spot">
-                            Remove spot
-                          </button>
-                        </form>
+                      {can(g.positionId) && (
+                        <>
+                          {s.personId && s.status !== "confirmed" && <StatusButton shiftId={s.id} status="confirmed" label="Mark confirmed" />}
+                          {s.personId && s.status !== "declined" && <StatusButton shiftId={s.id} status="declined" label="Declined" />}
+                          {!s.personId && (
+                            <form action={removeShift}>
+                              <input type="hidden" name="shiftId" value={s.id} />
+                              <button className="btn px-2 py-1 text-xs text-slate-400 hover:text-red-600" title="Remove this open spot">
+                                Remove spot
+                              </button>
+                            </form>
+                          )}
+                        </>
                       )}
                     </span>
                   </li>
@@ -116,17 +129,19 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
         {groups.length === 0 && <p className="card p-4 text-sm text-slate-500">No positions yet. Add one below.</p>}
       </div>
 
-      <form action={addShift} className="mt-4 flex gap-2">
-        <input type="hidden" name="eventId" value={event.id} />
-        <select name="positionId" className="input max-w-xs" aria-label="Position to add" required>
-          {allPositions.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-        <button className="btn-secondary">Add a spot</button>
-      </form>
+      {addable.length > 0 && (
+        <form action={addShift} className="mt-4 flex gap-2">
+          <input type="hidden" name="eventId" value={event.id} />
+          <select name="positionId" className="input max-w-xs" aria-label="Position to add" required>
+            {addable.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+          <button className="btn-secondary">Add a spot</button>
+        </form>
+      )}
     </>
   );
 }

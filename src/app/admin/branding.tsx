@@ -1,0 +1,111 @@
+"use client";
+
+import { useActionState, useState } from "react";
+import { Brand } from "@/components/nav";
+import { normalizeHex, textOn } from "@/lib/colors";
+import { removeLogo, saveLogo, saveNavColor } from "./actions";
+
+function Message({ state }: { state: { error?: string; ok?: string } | null }) {
+  if (state?.error) return <p className="text-sm text-red-700" role="alert">{state.error}</p>;
+  if (state?.ok) return <p className="text-sm text-emerald-700" role="status">{state.ok}</p>;
+  return null;
+}
+
+/** A small copy of the sidebar in the picked color. */
+function Preview({ color, logoUrl }: { color: string; logoUrl: string | null }) {
+  const text = textOn(color);
+  return (
+    <div className="w-full max-w-56 rounded-xl p-3 shadow-inner" style={{ background: color, color: text }} aria-label="Preview">
+      <div className="mb-3 px-2 text-sm font-semibold">
+        <Brand logoUrl={logoUrl} className="max-h-8" />
+      </div>
+      <div className="nav-item-active rounded-md px-2 py-1.5 text-xs font-medium">Schedule</div>
+      <div className="rounded-md px-2 py-1.5 text-xs font-medium opacity-75">Staff</div>
+      <div className="rounded-md px-2 py-1.5 text-xs font-medium opacity-75">Payroll</div>
+    </div>
+  );
+}
+
+/** Preset swatches plus a hex code box; the preview follows either. */
+export function ColorForm({ current, choices, logoUrl }: { current: string; choices: { name: string; hex: string }[]; logoUrl: string | null }) {
+  const [state, action, saving] = useActionState(saveNavColor, null);
+  const [typed, setTyped] = useState(current.toUpperCase());
+  const color = normalizeHex(typed);
+  return (
+    <form action={action} className="flex flex-col gap-5 sm:flex-row">
+      <div className="min-w-0 flex-1 space-y-4">
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Colors">
+          {choices.map((c) => (
+            <button
+              key={c.hex}
+              type="button"
+              role="radio"
+              aria-checked={color === c.hex}
+              title={c.name}
+              onClick={() => setTyped(c.hex.toUpperCase())}
+              className={`flex flex-col items-center gap-1 rounded-lg p-1 text-[11px] text-slate-600 ${color === c.hex ? "ring-2 ring-slate-900" : "hover:bg-slate-50"}`}
+            >
+              <span className="h-9 w-9 rounded-md border border-black/10" style={{ background: c.hex }} />
+              {c.name}
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="block text-sm">
+            <span className="label">Hex code</span>
+            <span className="flex items-center gap-2">
+              <input
+                name="color"
+                value={typed}
+                onChange={(e) => setTyped(e.target.value)}
+                className="input w-32 font-mono uppercase"
+                placeholder="#13294B"
+                maxLength={7}
+                spellCheck={false}
+                aria-invalid={!color}
+              />
+              <input
+                type="color"
+                value={color ?? "#000000"}
+                onChange={(e) => setTyped(e.target.value.toUpperCase())}
+                className="h-10 w-12 cursor-pointer rounded-lg border border-slate-300 bg-white p-1"
+                aria-label="Pick any color"
+              />
+            </span>
+          </label>
+          <button className="btn-primary" disabled={saving || !color}>
+            {saving ? "Saving…" : "Save color"}
+          </button>
+        </div>
+        {!color && <p className="text-sm text-amber-700">Type 6 hex digits, like #13294B.</p>}
+        <Message state={state} />
+      </div>
+      <Preview color={color ?? current} logoUrl={logoUrl} />
+    </form>
+  );
+}
+
+export function LogoForm({ logoUrl, navColor, navText }: { logoUrl: string | null; navColor: string; navText: string }) {
+  const [state, action, saving] = useActionState(saveLogo, null);
+  return (
+    <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+      <div className="flex h-20 w-56 shrink-0 items-center rounded-xl px-4 text-lg font-semibold" style={{ background: navColor, color: navText }}>
+        <Brand logoUrl={logoUrl} className="max-h-14" />
+      </div>
+      <div className="min-w-0 flex-1 space-y-3">
+        <form action={action} className="flex flex-wrap items-center gap-3">
+          <input type="file" name="logo" accept="image/png,image/jpeg,image/webp,image/gif" required className="max-w-full text-sm" aria-label="Logo image" />
+          <button className="btn-primary" disabled={saving}>
+            {saving ? "Uploading…" : logoUrl ? "Replace logo" : "Upload logo"}
+          </button>
+        </form>
+        {logoUrl && (
+          <form action={removeLogo}>
+            <button className="text-sm font-medium text-red-700 hover:underline">Remove logo</button>
+          </form>
+        )}
+        <Message state={state} />
+      </div>
+    </div>
+  );
+}

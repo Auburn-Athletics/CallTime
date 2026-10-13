@@ -78,6 +78,13 @@
       "when": 1791870964178,
       "tag": "0010_login_codes",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1791872045418,
+      "tag": "0011_roles_settings",
+      "breakpoints": true
     }
   ]
 }

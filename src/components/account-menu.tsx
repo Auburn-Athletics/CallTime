@@ -4,12 +4,18 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { signOut } from "@/app/actions";
+import { Brand } from "@/components/nav";
 import { Avatar } from "@/components/ui";
+import type { Role } from "@/db/schema";
 
-type Me = { id: number; firstName: string; lastName: string; photoVersion: string | null };
+type Me = { id: number; firstName: string; lastName: string; photoVersion: string | null; role: Role; scheduleToken: string };
 
-/** The signed-in person's photo in the top right, opening Profile and Sign out. */
-export function AccountMenu({ me }: { me: Me | null }) {
+/**
+ * The signed-in person's photo in the top right, opening Profile, Admin
+ * settings (administrators) and Sign out. On phones the department logo sits
+ * top left, since there is no sidebar.
+ */
+export function AccountMenu({ me, logoUrl, navColor }: { me: Me | null; logoUrl: string | null; navColor: string }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -26,7 +32,8 @@ export function AccountMenu({ me }: { me: Me | null }) {
   }, [open]);
   useEffect(() => setOpen(false), [pathname]);
 
-  if (pathname.startsWith("/join") || pathname.startsWith("/my/") || pathname.startsWith("/sign-in")) return null;
+  if (pathname.startsWith("/join") || pathname.startsWith("/sign-in")) return null;
+  if (pathname.startsWith("/my/") && !(me && pathname.startsWith(`/my/${me.scheduleToken}`))) return null;
   if (!me) {
     return (
       <div className="mb-2 flex justify-end">
@@ -38,7 +45,15 @@ export function AccountMenu({ me }: { me: Me | null }) {
   }
 
   return (
-    <div ref={box} className="relative mb-2 flex justify-end">
+    <div ref={box} className="relative mb-2 flex items-center justify-between gap-3">
+      {/* Logos are made for the tab bar's color, so on phones the logo sits on a chip of that color. */}
+      <Link
+        href="/"
+        style={logoUrl ? { background: navColor } : undefined}
+        className={`min-w-0 text-base font-semibold tracking-tight text-brand md:invisible ${logoUrl ? "rounded-lg px-2.5 py-1.5" : ""}`}
+      >
+        <Brand logoUrl={logoUrl} className="max-h-8" />
+      </Link>
       <button
         type="button"
         onClick={() => setOpen(!open)}
@@ -63,6 +78,11 @@ export function AccountMenu({ me }: { me: Me | null }) {
           <Link href="/profile" role="menuitem" className="block px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
             Profile
           </Link>
+          {me.role === "admin" && (
+            <Link href="/admin" role="menuitem" className="block border-t border-slate-100 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
+              Admin settings
+            </Link>
+          )}
           <form action={signOut}>
             <button role="menuitem" className="block w-full border-t border-slate-100 px-4 py-2.5 text-left text-sm font-medium text-slate-700 hover:bg-slate-50">
               Sign out

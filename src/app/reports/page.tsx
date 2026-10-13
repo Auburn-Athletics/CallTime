@@ -2,12 +2,14 @@ import Link from "next/link";
 import { Empty, PageHeader, PERSON_TYPE_LABEL } from "@/components/ui";
 import { coverage, hoursReport, listEvents } from "@/lib/data";
 import { addDays, formatShortDay, today } from "@/lib/time";
+import { requirePage } from "@/lib/permissions";
 
 export const metadata = { title: "Reports" };
 
 const isDay = (v?: string) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string }> }) {
+  await requirePage("admin");
   const search = await searchParams;
   const from = isDay(search.from) ? search.from! : addDays(today(), -13);
   const to = isDay(search.to) ? search.to! : today();
