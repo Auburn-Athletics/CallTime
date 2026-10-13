@@ -1,3 +1,4 @@
+import { payFor, type Rate } from "@/lib/pay";
 import Link from "next/link";
 import { Avatar, Empty, SeenEye } from "@/components/ui";
 import type { Position, ShowType } from "@/db/schema";
@@ -38,9 +39,7 @@ function WeekGrid({ days, corner, children }: { days: string[]; corner: string; 
     <div className="card overflow-x-auto">
       {/* Always one week: a narrow name column on phones so a day or two fits beside it. */}
       <div className="grid min-w-max grid-cols-[8rem_repeat(7,7.5rem)] sm:grid-cols-[11rem_repeat(7,minmax(8rem,1fr))] lg:min-w-0">
-        <div className="sticky left-0 z-10 border-r border-b border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-500">
-          {corner}
-        </div>
+        <div className="sticky left-0 z-10 border-r border-b border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-500">{corner}</div>
         {days.map((d) => (
           <DayHeader key={d} day={d} />
         ))}
@@ -51,11 +50,7 @@ function WeekGrid({ days, corner, children }: { days: string[]; corner: string; 
 }
 
 function RowLabel({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="sticky left-0 z-10 flex items-start gap-2 border-r border-b border-slate-200 bg-white px-3 py-2 text-sm">
-      {children}
-    </div>
-  );
+  return <div className="sticky left-0 z-10 flex items-start gap-2 border-r border-b border-slate-200 bg-white px-3 py-2 text-sm">{children}</div>;
 }
 
 /** One shift as a small colored block that opens its game. */
@@ -90,15 +85,15 @@ export function PositionView({
   events: EventWithShifts[];
   positions: Position[];
   typeById: TypeMap;
-  /** Hourly rate in cents for a person in a position (theirs, else the position's). */
-  rateOf: (personId: number, positionId: number) => number | null;
+  /** The rate for a person (or an open spot) in a position and show type: theirs, else the position's. */
+  rateOf: (personId: number | null, positionId: number, showTypeName: string | null | undefined) => Rate | null;
 }) {
   const placed = placeShifts(events, typeById);
   if (!placed.length) return <Empty>No shifts this week.</Empty>;
-  // Budget: each shift's hours times the rate of whoever works it; open shifts use the position's rate.
+  // Budget: each shift's pay at the rate of whoever works it (flat or hourly by show type); open shifts use the position's rate.
   const cost = (p: Placed) => {
-    const rate = p.shift.personId ? rateOf(p.shift.personId, p.shift.positionId) : (positions.find((x) => x.id === p.shift.positionId)?.hourlyRateCents ?? null);
-    return rate == null ? null : Math.round(hoursBetween(p.shift.startsAt, p.shift.endsAt) * rate);
+    const rate = rateOf(p.shift.personId, p.shift.positionId, p.type?.name);
+    return rate == null ? null : payFor(rate, hoursBetween(p.shift.startsAt, p.shift.endsAt));
   };
   const weekBudget = placed.reduce((n, p) => n + (cost(p) ?? 0), 0);
   const weekHours = placed.reduce((n, p) => n + hoursBetween(p.shift.startsAt, p.shift.endsAt), 0);
@@ -235,19 +230,19 @@ export function EmployeeView({
     <WeekGrid days={days} corner="Employee">
       {!hideOpen && (
         <>
-      <RowLabel>
-        <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-100 text-xs font-semibold text-amber-800">
-          {open.length}
-        </span>
-        <span className="font-medium">Open shifts</span>
-      </RowLabel>
-      {days.map((d) => (
-        <div key={d} className="space-y-1 border-b border-slate-200 bg-amber-50/40 p-1">
-          {groupOpen(open.filter((p) => dayKey(p.shift.startsAt) === d)).map(({ p, count }) => (
-            <ShiftBlock key={p.shift.id} p={p} detail={count > 1 ? `${p.shift.positionName} ×${count}` : p.shift.positionName} />
+          <RowLabel>
+            <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-100 text-xs font-semibold text-amber-800">
+              {open.length}
+            </span>
+            <span className="font-medium">Open shifts</span>
+          </RowLabel>
+          {days.map((d) => (
+            <div key={d} className="space-y-1 border-b border-slate-200 bg-amber-50/40 p-1">
+              {groupOpen(open.filter((p) => dayKey(p.shift.startsAt) === d)).map(({ p, count }) => (
+                <ShiftBlock key={p.shift.id} p={p} detail={count > 1 ? `${p.shift.positionName} ×${count}` : p.shift.positionName} />
+              ))}
+            </div>
           ))}
-        </div>
-      ))}
         </>
       )}
 
@@ -357,7 +352,10 @@ export function ListView({ days, events, typeById }: { days: string[]; events: E
                 const openCount = group.length - names.length;
                 const colors = showColor(first.type?.color);
                 return (
-                  <li key={first.shift.id} className={`flex flex-wrap items-start justify-between gap-x-4 gap-y-1 border-l-4 px-4 py-3 ${colors.edge}`}>
+                  <li
+                    key={first.shift.id}
+                    className={`flex flex-wrap items-start justify-between gap-x-4 gap-y-1 border-l-4 px-4 py-3 ${colors.edge}`}
+                  >
                     <Link href={`/events/${first.event.id}`} className="min-w-0 hover:underline">
                       <span className="block text-xs font-medium text-slate-500">{first.type?.name ?? "No show type"}</span>
                       <span className="block font-medium">

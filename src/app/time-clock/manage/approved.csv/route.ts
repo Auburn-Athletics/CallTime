@@ -1,5 +1,6 @@
 import { isAdmin, viewer } from "@/lib/permissions";
 import { payRateLookup, punchesBetween } from "@/lib/data";
+import { payFor } from "@/lib/pay";
 import { addDays, hoursBetween, today } from "@/lib/time";
 
 const isDay = (v: string | null) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -18,17 +19,18 @@ export async function GET(req: Request) {
   const rateOf = await payRateLookup();
   const all = await punchesBetween(from, addDays(to, 1), { personId: Number(q.get("person")) || undefined, finishedOnly: true, approved: true });
   const rows = (showId ? all.filter((p) => p.showTypeId === showId) : all).reverse();
-  const rate = (p: (typeof rows)[number]) => rateOf(p.personId, p.positionId);
+  const rate = (p: (typeof rows)[number]) => rateOf(p.personId, p.positionId, p.showTypeName);
   const lines = [
-    ["Last name", "First name", "Clock in", "Clock out", "Hours", "Rate", "Pay", "Show type", "Position", "Game", "Notes", "Approved"],
+    ["Last name", "First name", "Clock in", "Clock out", "Hours", "Rate", "Rate type", "Pay", "Show type", "Position", "Game", "Notes", "Approved"],
     ...rows.map((p) => [
       p.lastName,
       p.firstName,
       p.clockIn.slice(0, 16),
       p.clockOut!.slice(0, 16),
       hoursBetween(p.clockIn, p.clockOut!).toFixed(2),
-      rate(p) == null ? "" : (rate(p)! / 100).toFixed(2),
-      rate(p) == null ? "" : ((hoursBetween(p.clockIn, p.clockOut!) * rate(p)!) / 100).toFixed(2),
+      rate(p) == null ? "" : (rate(p)!.cents / 100).toFixed(2),
+      rate(p)?.basis === "flat" ? "Flat" : rate(p) ? "Hourly" : "",
+      rate(p) == null ? "" : (payFor(rate(p)!, hoursBetween(p.clockIn, p.clockOut!)) / 100).toFixed(2),
       p.showTypeName,
       p.positionName,
       p.title,

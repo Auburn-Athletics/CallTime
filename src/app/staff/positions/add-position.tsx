@@ -3,7 +3,7 @@
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { addPosition } from "@/app/actions";
 
-/** The Add position button and its pop-up: one or more positions (name and hourly rate) and the show types that use them. */
+/** The Add position button and its pop-up: one or more positions (name, hourly and flat rates) and the show types that use them. */
 export function AddPosition({ showTypes }: { showTypes: { id: number; name: string }[] }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [round, setRound] = useState(0);
@@ -88,9 +88,13 @@ function AddPositionForm({ showTypes, close }: { showTypes: { id: number; name: 
                     }}
                   />
                 </label>
-                <label className="block w-24 text-sm">
-                  <span className={i ? "sr-only" : "label"}>Hourly rate</span>
+                <label className="block w-22 text-sm">
+                  <span className={i ? "sr-only" : "label"}>Per hour</span>
                   <input name="rate" inputMode="decimal" className="input" placeholder="$0.00" aria-label={`Position ${i + 1} hourly rate`} />
+                </label>
+                <label className="block w-22 text-sm">
+                  <span className={i ? "sr-only" : "label"}>Flat</span>
+                  <input name="flat" inputMode="decimal" className="input" placeholder="$0.00" aria-label={`Position ${i + 1} flat rate`} />
                 </label>
                 {rows.length > 1 && (
                   <button

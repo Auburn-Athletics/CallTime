@@ -403,10 +403,16 @@ async function saveQualifications(personId: number, form: FormData) {
   }
   const added = positionIds.filter((pid) => !had.some((h) => h.positionId === pid));
   if (added.length) {
-    const rates = await db.select({ id: positions.id, rate: positions.hourlyRateCents }).from(positions).where(inArray(positions.id, added));
-    await db
-      .insert(personPositions)
-      .values(added.map((positionId) => ({ personId, positionId, hourlyRateCents: rates.find((r) => r.id === positionId)?.rate ?? null })));
+    const rates = await db
+      .select({ id: positions.id, rate: positions.hourlyRateCents, flat: positions.flatRateCents })
+      .from(positions)
+      .where(inArray(positions.id, added));
+    await db.insert(personPositions).values(
+      added.map((positionId) => {
+        const r = rates.find((r) => r.id === positionId);
+        return { personId, positionId, hourlyRateCents: r?.rate ?? null, flatRateCents: r?.flat ?? null };
+      }),
+    );
   }
   await db.delete(personShowTypes).where(eq(personShowTypes.personId, personId));
   if (showTypeIds.length) {
@@ -448,18 +454,19 @@ export async function savePositionAssignments(_prev: { error?: string; ok?: stri
   await requireRole("admin");
   const personId = id.parse(form.get("personId"));
   const positionIds = form.getAll("positionIds").map((v) => id.parse(v));
-  const rates = new Map<number, number | null>();
+  const rates = new Map<number, { hourly: number | null; flat: number | null }>();
   for (const pid of positionIds) {
-    const rate = parseRate(String(form.get(`rate-${pid}`) ?? ""));
-    if (rate === undefined) return { error: "Pay rates have to be dollar amounts, like 12.50." };
-    rates.set(pid, rate);
+    const hourly = parseRate(String(form.get(`rate-${pid}`) ?? ""));
+    const flat = parseRate(String(form.get(`flat-${pid}`) ?? ""));
+    if (hourly === undefined || flat === undefined) return { error: "Pay rates have to be dollar amounts, like 12.50." };
+    rates.set(pid, { hourly, flat });
   }
   await saveQualifications(personId, form);
   const db = await getDb();
   for (const [positionId, rate] of rates) {
     await db
       .update(personPositions)
-      .set({ hourlyRateCents: rate })
+      .set({ hourlyRateCents: rate.hourly, flatRateCents: rate.flat })
       .where(and(eq(personPositions.personId, personId), eq(personPositions.positionId, positionId)));
   }
   revalidatePath("/", "layout");
@@ -658,28 +665,33 @@ export async function addShowType(_prev: { error?: string; ok?: string } | null,
 }
 
 /**
- * The Add position pop-up: one or more positions, each with a name and an
- * optional hourly rate, and the show types that use them (with how many a
+ * The Add position pop-up: one or more positions, each with a name and
+ * optional hourly and flat rates, and the show types that use them (with how many a
  * game needs). Saves all of them or none.
  */
 export async function addPosition(_prev: { error?: string; ok?: string } | null, form: FormData) {
   await requireRole("admin");
   const names = form.getAll("name").map((v) => String(v).trim());
   const rates = form.getAll("rate").map((v) => String(v));
-  const rows = names.map((name, i) => ({ name, rateText: rates[i] ?? "" })).filter((r) => r.name || r.rateText.trim());
+  const flats = form.getAll("flat").map((v) => String(v));
+  const rows = names
+    .map((name, i) => ({ name, rateText: rates[i] ?? "", flatText: flats[i] ?? "" }))
+    .filter((r) => r.name || r.rateText.trim() || r.flatText.trim());
   if (!rows.length) return { error: "Give the position a name." };
   const db = await getDb();
   const taken = new Set((await db.select({ name: positions.name }).from(positions)).map((p) => p.name.toLowerCase()));
-  const values: { name: string; sortOrder: number; hourlyRateCents: number | null }[] = [];
+  const values: { name: string; sortOrder: number; hourlyRateCents: number | null; flatRateCents: number | null }[] = [];
   for (const [i, r] of rows.entries()) {
     const which = rows.length > 1 ? ` (row ${i + 1})` : "";
     if (!r.name) return { error: `Give every position a name${which}.` };
     if (r.name.length > 60) return { error: `Keep names under 60 characters${which}.` };
     const rate = parseRate(r.rateText);
-    if (rate === undefined) return { error: `Enter the hourly rate for ${r.name} as a dollar amount, like 12.50, or leave it blank.` };
+    const flat = parseRate(r.flatText);
+    if (rate === undefined || flat === undefined)
+      return { error: `Enter the rates for ${r.name} as dollar amounts, like 12.50, or leave them blank.` };
     if (taken.has(r.name.toLowerCase())) return { error: `There's already a position called ${r.name}.` };
     taken.add(r.name.toLowerCase());
-    values.push({ name: r.name, sortOrder: 100, hourlyRateCents: rate });
+    values.push({ name: r.name, sortOrder: 100, hourlyRateCents: rate, flatRateCents: flat });
   }
   const count = (key: string) => z.coerce.number().int().min(1).max(30).catch(1).parse(form.get(key));
   const picked = form
@@ -700,8 +712,8 @@ export async function addPosition(_prev: { error?: string; ok?: string } | null,
 }
 
 /**
- * The Edit form on Staff › Positions: a position's name and hourly rate. With
- * "applyToStaff", everyone already approved for it gets the new rate too.
+ * The Edit form on Staff › Positions: a position's name and its hourly and flat
+ * rates. With "applyToStaff", everyone already approved for it gets them too.
  */
 export async function editPosition(_prev: { error?: string; ok?: string } | null, form: FormData) {
   await requireRole("admin");
@@ -710,14 +722,15 @@ export async function editPosition(_prev: { error?: string; ok?: string } | null
   if (!name) return { error: "Give the position a name." };
   if (name.length > 60) return { error: "Keep the name under 60 characters." };
   const rate = parseRate(String(form.get("rate") ?? ""));
-  if (rate === undefined) return { error: "Enter the hourly rate as a dollar amount, like 12.50, or leave it blank." };
+  const flat = parseRate(String(form.get("flat") ?? ""));
+  if (rate === undefined || flat === undefined) return { error: "Enter the rates as dollar amounts, like 12.50, or leave them blank." };
   const db = await getDb();
   const all = await db.select().from(positions);
   if (all.some((p) => p.id !== positionId && p.name.toLowerCase() === name.toLowerCase()))
     return { error: `There's already a position called ${name}.` };
-  await db.update(positions).set({ name, hourlyRateCents: rate }).where(eq(positions.id, positionId));
+  await db.update(positions).set({ name, hourlyRateCents: rate, flatRateCents: flat }).where(eq(positions.id, positionId));
   if (form.get("applyToStaff") === "on")
-    await db.update(personPositions).set({ hourlyRateCents: rate }).where(eq(personPositions.positionId, positionId));
+    await db.update(personPositions).set({ hourlyRateCents: rate, flatRateCents: flat }).where(eq(personPositions.positionId, positionId));
   revalidatePath("/", "layout");
   return { ok: "Saved." };
 }
@@ -1090,7 +1103,7 @@ export async function denyLeave(form: FormData) {
 }
 
 /**
- * Sets a position's hourly pay rate (the time card). Staff approved for the
+ * Sets a position's hourly and flat pay rates (the time card). Staff approved for the
  * position later get this rate; with "applyToStaff" everyone who already has
  * the position gets it too.
  */
@@ -1098,12 +1111,19 @@ export async function setPositionRate(_prev: { error?: string; ok?: string } | n
   await requireRole("admin");
   const positionId = id.parse(form.get("positionId"));
   const rate = parseRate(String(form.get("rate") ?? ""));
-  if (rate === undefined) return { error: "Enter a dollar amount, like 12.50." };
+  const flat = parseRate(String(form.get("flat") ?? ""));
+  if (rate === undefined || flat === undefined) return { error: "Enter a dollar amount, like 12.50." };
   const db = await getDb();
-  await db.update(positions).set({ hourlyRateCents: rate }).where(eq(positions.id, positionId));
+  await db.update(positions).set({ hourlyRateCents: rate, flatRateCents: flat }).where(eq(positions.id, positionId));
   let updated = 0;
   if (form.get("applyToStaff") === "on") {
-    updated = (await db.update(personPositions).set({ hourlyRateCents: rate }).where(eq(personPositions.positionId, positionId)).returning()).length;
+    updated = (
+      await db
+        .update(personPositions)
+        .set({ hourlyRateCents: rate, flatRateCents: flat })
+        .where(eq(personPositions.positionId, positionId))
+        .returning()
+    ).length;
   }
   revalidatePath("/", "layout");
   return { ok: updated ? `Saved, and updated ${updated} ${updated === 1 ? "person" : "people"}.` : "Saved." };

@@ -4,8 +4,20 @@ import { startTransition, useActionState, useState } from "react";
 import { editPosition } from "@/app/actions";
 import { rateInput } from "@/lib/money";
 
-/** A position's name with an Edit button that opens its name and hourly rate for changes. */
-export function EditPosition({ id, name, rateCents, staff }: { id: number; name: string; rateCents: number | null; staff: number }) {
+/** A position's name with an Edit button that opens its name and its hourly and flat rates for changes. */
+export function EditPosition({
+  id,
+  name,
+  rateCents,
+  flatCents,
+  staff,
+}: {
+  id: number;
+  name: string;
+  rateCents: number | null;
+  flatCents: number | null;
+  staff: number;
+}) {
   const [editing, setEditing] = useState(false);
   const [state, action, pending] = useActionState(async (prev: { error?: string; ok?: string } | null, form: FormData) => {
     const result = await editPosition(prev, form);
@@ -44,14 +56,18 @@ export function EditPosition({ id, name, rateCents, staff }: { id: number; name:
           <input name="name" required maxLength={60} defaultValue={name} autoFocus className="input py-1" />
         </label>
         <label className="block w-24 text-sm">
-          <span className="label">Hourly rate</span>
+          <span className="label">Per hour</span>
           <input name="rate" inputMode="decimal" defaultValue={rateInput(rateCents)} placeholder="$0.00" className="input py-1" />
+        </label>
+        <label className="block w-24 text-sm">
+          <span className="label">Flat</span>
+          <input name="flat" inputMode="decimal" defaultValue={rateInput(flatCents)} placeholder="$0.00" className="input py-1" />
         </label>
       </div>
       {staff > 0 && (
         <label className="flex items-center gap-2 text-xs text-slate-600">
           <input type="checkbox" name="applyToStaff" className="h-4 w-4 accent-brand" />
-          Also give this rate to the {staff} {staff === 1 ? "person" : "people"} already approved for it
+          Also give these rates to the {staff} {staff === 1 ? "person" : "people"} already approved for it
         </label>
       )}
       <div className="flex gap-2">

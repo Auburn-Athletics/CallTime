@@ -1,17 +1,5 @@
 import { sql } from "drizzle-orm";
-import {
-  boolean,
-  customType,
-  date,
-  integer,
-  pgEnum,
-  pgTable,
-  primaryKey,
-  serial,
-  text,
-  timestamp,
-  uniqueIndex,
-} from "drizzle-orm/pg-core";
+import { boolean, customType, date, integer, pgEnum, pgTable, primaryKey, serial, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
 // Times are stored as wall-clock local time (no time zone). The pilot runs in
 // one department, so every event and shift is in that department's local time.
@@ -86,6 +74,9 @@ export const positions = pgTable("positions", {
   // The department's hourly pay for the position, in cents. A person approved
   // for the position gets this rate copied onto their own record.
   hourlyRateCents: integer("hourly_rate_cents"),
+  // The department's flat pay per game for the position, in cents, used for
+  // show types paid by the game (see src/lib/pay.ts).
+  flatRateCents: integer("flat_rate_cents"),
 });
 
 // Which positions a person is qualified to work.
@@ -98,8 +89,9 @@ export const personPositions = pgTable(
     positionId: integer("position_id")
       .notNull()
       .references(() => positions.id, { onDelete: "cascade" }),
-    // This person's hourly pay for the position, in cents.
+    // This person's hourly and flat (per game) pay for the position, in cents.
     hourlyRateCents: integer("hourly_rate_cents"),
+    flatRateCents: integer("flat_rate_cents"),
   },
   (t) => [primaryKey({ columns: [t.personId, t.positionId] })],
 );
@@ -166,7 +158,9 @@ export const availabilitySlots = pgTable("availability_slots", {
   repeatDays: text("repeat_days").notNull().default(""),
   untilDay: date("until_day", { mode: "string" }),
   notes: text("notes"),
-  createdAt: localTime("created_at").notNull().default(sql`now()`),
+  createdAt: localTime("created_at")
+    .notNull()
+    .default(sql`now()`),
 });
 
 // The positions a show type normally needs, with how many of each. Creating

@@ -5,7 +5,7 @@ import { shifts } from "@/db/schema";
 import { ConfirmButton } from "@/components/confirm-button";
 import { PageHeader } from "@/components/ui";
 import { listPeople, listPositions, listShowTypesWithPositions } from "@/lib/data";
-import { money } from "@/lib/money";
+import { ratesLabel } from "@/lib/money";
 import { requirePage } from "@/lib/permissions";
 import { showColor } from "@/lib/show-colors";
 import { StaffTabs } from "../tabs";
@@ -43,7 +43,7 @@ export default async function PositionsPage() {
               return (
                 <li key={p.id} className="flex flex-wrap items-start gap-x-3 gap-y-2 px-4 py-3 sm:flex-nowrap">
                   <div className="min-w-0 flex-1">
-                    <EditPosition id={p.id} name={p.name} rateCents={p.hourlyRateCents} staff={staff} />
+                    <EditPosition id={p.id} name={p.name} rateCents={p.hourlyRateCents} flatCents={p.flatRateCents} staff={staff} />
                     <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
                       {usedIn.length ? (
                         usedIn.map((t) => (
@@ -59,7 +59,8 @@ export default async function PositionsPage() {
                   </div>
                   <div className="flex shrink-0 items-center gap-3 text-xs text-slate-500">
                     <span>
-                      {staff} staff{p.hourlyRateCents != null && ` · ${money(p.hourlyRateCents)}/hr`}
+                      {staff} staff
+                      {(p.hourlyRateCents != null || p.flatRateCents != null) && ` · ${ratesLabel(p.hourlyRateCents, p.flatRateCents)}`}
                     </span>
                     {used ? (
                       <span title="Positions already on the schedule can't be deleted">On {used} shifts</span>
@@ -82,8 +83,8 @@ export default async function PositionsPage() {
           </ul>
         )}
         <p className="mt-3 text-xs text-slate-500">
-          Set how many of each position a game needs on the Show types tab, and pay rates on Payroll › Time card. Approve staff for positions on their
-          profile.
+          Linear and football show types pay the flat rate per game; the others pay by the hour. Set how many of each position a game needs on the
+          Show types tab. Approve staff for positions on their profile.
         </p>
       </div>
     </>

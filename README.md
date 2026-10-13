@@ -113,3 +113,8 @@ string (for example Supabase) to use a real database; migrations run on start.
    - `CRON_SECRET`: a random string, for shift reminders (below).
    - Never set `SIGN_IN_TEST_CODES` on the live site.
 3. **Shift reminders**: Vercel doesn't keep a server running, and its free cron runs once a day, so use a free scheduler (e.g. cron-job.org) to call `https://<site>/api/cron/reminders` every 5 minutes with the header `Authorization: Bearer <CRON_SECRET>`, or simply put the secret in the address: `https://<site>/api/cron/reminders?key=<CRON_SECRET>`.
+
+## Pay rates
+
+Every position has an hourly rate and a flat (per game) rate, set on Staff › Positions or Payroll › Time card; staff approved for a position get both, and can be given their own on their profile. Which one a shift pays depends on its show type (src/lib/pay.ts): any show type whose name contains "linear" or "football" pays the flat rate, the rest pay hours × the hourly rate. Time sheets, the approved-hours CSV (with a "Rate type" column), profile shift pay and schedule budgets all use this.
+

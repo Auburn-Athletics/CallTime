@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Empty } from "@/components/ui";
 import { payRateLookup, punchesBetween, type Punch } from "@/lib/data";
 import { money } from "@/lib/money";
+import { payFor, rateLabel } from "@/lib/pay";
 import { formatDay, formatTime, hoursBetween } from "@/lib/time";
 import { PayrollHeader, payrollWindow, Tile, type WindowSearch } from "../window";
 import { requirePage } from "@/lib/permissions";
@@ -25,11 +26,11 @@ export default async function ConfirmedTimeSheetsPage({ searchParams }: { search
   const rows = [...approved].reverse();
   const hoursOf = (p: Punch) => hoursBetween(p.clockIn, p.clockOut!);
   const total = rows.reduce((n, p) => n + hoursOf(p), 0);
-  // Pay is hours times the person's rate for the position, in cents.
-  const rate = (p: Punch) => rateOf(p.personId, p.positionId);
+  // Pay in cents: the person's flat rate for linear and football show types, else hours times their hourly rate.
+  const rate = (p: Punch) => rateOf(p.personId, p.positionId, p.showTypeName);
   const payOf = (p: Punch) => {
     const r = rate(p);
-    return r == null ? null : Math.round(hoursOf(p) * r);
+    return r == null ? null : payFor(r, hoursOf(p));
   };
   const totalPay = rows.reduce((n, p) => n + (payOf(p) ?? 0), 0);
   const unpriced = rows.filter((p) => payOf(p) == null).length;
@@ -81,8 +82,8 @@ export default async function ConfirmedTimeSheetsPage({ searchParams }: { search
       </div>
       {unpriced > 0 && (
         <p className="mb-4 text-sm text-amber-800">
-          {unpriced} {unpriced === 1 ? "time sheet has" : "time sheets have"} no pay rate, so {unpriced === 1 ? "it isn't" : "they aren't"} in the pay total.
-          Set rates on the{" "}
+          {unpriced} {unpriced === 1 ? "time sheet has" : "time sheets have"} no pay rate, so {unpriced === 1 ? "it isn't" : "they aren't"} in the pay
+          total. Set rates on the{" "}
           <Link href="/payroll/time-card" className="font-medium underline">
             Time card
           </Link>
@@ -167,7 +168,7 @@ export default async function ConfirmedTimeSheetsPage({ searchParams }: { search
                             {p.clockOut!.slice(0, 10) !== day && <span className="block text-xs text-slate-400">next day</span>}
                           </td>
                           <td className="px-2 py-1.5 text-right tabular-nums">{h(hoursOf(p))}</td>
-                          <td className="px-2 py-1.5 text-right text-slate-500 tabular-nums">{rate(p) == null ? "—" : money(rate(p)!)}</td>
+                          <td className="px-2 py-1.5 text-right text-slate-500 tabular-nums">{rate(p) == null ? "—" : rateLabel(rate(p)!)}</td>
                           <td className="px-2 py-1.5 text-right font-medium tabular-nums">{payOf(p) == null ? "—" : money(payOf(p)!)}</td>
                           <td className="px-2 py-1.5">{p.showTypeName ?? "—"}</td>
                           <td className="px-2 py-1.5">{p.positionName ?? "—"}</td>

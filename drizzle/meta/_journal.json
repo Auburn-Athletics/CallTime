@@ -99,6 +99,13 @@
       "when": 1791873857126,
       "tag": "0013_notification_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1791887676161,
+      "tag": "0014_flat_rates",
+      "breakpoints": true
     }
   ]
 }

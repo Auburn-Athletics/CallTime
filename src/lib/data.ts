@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, notInArray, or } from "drizzle-orm";
 import { getDb } from "@/db";
+import { pickRate } from "@/lib/pay";
 import {
   documents,
   events,
@@ -60,18 +61,12 @@ export async function listShowTypes(): Promise<ShowType[]> {
 }
 
 /** Approved, active people by default: the ones a scheduler can put on shifts. */
-export async function listPeople(
-  opts: { includeInactive?: boolean; pendingOnly?: boolean } = {},
-): Promise<PersonWithPositions[]> {
+export async function listPeople(opts: { includeInactive?: boolean; pendingOnly?: boolean } = {}): Promise<PersonWithPositions[]> {
   const db = await getDb();
   const rows = await db
     .select()
     .from(people)
-    .where(
-      opts.pendingOnly
-        ? eq(people.approved, false)
-        : and(eq(people.approved, true), opts.includeInactive ? undefined : eq(people.active, true)),
-    )
+    .where(opts.pendingOnly ? eq(people.approved, false) : and(eq(people.approved, true), opts.includeInactive ? undefined : eq(people.active, true)))
     .orderBy(asc(people.lastName), asc(people.firstName));
   const links = await db.select().from(personPositions);
   const approvals = await db.select().from(personShowTypes);
@@ -90,19 +85,12 @@ export async function getPerson(id: number) {
   if (!person) return null;
   const links = await db.select().from(personPositions).where(eq(personPositions.personId, id));
   const approvals = await db.select().from(personShowTypes).where(eq(personShowTypes.personId, id));
-  const [photo] = await db
-    .select({ updatedAt: personPhotos.updatedAt })
-    .from(personPhotos)
-    .where(eq(personPhotos.personId, id));
-  const off = await db
-    .select()
-    .from(unavailability)
-    .where(eq(unavailability.personId, id))
-    .orderBy(asc(unavailability.day));
+  const [photo] = await db.select({ updatedAt: personPhotos.updatedAt }).from(personPhotos).where(eq(personPhotos.personId, id));
+  const off = await db.select().from(unavailability).where(eq(unavailability.personId, id)).orderBy(asc(unavailability.day));
   return {
     ...person,
     positionIds: links.map((l) => l.positionId),
-    positionRates: links.map((l) => ({ positionId: l.positionId, rateCents: l.hourlyRateCents })),
+    positionRates: links.map((l) => ({ positionId: l.positionId, rateCents: l.hourlyRateCents, flatCents: l.flatRateCents })),
     showTypeIds: approvals.map((a) => a.showTypeId),
     photoVersion: photo?.updatedAt ?? null,
     unavailable: off,
@@ -198,7 +186,10 @@ export type Eligible = Pick<PersonWithPositions, "id" | "name" | "firstName" | "
 export async function eligibleByPosition(event: EventWithShifts): Promise<Record<number, Eligible[]>> {
   const db = await getDb();
   const roster = await listPeople();
-  const off = await db.select().from(unavailability).where(eq(unavailability.day, dayKey(event.callTime)));
+  const off = await db
+    .select()
+    .from(unavailability)
+    .where(eq(unavailability.day, dayKey(event.callTime)));
   const offIds = new Set(off.map((o) => o.personId));
 
   const windowStart = event.shifts.reduce((m, s) => (s.startsAt < m ? s.startsAt : m), event.callTime);
@@ -207,13 +198,7 @@ export async function eligibleByPosition(event: EventWithShifts): Promise<Record
   const busy = await db
     .select({ personId: shifts.personId, eventId: shifts.eventId, positionId: shifts.positionId })
     .from(shifts)
-    .where(
-      and(
-        lt(shifts.startsAt, windowEnd),
-        gt(shifts.endsAt, windowStart),
-        inArray(shifts.status, ["offered", "confirmed"]),
-      ),
-    );
+    .where(and(lt(shifts.startsAt, windowEnd), gt(shifts.endsAt, windowStart), inArray(shifts.status, ["offered", "confirmed"])));
 
   const result: Record<number, Eligible[]> = {};
   for (const positionId of new Set(event.shifts.map((s) => s.positionId))) {
@@ -252,11 +237,7 @@ export async function upcomingShiftsFor(personId: number, fromDay: string, opts:
     .innerJoin(events, eq(events.id, shifts.eventId))
     .innerJoin(positions, eq(positions.id, shifts.positionId))
     .where(
-      and(
-        eq(shifts.personId, personId),
-        gte(shifts.startsAt, `${fromDay} 00:00:00`),
-        opts.publishedOnly ? isNotNull(shifts.publishedAt) : undefined,
-      ),
+      and(eq(shifts.personId, personId), gte(shifts.startsAt, `${fromDay} 00:00:00`), opts.publishedOnly ? isNotNull(shifts.publishedAt) : undefined),
     )
     .orderBy(asc(shifts.startsAt));
 }
@@ -286,13 +267,7 @@ export async function hoursReport(fromDay: string, toDay: string) {
     .innerJoin(people, eq(people.id, shifts.personId))
     .innerJoin(events, eq(events.id, shifts.eventId))
     .innerJoin(positions, eq(positions.id, shifts.positionId))
-    .where(
-      and(
-        eq(shifts.status, "confirmed"),
-        gte(shifts.startsAt, `${fromDay} 00:00:00`),
-        lt(shifts.startsAt, `${toDay} 00:00:00`),
-      ),
-    )
+    .where(and(eq(shifts.status, "confirmed"), gte(shifts.startsAt, `${fromDay} 00:00:00`), lt(shifts.startsAt, `${toDay} 00:00:00`)))
     .orderBy(asc(people.name), asc(shifts.startsAt));
 
   const totals = new Map<number, HoursRow>();
@@ -440,7 +415,10 @@ export async function unavailableBetween(fromDay: string, toDay: string): Promis
   for (const slot of await slotsBetween(fromDay, toDay)) {
     for (let d = fromDay; d < toDay; d = addDays(d, 1)) {
       if (!occursOn(slot, d)) continue;
-      add(`${slot.personId}:${d}`, slot.startTime && slot.endTime ? `${formatTime(`${d} ${slot.startTime}:00`)}–${formatTime(`${d} ${slot.endTime}:00`)}` : "");
+      add(
+        `${slot.personId}:${d}`,
+        slot.startTime && slot.endTime ? `${formatTime(`${d} ${slot.startTime}:00`)}–${formatTime(`${d} ${slot.endTime}:00`)}` : "",
+      );
     }
   }
   return out;
@@ -472,7 +450,10 @@ export async function blockedDuring(startsAt: string, endsAt: string, personId?:
 export async function personByScheduleToken(token: string) {
   if (!/^[0-9a-f]{32}$/.test(token)) return null;
   const db = await getDb();
-  const [person] = await db.select().from(people).where(and(eq(people.scheduleToken, token), eq(people.approved, true)));
+  const [person] = await db
+    .select()
+    .from(people)
+    .where(and(eq(people.scheduleToken, token), eq(people.approved, true)));
   return person ?? null;
 }
 
@@ -482,14 +463,7 @@ export async function markShiftsSeen(personId: number, fromDay: string, at: stri
   await db
     .update(shifts)
     .set({ seenAt: at })
-    .where(
-      and(
-        eq(shifts.personId, personId),
-        gte(shifts.startsAt, `${fromDay} 00:00:00`),
-        isNull(shifts.seenAt),
-        isNotNull(shifts.publishedAt),
-      ),
-    );
+    .where(and(eq(shifts.personId, personId), gte(shifts.startsAt, `${fromDay} 00:00:00`), isNull(shifts.seenAt), isNotNull(shifts.publishedAt)));
 }
 
 /** A crew member's latest notifications, newest first. */
@@ -747,7 +721,14 @@ export async function positionRates() {
     db.select().from(showTypePositions),
     listShowTypes(),
     db
-      .select({ positionId: personPositions.positionId, personId: people.id, firstName: people.firstName, lastName: people.lastName, rateCents: personPositions.hourlyRateCents })
+      .select({
+        positionId: personPositions.positionId,
+        personId: people.id,
+        firstName: people.firstName,
+        lastName: people.lastName,
+        rateCents: personPositions.hourlyRateCents,
+        flatCents: personPositions.flatRateCents,
+      })
       .from(personPositions)
       .innerJoin(people, eq(people.id, personPositions.personId))
       .where(and(eq(people.active, true), eq(people.approved, true)))
@@ -761,16 +742,21 @@ export async function positionRates() {
 }
 
 /**
- * The hourly rate (cents) a person is paid for a position: their own rate,
- * else the position's. Null when neither is set.
+ * The rate a person is paid for a position in a show type: flat per game for
+ * linear and football show types, hourly otherwise (src/lib/pay.ts). Their own
+ * rate wins, else the position's. Null when neither is set.
  */
 export async function payRateLookup() {
   const db = await getDb();
   const [own, list] = await Promise.all([db.select().from(personPositions), listPositions()]);
-  const mine = new Map(own.map((r) => [`${r.personId}:${r.positionId}`, r.hourlyRateCents]));
-  const base = new Map(list.map((p) => [p.id, p.hourlyRateCents]));
-  return (personId: number, positionId: number | null) =>
-    positionId == null ? null : (mine.get(`${personId}:${positionId}`) ?? base.get(positionId) ?? null);
+  const mine = new Map(own.map((r) => [`${r.personId}:${r.positionId}`, r]));
+  const base = new Map(list.map((p) => [p.id, p]));
+  return (personId: number | null, positionId: number | null, showTypeName: string | null | undefined) => {
+    if (positionId == null) return null;
+    const m = personId == null ? undefined : mine.get(`${personId}:${positionId}`);
+    const b = base.get(positionId);
+    return pickRate(showTypeName, m?.hourlyRateCents ?? b?.hourlyRateCents, m?.flatRateCents ?? b?.flatRateCents);
+  };
 }
 
 /** Someone's most recent shifts that started before `beforeDay`, newest first. */
@@ -804,7 +790,16 @@ export type ClockState = {
   /** On the clock: when they clocked in and for which position. */
   open: { clockIn: string; positionName: string | null; elapsedSeconds: number } | null;
   /** Their current or next shift today or later that they haven't clocked in for yet. */
-  shift: { id: number; title: string; startsAt: string; endsAt: string; positionId: number; positionName: string; opensAt: string; canClockIn: boolean } | null;
+  shift: {
+    id: number;
+    title: string;
+    startsAt: string;
+    endsAt: string;
+    positionId: number;
+    positionName: string;
+    opensAt: string;
+    canClockIn: boolean;
+  } | null;
   /** The last finished clock-in, today. */
   lastOut: { clockIn: string; clockOut: string; approved: boolean } | null;
   /** Positions they're approved to work. */
@@ -821,9 +816,19 @@ export async function clockState(personId: number, now: string): Promise<ClockSt
     .innerJoin(positions, eq(positions.id, personPositions.positionId))
     .where(eq(personPositions.personId, personId))
     .orderBy(asc(positions.sortOrder), asc(positions.name));
-  const punched = db.select({ id: timePunches.shiftId }).from(timePunches).where(and(eq(timePunches.personId, personId), isNotNull(timePunches.shiftId)));
+  const punched = db
+    .select({ id: timePunches.shiftId })
+    .from(timePunches)
+    .where(and(eq(timePunches.personId, personId), isNotNull(timePunches.shiftId)));
   const [next] = await db
-    .select({ id: shifts.id, title: events.title, startsAt: shifts.startsAt, endsAt: shifts.endsAt, positionId: shifts.positionId, positionName: positions.name })
+    .select({
+      id: shifts.id,
+      title: events.title,
+      startsAt: shifts.startsAt,
+      endsAt: shifts.endsAt,
+      positionId: shifts.positionId,
+      positionName: positions.name,
+    })
     .from(shifts)
     .innerJoin(events, eq(events.id, shifts.eventId))
     .innerJoin(positions, eq(positions.id, shifts.positionId))
@@ -844,11 +849,17 @@ export async function clockState(personId: number, now: string): Promise<ClockSt
     .where(and(eq(timePunches.personId, personId), isNotNull(timePunches.clockOut), gte(timePunches.clockOut, `${now.slice(0, 10)} 00:00:00`)))
     .orderBy(desc(timePunches.clockOut))
     .limit(1);
-  const openPosition = open?.positionId ? positionsRows.find((p) => p.id === open.positionId)?.name ?? null : null;
+  const openPosition = open?.positionId ? (positionsRows.find((p) => p.id === open.positionId)?.name ?? null) : null;
   const opensAt = next ? toLocal(new Date(toDate(next.startsAt).getTime() - CLOCK_IN_EARLY_MINUTES * 60_000)) : null;
   return {
     now,
-    open: open ? { clockIn: open.clockIn, positionName: openPosition, elapsedSeconds: Math.max(0, Math.round((toDate(now).getTime() - toDate(open.clockIn).getTime()) / 1000)) } : null,
+    open: open
+      ? {
+          clockIn: open.clockIn,
+          positionName: openPosition,
+          elapsedSeconds: Math.max(0, Math.round((toDate(now).getTime() - toDate(open.clockIn).getTime()) / 1000)),
+        }
+      : null,
     shift: next && opensAt ? { ...next, opensAt, canClockIn: opensAt <= now } : null,
     lastOut: last ? { clockIn: last.clockIn, clockOut: last.clockOut!, approved: !!last.approvedAt } : null,
     positions: positionsRows,
@@ -859,7 +870,13 @@ export async function clockState(personId: number, now: string): Promise<ClockSt
 export async function clockOutsWaiting() {
   const db = await getDb();
   return db
-    .select({ id: timePunches.id, showTypeId: timePunches.showTypeId, positionId: timePunches.positionId, shiftPosition: shifts.positionId, eventShowType: events.showTypeId })
+    .select({
+      id: timePunches.id,
+      showTypeId: timePunches.showTypeId,
+      positionId: timePunches.positionId,
+      shiftPosition: shifts.positionId,
+      eventShowType: events.showTypeId,
+    })
     .from(timePunches)
     .leftJoin(shifts, eq(shifts.id, timePunches.shiftId))
     .leftJoin(events, eq(events.id, shifts.eventId))

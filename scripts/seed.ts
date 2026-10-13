@@ -89,7 +89,7 @@ async function main() {
 
   const posRows = await db
     .insert(positions)
-    .values(POSITIONS.map((name, i) => ({ name, sortOrder: i, hourlyRateCents: RATES[name] ?? null })))
+    .values(POSITIONS.map((name, i) => ({ name, sortOrder: i, hourlyRateCents: RATES[name] ?? null, flatRateCents: RATES[name] ? RATES[name] * 5 : null })))
     .returning();
   const pos = Object.fromEntries(posRows.map((p) => [p.name, p.id]));
 
@@ -133,7 +133,7 @@ async function main() {
     ),
   );
   await db.insert(personPositions).values(
-    ROSTER.flatMap((r, i) => r.positions.map((p) => ({ personId: personRows[i].id, positionId: pos[p], hourlyRateCents: RATES[p] ?? null }))),
+    ROSTER.flatMap((r, i) => r.positions.map((p) => ({ personId: personRows[i].id, positionId: pos[p], hourlyRateCents: RATES[p] ?? null, flatRateCents: RATES[p] ? RATES[p] * 5 : null }))),
   );
 
   // Roles: Alex runs the department; Jordan schedules digital broadcasts and every Camera spot.
