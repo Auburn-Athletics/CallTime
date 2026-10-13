@@ -92,7 +92,14 @@ function AddShowTypeForm({ positions, close }: { positions: { id: number; name: 
             {positions.map((p) => (
               <li key={p.id} className={`flex items-center gap-3 px-3 py-2 ${checked.has(p.id) ? "bg-brand-light/40" : ""}`}>
                 <label className="flex min-w-0 flex-1 items-center gap-2 text-sm">
-                  <input type="checkbox" name="positionIds" value={p.id} checked={checked.has(p.id)} onChange={() => toggle(p.id)} className="h-4 w-4 accent-brand" />
+                  <input
+                    type="checkbox"
+                    name="positionIds"
+                    value={p.id}
+                    checked={checked.has(p.id)}
+                    onChange={() => toggle(p.id)}
+                    className="h-4 w-4 accent-brand"
+                  />
                   <span className="truncate">{p.name}</span>
                 </label>
                 {checked.has(p.id) && (
@@ -114,7 +121,11 @@ function AddShowTypeForm({ positions, close }: { positions: { id: number; name: 
                 <span className="min-w-0 flex-1 truncate">
                   {name} <span className="text-xs text-slate-500">new position</span>
                 </span>
-                <button type="button" className="text-xs font-medium text-red-700 hover:underline" onClick={() => setExtra(extra.filter((e) => e !== name))}>
+                <button
+                  type="button"
+                  className="text-xs font-medium text-red-700 hover:underline"
+                  onClick={() => setExtra(extra.filter((e) => e !== name))}
+                >
                   Remove
                 </button>
               </li>

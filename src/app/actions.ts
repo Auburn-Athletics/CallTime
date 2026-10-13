@@ -300,17 +300,15 @@ export async function setPositionCrew(form: FormData) {
         ),
       );
     } else if (posted.length < wantOpen) {
-      await db
-        .insert(shifts)
-        .values(
-          Array.from({ length: wantOpen - posted.length }, () => ({
-            eventId,
-            positionId,
-            pickup: true,
-            startsAt: event.callTime,
-            endsAt: event.endsAt,
-          })),
-        );
+      await db.insert(shifts).values(
+        Array.from({ length: wantOpen - posted.length }, () => ({
+          eventId,
+          positionId,
+          pickup: true,
+          startsAt: event.callTime,
+          endsAt: event.endsAt,
+        })),
+      );
     }
   }
   revalidatePath("/", "layout");
@@ -657,6 +655,63 @@ export async function addShowType(_prev: { error?: string; ok?: string } | null,
       .onConflictDoNothing();
   revalidatePath("/", "layout");
   return { ok: `${name} added with ${picked.length} ${picked.length === 1 ? "position" : "positions"}.` };
+}
+
+/**
+ * The Add position pop-up: a name, an optional hourly rate, and the show types
+ * that use it (with how many a game needs).
+ */
+export async function addPosition(_prev: { error?: string; ok?: string } | null, form: FormData) {
+  await requireRole("admin");
+  const name = String(form.get("name") ?? "").trim();
+  if (!name) return { error: "Give the position a name." };
+  if (name.length > 60) return { error: "Keep the name under 60 characters." };
+  const rate = parseRate(String(form.get("rate") ?? ""));
+  if (rate === undefined) return { error: "Enter the hourly rate as a dollar amount, like 12.50, or leave it blank." };
+  const count = (key: string) => z.coerce.number().int().min(1).max(30).catch(1).parse(form.get(key));
+  const picked = form
+    .getAll("showTypeIds")
+    .map((v) => Number(v))
+    .filter((n) => Number.isInteger(n) && n > 0)
+    .map((showTypeId) => ({ showTypeId, count: count(`count-${showTypeId}`) }));
+
+  const db = await getDb();
+  const all = await db.select().from(positions);
+  if (all.some((p) => p.name.toLowerCase() === name.toLowerCase())) return { error: `There's already a position called ${name}.` };
+  const [position] = await db.insert(positions).values({ name, sortOrder: 100, hourlyRateCents: rate }).returning();
+  if (picked.length)
+    await db
+      .insert(showTypePositions)
+      .values(picked.map((p) => ({ ...p, positionId: position.id })))
+      .onConflictDoNothing();
+  revalidatePath("/", "layout");
+  return { ok: `${name} added${picked.length ? ` to ${picked.length} ${picked.length === 1 ? "show type" : "show types"}` : ""}.` };
+}
+
+export async function renamePosition(_prev: { error?: string; ok?: string } | null, form: FormData) {
+  await requireRole("admin");
+  const positionId = id.parse(form.get("id"));
+  const name = String(form.get("name") ?? "").trim();
+  if (!name) return { error: "Give the position a name." };
+  if (name.length > 60) return { error: "Keep the name under 60 characters." };
+  const db = await getDb();
+  const all = await db.select().from(positions);
+  if (all.some((p) => p.id !== positionId && p.name.toLowerCase() === name.toLowerCase()))
+    return { error: `There's already a position called ${name}.` };
+  await db.update(positions).set({ name }).where(eq(positions.id, positionId));
+  revalidatePath("/", "layout");
+  return { ok: "Saved." };
+}
+
+/** Deletes a position no shift has used; its show type links and staff approvals go with it. */
+export async function deletePosition(form: FormData) {
+  await requireRole("admin");
+  const positionId = id.parse(form.get("id"));
+  const db = await getDb();
+  const [used] = await db.select({ id: shifts.id }).from(shifts).where(eq(shifts.positionId, positionId)).limit(1);
+  if (used) return;
+  await db.delete(positions).where(eq(positions.id, positionId));
+  revalidatePath("/", "layout");
 }
 
 /** Deleting a show type keeps its events; they just lose the label. */

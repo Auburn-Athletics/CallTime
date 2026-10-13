@@ -111,7 +111,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
         {person.email}
       </a>,
     ],
-    ["Expected graduation", person.type === "student" ? graduationLabel(person.graduationDate) || "—" : "—"],
+    ...(person.type === "student" ? [["Expected graduation", graduationLabel(person.graduationDate) || "—"] as [string, string]] : []),
     ...(person.bannerId ? [["Banner ID", person.bannerId] as [string, string]] : []),
   ];
 

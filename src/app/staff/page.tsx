@@ -34,7 +34,12 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
         {(Object.keys(LISTS) as List[]).map((l) => {
           const n = l === "pending" ? pending.length : l === "inactive" ? inactive.length : active.length;
           return (
-            <Link key={l} href={href({ list: l === "all" ? undefined : l })} className={item(!show && list === l)} aria-current={!show && list === l ? "page" : undefined}>
+            <Link
+              key={l}
+              href={href({ list: l === "all" ? undefined : l })}
+              className={item(!show && list === l)}
+              aria-current={!show && list === l ? "page" : undefined}
+            >
               {LISTS[l]}
               <span className="tabular-nums opacity-70">{n}</span>
             </Link>
@@ -48,7 +53,11 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
             const open = show?.id === t.id;
             return (
               <li key={t.id}>
-                <Link href={open && !positionId ? href({}) : href({ show: String(t.id) })} className={item(open && !positionId)} aria-current={open && !positionId ? "page" : undefined}>
+                <Link
+                  href={open && !positionId ? href({}) : href({ show: String(t.id) })}
+                  className={item(open && !positionId)}
+                  aria-current={open && !positionId ? "page" : undefined}
+                >
                   <span className="flex min-w-0 items-center gap-2">
                     <span className={`h-2 w-2 shrink-0 rounded-full ${showColor(t.color).dot}`} />
                     <span className="truncate">{t.name}</span>
@@ -116,11 +125,19 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
               <input type="search" name="q" defaultValue={q} placeholder="Search by name" className="input sm:w-64" aria-label="Search by name" />
               <button className="btn-secondary">Search</button>
             </form>
-            {admin && <ExportMenu query={new URLSearchParams(Object.entries(search).filter(([, v]) => v) as [string, string][]).toString()} count={people.length} />}
+            {admin && (
+              <ExportMenu
+                query={new URLSearchParams(Object.entries(search).filter(([, v]) => v) as [string, string][]).toString()}
+                count={people.length}
+              />
+            )}
           </div>
 
           {admin && list !== "pending" && pending.length > 0 && (
-            <Link href={href({ list: "pending" })} className="mb-4 flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 hover:bg-amber-100">
+            <Link
+              href={href({ list: "pending" })}
+              className="mb-4 flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 hover:bg-amber-100"
+            >
               <span className="font-medium">
                 {pending.length} new {pending.length === 1 ? "profile" : "profiles"} waiting for approval
               </span>
@@ -151,7 +168,10 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                   {people.map((p) => (
                     <tr key={p.id} className="relative grid grid-cols-2 gap-x-3 gap-y-1 px-4 py-3 hover:bg-slate-50 md:table-row md:p-0">
                       <td className="col-span-2 md:px-4 md:py-2.5">
-                        <Link href={`/staff/${p.id}`} className="flex items-center gap-3 font-medium text-brand after:absolute after:inset-0 hover:underline">
+                        <Link
+                          href={`/staff/${p.id}`}
+                          className="flex items-center gap-3 font-medium text-brand after:absolute after:inset-0 hover:underline"
+                        >
                           <Avatar person={p} size={32} />
                           {p.lastName}, {p.firstName}
                           {!p.active && <span className="text-xs font-normal text-slate-400">Inactive</span>}

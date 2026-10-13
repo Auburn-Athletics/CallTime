@@ -9,7 +9,7 @@ import { AddShowType } from "./add-show-type";
 import { CountField } from "./count-field";
 import { requirePage } from "@/lib/permissions";
 
-export const metadata = { title: "Show types & positions" };
+export const metadata = { title: "Show types" };
 
 /**
  * Show types, each opening to the positions it uses. Admins add and delete
@@ -38,7 +38,12 @@ export default async function ShowTypesPage() {
           return (
             <details key={t.id} className="card group overflow-hidden">
               <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 hover:bg-slate-50">
-                <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-open:rotate-90" fill="currentColor" aria-hidden>
+                <svg
+                  viewBox="0 0 20 20"
+                  className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-open:rotate-90"
+                  fill="currentColor"
+                  aria-hidden
+                >
                   <path d="M7 5l6 5-6 5z" />
                 </svg>
                 <span className={`h-3 w-3 shrink-0 rounded-full ${color.dot}`} />
@@ -65,7 +70,12 @@ export default async function ShowTypesPage() {
                             {staffIn(t.id, p.positionId)} staff
                           </Link>
                         </span>
-                        <CountField showTypeId={t.id} positionId={p.positionId} count={p.count} label={`${t.name}: number of ${p.positionName} per game`} />
+                        <CountField
+                          showTypeId={t.id}
+                          positionId={p.positionId}
+                          count={p.count}
+                          label={`${t.name}: number of ${p.positionName} per game`}
+                        />
                         <form action={removeShowTypePosition}>
                           <input type="hidden" name="showTypeId" value={t.id} />
                           <input type="hidden" name="positionId" value={p.positionId} />
