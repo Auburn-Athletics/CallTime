@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 import { Avatar, ShowTypeChip, StatusBadge } from "@/components/ui";
 import { clockFromMySchedule } from "@/app/actions";
-import { getPhoto, listShowTypes, markShiftsSeen, notificationsFor, openPunch, personByScheduleToken, upcomingShiftsFor } from "@/lib/data";
+import { RequestLeave } from "@/components/leave-request";
+import { getPhoto, listLeave, listShowTypes, markShiftsSeen, notificationsFor, openPunch, personByScheduleToken, upcomingShiftsFor } from "@/lib/data";
 import { formatDay, formatTime, nowLocal, today } from "@/lib/time";
 
 export const metadata = { title: "My schedule", robots: { index: false } };
@@ -23,7 +24,8 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
     getPhoto(person.id),
     notificationsFor(person.id, 1),
   ]);
-  const punch = await openPunch(person.id);
+  const [punch, leave] = await Promise.all([openPunch(person.id), listLeave({ personId: person.id })]);
+  const myLeave = leave.filter((l) => l.endDay >= day);
   const typeById = new Map(showTypes.map((t) => [t.id, t]));
 
   return (
@@ -84,6 +86,38 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
           ))}
         </ul>
       )}
+      <section className="mt-8">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold">My leave</h2>
+          <RequestLeave person={{ id: person.id, name: person.name }} token={token} today={day} />
+        </div>
+        {myLeave.length ? (
+          <ul className="card divide-y divide-slate-100">
+            {myLeave.map((l) => (
+              <li key={l.id} className="flex items-center justify-between gap-3 p-4 text-sm">
+                <span>
+                  {formatDay(`${l.startDay} 00:00:00`)}
+                  {l.endDay !== l.startDay && ` – ${formatDay(`${l.endDay} 00:00:00`)}`}
+                </span>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${
+                    l.status === "approved"
+                      ? "bg-emerald-50 text-emerald-800 ring-emerald-200"
+                      : l.status === "denied"
+                        ? "bg-red-50 text-red-700 ring-red-200"
+                        : "bg-amber-50 text-amber-800 ring-amber-200"
+                  }`}
+                >
+                  {{ pending: "Waiting for approval", approved: "Approved", denied: "Denied" }[l.status]}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-slate-500">No leave requested.</p>
+        )}
+      </section>
+
       <p className="mt-6 text-center text-xs text-slate-400">Keep this link private. It shows your schedule without signing in.</p>
     </div>
   );

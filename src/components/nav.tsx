@@ -7,6 +7,7 @@ const ITEMS = [
   { href: "/", label: "Dashboard", icon: "M3 12l9-8 9 8M5 10v10h5v-6h4v6h5V10" },
   { href: "/schedule", label: "Schedule", icon: "M4 6h16M4 6v14h16V6M8 3v6M16 3v6M4 11h16" },
   { href: "/time-clock", label: "Time Clock", icon: "M12 7v5l3 2M12 21a9 9 0 100-18 9 9 0 000 18" },
+  { href: "/leave", label: "Leave", icon: "M4 20h16M6 16l4-10 4 10M8.5 11h5M17 4l3 3-3 3" },
   { href: "/staff", label: "Staff", icon: "M16 19v-1a4 4 0 00-8 0v1M12 11a3 3 0 100-6 3 3 0 000 6M20 19v-1a3 3 0 00-2-2.8M4 19v-1a3 3 0 012-2.8" },
   { href: "/reports", label: "Reports", icon: "M5 20V10M12 20V4M19 20v-7" },
   { href: "/setup", label: "Setup", icon: "M12 15a3 3 0 100-6 3 3 0 000 6M4 12h2M18 12h2M12 4v2M12 18v2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M6.3 17.7l1.4-1.4M16.3 7.7l1.4-1.4" },
@@ -56,7 +57,7 @@ export function Nav() {
           <Link
             key={item.href}
             href={item.href}
-            className={`flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${
+            className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 py-2 text-[10px] leading-tight font-medium ${
               active(item.href) ? "text-brand" : "text-slate-500"
             }`}
           >

@@ -105,6 +105,22 @@ export const personShowTypes = pgTable(
 );
 
 // Dates a person has said they cannot work.
+export const leaveStatus = pgEnum("leave_status", ["pending", "approved", "denied"]);
+
+// Time off a crew member asks for. Approving it marks each day unavailable.
+export const leaveRequests = pgTable("leave_requests", {
+  id: serial("id").primaryKey(),
+  personId: integer("person_id")
+    .notNull()
+    .references(() => people.id, { onDelete: "cascade" }),
+  startDay: date("start_day", { mode: "string" }).notNull(),
+  endDay: date("end_day", { mode: "string" }).notNull(),
+  notes: text("notes"),
+  status: leaveStatus("status").notNull().default("pending"),
+  createdAt: localTime("created_at").notNull(),
+  decidedAt: localTime("decided_at"),
+});
+
 export const unavailability = pgTable(
   "unavailability",
   {
@@ -114,6 +130,8 @@ export const unavailability = pgTable(
       .references(() => people.id, { onDelete: "cascade" }),
     day: date("day", { mode: "string" }).notNull(),
     reason: text("reason"),
+    // Set when the day came from approved leave, so undoing the leave frees it.
+    leaveRequestId: integer("leave_request_id").references(() => leaveRequests.id, { onDelete: "cascade" }),
   },
   (t) => [uniqueIndex("unavailability_person_day").on(t.personId, t.day)],
 );

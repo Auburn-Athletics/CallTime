@@ -15,6 +15,7 @@ import {
   unavailability,
   notifications,
   timePunches,
+  leaveRequests,
   type Event,
   type Person,
   type Position,
@@ -574,4 +575,62 @@ export async function shiftToClockInto(personId: number, at: string) {
     .orderBy(asc(shifts.startsAt))
     .limit(1);
   return row?.id ?? null;
+}
+
+export type LeaveRow = {
+  id: number;
+  personId: number;
+  firstName: string;
+  lastName: string;
+  photoVersion: string | null;
+  startDay: string;
+  endDay: string;
+  notes: string | null;
+  status: "pending" | "approved" | "denied";
+  createdAt: string;
+  decidedAt: string | null;
+  /** Shifts the person is on during the leave, for the approver to see. */
+  conflicts: { eventId: number; title: string; positionName: string; startsAt: string }[];
+};
+
+/** Leave requests, newest first, each with the shifts it overlaps. */
+export async function listLeave(opts: { personId?: number } = {}): Promise<LeaveRow[]> {
+  const db = await getDb();
+  const rows = await db
+    .select({
+      id: leaveRequests.id,
+      personId: leaveRequests.personId,
+      firstName: people.firstName,
+      lastName: people.lastName,
+      startDay: leaveRequests.startDay,
+      endDay: leaveRequests.endDay,
+      notes: leaveRequests.notes,
+      status: leaveRequests.status,
+      createdAt: leaveRequests.createdAt,
+      decidedAt: leaveRequests.decidedAt,
+    })
+    .from(leaveRequests)
+    .innerJoin(people, eq(people.id, leaveRequests.personId))
+    .where(opts.personId ? eq(leaveRequests.personId, opts.personId) : undefined)
+    .orderBy(desc(leaveRequests.createdAt));
+  const photos = await db.select({ personId: personPhotos.personId, updatedAt: personPhotos.updatedAt }).from(personPhotos);
+  const out: LeaveRow[] = [];
+  for (const r of rows) {
+    const conflicts = await db
+      .select({ eventId: events.id, title: events.title, positionName: positions.name, startsAt: shifts.startsAt })
+      .from(shifts)
+      .innerJoin(events, eq(events.id, shifts.eventId))
+      .innerJoin(positions, eq(positions.id, shifts.positionId))
+      .where(
+        and(
+          eq(shifts.personId, r.personId),
+          inArray(shifts.status, ["offered", "confirmed"]),
+          gte(shifts.startsAt, `${r.startDay} 00:00:00`),
+          lt(shifts.startsAt, `${addDays(r.endDay, 1)} 00:00:00`),
+        ),
+      )
+      .orderBy(asc(shifts.startsAt));
+    out.push({ ...r, photoVersion: photos.find((p) => p.personId === r.personId)?.updatedAt ?? null, conflicts });
+  }
+  return out;
 }

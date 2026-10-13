@@ -12,6 +12,7 @@ import {
   showTypePositions,
   showTypes,
   timePunches,
+  leaveRequests,
   unavailability,
 } from "../src/db/schema";
 import { addDays, nowLocal, today } from "../src/lib/time";
@@ -230,6 +231,31 @@ async function main() {
   const earlier = new Date(`${now.replace(" ", "T")}Z`);
   earlier.setUTCMinutes(earlier.getUTCMinutes() - 75);
   await db.insert(timePunches).values({ personId: personRows[0].id, clockIn: earlier.toISOString().slice(0, 19).replace("T", " "), source: "self" });
+
+  // Leave: one request waiting for approval, one approved (its days unavailable).
+  await db.insert(leaveRequests).values({
+    personId: personRows[4].id,
+    startDay: addDays(start, 18),
+    endDay: addDays(start, 20),
+    notes: "Family wedding",
+    createdAt: nowLocal(),
+  });
+  const [approvedLeave] = await db
+    .insert(leaveRequests)
+    .values({
+      personId: personRows[5].id,
+      startDay: addDays(start, 10),
+      endDay: addDays(start, 11),
+      notes: "Conference trip",
+      status: "approved",
+      createdAt: nowLocal(),
+      decidedAt: nowLocal(),
+    })
+    .returning();
+  await db
+    .insert(unavailability)
+    .values([10, 11].map((n) => ({ personId: personRows[5].id, day: addDays(start, n), reason: "Leave: Conference trip", leaveRequestId: approvedLeave.id })))
+    .onConflictDoNothing();
 
   // One new hire who signed up and is waiting for approval.
   await db.insert(people).values({

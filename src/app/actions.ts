@@ -20,6 +20,7 @@ import {
   showTypePositions,
   showTypes,
   timePunches,
+  leaveRequests,
   unavailability,
 } from "@/db/schema";
 import { eligibleByPosition, getEvent, openPunch, personByScheduleToken, shiftToClockInto } from "@/lib/data";
@@ -580,4 +581,62 @@ export async function unapprovePunch(form: FormData) {
   const db = await getDb();
   await db.update(timePunches).set({ approvedAt: null }).where(eq(timePunches.id, id.parse(form.get("punchId"))));
   revalidatePath("/time-clock", "layout");
+}
+
+// Leave
+
+const MAX_LEAVE_DAYS = 120;
+
+/**
+ * A leave request from the Leave tab (person picked) or a crew member's My
+ * schedule page (person from their link). It waits for an admin to approve.
+ */
+export async function requestLeave(_prev: { error?: string; ok?: string } | null, form: FormData) {
+  const parsed = z
+    .object({
+      personId: id.optional(),
+      token: z.string().optional(),
+      startDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      endDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      notes: z.string().trim().max(2000).optional(),
+    })
+    .safeParse(Object.fromEntries([...form.entries()].filter(([, v]) => v !== "")));
+  if (!parsed.success) return { error: "Pick the employee and the dates of leave." };
+  const { startDay, endDay, notes, token } = parsed.data;
+  const personId = token ? (await personByScheduleToken(token))?.id : parsed.data.personId;
+  if (!personId) return { error: "Pick the employee." };
+  if (endDay < startDay) return { error: "The last day can't be before the first day." };
+  if (addDays(startDay, MAX_LEAVE_DAYS) <= endDay) return { error: `Leave can be at most ${MAX_LEAVE_DAYS} days. Split longer leave into parts.` };
+
+  const db = await getDb();
+  await db.insert(leaveRequests).values({ personId, startDay, endDay, notes: notes || null, createdAt: nowLocal() });
+  revalidatePath("/leave");
+  if (token) revalidatePath(`/my/${token}`);
+  return { ok: "Leave request sent. An administrator will approve it." };
+}
+
+/** Approves leave: every day in it becomes unavailable for that person. */
+export async function approveLeave(form: FormData) {
+  const leaveId = id.parse(form.get("id"));
+  const db = await getDb();
+  const [leave] = await db.select().from(leaveRequests).where(eq(leaveRequests.id, leaveId));
+  if (!leave) return;
+  await db.update(leaveRequests).set({ status: "approved", decidedAt: nowLocal() }).where(eq(leaveRequests.id, leaveId));
+  const days: string[] = [];
+  for (let d = leave.startDay; d <= leave.endDay; d = addDays(d, 1)) days.push(d);
+  const reason = leave.notes ? `Leave: ${leave.notes}`.slice(0, 200) : "Leave";
+  await db
+    .insert(unavailability)
+    .values(days.map((day) => ({ personId: leave.personId, day, reason, leaveRequestId: leave.id })))
+    .onConflictDoNothing();
+  revalidatePath("/", "layout");
+}
+
+/** Denies leave, or takes back an approval (freeing the days it marked unavailable). */
+export async function denyLeave(form: FormData) {
+  const leaveId = id.parse(form.get("id"));
+  const db = await getDb();
+  await db.update(leaveRequests).set({ status: "denied", decidedAt: nowLocal() }).where(eq(leaveRequests.id, leaveId));
+  await db.delete(unavailability).where(eq(unavailability.leaveRequestId, leaveId));
+  revalidatePath("/", "layout");
 }

@@ -42,6 +42,11 @@ string (for example Supabase) to use a real database; migrations run on start.
   clock-out, unless "Only clock in"), limited to the person's show types and
   positions, with notes. Manage time sheets lists finished shifts by day to
   approve for payroll, with a CSV of approved hours.
+- **Leave**: Request leave (employee, start and end date, notes) from the Leave
+  tab or a crew member's My schedule page. Admins approve or deny; approving
+  marks every day unavailable (so the crew picker skips them) and flags any
+  shifts the person already has in those dates. Taking back an approval frees
+  the days.
 - **Seen**: each person has a private "My schedule" link (on their staff page).
   Opening it marks their upcoming shifts as seen, which shows an eye on those
   shifts for the scheduler. Changing who is on a shift or its times clears it.
