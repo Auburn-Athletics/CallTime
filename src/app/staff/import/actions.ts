@@ -1,0 +1,236 @@
+"use server";
+
+import { eq } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
+import { getDb } from "@/db";
+import { people, personPositions, personShowTypes, positions, showTypes, type PersonType } from "@/db/schema";
+import { startingHourly } from "@/lib/pay";
+import { requireRole } from "@/lib/permissions";
+import { PERSON_TYPE_LABEL } from "@/lib/people";
+import { listCell, nameKey, parseDay, parseMonth, parseType, readStaffFile, splitName } from "@/lib/staff-import";
+import { today } from "@/lib/time";
+
+export type ImportNote = { line: number; name: string; message: string };
+export type ImportResult = {
+  error?: string;
+  /** Set when the import ran; otherwise this is the check before it. */
+  done?: boolean;
+  file?: string;
+  adding: number;
+  updating: number;
+  problems: ImportNote[];
+  warnings: ImportNote[];
+  sample: { line: number; name: string; email: string; type: string; action: "Add" | "Update" }[];
+} | null;
+
+const MAX_BYTES = 5 * 1024 * 1024;
+const MAX_ROWS = 2000;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+type Person = {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone?: string | null;
+  type?: PersonType;
+  bannerId?: string | null;
+  birthday?: string | null;
+  graduationDate?: string | null;
+  joinedOn?: string;
+  notes?: string | null;
+};
+
+/**
+ * Staff › Import: reads a CSV or Excel staff list. Without "confirm" it only
+ * checks the file and says what would happen; with it, it adds the new people
+ * and fills in the columns given for people already here (matched by email).
+ * Rows with problems are skipped either way.
+ */
+export async function importStaff(_prev: ImportResult, form: FormData): Promise<ImportResult> {
+  await requireRole("admin");
+  const empty = { adding: 0, updating: 0, problems: [], warnings: [], sample: [] };
+  const file = form.get("file");
+  if (!(file instanceof File) || !file.size) return { ...empty, error: "Choose a .xlsx or .csv file." };
+  if (file.size > MAX_BYTES) return { ...empty, error: "That file is over 5 MB. Split it into smaller files." };
+  const read = await readStaffFile(file);
+  if ("error" in read) return { ...empty, error: read.error };
+  if (!read.rows.length) return { ...empty, error: "The file has a header row but no people under it." };
+  if (read.rows.length > MAX_ROWS) return { ...empty, error: `That's ${read.rows.length} rows. Import up to ${MAX_ROWS} at a time.` };
+  const hasName = read.columns.includes("name") || (read.columns.includes("firstName") && read.columns.includes("lastName"));
+  if (!hasName || !read.columns.includes("email"))
+    return { ...empty, error: "The file needs First name, Last name and Email columns (or one Name column with Email)." };
+
+  const db = await getDb();
+  const [existing, allPositions, allShowTypes] = await Promise.all([
+    db.select({ id: people.id, email: people.email, type: people.type }).from(people),
+    db.select().from(positions),
+    db.select().from(showTypes),
+  ]);
+  const byEmail = new Map(existing.filter((p) => p.email).map((p) => [p.email!.toLowerCase(), p]));
+  const positionByName = new Map(allPositions.map((p) => [nameKey(p.name), p]));
+  const showTypeByName = new Map(allShowTypes.map((t) => [nameKey(t.name), t]));
+
+  const problems: ImportNote[] = [];
+  const warnings: ImportNote[] = [];
+  const seen = new Set<string>();
+  const plan: { line: number; person: Person; existingId?: number; positionIds: number[]; showTypeIds: number[] }[] = [];
+
+  for (const { line, cells } of read.rows) {
+    const split = typeof cells.name === "string" ? splitName(cells.name) : { firstName: "", lastName: "" };
+    const firstName = String(cells.firstName ?? split.firstName).trim();
+    const lastName = String(cells.lastName ?? split.lastName).trim();
+    const label = `${firstName} ${lastName}`.trim() || `Row ${line}`;
+    const fail = (message: string) => problems.push({ line, name: label, message });
+    const warn = (message: string) => warnings.push({ line, name: label, message });
+
+    const email = String(cells.email ?? "")
+      .trim()
+      .toLowerCase();
+    if (!firstName || !lastName) {
+      fail("Needs a first and last name.");
+      continue;
+    }
+    if (!EMAIL.test(email)) {
+      fail(email ? `"${email}" isn't an email address.` : "Needs an email (they sign in with it).");
+      continue;
+    }
+    if (seen.has(email)) {
+      fail(`${email} is listed twice in the file.`);
+      continue;
+    }
+    seen.add(email);
+    const match = byEmail.get(email);
+
+    const type = parseType(cells.type);
+    if (type === null) {
+      fail(`Status "${cells.type}" should be Student, TES or Full-time.`);
+      continue;
+    }
+    if (!type && !match) {
+      fail("Needs a Status: Student, TES or Full-time.");
+      continue;
+    }
+    const kind = type ?? match!.type;
+
+    const bannerRaw = cells.bannerId == null ? undefined : String(cells.bannerId).replace(/\D/g, "");
+    if (bannerRaw !== undefined && bannerRaw.length !== 9) {
+      fail(`Banner ID "${cells.bannerId}" should be 9 digits.`);
+      continue;
+    }
+    const birthday = parseDay(cells.birthday);
+    if (birthday === null) {
+      fail(`Couldn't read the birthday "${String(cells.birthday)}". Use a date like 5/17/2004.`);
+      continue;
+    }
+    const joinedOn = parseDay(cells.joinedOn);
+    if (joinedOn === null) {
+      fail(`Couldn't read the join date "${String(cells.joinedOn)}". Use a date like 8/15/2024.`);
+      continue;
+    }
+    const graduation = parseMonth(cells.graduation);
+    if (graduation === null) {
+      fail(`Couldn't read the expected graduation "${String(cells.graduation)}". Use a month like May 2027.`);
+      continue;
+    }
+
+    const person: Person = { firstName, lastName, email };
+    if (cells.phone != null) person.phone = String(cells.phone);
+    if (type) person.type = type;
+    // Banner IDs are kept for students and full-time staff; graduation only for students.
+    if (bannerRaw !== undefined) {
+      if (kind === "tes") warn("TES staff don't have a Banner ID here, so it was left off.");
+      else person.bannerId = bannerRaw;
+    }
+    if (birthday) person.birthday = birthday;
+    if (joinedOn) person.joinedOn = joinedOn;
+    if (graduation) {
+      if (kind === "student") person.graduationDate = `${graduation}-01`;
+      else warn("Only students have an expected graduation, so it was left off.");
+    }
+    if (kind !== "student" && type && match) person.graduationDate = null;
+    if (kind === "tes" && type && match) person.bannerId = null;
+    if (typeof cells.notes === "string") person.notes = cells.notes.slice(0, 2000);
+
+    if (!match) {
+      const missing = [
+        !birthday && "birthday",
+        kind === "student" && !bannerRaw && "Banner ID",
+        kind === "student" && !graduation && "expected graduation",
+      ].filter(Boolean);
+      if (missing.length) warn(`No ${missing.join(", ")} yet. Add it on their profile.`);
+    }
+
+    const pick = <T extends { id: number }>(names: string[], lookup: Map<string, T>, what: string) =>
+      names.flatMap((n) => {
+        const found = lookup.get(nameKey(n));
+        if (!found) warn(`There's no ${what} called "${n}", so it was skipped.`);
+        return found ? [found.id] : [];
+      });
+    plan.push({
+      line,
+      person,
+      existingId: match?.id,
+      positionIds: pick(listCell(cells.positions), positionByName, "position"),
+      showTypeIds: pick(listCell(cells.showTypes), showTypeByName, "show type"),
+    });
+  }
+
+  const summary = {
+    file: file.name,
+    adding: plan.filter((p) => !p.existingId).length,
+    updating: plan.filter((p) => p.existingId).length,
+    problems,
+    warnings,
+    sample: plan.slice(0, 8).map((p) => ({
+      line: p.line,
+      name: `${p.person.firstName} ${p.person.lastName}`,
+      email: p.person.email,
+      type: p.person.type ? PERSON_TYPE_LABEL[p.person.type] : "No change",
+      action: p.existingId ? ("Update" as const) : ("Add" as const),
+    })),
+  };
+  if (form.get("confirm") !== "1" || !plan.length) return summary;
+
+  const day = today();
+  for (const p of plan) {
+    let personId = p.existingId;
+    if (personId) {
+      await db.update(people).set(p.person).where(eq(people.id, personId));
+    } else {
+      const [row] = await db
+        .insert(people)
+        .values({ ...p.person, type: p.person.type!, joinedOn: p.person.joinedOn ?? day })
+        .returning({ id: people.id });
+      personId = row.id;
+    }
+    // Positions and show types in the file are added to what they already have.
+    if (p.positionIds.length) {
+      const kind = p.person.type ?? existing.find((e) => e.id === personId)?.type;
+      await db
+        .insert(personPositions)
+        .values(
+          p.positionIds.map((positionId) => {
+            const r = allPositions.find((x) => x.id === positionId)!;
+            return r.hourlyOnly
+              ? { personId: personId!, positionId, hourlyRateCents: startingHourly(r, kind) }
+              : {
+                  personId: personId!,
+                  positionId,
+                  hourlyRateCents: r.hourlyRateCents,
+                  vbRateCents: r.vbRateCents,
+                  linearRateCents: r.linearRateCents,
+                  footballRateCents: r.footballRateCents,
+                };
+          }),
+        )
+        .onConflictDoNothing();
+    }
+    if (p.showTypeIds.length)
+      await db
+        .insert(personShowTypes)
+        .values(p.showTypeIds.map((showTypeId) => ({ personId: personId!, showTypeId })))
+        .onConflictDoNothing();
+  }
+  revalidatePath("/", "layout");
+  return { ...summary, done: true };
+}

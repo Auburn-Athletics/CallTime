@@ -5,6 +5,7 @@ import { graduationLabel, STAFF_LISTS as LISTS, staffList, type StaffList as Lis
 import { showColor } from "@/lib/show-colors";
 import { ExportMenu } from "./export-menu";
 import { StaffTabs } from "./tabs";
+import { ImportStaff } from "./import-staff";
 import { isAdmin, requirePage } from "@/lib/permissions";
 
 export const metadata = { title: "Staff" };
@@ -95,9 +96,12 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
         title="Staff"
         actions={
           admin && (
-            <Link href="/staff/new" className="btn-primary">
-              Add person
-            </Link>
+            <>
+              <ImportStaff />
+              <Link href="/staff/new" className="btn-primary">
+                Add person
+              </Link>
+            </>
           )
         }
       />
