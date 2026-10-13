@@ -3,11 +3,21 @@
 import { useActionState, useState } from "react";
 import { Brand } from "@/components/nav";
 import { normalizeHex, textOn } from "@/lib/colors";
-import { removeLogo, saveLogo, saveNavColor } from "./actions";
+import { removeLogo, saveLogo, saveNavColor, saveTopColor } from "./actions";
 
 function Message({ state }: { state: { error?: string; ok?: string } | null }) {
-  if (state?.error) return <p className="text-sm text-red-700" role="alert">{state.error}</p>;
-  if (state?.ok) return <p className="text-sm text-emerald-700" role="status">{state.ok}</p>;
+  if (state?.error)
+    return (
+      <p className="text-sm text-red-700" role="alert">
+        {state.error}
+      </p>
+    );
+  if (state?.ok)
+    return (
+      <p className="text-sm text-emerald-700" role="status">
+        {state.ok}
+      </p>
+    );
   return null;
 }
 
@@ -26,10 +36,47 @@ function Preview({ color, logoUrl }: { color: string; logoUrl: string | null }) 
   );
 }
 
-/** Preset swatches plus a hex code box; the preview follows either. */
-export function ColorForm({ current, choices, logoUrl }: { current: string; choices: { name: string; hex: string }[]; logoUrl: string | null }) {
-  const [state, action, saving] = useActionState(saveNavColor, null);
-  const [typed, setTyped] = useState(current.toUpperCase());
+/** A small copy of the top bar in the picked color. */
+function TopPreview({ color, initials }: { color: string | null; initials: string }) {
+  return (
+    <div className="w-full max-w-56 overflow-hidden rounded-xl border border-slate-200 bg-slate-50" aria-label="Preview">
+      <div
+        className={`flex items-center justify-end px-3 py-2 ${color ? "" : "border-b border-slate-200"}`}
+        style={color ? { background: color, color: textOn(color) } : undefined}
+      >
+        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-200 text-[10px] font-semibold text-slate-700">
+          {initials}
+        </span>
+      </div>
+      <div className="space-y-1.5 p-3">
+        <div className="h-2.5 w-20 rounded bg-slate-300" />
+        <div className="h-2 w-28 rounded bg-slate-200" />
+        <div className="h-2 w-24 rounded bg-slate-200" />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Preset swatches plus a hex code box; the preview follows either. "nav" is the
+ * tab bars; "top" is the optional secondary color for the bar across the top,
+ * which can also be removed.
+ */
+export function ColorForm({
+  kind = "nav",
+  current,
+  choices,
+  logoUrl,
+  initials = "",
+}: {
+  kind?: "nav" | "top";
+  current: string | null;
+  choices: { name: string; hex: string }[];
+  logoUrl: string | null;
+  initials?: string;
+}) {
+  const [state, action, saving] = useActionState(kind === "nav" ? saveNavColor : saveTopColor, null);
+  const [typed, setTyped] = useState((current ?? "").toUpperCase());
   const color = normalizeHex(typed);
   return (
     <form action={action} className="flex flex-col gap-5 sm:flex-row">
@@ -62,7 +109,7 @@ export function ColorForm({ current, choices, logoUrl }: { current: string; choi
                 placeholder="#13294B"
                 maxLength={7}
                 spellCheck={false}
-                aria-invalid={!color}
+                aria-invalid={!color && !!typed}
               />
               <input
                 type="color"
@@ -76,11 +123,16 @@ export function ColorForm({ current, choices, logoUrl }: { current: string; choi
           <button className="btn-primary" disabled={saving || !color}>
             {saving ? "Saving…" : "Save color"}
           </button>
+          {kind === "top" && current && (
+            <button name="clear" value="1" className="btn-secondary" disabled={saving}>
+              Remove
+            </button>
+          )}
         </div>
-        {!color && <p className="text-sm text-amber-700">Type 6 hex digits, like #13294B.</p>}
+        {!color && typed && <p className="text-sm text-amber-700">Type 6 hex digits, like #13294B.</p>}
         <Message state={state} />
       </div>
-      <Preview color={color ?? current} logoUrl={logoUrl} />
+      {kind === "nav" ? <Preview color={color ?? current ?? "#13294b"} logoUrl={logoUrl} /> : <TopPreview color={color} initials={initials} />}
     </form>
   );
 }
@@ -94,7 +146,14 @@ export function LogoForm({ logoUrl, navColor, navText }: { logoUrl: string | nul
       </div>
       <div className="min-w-0 flex-1 space-y-3">
         <form action={action} className="flex flex-wrap items-center gap-3">
-          <input type="file" name="logo" accept="image/png,image/jpeg,image/webp,image/gif" required className="max-w-full text-sm" aria-label="Logo image" />
+          <input
+            type="file"
+            name="logo"
+            accept="image/png,image/jpeg,image/webp,image/gif"
+            required
+            className="max-w-full text-sm"
+            aria-label="Logo image"
+          />
           <button className="btn-primary" disabled={saving}>
             {saving ? "Uploading…" : logoUrl ? "Replace logo" : "Upload logo"}
           </button>

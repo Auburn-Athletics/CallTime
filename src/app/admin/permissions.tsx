@@ -30,7 +30,17 @@ const BADGE: Record<Role, string> = {
 };
 
 /** Everyone on staff with their role; tap a person to change it. */
-export function PermissionsList({ meId, people, showTypes, positions }: { meId: number; people: Person[]; showTypes: ShowType[]; positions: Position[] }) {
+export function PermissionsList({
+  meId,
+  people,
+  showTypes,
+  positions,
+}: {
+  meId: number;
+  people: Person[];
+  showTypes: ShowType[];
+  positions: Position[];
+}) {
   const [query, setQuery] = useState("");
   const [role, setRole] = useState<Role | "">("");
   const [openId, setOpenId] = useState<number | null>(null);
@@ -39,7 +49,13 @@ export function PermissionsList({ meId, people, showTypes, positions }: { meId: 
   return (
     <div>
       <div className="mb-3 flex flex-wrap gap-2">
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search staff" aria-label="Search staff" className="input max-w-xs flex-1" />
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search staff"
+          aria-label="Search staff"
+          className="input max-w-xs flex-1"
+        />
         <select value={role} onChange={(e) => setRole(e.target.value as Role | "")} aria-label="Filter by role" className="input w-auto">
           <option value="">All roles</option>
           {ROLES.map((r) => (
@@ -66,13 +82,20 @@ export function PermissionsList({ meId, people, showTypes, positions }: { meId: 
                 </span>
                 {p.role === "scheduler" && (
                   <span className="block truncate text-xs text-slate-500">
-                    {[...showTypes.filter((t) => p.showTypeIds.includes(t.id)), ...positions.filter((x) => p.positionIds.includes(x.id))].map((x) => x.name).join(" · ")}
+                    {[...showTypes.filter((t) => p.showTypeIds.includes(t.id)), ...positions.filter((x) => p.positionIds.includes(x.id))]
+                      .map((x) => x.name)
+                      .join(" · ")}
                   </span>
                 )}
               </span>
               {!p.active && <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700">Disabled</span>}
               <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${BADGE[p.role]}`}>{ROLES.find((r) => r.value === p.role)?.label}</span>
-              <svg viewBox="0 0 20 20" className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${openId === p.id ? "rotate-180" : ""}`} fill="currentColor" aria-hidden>
+              <svg
+                viewBox="0 0 20 20"
+                className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${openId === p.id ? "rotate-180" : ""}`}
+                fill="currentColor"
+                aria-hidden
+              >
                 <path d="M5 8l5 5 5-5z" />
               </svg>
             </button>
@@ -96,13 +119,17 @@ function PermissionForm({ person, isMe, showTypes, positions }: { person: Person
         const data = new FormData(e.currentTarget);
         startTransition(() => action(data));
       }}
-      className="space-y-4 border-t border-slate-100 bg-slate-50/60 px-3 py-4 sm:px-14">
+      className="space-y-4 border-t border-slate-100 bg-slate-50/60 px-3 py-4 sm:px-14"
+    >
       <input type="hidden" name="personId" value={person.id} />
       <fieldset>
         <legend className="label">Role</legend>
         <div className="flex flex-wrap gap-2">
           {ROLES.map((r) => (
-            <label key={r.value} className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm ${role === r.value ? "border-brand bg-white font-medium" : "border-slate-200 bg-white"}`}>
+            <label
+              key={r.value}
+              className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm ${role === r.value ? "border-brand bg-white font-medium" : "border-slate-200 bg-white"}`}
+            >
               <input type="radio" name="role" value={r.value} checked={role === r.value} onChange={() => setRole(r.value)} />
               {r.label}
             </label>
@@ -149,8 +176,16 @@ function PermissionForm({ person, isMe, showTypes, positions }: { person: Person
         <button className="btn-primary" disabled={saving}>
           {saving ? "Saving…" : "Save"}
         </button>
-        {state?.error && <p className="text-sm text-red-700" role="alert">{state.error}</p>}
-        {state?.ok && <p className="text-sm text-emerald-700" role="status">{state.ok}</p>}
+        {state?.error && (
+          <p className="text-sm text-red-700" role="alert">
+            {state.error}
+          </p>
+        )}
+        {state?.ok && (
+          <p className="text-sm text-emerald-700" role="status">
+            {state.ok}
+          </p>
+        )}
       </div>
     </form>
   );

@@ -6,7 +6,20 @@ import { ConfirmButton } from "@/components/confirm-button";
 import { OpenShifts } from "@/components/open-shifts";
 import { EventCard } from "@/components/event-card";
 import { Avatar, Empty, PageHeader, StatusBadge } from "@/components/ui";
-import { anniversariesWithin, birthdaysWithin, clockState, type ClockState, listDocuments, listEvents, listShowTypes, openShiftsFor, type OpenShiftOffer, openShiftsSoon, upcomingShiftsFor, workingOn } from "@/lib/data";
+import {
+  anniversariesWithin,
+  birthdaysWithin,
+  clockState,
+  type ClockState,
+  listDocuments,
+  listEvents,
+  listShowTypes,
+  openShiftsFor,
+  type OpenShiftOffer,
+  openShiftsSoon,
+  upcomingShiftsFor,
+  workingOn,
+} from "@/lib/data";
 import { parsePrefs, PREFS_COOKIE, WIDGETS, type WidgetId } from "@/lib/dashboard-prefs";
 import { addDays, formatDay, formatShortDay, formatTime, nowLocal, today } from "@/lib/time";
 import { isAdmin, requirePage, type Viewer } from "@/lib/permissions";
@@ -31,17 +44,7 @@ export default async function DashboardPage() {
 
   return (
     <>
-      <PageHeader
-        title="Dashboard"
-        subtitle={formatDay(`${day} 00:00:00`)}
-        actions={
-          (isAdmin(viewer) || viewer.showTypeIds.size > 0) && (
-            <Link href="/events/new" className="btn-primary">
-              New game
-            </Link>
-          )
-        }
-      />
+      <PageHeader title="Dashboard" subtitle={formatDay(`${day} 00:00:00`)} />
 
       {(clock.open || clock.shift) && <ClockCard state={clock} />}
       <OpenShifts offers={offers} />
@@ -68,7 +71,13 @@ export default async function DashboardPage() {
                       <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${shown ? "left-4.5" : "left-0.5"}`} />
                     </button>
                     <span className={`flex-1 text-sm ${shown ? "" : "text-slate-400"}`}>{label}</span>
-                    <button name="op" value={`up:${id}`} disabled={i === 0} className="btn px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label={`Move ${label} up`}>
+                    <button
+                      name="op"
+                      value={`up:${id}`}
+                      disabled={i === 0}
+                      className="btn px-2 py-1 text-slate-500 hover:bg-slate-100"
+                      aria-label={`Move ${label} up`}
+                    >
                       ↑
                     </button>
                     <button
@@ -92,9 +101,7 @@ export default async function DashboardPage() {
       <div className="space-y-8">
         {visible.map((id, i) => (
           <section key={id}>
-            <h2 className="mb-3 text-sm font-semibold tracking-wide text-slate-500 uppercase">
-              {WIDGETS.find((w) => w.id === id)!.label}
-            </h2>
+            <h2 className="mb-3 text-sm font-semibold tracking-wide text-slate-500 uppercase">{WIDGETS.find((w) => w.id === id)!.label}</h2>
             {rendered[i]}
           </section>
         ))}

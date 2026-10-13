@@ -4,7 +4,7 @@ import { listPositions, listShowTypesWithPositions } from "@/lib/data";
 import { formatDay, today } from "@/lib/time";
 import { canManageGames, requirePage } from "@/lib/permissions";
 
-export const metadata = { title: "New game" };
+export const metadata = { title: "New Game" };
 
 export default async function NewGamePage({ searchParams }: { searchParams: Promise<{ date?: string; show?: string }> }) {
   const viewer = await requirePage("scheduler");
@@ -16,14 +16,14 @@ export default async function NewGamePage({ searchParams }: { searchParams: Prom
   if (!showTypes.length) {
     return (
       <>
-        <PageHeader title="New game" />
+        <PageHeader title="New Game" />
         <Empty>Adding games needs a show type in your scheduler permissions. Ask an administrator.</Empty>
       </>
     );
   }
   return (
     <>
-      <PageHeader title="New game" subtitle={formatDay(`${day} 00:00:00`)} />
+      <PageHeader title="New Game" subtitle={formatDay(`${day} 00:00:00`)} />
       <NewGameForm
         day={day}
         showTypes={showTypes}

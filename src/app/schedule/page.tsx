@@ -107,9 +107,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
         .filter((e) => e.shifts.length > 0 || filter.get(e.showTypeId!) === "all")
     : allEvents;
   const events = focus
-    ? filtered
-        .map((e) => ({ ...e, shifts: e.shifts.filter((s) => s.personId === focus.id) }))
-        .filter((e) => e.shifts.length > 0)
+    ? filtered.map((e) => ({ ...e, shifts: e.shifts.filter((s) => s.personId === focus.id) })).filter((e) => e.shifts.length > 0)
     : filtered;
   const noShifts = !!focus && events.length === 0;
   const wide = view === "positions" || view === "employees" || view === "timeline";
@@ -138,8 +136,8 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
         actions={
           <>
             {(isAdmin(viewer) || viewer.showTypeIds.size > 0) && (
-              <Link href={newEventHref} className="btn-secondary">
-                New game
+              <Link href={newEventHref} className="btn-primary">
+                New Game
               </Link>
             )}
             <ScheduleTools
@@ -230,10 +228,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
             />
           </div>
 
-
-          {(view === "week" || view === "month" || view === "timeline") && (
-            <p className="mb-3 text-xs text-slate-500">Click a day to add a game.</p>
-          )}
+          {(view === "week" || view === "month" || view === "timeline") && <p className="mb-3 text-xs text-slate-500">Click a day to add a game.</p>}
           {noShifts && view !== "day" && (
             <Empty>
               {focus.firstName} {focus.lastName} has no shifts in these dates.
@@ -242,14 +237,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
           {view === "day" && <DayView events={events} typeById={typeById} focused={!!focus} />}
           {view === "week" && <WeekView days={daysIn(from, to)} byDay={byDay} typeById={typeById} showId={showId} focused={!!focus} />}
           {view === "month" && (
-            <MonthView
-              days={daysIn(from, to)}
-              month={date.slice(0, 7)}
-              byDay={byDay}
-              typeById={typeById}
-              showId={showId}
-              focused={!!focus}
-            />
+            <MonthView days={daysIn(from, to)} month={date.slice(0, 7)} byDay={byDay} typeById={typeById} showId={showId} focused={!!focus} />
           )}
           {view === "positions" && crew && !noShifts && (
             <PositionView days={daysIn(from, to)} events={events} positions={crew[0]} typeById={typeById} rateOf={crew[2]} />
@@ -311,15 +299,13 @@ function AddGameArea({ day, showId, label }: { day: string; showId?: number; lab
       aria-label={label}
       className="group absolute inset-0 flex items-end justify-end p-1.5 hover:bg-brand-light/50"
     >
-      <span className="rounded-md bg-white/80 px-1.5 text-xs font-medium text-brand opacity-70 sm:opacity-0 sm:group-hover:opacity-100">
-        + Add
-      </span>
+      <span className="rounded-md bg-white/80 px-1.5 text-xs font-medium text-brand opacity-70 sm:opacity-0 sm:group-hover:opacity-100">+ Add</span>
     </Link>
   );
 }
 
 function DayView({ events, typeById, focused }: { events: EventWithShifts[]; typeById: TypeMap; focused?: boolean }) {
-  if (!events.length) return <Empty>No games this day. Use New game to add one.</Empty>;
+  if (!events.length) return <Empty>No games this day. Use New Game to add one.</Empty>;
   return (
     <div className="space-y-4">
       {events.map((e) => {
@@ -413,7 +399,13 @@ function WeekEvent({ event, showType, focused }: { event: EventWithShifts; showT
         {formatTime(event.startsAt)} – {formatTime(event.endsAt)}
       </span>
       <span className="block opacity-80">
-        {focused ? focusLine(event) : <>{c.confirmed}/{c.total} confirmed</>}
+        {focused ? (
+          focusLine(event)
+        ) : (
+          <>
+            {c.confirmed}/{c.total} confirmed
+          </>
+        )}
         {!focused && c.open > 0 && <span className="font-semibold text-amber-700"> · {c.open} open</span>}
       </span>
     </Link>
@@ -456,34 +448,34 @@ function MonthView({
             >
               <AddGameArea day={d} showId={showId} label={`Add a game on ${formatDay(`${d} 00:00:00`)}`} />
               <div className="pointer-events-none relative p-1 pb-6 sm:p-1.5 sm:pb-6 [&_a]:pointer-events-auto">
-              <Link
-                href={`/schedule?view=day&date=${d}`}
-                className={`mb-1 inline-flex h-6 w-6 items-center justify-center rounded-full text-xs ${
-                  d === now ? "bg-accent font-semibold text-white" : "hover:bg-slate-100"
-                }`}
-              >
-                {Number(d.slice(8))}
-              </Link>
-              <div className="space-y-1">
-                {list.map((e) => {
-                  const type = typeById.get(e.showTypeId ?? -1);
-                  const c = coverage(e);
-                  return (
-                    <Link
-                      key={e.id}
-                      href={`/events/${e.id}`}
-                      title={`${e.title} · ${formatTime(e.callTime)} call${focused ? ` · ${focusLine(e)}` : ""}`}
-                      className={`flex items-center gap-1 rounded px-1 py-0.5 text-[11px] leading-tight hover:bg-slate-100 ${showColor(type?.color).chip} ring-0`}
-                    >
-                      <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${showColor(type?.color).dot}`} />
-                      <span className="hidden truncate sm:inline">
-                        {formatTime(e.callTime)} {e.title}
-                      </span>
-                      {!focused && c.open > 0 && <span className="ml-auto hidden font-semibold text-amber-700 sm:inline">{c.open}</span>}
-                    </Link>
-                  );
-                })}
-              </div>
+                <Link
+                  href={`/schedule?view=day&date=${d}`}
+                  className={`mb-1 inline-flex h-6 w-6 items-center justify-center rounded-full text-xs ${
+                    d === now ? "bg-accent font-semibold text-white" : "hover:bg-slate-100"
+                  }`}
+                >
+                  {Number(d.slice(8))}
+                </Link>
+                <div className="space-y-1">
+                  {list.map((e) => {
+                    const type = typeById.get(e.showTypeId ?? -1);
+                    const c = coverage(e);
+                    return (
+                      <Link
+                        key={e.id}
+                        href={`/events/${e.id}`}
+                        title={`${e.title} · ${formatTime(e.callTime)} call${focused ? ` · ${focusLine(e)}` : ""}`}
+                        className={`flex items-center gap-1 rounded px-1 py-0.5 text-[11px] leading-tight hover:bg-slate-100 ${showColor(type?.color).chip} ring-0`}
+                      >
+                        <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${showColor(type?.color).dot}`} />
+                        <span className="hidden truncate sm:inline">
+                          {formatTime(e.callTime)} {e.title}
+                        </span>
+                        {!focused && c.open > 0 && <span className="ml-auto hidden font-semibold text-amber-700 sm:inline">{c.open}</span>}
+                      </Link>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           );
@@ -494,17 +486,7 @@ function MonthView({
 }
 
 /** One lane per show type, one column per day, so the mix of shows over a stretch of dates reads at a glance. */
-function TimelineView({
-  days,
-  events,
-  showTypes,
-  focused,
-}: {
-  days: string[];
-  events: EventWithShifts[];
-  showTypes: ShowType[];
-  focused?: boolean;
-}) {
+function TimelineView({ days, events, showTypes, focused }: { days: string[]; events: EventWithShifts[]; showTypes: ShowType[]; focused?: boolean }) {
   const lanes: { key: string; type: ShowType | null; events: EventWithShifts[] }[] = showTypes.map((t) => ({
     key: String(t.id),
     type: t,
@@ -535,15 +517,7 @@ function TimelineView({
   );
 }
 
-function Lane({
-  lane,
-  days,
-  focused,
-}: {
-  lane: { type: ShowType | null; events: EventWithShifts[] };
-  days: string[];
-  focused?: boolean;
-}) {
+function Lane({ lane, days, focused }: { lane: { type: ShowType | null; events: EventWithShifts[] }; days: string[]; focused?: boolean }) {
   const label = (d: string) => `Add a ${lane.type?.name ?? ""} game on ${formatDay(`${d} 00:00:00`)}`.replace("a  game", "a game");
   const colors = showColor(lane.type?.color);
   return (
@@ -556,23 +530,23 @@ function Lane({
         <div key={d} className="relative min-h-16 border-b border-slate-100">
           <AddGameArea day={d} showId={lane.type?.id} label={label(d)} />
           <div className="pointer-events-none relative space-y-1 p-1 pb-6 [&_a]:pointer-events-auto">
-          {lane.events
-            .filter((e) => dayKey(e.callTime) === d)
-            .map((e) => {
-              const c = coverage(e);
-              return (
-                <Link
-                  key={e.id}
-                  href={`/events/${e.id}`}
-                  className={`block rounded-md px-2 py-1 text-xs ring-1 ring-inset hover:brightness-95 ${colors.chip}`}
-                >
-                  <span className="block truncate font-medium">{e.title}</span>
-                  <span className="block opacity-80">
-                    {formatTime(e.callTime)} call · {focused ? focusLine(e) : `${c.confirmed}/${c.total}`}
-                  </span>
-                </Link>
-              );
-            })}
+            {lane.events
+              .filter((e) => dayKey(e.callTime) === d)
+              .map((e) => {
+                const c = coverage(e);
+                return (
+                  <Link
+                    key={e.id}
+                    href={`/events/${e.id}`}
+                    className={`block rounded-md px-2 py-1 text-xs ring-1 ring-inset hover:brightness-95 ${colors.chip}`}
+                  >
+                    <span className="block truncate font-medium">{e.title}</span>
+                    <span className="block opacity-80">
+                      {formatTime(e.callTime)} call · {focused ? focusLine(e) : `${c.confirmed}/${c.total}`}
+                    </span>
+                  </Link>
+                );
+              })}
           </div>
         </div>
       ))}

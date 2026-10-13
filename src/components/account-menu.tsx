@@ -13,9 +13,22 @@ type Me = { id: number; firstName: string; lastName: string; photoVersion: strin
 /**
  * The signed-in person's photo in the top right, opening Profile, Admin
  * settings (administrators) and Sign out. On phones the department logo sits
- * top left, since there is no sidebar.
+ * top left, since there is no sidebar. The row spans the page and takes the
+ * secondary color from Admin settings when one is set.
  */
-export function AccountMenu({ me, logoUrl, navColor }: { me: Me | null; logoUrl: string | null; navColor: string }) {
+export function AccountMenu({
+  me,
+  logoUrl,
+  navColor,
+  topColor,
+  topText,
+}: {
+  me: Me | null;
+  logoUrl: string | null;
+  navColor: string;
+  topColor: string | null;
+  topText: string | null;
+}) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -32,25 +45,33 @@ export function AccountMenu({ me, logoUrl, navColor }: { me: Me | null; logoUrl:
   }, [open]);
   useEffect(() => setOpen(false), [pathname]);
 
-  if (pathname.startsWith("/join") || pathname.startsWith("/sign-in")) return null;
-  if (pathname.startsWith("/my/") && !(me && pathname.startsWith(`/my/${me.scheduleToken}`))) return null;
+  const spacer = <div className="h-4" />;
+  if (pathname.startsWith("/join") || pathname.startsWith("/sign-in")) return spacer;
+  if (pathname.startsWith("/my/") && !(me && pathname.startsWith(`/my/${me.scheduleToken}`))) return spacer;
+
+  // Without a secondary color the row sits on the page background, as before.
+  const bar = (inner: React.ReactNode) => (
+    <header className={topColor ? "mb-4 py-2" : "pt-4 mb-2"} style={topColor ? { background: topColor, color: topText ?? undefined } : undefined}>
+      {inner}
+    </header>
+  );
   if (!me) {
-    return (
-      <div className="mb-2 flex justify-end">
+    return bar(
+      <div className="mx-auto flex max-w-6xl justify-end px-4 md:px-8">
         <Link href={`/sign-in?next=${encodeURIComponent(pathname)}`} className="btn-secondary px-3 py-1.5 text-sm">
           Sign in
         </Link>
-      </div>
+      </div>,
     );
   }
 
-  return (
-    <div ref={box} className="relative mb-2 flex items-center justify-between gap-3">
+  return bar(
+    <div ref={box} className="relative mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 md:px-8">
       {/* Logos are made for the tab bar's color, so on phones the logo sits on a chip of that color. */}
       <Link
         href="/"
         style={logoUrl ? { background: navColor } : undefined}
-        className={`min-w-0 text-base font-semibold tracking-tight text-brand md:invisible ${logoUrl ? "rounded-lg px-2.5 py-1.5" : ""}`}
+        className={`min-w-0 text-base font-semibold tracking-tight md:invisible ${topColor ? "" : "text-brand"} ${logoUrl ? "rounded-lg px-2.5 py-1.5" : ""}`}
       >
         <Brand logoUrl={logoUrl} className="max-h-8" />
       </Link>
@@ -63,12 +84,20 @@ export function AccountMenu({ me, logoUrl, navColor }: { me: Me | null; logoUrl:
         className="flex items-center gap-1 rounded-full p-0.5 ring-brand/30 hover:ring-4 focus-visible:ring-4"
       >
         <Avatar person={me} size={40} />
-        <svg viewBox="0 0 20 20" className={`h-4 w-4 text-slate-500 transition-transform ${open ? "rotate-180" : ""}`} fill="currentColor" aria-hidden>
+        <svg
+          viewBox="0 0 20 20"
+          className={`h-4 w-4 transition-transform ${topColor ? "opacity-80" : "text-slate-500"} ${open ? "rotate-180" : ""}`}
+          fill="currentColor"
+          aria-hidden
+        >
           <path d="M5 8l5 5 5-5z" />
         </svg>
       </button>
       {open && (
-        <div role="menu" className="absolute top-full right-0 z-30 mt-2 w-64 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
+        <div
+          role="menu"
+          className="absolute top-full right-4 z-30 md:right-8 mt-2 w-64 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg"
+        >
           <div className="flex items-center gap-3 border-b border-slate-100 p-4">
             <Avatar person={me} size={56} />
             <p className="min-w-0 font-semibold">
@@ -79,17 +108,24 @@ export function AccountMenu({ me, logoUrl, navColor }: { me: Me | null; logoUrl:
             Profile
           </Link>
           {me.role === "admin" && (
-            <Link href="/admin" role="menuitem" className="block border-t border-slate-100 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
+            <Link
+              href="/admin"
+              role="menuitem"
+              className="block border-t border-slate-100 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
               Admin settings
             </Link>
           )}
           <form action={signOut}>
-            <button role="menuitem" className="block w-full border-t border-slate-100 px-4 py-2.5 text-left text-sm font-medium text-slate-700 hover:bg-slate-50">
+            <button
+              role="menuitem"
+              className="block w-full border-t border-slate-100 px-4 py-2.5 text-left text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
               Sign out
             </button>
           </form>
         </div>
       )}
-    </div>
+    </div>,
   );
 }

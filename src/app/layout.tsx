@@ -15,10 +15,11 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "Crew", statusBarStyle: "default" },
 };
 
-// The phone status bar takes the department's color from Admin settings.
+// The phone status bar takes the department's color from Admin settings: the
+// secondary color when the top bar has one, since the two sit side by side.
 export async function generateViewport(): Promise<Viewport> {
-  const { navColor } = await getBranding();
-  return { themeColor: navColor, width: "device-width", initialScale: 1, viewportFit: "cover" };
+  const { navColor, topColor } = await getBranding();
+  return { themeColor: topColor ?? navColor, width: "device-width", initialScale: 1, viewportFit: "cover" };
 }
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -32,14 +33,25 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <body>
         <div className="md:flex md:min-h-screen">
           <Nav me={me && { role: me.role, scheduleToken: me.scheduleToken }} branding={branding} badges={{ "/time-clock": waiting }} />
-          <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-4 pb-28 md:px-8 md:pb-10">
+          <div className="min-w-0 flex-1">
             <AccountMenu
-              me={me && { id: me.id, firstName: me.firstName, lastName: me.lastName, photoVersion: me.photoVersion, role: me.role, scheduleToken: me.scheduleToken }}
+              me={
+                me && {
+                  id: me.id,
+                  firstName: me.firstName,
+                  lastName: me.lastName,
+                  photoVersion: me.photoVersion,
+                  role: me.role,
+                  scheduleToken: me.scheduleToken,
+                }
+              }
               logoUrl={branding.logoUrl}
               navColor={branding.navColor}
+              topColor={branding.topColor}
+              topText={branding.topText}
             />
-            {children}
-          </main>
+            <main className="mx-auto w-full max-w-6xl px-4 pb-28 md:px-8 md:pb-10">{children}</main>
+          </div>
         </div>
       </body>
     </html>

@@ -6,7 +6,7 @@ import { PayrollHeader } from "../window";
 import { PositionRateForm } from "./rate-form";
 import { requirePage } from "@/lib/permissions";
 
-export const metadata = { title: "Payroll · Time card" };
+export const metadata = { title: "Payroll · Time Card" };
 
 /**
  * The time card: an hourly pay rate for every position. When someone is

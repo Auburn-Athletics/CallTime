@@ -33,7 +33,7 @@ function RateInput({ kind, rates, label }: { kind: RateKind; rates: RateSet; lab
           inputMode="decimal"
           defaultValue={rateInput(rates[kind])}
           placeholder="0.00"
-          className="input w-full pr-12 pl-6 text-right tabular-nums"
+          className={`input w-full pl-6 text-right tabular-nums ${unit === "/hr" ? "pr-10" : "pr-14"}`}
           aria-label={`${label} ${RATE_KIND_LABEL[kind].toLowerCase()} rate`}
         />
         <span className="pointer-events-none absolute right-3 text-xs text-slate-500">{unit}</span>
@@ -60,7 +60,7 @@ export function PositionRateForm({
   return (
     <form action={action} className="space-y-2">
       <input type="hidden" name="positionId" value={positionId} />
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2">
         {RATE_KINDS.map((k) => (
           <RateInput key={k} kind={k} rates={rates} label={name} />
         ))}

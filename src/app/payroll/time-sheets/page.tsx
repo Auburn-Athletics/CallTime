@@ -85,7 +85,7 @@ export default async function ConfirmedTimeSheetsPage({ searchParams }: { search
           {unpriced} {unpriced === 1 ? "time sheet has" : "time sheets have"} no pay rate, so {unpriced === 1 ? "it isn't" : "they aren't"} in the pay
           total. Set rates on the{" "}
           <Link href="/payroll/time-card" className="font-medium underline">
-            Time card
+            Time Card
           </Link>
           .
         </p>

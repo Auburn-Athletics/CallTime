@@ -23,6 +23,22 @@ export async function saveNavColor(_prev: Result, form: FormData): Promise<Resul
   return { ok: `Saved. The tab bars are now ${hex.toUpperCase()}.` };
 }
 
+/** The secondary color: the bar across the top of every page. An empty color removes it. */
+export async function saveTopColor(_prev: Result, form: FormData): Promise<Result> {
+  await requireRole("admin");
+  const raw = String(form.get("color") ?? "").trim();
+  if (!raw || form.get("clear") === "1") {
+    await setSettings({ topColor: null });
+    revalidatePath("/", "layout");
+    return { ok: "Removed. The top of each page is plain again." };
+  }
+  const hex = normalizeHex(raw);
+  if (!hex) return { error: "Enter a hex color like #DD550C." };
+  await setSettings({ topColor: hex });
+  revalidatePath("/", "layout");
+  return { ok: `Saved. The top bar is now ${hex.toUpperCase()}.` };
+}
+
 const LOGO_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 const MAX_LOGO_BYTES = 2 * 1024 * 1024;
 

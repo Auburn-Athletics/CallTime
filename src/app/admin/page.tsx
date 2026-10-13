@@ -38,8 +38,24 @@ export default async function AdminSettingsPage() {
 
       <section className="card mb-6 p-5">
         <h2 className="text-lg font-semibold">Header color</h2>
-        <p className="mb-4 text-sm text-slate-500">The color of the bars that hold the tabs: the sidebar on computers and the bottom bar on phones.</p>
+        <p className="mb-4 text-sm text-slate-500">
+          The color of the bars that hold the tabs: the sidebar on computers and the bottom bar on phones.
+        </p>
         <ColorForm current={branding.navColor} choices={NAV_COLOR_CHOICES} logoUrl={branding.logoUrl} />
+      </section>
+
+      <section className="card mb-6 p-5">
+        <h2 className="text-lg font-semibold">Secondary color</h2>
+        <p className="mb-4 text-sm text-slate-500">
+          Optional. Colors the bar across the top of every page, where the profile picture sits. Leave it off for a plain top.
+        </p>
+        <ColorForm
+          kind="top"
+          current={branding.topColor}
+          choices={NAV_COLOR_CHOICES}
+          logoUrl={branding.logoUrl}
+          initials={`${me.firstName[0] ?? ""}${me.lastName[0] ?? ""}`}
+        />
       </section>
 
       <section className="card mb-6 p-5">
@@ -57,7 +73,9 @@ export default async function AdminSettingsPage() {
           </div>
           <div className="rounded-lg bg-slate-50 p-3">
             <dt className="font-semibold">{ROLE_LABEL.scheduler}</dt>
-            <dd className="text-slate-600">Everything an employee can, plus scheduling and approving clock-outs for the show types and positions you pick.</dd>
+            <dd className="text-slate-600">
+              Everything an employee can, plus scheduling and approving clock-outs for the show types and positions you pick.
+            </dd>
           </div>
           <div className="rounded-lg bg-slate-50 p-3">
             <dt className="font-semibold">{ROLE_LABEL.admin}</dt>
