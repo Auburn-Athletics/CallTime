@@ -4,6 +4,7 @@ import { Avatar, Empty, PageHeader, PERSON_TYPE_LABEL } from "@/components/ui";
 import { graduationLabel, STAFF_LISTS as LISTS, staffList, type StaffList as List, type StaffSearch } from "@/lib/staff-list";
 import { showColor } from "@/lib/show-colors";
 import { ExportMenu } from "./export-menu";
+import { NameSearch } from "./name-search";
 import { BulkEditButton, BulkProvider, SelectAvatar } from "./bulk-edit";
 import { StaffTabs } from "./tabs";
 import { ImportStaff } from "./import-staff";
@@ -129,13 +130,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
               <h2 className="text-lg font-semibold">
                 {heading} <span className="font-normal text-slate-400">({people.length})</span>
               </h2>
-              <form action="/staff" className="flex w-full gap-2 sm:w-auto">
-                {list !== "all" && !show && <input type="hidden" name="list" value={list} />}
-                {show && <input type="hidden" name="show" value={show.id} />}
-                {positionId && <input type="hidden" name="position" value={positionId} />}
-                <input type="search" name="q" defaultValue={q} placeholder="Search by name" className="input sm:w-64" aria-label="Search by name" />
-                <button className="btn-secondary">Search</button>
-              </form>
+              <NameSearch key={`${list}-${show?.id ?? ""}-${positionId ?? ""}`} q={q} />
               {admin && (
                 <div className="flex gap-2 sm:flex-col sm:items-end">
                   <ExportMenu

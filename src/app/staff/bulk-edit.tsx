@@ -4,24 +4,20 @@ import { createContext, useActionState, useContext, useEffect, useRef, useState,
 import { bulkAssign } from "@/app/actions";
 
 type Shown = { id: number; name: string };
-type Selection = { checked: Set<number>; toggle: (id: number) => void; set: (ids: number[]) => void; shown: Shown[] };
+type Selection = { checked: Set<number>; toggle: (id: number) => void; set: (ids: number[]) => void; shown: Shown[]; picked: Shown[] };
 const BulkContext = createContext<Selection | null>(null);
 
 /**
- * Holds which people on the staff list are checked for Bulk edit. Checks are
- * kept only for people still showing, so changing the list or search drops
- * the ones that went out of view.
+ * Holds which people on the staff list are checked for Bulk edit. Checks stay
+ * while the search or list changes, so people can be searched for and
+ * checked one after another.
  */
 export function BulkProvider({ shown, children }: { shown: Shown[]; children: ReactNode }) {
   const [checked, setChecked] = useState<Set<number>>(new Set());
-  const ids = shown.map((p) => p.id).join(",");
-  useEffect(() => {
-    const showing = new Set(ids.split(",").map(Number));
-    setChecked((c) => {
-      const kept = [...c].filter((id) => showing.has(id));
-      return kept.length === c.size ? c : new Set(kept);
-    });
-  }, [ids]);
+  // Names of everyone seen on the list, for checked people no longer showing.
+  const [names] = useState(() => new Map<number, string>());
+  for (const p of shown) names.set(p.id, p.name);
+  const picked = [...checked].map((id) => ({ id, name: names.get(id) ?? "" })).sort((a, b) => a.name.localeCompare(b.name));
   const toggle = (id: number) =>
     setChecked((c) => {
       const next = new Set(c);
@@ -29,7 +25,7 @@ export function BulkProvider({ shown, children }: { shown: Shown[]; children: Re
       else next.add(id);
       return next;
     });
-  return <BulkContext.Provider value={{ checked, toggle, set: (ids) => setChecked(new Set(ids)), shown }}>{children}</BulkContext.Provider>;
+  return <BulkContext.Provider value={{ checked, toggle, set: (ids) => setChecked(new Set(ids)), shown, picked }}>{children}</BulkContext.Provider>;
 }
 
 const useBulk = () => useContext(BulkContext)!;
@@ -93,7 +89,7 @@ export function BulkEditButton({ positions, showTypes }: { positions: Position[]
 }
 
 function BulkEditForm({ positions, showTypes, close }: { positions: Position[]; showTypes: ShowType[]; close: () => void }) {
-  const { checked, set, shown } = useBulk();
+  const { checked, set, shown, picked } = useBulk();
   const [state, action, pending] = useActionState(bulkAssign, null);
   const [mode, setMode] = useState<"add" | "remove">("add");
   const [positionId, setPositionId] = useState(0);
@@ -106,7 +102,7 @@ function BulkEditForm({ positions, showTypes, close }: { positions: Position[]; 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
 
-  const picked = shown.filter((p) => checked.has(p.id));
+  const unchecked = shown.filter((p) => !checked.has(p.id)).length;
   const position = positions.find((p) => p.id === positionId);
   // Show types that use the position (a show type with no positions set uses them all).
   const fits = showTypes.filter((t) => !t.positionIds.length || t.positionIds.includes(positionId));
@@ -136,8 +132,8 @@ function BulkEditForm({ positions, showTypes, close }: { positions: Position[]; 
               {picked.length} {picked.length === 1 ? "person" : "people"} checked
             </p>
             <div className="flex gap-2 text-sm">
-              {picked.length < shown.length && (
-                <button type="button" className="font-medium text-brand hover:underline" onClick={() => set(shown.map((p) => p.id))}>
+              {unchecked > 0 && (
+                <button type="button" className="font-medium text-brand hover:underline" onClick={() => set([...checked, ...shown.map((p) => p.id)])}>
                   Check all {shown.length} showing
                 </button>
               )}
