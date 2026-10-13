@@ -171,9 +171,10 @@ export function PermissionForm({
           </fieldset>
           <fieldset>
             <legend className="label">And these positions (any show type)</legend>
-            <div className="grid grid-cols-2 gap-1">
+            {/* Two columns, in order down the first column, then the second. */}
+            <div className="columns-2 gap-4">
               {positions.map((x) => (
-                <label key={x.id} className="flex items-center gap-2 text-sm">
+                <label key={x.id} className="mb-1 flex break-inside-avoid items-center gap-2 text-sm">
                   <input type="checkbox" name="positionIds" value={x.id} defaultChecked={person.positionIds.includes(x.id)} />
                   {x.name}
                 </label>
