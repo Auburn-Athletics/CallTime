@@ -157,7 +157,7 @@ export function EmployeeView({
   events: EventWithShifts[];
   people: PersonWithPositions[];
   typeById: TypeMap;
-  unavailable: Set<string>;
+  unavailable: Map<string, string[]>;
   hideOpen?: boolean;
 }) {
   const placed = placeShifts(events, typeById);
@@ -186,7 +186,7 @@ export function EmployeeView({
         const mine = placed.filter((p) => p.shift.personId === person.id);
         const total = mine.reduce((sum, p) => sum + hoursBetween(p.shift.startsAt, p.shift.endsAt), 0);
         return (
-          <EmployeeRow key={person.id} days={days} shifts={mine} unavailable={(d) => unavailable.has(`${person.id}:${d}`)}>
+          <EmployeeRow key={person.id} days={days} shifts={mine} unavailable={(d) => unavailable.get(`${person.id}:${d}`) ?? []}>
             <Avatar person={person} size={28} />
             <div className="min-w-0">
               <Link href={`/staff/${person.id}`} className="block truncate font-medium hover:underline">
@@ -213,7 +213,7 @@ function EmployeeRow({
 }: {
   days: string[];
   shifts: Placed[];
-  unavailable: (day: string) => boolean;
+  unavailable: (day: string) => string[];
   children: React.ReactNode;
 }) {
   return (
@@ -221,9 +221,18 @@ function EmployeeRow({
       <RowLabel>{children}</RowLabel>
       {days.map((d) => {
         const off = unavailable(d);
+        const allDay = off.includes("");
         return (
-          <div key={d} className={`space-y-1 border-b border-slate-100 p-1 ${off ? "bg-slate-100" : ""}`}>
-            {off && <p className="px-1 text-[11px] text-slate-500">Unavailable</p>}
+          <div key={d} className={`space-y-1 border-b border-slate-100 p-1 ${allDay ? "bg-slate-100" : ""}`}>
+            {allDay ? (
+              <p className="px-1 text-[11px] text-slate-500">Unavailable</p>
+            ) : (
+              off.map((t) => (
+                <p key={t} className="px-1 text-[11px] text-slate-500">
+                  Unavailable {t}
+                </p>
+              ))
+            )}
             {shifts
               .filter((p) => dayKey(p.shift.startsAt) === d)
               .map((p) => (

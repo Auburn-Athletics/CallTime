@@ -13,6 +13,7 @@ import {
   showTypes,
   timePunches,
   leaveRequests,
+  availabilitySlots,
   unavailability,
 } from "../src/db/schema";
 import { addDays, nowLocal, today } from "../src/lib/time";
@@ -191,6 +192,12 @@ async function main() {
   await db.insert(unavailability).values([
     { personId: personRows[7].id, day: addDays(start, 9), reason: "Exam" },
     { personId: personRows[3].id, day: addDays(start, 12), reason: "Booked elsewhere" },
+  ]);
+
+  // A student's class schedule (Mon/Wed/Fri mornings) and a one-off appointment.
+  await db.insert(availabilitySlots).values([
+    { personId: personRows[8].id, startDay: start, startTime: "09:00", endTime: "11:50", repeatDays: "1,3,5", untilDay: addDays(start, 60), notes: "Classes", createdAt: nowLocal() },
+    { personId: personRows[8].id, startDay: addDays(start, 2), startTime: "14:00", endTime: "15:30", repeatDays: "", untilDay: null, notes: "Dentist", createdAt: nowLocal() },
   ]);
 
   // Past confirmed work so Reports has something to show.

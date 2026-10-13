@@ -1,0 +1,299 @@
+"use client";
+
+import { useActionState, useEffect, useRef, useState } from "react";
+import { deleteAvailability, saveAvailability } from "@/app/actions";
+import { TimePicker } from "@/components/time-picker";
+import { WEEKDAY_NAMES, WEEKDAY_SHORT } from "@/lib/availability";
+
+export type SlotData = {
+  id: number;
+  startDay: string;
+  startTime: string | null;
+  endTime: string | null;
+  repeatDays: number[];
+  untilDay: string | null;
+  notes: string | null;
+};
+
+export type DayEntry =
+  | { kind: "slot"; key: string; label: string; repeat: string; slot: SlotData }
+  | { kind: "day"; key: string; label: string };
+
+const dayLabel = (d: string, opts: Intl.DateTimeFormatOptions) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { ...opts, timeZone: "UTC" });
+const weekday = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay();
+
+/**
+ * A Sunday-to-Saturday week of someone's unavailable times. Tapping a day
+ * opens the pop-up with that date filled in; tapping a time edits it.
+ */
+export function AvailabilityWeek({
+  days,
+  today,
+  entries,
+  person,
+  token,
+}: {
+  days: string[];
+  today: string;
+  entries: Record<string, DayEntry[]>;
+  person: { id: number; name: string };
+  token?: string;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [editing, setEditing] = useState<{ day: string; slot?: SlotData; round: number } | null>(null);
+  const open = (day: string, slot?: SlotData) => {
+    setEditing((e) => ({ day, slot, round: (e?.round ?? 0) + 1 }));
+    setTimeout(() => dialog.current?.showModal());
+  };
+
+  return (
+    <>
+      <div className="card grid overflow-hidden md:grid-cols-7 md:divide-x md:divide-slate-100">
+        {days.map((d) => {
+          const list = entries[d] ?? [];
+          return (
+            <div key={d} className={`flex min-w-0 flex-col border-b border-slate-100 md:min-h-72 md:border-b-0 ${d === today ? "bg-brand-light/40" : ""}`}>
+              <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-2">
+                <p className="flex min-w-0 items-baseline gap-1.5 text-sm md:flex-col md:gap-0">
+                  <span className="font-semibold">
+                    {dayLabel(d, { weekday: "short" })}
+                    {d === today && <span className="ml-1.5 rounded-full bg-brand px-1.5 py-0.5 align-middle text-[10px] font-medium text-white">Today</span>}
+                  </span>
+                  <span className="text-slate-500">{dayLabel(d, { month: "numeric", day: "numeric" })}</span>
+                </p>
+                <button
+                  type="button"
+                  onClick={() => open(d)}
+                  className="rounded-md px-1.5 text-lg leading-none text-slate-400 hover:bg-slate-100 hover:text-brand"
+                  aria-label={`Add unavailable time on ${dayLabel(d, { weekday: "long", month: "long", day: "numeric" })}`}
+                >
+                  +
+                </button>
+              </div>
+              <div className="flex flex-1 flex-col gap-1.5 p-2">
+                {list.map((e) =>
+                  e.kind === "slot" ? (
+                    <button
+                      key={e.key}
+                      type="button"
+                      onClick={() => open(d, e.slot)}
+                      className="rounded-lg border border-red-200 bg-red-50 px-2 py-1.5 text-left text-xs text-red-900 hover:border-red-300"
+                      title={e.slot.notes ?? undefined}
+                    >
+                      <span className="flex items-center gap-1 font-semibold">
+                        <svg viewBox="0 0 20 20" className="h-3.5 w-3.5 shrink-0 text-red-500" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                          <circle cx="10" cy="10" r="7" />
+                          <path d="M6.5 10h7" />
+                        </svg>
+                        {e.label}
+                        {e.slot.repeatDays.length > 0 && (
+                          <svg viewBox="0 0 20 20" className="ml-auto h-3.5 w-3.5 shrink-0 text-red-400" fill="none" stroke="currentColor" strokeWidth="1.8" aria-label="Repeats">
+                            <path d="M4 8a6 6 0 0110.5-3M16 12a6 6 0 01-10.5 3M14 2v3h-3M6 18v-3h3" />
+                          </svg>
+                        )}
+                      </span>
+                      {e.slot.notes && <span className="mt-0.5 block truncate text-red-800/80">{e.slot.notes}</span>}
+                    </button>
+                  ) : (
+                    <p key={e.key} className="rounded-lg bg-slate-100 px-2 py-1.5 text-xs font-medium text-slate-600">
+                      {e.label}
+                    </p>
+                  ),
+                )}
+                <button
+                  type="button"
+                  onClick={() => open(d)}
+                  className={`flex-1 rounded-lg border border-dashed border-transparent text-xs text-slate-400 hover:border-slate-300 hover:text-brand ${list.length ? "hidden min-h-8 md:block" : "min-h-10"}`}
+                  aria-hidden
+                  tabIndex={-1}
+                >
+                  {list.length ? "" : "Available"}
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <dialog
+        ref={dialog}
+        aria-label="Unavailable time"
+        onClick={(e) => e.target === dialog.current && dialog.current?.close()}
+        className="m-auto w-[min(32rem,calc(100vw-1.5rem))] rounded-2xl p-0 shadow-xl backdrop:bg-slate-900/40"
+      >
+        {editing && (
+          <SlotForm key={editing.round} day={editing.day} slot={editing.slot} person={person} token={token} close={() => dialog.current?.close()} />
+        )}
+      </dialog>
+    </>
+  );
+}
+
+function SlotForm({
+  day,
+  slot,
+  person,
+  token,
+  close,
+}: {
+  day: string;
+  slot?: SlotData;
+  person: { id: number; name: string };
+  token?: string;
+  close: () => void;
+}) {
+  const [state, action, pending] = useActionState(saveAvailability, null);
+  const [delState, del, deleting] = useActionState(deleteAvailability, null);
+  const [startDay, setStartDay] = useState(slot?.startDay ?? day);
+  const [allDay, setAllDay] = useState(slot ? !slot.startTime : false);
+  const [from, setFrom] = useState(slot?.startTime ?? "08:00");
+  const [to, setTo] = useState(slot?.endTime ?? "17:00");
+  const [repeat, setRepeat] = useState<number[]>(slot?.repeatDays ?? []);
+  const [ends, setEnds] = useState(!!slot?.untilDay);
+  const [until, setUntil] = useState(slot?.untilDay ?? "");
+  useEffect(() => {
+    if (state?.ok || delState?.ok) setTimeout(close, 700);
+  }, [state, delState, close]);
+
+  const toggleDay = (d: number) => setRepeat((r) => (r.includes(d) ? r.filter((x) => x !== d) : [...r, d].sort()));
+  const badTimes = !allDay && to <= from;
+  const message = delState?.ok ?? state?.ok;
+  const error = state?.error ?? delState?.error;
+
+  return (
+    <form action={action} className="flex max-h-[90vh] flex-col">
+      <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+        <h2 className="text-lg font-semibold">{slot ? "Edit unavailable time" : "New unavailable time"}</h2>
+        <button type="button" onClick={close} className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="Close">
+          ✕
+        </button>
+      </div>
+
+      <div className="space-y-4 overflow-y-auto p-5">
+        {token ? <input type="hidden" name="token" value={token} /> : <input type="hidden" name="personId" value={person.id} />}
+        {slot && <input type="hidden" name="slotId" value={slot.id} />}
+        {!allDay && (
+          <>
+            <input type="hidden" name="startTime" value={from} />
+            <input type="hidden" name="endTime" value={to} />
+          </>
+        )}
+
+        <p className="text-sm">
+          <span className="label">Employee</span>
+          <span className="font-medium">{person.name}</span>
+        </p>
+
+        <label className="block text-sm">
+          <span className="label">Date</span>
+          <input type="date" name="startDay" required value={startDay} onChange={(e) => setStartDay(e.target.value)} className="input" />
+        </label>
+
+        <div>
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <span className="label mb-0">Not available</span>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" name="allDay" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} className="h-4 w-4 accent-brand" />
+              All day
+            </label>
+          </div>
+          {!allDay && (
+            <div className="flex flex-wrap items-center gap-2">
+              <TimePicker value={from} onChange={setFrom} label="Start time" />
+              <span className="text-slate-400">to</span>
+              <TimePicker value={to} onChange={setTo} label="End time" />
+            </div>
+          )}
+          {badTimes && <p className="mt-1 text-xs text-red-700">The end time has to be after the start time.</p>}
+        </div>
+
+        <fieldset>
+          <legend className="label">Repeat on</legend>
+          <div className="flex flex-wrap gap-1.5">
+            {WEEKDAY_SHORT.map((w, i) => (
+              <label
+                key={w}
+                className="flex h-9 w-10 cursor-pointer items-center justify-center rounded-lg border border-slate-300 text-sm font-medium has-[:checked]:border-brand has-[:checked]:bg-brand has-[:checked]:text-white"
+              >
+                <input type="checkbox" name="repeatDays" value={i} checked={repeat.includes(i)} onChange={() => toggleDay(i)} className="sr-only" aria-label={WEEKDAY_NAMES[i]} />
+                {w}
+              </label>
+            ))}
+          </div>
+          <p className="mt-1 text-xs text-slate-500">
+            {repeat.length
+              ? `Repeats every ${repeat.map((d) => WEEKDAY_NAMES[d]).join(", ")} starting ${dayLabel(startDay || day, { month: "short", day: "numeric" })}.`
+              : "Does not repeat. Pick days, like Mon, Wed and Fri for a class."}
+            {!repeat.length && startDay && (
+              <button type="button" className="ml-1 font-medium text-brand hover:underline" onClick={() => setRepeat([weekday(startDay)])}>
+                Repeat every {WEEKDAY_NAMES[weekday(startDay)]}
+              </button>
+            )}
+          </p>
+        </fieldset>
+
+        {repeat.length > 0 && (
+          <div>
+            <label className="flex items-center gap-2 text-sm font-medium">
+              <input type="checkbox" name="ends" checked={ends} onChange={(e) => setEnds(e.target.checked)} className="h-4 w-4 accent-brand" />
+              Ends on a date
+            </label>
+            {ends ? (
+              <input
+                type="date"
+                name="untilDay"
+                required
+                min={startDay}
+                value={until}
+                onChange={(e) => setUntil(e.target.value)}
+                className="input mt-2"
+                aria-label="Last day it repeats"
+              />
+            ) : (
+              <p className="mt-1 text-xs text-slate-500">Repeats until you remove it.</p>
+            )}
+          </div>
+        )}
+
+        <label className="block text-sm">
+          <span className="label">Notes</span>
+          <textarea name="notes" rows={2} defaultValue={slot?.notes ?? ""} className="input" placeholder="e.g. Class, or second job" />
+        </label>
+
+        {error && (
+          <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
+            {error}
+          </p>
+        )}
+        {message && (
+          <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">
+            {message}
+          </p>
+        )}
+      </div>
+
+      <div className="flex items-center gap-2 border-t border-slate-100 px-5 py-3">
+        {slot && (
+          <button
+            type="submit"
+            formAction={del}
+            formNoValidate
+            className="mr-auto text-sm font-medium text-red-700 hover:underline"
+            disabled={deleting}
+            onClick={(e) => {
+              if (!confirm(slot.repeatDays.length ? "Remove this time and every repeat of it?" : "Remove this time?")) e.preventDefault();
+            }}
+          >
+            {deleting ? "Removing…" : "Delete"}
+          </button>
+        )}
+        <button type="button" className="btn-secondary ml-auto" onClick={close}>
+          Cancel
+        </button>
+        <button className="btn-primary" disabled={pending || badTimes || !!message}>
+          {pending ? "Saving…" : "Save"}
+        </button>
+      </div>
+    </form>
+  );
+}

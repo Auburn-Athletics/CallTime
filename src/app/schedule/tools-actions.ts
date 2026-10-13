@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { events, notifications, people, positions, shifts, unavailability } from "@/db/schema";
-import { coverage, listEvents } from "@/lib/data";
+import { blockedDuring, coverage, listEvents } from "@/lib/data";
 import { addDays, formatDay, formatShortDay, formatTime, nowLocal, toDate, weekStart } from "@/lib/time";
 
 // The schedule's Tools menu: delete a day or week of games, or copy them to
@@ -152,6 +152,7 @@ async function isFree(personId: number, startsAt: string, endsAt: string) {
     .from(unavailability)
     .where(and(eq(unavailability.personId, personId), eq(unavailability.day, startsAt.slice(0, 10))));
   if (off) return false;
+  if ((await blockedDuring(startsAt, endsAt, personId)).size) return false;
   const [busy] = await db
     .select({ id: shifts.id })
     .from(shifts)

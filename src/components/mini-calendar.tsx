@@ -33,12 +33,18 @@ export function MiniCalendar({
   view,
   f,
   person,
+  base = "/schedule",
+  weekOnly,
 }: {
   selected: string;
   today: string;
   view: string;
   f?: string;
   person?: number;
+  /** The page the links open, for calendars outside the Schedule tab. */
+  base?: string;
+  /** Every day link opens its whole week, like the Availability tab. */
+  weekOnly?: boolean;
 }) {
   const [year, setYear] = useState(Number(selected.slice(0, 4)));
   const [month, setMonth] = useState(Number(selected.slice(5, 7)) - 1);
@@ -49,9 +55,9 @@ export function MiniCalendar({
   years.sort();
 
   // The positions, employees, and list views stay put and jump to the picked week.
-  const keepView = ["positions", "employees", "list"].includes(view);
+  const keepView = weekOnly || ["positions", "employees", "list"].includes(view);
   const href = (v: string, date: string) =>
-    `/schedule?view=${v}&date=${date}${f ? `&f=${encodeURIComponent(f)}` : ""}${person ? `&person=${person}` : ""}`;
+    `${base}?view=${v}&date=${date}${f ? `&f=${encodeURIComponent(f)}` : ""}${person ? `&person=${person}` : ""}`;
   const step = (dir: 1 | -1) => {
     const m = month + dir;
     setMonth((m + 12) % 12);
@@ -155,9 +161,11 @@ export function MiniCalendar({
         <Link href={href(keepView ? view : "day", today)} className="rounded px-2 py-1 font-medium text-brand hover:bg-brand-light">
           Today
         </Link>
-        <Link href={href("month", `${year}-${pad(month + 1)}-01`)} className="rounded px-2 py-1 font-medium text-brand hover:bg-brand-light">
-          Open {MONTHS[month]} {year}
-        </Link>
+        {!weekOnly && (
+          <Link href={href("month", `${year}-${pad(month + 1)}-01`)} className="rounded px-2 py-1 font-medium text-brand hover:bg-brand-light">
+            Open {MONTHS[month]} {year}
+          </Link>
+        )}
       </div>
     </div>
   );

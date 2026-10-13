@@ -4,10 +4,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const ITEMS = [
-  { href: "/", label: "Dashboard", icon: "M3 12l9-8 9 8M5 10v10h5v-6h4v6h5V10" },
+  { href: "/", label: "Dashboard", short: "Home", icon: "M3 12l9-8 9 8M5 10v10h5v-6h4v6h5V10" },
   { href: "/schedule", label: "Schedule", icon: "M4 6h16M4 6v14h16V6M8 3v6M16 3v6M4 11h16" },
-  { href: "/time-clock", label: "Time Clock", icon: "M12 7v5l3 2M12 21a9 9 0 100-18 9 9 0 000 18" },
+  { href: "/time-clock", label: "Time Clock", short: "Clock", icon: "M12 7v5l3 2M12 21a9 9 0 100-18 9 9 0 000 18" },
   { href: "/leave", label: "Leave", icon: "M4 20h16M6 16l4-10 4 10M8.5 11h5M17 4l3 3-3 3" },
+  { href: "/availability", label: "Availability", short: "Avail.", icon: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4" },
   { href: "/staff", label: "Staff", icon: "M16 19v-1a4 4 0 00-8 0v1M12 11a3 3 0 100-6 3 3 0 000 6M20 19v-1a3 3 0 00-2-2.8M4 19v-1a3 3 0 012-2.8" },
   { href: "/payroll", label: "Payroll", icon: "M12 3v18M16.5 7.5c0-1.7-2-3-4.5-3s-4.5 1.3-4.5 3 2 2.6 4.5 3 4.5 1.3 4.5 3-2 3-4.5 3-4.5-1.3-4.5-3" },
   { href: "/reports", label: "Reports", icon: "M5 20V10M12 20V4M19 20v-7" },
@@ -62,7 +63,7 @@ export function Nav() {
             }`}
           >
             <Icon d={item.icon} />
-            {item.label}
+            <span className="max-w-full truncate">{"short" in item ? item.short : item.label}</span>
           </Link>
         ))}
       </nav>

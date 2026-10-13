@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Avatar, ShowTypeChip, StatusBadge } from "@/components/ui";
 import { clockFromMySchedule } from "@/app/actions";
@@ -36,6 +37,9 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
           <h1 className="text-2xl font-semibold tracking-tight">My schedule</h1>
           <p className="text-sm text-slate-500">{person.name}</p>
         </div>
+        <Link href={`/my/${token}/availability`} className="btn-secondary ml-auto">
+          My availability
+        </Link>
       </div>
 
       <form action={clockFromMySchedule} className="card mb-4 flex items-center justify-between gap-3 p-4">

@@ -143,6 +143,24 @@ export const unavailability = pgTable(
   (t) => [uniqueIndex("unavailability_person_day").on(t.personId, t.day)],
 );
 
+// Times someone isn't available, from the Availability tab. One row can repeat
+// on chosen weekdays (a class schedule) until an optional end date.
+export const availabilitySlots = pgTable("availability_slots", {
+  id: serial("id").primaryKey(),
+  personId: integer("person_id")
+    .notNull()
+    .references(() => people.id, { onDelete: "cascade" }),
+  startDay: date("start_day", { mode: "string" }).notNull(),
+  // "HH:MM", 24-hour. Both empty means all day.
+  startTime: text("start_time"),
+  endTime: text("end_time"),
+  // Weekdays it repeats on, 0 = Sunday, as "1,3,5". Empty means just startDay.
+  repeatDays: text("repeat_days").notNull().default(""),
+  untilDay: date("until_day", { mode: "string" }),
+  notes: text("notes"),
+  createdAt: localTime("created_at").notNull().default(sql`now()`),
+});
+
 // The positions a show type normally needs, with how many of each. Creating
 // a game of that show type offers these positions.
 export const showTypePositions = pgTable(
@@ -245,3 +263,4 @@ export type Event = typeof events.$inferSelect;
 export type Shift = typeof shifts.$inferSelect;
 export type ShiftStatus = (typeof shiftStatus.enumValues)[number];
 export type PersonType = (typeof personType.enumValues)[number];
+export type AvailabilitySlot = typeof availabilitySlots.$inferSelect;

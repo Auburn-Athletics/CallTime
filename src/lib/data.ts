@@ -13,6 +13,7 @@ import {
   showTypePositions,
   showTypes,
   unavailability,
+  availabilitySlots,
   notifications,
   timePunches,
   leaveRequests,
@@ -22,7 +23,8 @@ import {
   type ShiftStatus,
   type ShowType,
 } from "@/db/schema";
-import { addDays, dayKey, hoursBetween } from "@/lib/time";
+import { blocks, occursOn } from "@/lib/availability";
+import { addDays, dayKey, formatTime, hoursBetween } from "@/lib/time";
 
 export type ShiftRow = {
   id: number;
@@ -199,6 +201,7 @@ export async function eligibleByPosition(event: EventWithShifts): Promise<Record
 
   const windowStart = event.shifts.reduce((m, s) => (s.startsAt < m ? s.startsAt : m), event.callTime);
   const windowEnd = event.shifts.reduce((m, s) => (s.endsAt > m ? s.endsAt : m), event.endsAt);
+  for (const id of await blockedDuring(windowStart, windowEnd)) offIds.add(id);
   const busy = await db
     .select({ personId: shifts.personId, eventId: shifts.eventId, positionId: shifts.positionId })
     .from(shifts)
@@ -418,14 +421,49 @@ export async function getDocument(id: number) {
   return doc ?? null;
 }
 
-/** Days people marked themselves unavailable in [fromDay, toDay), as "personId:day" keys. */
-export async function unavailableBetween(fromDay: string, toDay: string): Promise<Set<string>> {
+/**
+ * When people are unavailable in [fromDay, toDay), keyed "personId:day". Each
+ * entry is a time window like "8a–4:30p", or "" for the whole day (marked
+ * days, approved leave, and all-day availability slots).
+ */
+export async function unavailableBetween(fromDay: string, toDay: string): Promise<Map<string, string[]>> {
   const db = await getDb();
   const rows = await db
     .select({ personId: unavailability.personId, day: unavailability.day })
     .from(unavailability)
     .where(and(gte(unavailability.day, fromDay), lt(unavailability.day, toDay)));
-  return new Set(rows.map((r) => `${r.personId}:${r.day}`));
+  const out = new Map<string, string[]>();
+  const add = (key: string, label: string) => out.set(key, [...(out.get(key) ?? []), label]);
+  for (const r of rows) add(`${r.personId}:${r.day}`, "");
+  for (const slot of await slotsBetween(fromDay, toDay)) {
+    for (let d = fromDay; d < toDay; d = addDays(d, 1)) {
+      if (!occursOn(slot, d)) continue;
+      add(`${slot.personId}:${d}`, slot.startTime && slot.endTime ? `${formatTime(`${d} ${slot.startTime}:00`)}–${formatTime(`${d} ${slot.endTime}:00`)}` : "");
+    }
+  }
+  return out;
+}
+
+/** Availability slots that could fall in [fromDay, toDay), optionally for one person. */
+export async function slotsBetween(fromDay: string, toDay: string, personId?: number) {
+  const db = await getDb();
+  return db
+    .select()
+    .from(availabilitySlots)
+    .where(
+      and(
+        lt(availabilitySlots.startDay, toDay),
+        or(isNull(availabilitySlots.untilDay), gte(availabilitySlots.untilDay, fromDay)),
+        personId ? eq(availabilitySlots.personId, personId) : undefined,
+      ),
+    )
+    .orderBy(asc(availabilitySlots.startTime));
+}
+
+/** People with an availability slot overlapping [startsAt, endsAt). */
+export async function blockedDuring(startsAt: string, endsAt: string, personId?: number): Promise<Set<number>> {
+  const slots = await slotsBetween(startsAt.slice(0, 10), addDays(endsAt.slice(0, 10), 1), personId);
+  return new Set(slots.filter((s) => blocks(s, startsAt, endsAt)).map((s) => s.personId));
 }
 
 /** The person a "My schedule" link belongs to. */
