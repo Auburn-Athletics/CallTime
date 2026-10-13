@@ -51,6 +51,10 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   const eligibleOf = await Promise.all(crews.map((crew) => eligibleByPosition(crew)));
   const canGame = crews.every((crew) => canManageGames(viewer, crew.showTypeId));
   const twoCrews = crews.length > 1;
+  // Each crew can have its own call time and on air (Jake, 2026-10-13); then the times show by each crew.
+  const ownTimes = crews.some((c) => c.callTime !== event.callTime || c.startsAt !== event.startsAt || c.endsAt !== event.endsAt);
+  const timesOf = (c: EventWithShifts) =>
+    `${c.callTime !== c.startsAt ? `Call ${formatTime(c.callTime)} · On air ` : ""}${formatTime(c.startsAt)} – ${formatTime(c.endsAt)}`;
 
   /** One crew's positions, with its picker, coverage and Add a spot. */
   const crewBlock = (crew: EventWithShifts, eligible: Record<number, Eligible[]>) => {
@@ -66,10 +70,22 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
     }
     return (
       <div key={crew.id} className={twoCrews ? "mb-10" : ""}>
-        <div className="mb-3 flex items-baseline justify-between">
-          <h2 className="flex items-center gap-2 font-semibold">
-            {twoCrews ? `${showTypes.find((t) => t.id === crew.showTypeId)?.name ?? "No show type"} crew` : "Crew"}
-          </h2>
+        <div className="mb-3 flex items-baseline justify-between gap-3">
+          <div>
+            <h2 className="flex items-center gap-2 font-semibold">
+              {twoCrews ? `${showTypes.find((t) => t.id === crew.showTypeId)?.name ?? "No show type"} crew` : "Crew"}
+            </h2>
+            {ownTimes && (
+              <p className="text-sm text-slate-600">
+                {timesOf(crew)}
+                {canGame && (
+                  <Link href={`/events/${crew.id}/edit`} className="ml-2 text-xs font-medium whitespace-nowrap text-brand hover:underline">
+                    Edit times
+                  </Link>
+                )}
+              </p>
+            )}
+          </div>
           <p className="text-sm text-slate-500">
             {c.confirmed}/{c.total} confirmed
             {c.open > 0 && <span className="font-medium text-amber-700"> · {c.open} open</span>}
@@ -212,9 +228,13 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
     <>
       <PageHeader
         title={event.title}
-        subtitle={`${formatDay(event.startsAt)} · ${formatTime(event.startsAt)} – ${formatTime(event.endsAt)}${
-          event.callTime !== event.startsAt ? ` · Crew call ${formatTime(event.callTime)}` : ""
-        }`}
+        subtitle={
+          ownTimes
+            ? formatDay(event.startsAt)
+            : `${formatDay(event.startsAt)} · ${formatTime(event.startsAt)} – ${formatTime(event.endsAt)}${
+                event.callTime !== event.startsAt ? ` · Crew call ${formatTime(event.callTime)}` : ""
+              }`
+        }
         actions={
           canGame && (
             <Link href={`/events/${event.id}/edit`} className="btn-secondary">

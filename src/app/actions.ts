@@ -146,17 +146,37 @@ const newGameInput = z
       .regex(/^(\d{2}:\d{2})?$/)
       .optional(),
     end: z.string().regex(/^\d{2}:\d{2}$/),
+    // The second crew's own call time, on air and end (Jake, 2026-10-13); empty means the same as the first crew's.
+    start2: z
+      .string()
+      .regex(/^\d{2}:\d{2}$/)
+      .optional()
+      .catch(undefined),
+    onAir2: z
+      .string()
+      .regex(/^(\d{2}:\d{2})?$/)
+      .optional()
+      .catch(undefined),
+    end2: z
+      .string()
+      .regex(/^\d{2}:\d{2}$/)
+      .optional()
+      .catch(undefined),
     notes: optional,
   })
   .transform((g) => {
-    const callTime = `${g.day} ${g.start}:00`;
-    // Times earlier than the call time are after midnight.
-    const at = (t: string) => `${t < g.start ? addDays(g.day, 1) : g.day} ${t}:00`;
-    const endsAt = g.end === g.start ? `${addDays(g.day, 1)} ${g.end}:00` : at(g.end);
-    const startsAt = g.onAir ? at(g.onAir) : callTime;
+    const times = (start: string, onAir: string | undefined, end: string) => {
+      const callTime = `${g.day} ${start}:00`;
+      // Times earlier than the call time are after midnight.
+      const at = (t: string) => `${t < start ? addDays(g.day, 1) : g.day} ${t}:00`;
+      const endsAt = end === start ? `${addDays(g.day, 1)} ${end}:00` : at(end);
+      const startsAt = onAir ? at(onAir) : callTime;
+      return { callTime, startsAt: startsAt > endsAt ? callTime : startsAt, endsAt };
+    };
     return {
-      game: { title: g.title, showTypeId: g.showTypeId, notes: g.notes, callTime, startsAt: startsAt > endsAt ? callTime : startsAt, endsAt },
+      game: { title: g.title, showTypeId: g.showTypeId, notes: g.notes, ...times(g.start, g.onAir, g.end) },
       showTypeId2: g.showTypeId2 !== g.showTypeId ? g.showTypeId2 : undefined,
+      times2: times(g.start2 ?? g.start, g.start2 ? g.onAir2 : g.onAir, g.end2 ?? g.end),
     };
   });
 
@@ -166,23 +186,25 @@ const newGameInput = z
  * one game) it creates one event per crew, linked by groupId, first crew first.
  */
 export async function createEvent(form: FormData) {
-  const { game, showTypeId2 } = newGameInput.parse(fields(form));
+  const { game, showTypeId2, times2 } = newGameInput.parse(fields(form));
   await needGames(game.showTypeId);
   if (showTypeId2) await needGames(showTypeId2);
   const db = await getDb();
-  const crews = [{ showTypeId: game.showTypeId, picked: pickedPositions(form) }];
-  if (showTypeId2) crews.push({ showTypeId: showTypeId2, picked: pickedPositions(form, "2") });
+  const crews = [
+    { showTypeId: game.showTypeId, picked: pickedPositions(form), times: { callTime: game.callTime, startsAt: game.startsAt, endsAt: game.endsAt } },
+  ];
+  if (showTypeId2) crews.push({ showTypeId: showTypeId2, picked: pickedPositions(form, "2"), times: times2 });
   const ids: number[] = [];
   for (const crew of crews) {
     const groupId: number | null = ids[0] ?? null;
     const [{ id: eventId }] = await db
       .insert(events)
-      .values({ ...game, showTypeId: crew.showTypeId, groupId })
+      .values({ ...game, ...crew.times, showTypeId: crew.showTypeId, groupId })
       .returning({ id: events.id });
     if (crews.length > 1 && !ids.length) await db.update(events).set({ groupId: eventId }).where(eq(events.id, eventId));
     ids.push(eventId);
     const newShifts = crew.picked.flatMap((p) =>
-      Array.from({ length: p.count }, () => ({ eventId, positionId: p.positionId, startsAt: game.callTime, endsAt: game.endsAt })),
+      Array.from({ length: p.count }, () => ({ eventId, positionId: p.positionId, startsAt: crew.times.callTime, endsAt: crew.times.endsAt })),
     );
     if (newShifts.length) await db.insert(shifts).values(newShifts);
   }
@@ -198,25 +220,39 @@ export async function updateEvent(form: FormData) {
   await needGames(before?.showTypeId ?? null);
   if (data.showTypeId !== (before?.showTypeId ?? null)) await needGames(data.showTypeId);
   await db.update(events).set(data).where(eq(events.id, eventId));
-  // The game's other crews share everything but the show type.
-  const shared = { ...data, showTypeId: undefined };
-  const crewIds = before?.groupId
-    ? (await db.select({ id: events.id }).from(events).where(eq(events.groupId, before.groupId))).map((e) => e.id)
-    : [eventId];
-  if (crewIds.length > 1)
+  // The game's other crews share the name, place and notes. Each crew can have its own
+  // times (Jake, 2026-10-13); a crew that had the same times as this one keeps matching it.
+  const { title, sport, venue, outlet, notes, callTime, startsAt, endsAt } = data;
+  const shared = { title, sport, venue, outlet, notes };
+  const others = before?.groupId
+    ? await db
+        .select()
+        .from(events)
+        .where(and(eq(events.groupId, before.groupId), ne(events.id, eventId)))
+    : [];
+  const sameTimes = (e: typeof before) => !!before && e.callTime === before.callTime && e.startsAt === before.startsAt && e.endsAt === before.endsAt;
+  if (others.length)
     await db
       .update(events)
       .set(shared)
-      .where(and(inArray(events.id, crewIds), ne(events.id, eventId)));
-  // Shifts that still had the game's old times follow the new ones.
+      .where(
+        inArray(
+          events.id,
+          others.map((e) => e.id),
+        ),
+      );
+  const following = others.filter(sameTimes).map((e) => e.id);
+  if (following.length) await db.update(events).set({ callTime, startsAt, endsAt }).where(inArray(events.id, following));
+  // Shifts that still had their crew's old times follow the new ones.
+  const crewIds = [eventId, ...following];
   if (before) {
     await db
       .update(shifts)
-      .set({ startsAt: data.callTime })
+      .set({ startsAt: callTime })
       .where(and(inArray(shifts.eventId, crewIds), eq(shifts.startsAt, before.callTime)));
     await db
       .update(shifts)
-      .set({ endsAt: data.endsAt })
+      .set({ endsAt })
       .where(and(inArray(shifts.eventId, crewIds), eq(shifts.endsAt, before.endsAt)));
   }
   revalidatePath("/", "layout");

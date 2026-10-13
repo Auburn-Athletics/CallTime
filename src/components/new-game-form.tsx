@@ -29,6 +29,9 @@ export function NewGameForm({
   const [second, setSecond] = useState(false);
   const [showTypeId2, setShowTypeId2] = useState<number | null>(null);
   const showType2 = second ? showTypes.find((t) => t.id === showTypeId2 && t.id !== showTypeId) : undefined;
+  // The first crew's times; the second crew's follow them until changed.
+  const [times, setTimes] = useState<Times>({ start: "17:00", onAir: "18:00", end: "21:00" });
+  const [times2, setTimes2] = useState<Partial<Times>>({});
 
   return (
     <form action={createEvent} className="card max-w-3xl divide-y divide-slate-100">
@@ -122,21 +125,22 @@ export function NewGameForm({
       </Step>
 
       <Step n={3} title="Call Time">
-        <div className="grid grid-cols-3 gap-3 sm:max-w-md">
-          <label>
-            <span className="label">Call time</span>
-            <input type="time" name="start" required defaultValue="17:00" className="input" />
-          </label>
-          <label>
-            <span className="label">On air</span>
-            <input type="time" name="onAir" defaultValue="18:00" className="input" />
-          </label>
-          <label>
-            <span className="label">End</span>
-            <input type="time" name="end" required defaultValue="21:00" className="input" />
-          </label>
+        <div className="space-y-4">
+          <TimeRow label={showType2 ? `${showType?.name} crew` : undefined} times={times} onChange={(t) => setTimes({ ...times, ...t })} />
+          {showType2 && (
+            <TimeRow
+              label={`${showType2.name} crew`}
+              suffix="2"
+              times={{ ...times, ...times2 }}
+              onChange={(t) => setTimes2({ ...times2, ...t })}
+              reset={Object.keys(times2).length ? () => setTimes2({}) : undefined}
+            />
+          )}
         </div>
-        <p className="mt-2 text-xs text-slate-500">Crew shifts run from call time to end. You can change one person&apos;s times after.</p>
+        <p className="mt-2 text-xs text-slate-500">
+          Crew shifts run from call time to end. {showType2 ? "The second crew uses the first crew's times unless you change them. " : ""}You can
+          change one person&apos;s times after.
+        </p>
       </Step>
 
       <Step n={4} title="Notes for the crew">
@@ -157,6 +161,59 @@ export function NewGameForm({
         </Link>
       </div>
     </form>
+  );
+}
+
+type Times = { start: string; onAir: string; end: string };
+
+/** Call time, on air and end for one crew. The second crew's fields end in "2". */
+function TimeRow({
+  label,
+  suffix = "",
+  times,
+  onChange,
+  reset,
+}: {
+  label?: string;
+  suffix?: string;
+  times: Times;
+  onChange: (t: Partial<Times>) => void;
+  reset?: () => void;
+}) {
+  return (
+    <div>
+      {label && (
+        <p className="mb-1 flex items-center gap-3 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+          {label}
+          {reset && (
+            <button type="button" onClick={reset} className="text-xs font-medium tracking-normal text-brand normal-case hover:underline">
+              Use first crew&apos;s times
+            </button>
+          )}
+        </p>
+      )}
+      <div className="grid grid-cols-3 gap-3 sm:max-w-md">
+        <label>
+          <span className="label">Call time</span>
+          <input
+            type="time"
+            name={`start${suffix}`}
+            required
+            value={times.start}
+            onChange={(e) => onChange({ start: e.target.value })}
+            className="input"
+          />
+        </label>
+        <label>
+          <span className="label">On air</span>
+          <input type="time" name={`onAir${suffix}`} value={times.onAir} onChange={(e) => onChange({ onAir: e.target.value })} className="input" />
+        </label>
+        <label>
+          <span className="label">End</span>
+          <input type="time" name={`end${suffix}`} required value={times.end} onChange={(e) => onChange({ end: e.target.value })} className="input" />
+        </label>
+      </div>
+    </div>
   );
 }
 

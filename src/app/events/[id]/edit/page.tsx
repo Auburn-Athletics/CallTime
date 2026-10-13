@@ -17,13 +17,17 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
   if (!canManageGames(viewer, event.showTypeId)) redirect(`/events/${event.id}`);
   return (
     <>
-      <PageHeader title="Edit event" subtitle={event.title} />
+      <PageHeader
+        title="Edit event"
+        subtitle={event.groupId ? `${event.title} · ${showTypes.find((t) => t.id === event.showTypeId)?.name ?? "No show type"} crew` : event.title}
+      />
       <form action={updateEvent} className="card max-w-3xl p-5">
         <input type="hidden" name="id" value={event.id} />
         <EventFields event={event} showTypes={showTypes.filter((t) => canManageGames(viewer, t.id))} allowNone={isAdmin(viewer)} />
         <p className="mt-4 text-xs text-slate-500">
           Shifts that use the event&apos;s call or end time move with it.
-          {event.groupId && " This game has two crews: the name, times, place and notes change for both, the show type only for this one."}
+          {event.groupId &&
+            " This game has two crews: the name, place and notes change for both. Times change for this crew, and for the other crew too if it had the same times."}
         </p>
         <div className="mt-6 flex gap-2">
           <button className="btn-primary">Save</button>
