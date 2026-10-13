@@ -74,10 +74,21 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
       id: t.id,
       name: t.name,
       color: t.color,
-      positions: t.positions.map((p) => ({ id: p.positionId, name: p.positionName, rateCents: positions.find((x) => x.id === p.positionId)?.hourlyRateCents ?? null })),
+      positions: t.positions.map((p) => ({
+        id: p.positionId,
+        name: p.positionName,
+        rateCents: positions.find((x) => x.id === p.positionId)?.hourlyRateCents ?? null,
+      })),
     })),
     ...(positions.some((p) => !inAType.has(p.id))
-      ? [{ id: null, name: "Other positions", color: null, positions: positions.filter((p) => !inAType.has(p.id)).map((p) => ({ id: p.id, name: p.name, rateCents: p.hourlyRateCents })) }]
+      ? [
+          {
+            id: null,
+            name: "Other positions",
+            color: null,
+            positions: positions.filter((p) => !inAType.has(p.id)).map((p) => ({ id: p.id, name: p.name, rateCents: p.hourlyRateCents })),
+          },
+        ]
       : []),
   ];
 
@@ -102,7 +113,6 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
     ],
     ["Expected graduation", person.type === "student" ? graduationLabel(person.graduationDate) || "—" : "—"],
     ...(person.bannerId ? [["Banner ID", person.bannerId] as [string, string]] : []),
-    ...(person.employeeId ? [["Employee ID", person.employeeId] as [string, string]] : []),
   ];
 
   return (
@@ -145,7 +155,9 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
       {admin && !person.approved && (
         <div className="card mb-6 border-amber-200 bg-amber-50 p-4">
           <p className="font-medium text-amber-900">New profile waiting for approval</p>
-          <p className="mt-1 text-sm text-amber-800">Pick their show types and positions below and save, then approve them to make them schedulable.</p>
+          <p className="mt-1 text-sm text-amber-800">
+            Pick their show types and positions below and save, then approve them to make them schedulable.
+          </p>
           <div className="mt-3 flex gap-2">
             <form action={approvePerson}>
               <input type="hidden" name="id" value={person.id} />
@@ -247,7 +259,13 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
             <h2 className="border-b border-slate-100 p-4 font-semibold">
               Position assignments <span className="font-normal text-slate-400">({person.positionRates.length})</span>
             </h2>
-            <PositionAssignments readOnly={!admin} personId={person.id} groups={groups} showTypeIds={person.showTypeIds} rates={person.positionRates} />
+            <PositionAssignments
+              readOnly={!admin}
+              personId={person.id}
+              groups={groups}
+              showTypeIds={person.showTypeIds}
+              rates={person.positionRates}
+            />
           </section>
         </div>
 
@@ -268,7 +286,9 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                     rateOf={rateOf}
                     aside={
                       <>
-                        {s.startsAt.startsWith(day) && <span className="rounded-full bg-brand px-2 py-0.5 text-xs font-medium text-white">Today</span>}
+                        {s.startsAt.startsWith(day) && (
+                          <span className="rounded-full bg-brand px-2 py-0.5 text-xs font-medium text-white">Today</span>
+                        )}
                         <SeenEye seenAt={s.seenAt} />
                         <StatusBadge status={s.status} />
                       </>

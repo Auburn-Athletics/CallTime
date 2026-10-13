@@ -61,7 +61,7 @@ string (for example Supabase) to use a real database; migrations run on start.
   and free at that time; choose any number and press Done.
 - **Staff**: master list filterable by show type approval, position, and
   employee type. New hires create their own profile at `/join` (name, email,
-  phone, birthday, employee type, Employee ID, Banner ID for students, photo);
+  phone, birthday, employee type, Banner ID for students and full-time staff, photo);
   the sign-up date is recorded, and each profile shows time in the department
   and hours worked. Schedulers review, set positions and show types, and approve.
 - **Payroll**: a date window (From/To plus This week, Last week, Last 2 weeks, This month, Last month) shared by its sections. **Scheduled hours** totals every scheduled shift across all show types and positions, by employee and by show type and position, with every shift listed and a CSV. **Confirmed time sheets** lists only clock-outs an administrator approved (a banner counts ones still waiting), by employee and by day, with a CSV.

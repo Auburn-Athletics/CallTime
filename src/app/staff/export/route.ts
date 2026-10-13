@@ -12,7 +12,6 @@ const COLUMNS = [
   { header: "Status", key: "status", width: 12 },
   { header: "Expected graduation", key: "graduation", width: 20 },
   { header: "Banner ID", key: "bannerId", width: 12 },
-  { header: "Employee ID", key: "employeeId", width: 12 },
 ] as const;
 
 const csvCell = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
@@ -37,9 +36,11 @@ export async function GET(req: Request) {
     status: PERSON_TYPE_LABEL[p.type],
     graduation: graduationLabel(p.graduationDate),
     bannerId: safe(p.bannerId),
-    employeeId: safe(p.employeeId),
   }));
-  const name = `staff-${heading.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}-${today()}`;
+  const name = `staff-${heading
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")}-${today()}`;
 
   if (q.get("format") === "xlsx") {
     const book = new ExcelJS.Workbook();

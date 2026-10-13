@@ -113,9 +113,8 @@ async function main() {
         firstName: r.name.split(" ")[0],
         lastName: r.name.split(" ").slice(1).join(" "),
         type: r.type,
-        bannerId: r.type === "student" ? `9040${String(10000 + i).padStart(5, "0")}` : null,
+        bannerId: r.type !== "tes" ? `9040${String(10000 + i).padStart(5, "0")}` : null,
         graduationDate: r.type === "student" ? `${2027 + (i % 3)}-${i % 2 ? "05" : "12"}-01` : null,
-        employeeId: `E${String(1001 + i)}`,
         // Staggered start dates, a few months to several years back.
         joinedOn: i % 4 === 1 ? `${2022 - (i % 3)}-${addDays(start, i % 6).slice(5)}` : addDays(start, -(60 + i * 97)),
         phone: `(334) 555-01${String(10 + i)}`,

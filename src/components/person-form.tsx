@@ -70,19 +70,15 @@ export function ProfileFields({ person, photoUrl }: { person?: Person; photoUrl?
           ))}
         </div>
       </fieldset>
-      <label>
-        <span className="label">Employee ID</span>
-        <input name="employeeId" defaultValue={person?.employeeId ?? ""} className="input" />
-      </label>
-      {type === "student" && (
+      {(type === "student" || type === "full_time") && (
         <label>
           <span className="label">Banner ID</span>
           <input
             name="bannerId"
-            required
+            required={type === "student"}
             inputMode="numeric"
             pattern="\d{9}"
-            title="Your 9-digit Banner ID"
+            title="9-digit Banner ID"
             defaultValue={person?.bannerId ?? ""}
             placeholder="9 digits"
             className="input"
@@ -159,7 +155,9 @@ export function JoinedAndNotes({ notes, joinedOn }: { notes?: string | null; joi
       <label className="sm:max-w-xs">
         <span className="label">Joined the department</span>
         <input type="date" name="joinedOn" defaultValue={joinedOn ?? ""} className="input" />
-        <span className="mt-1 block text-xs text-slate-500">Set automatically to the day they sign up or are added. Change it for people who started earlier.</span>
+        <span className="mt-1 block text-xs text-slate-500">
+          Set automatically to the day they sign up or are added. Change it for people who started earlier.
+        </span>
       </label>
       <label>
         <span className="label">Scheduler notes</span>
