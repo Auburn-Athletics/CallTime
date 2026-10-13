@@ -7,6 +7,9 @@ import { NotificationSettings } from "@/components/notification-settings";
 import { notifyPrefs } from "@/lib/notify";
 import { vapidKeys } from "@/lib/push";
 import { currentPerson } from "@/lib/session";
+import { getPerson } from "@/lib/data";
+import { today } from "@/lib/time";
+import { AssignmentsSection, HourLimitSection, profileData, ShiftSections } from "@/app/staff/[id]/profile-parts";
 
 export const metadata = { title: "My profile" };
 
@@ -15,7 +18,9 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const me = await currentPerson();
   if (!me) redirect("/sign-in?next=/profile");
   const { saved } = await searchParams;
-  const [prefs, { publicKey }] = await Promise.all([notifyPrefs(me.id), vapidKeys()]);
+  const day = today();
+  const person = (await getPerson(me.id))!;
+  const [prefs, { publicKey }, data] = await Promise.all([notifyPrefs(me.id), vapidKeys(), profileData(person, day)]);
 
   return (
     <>
@@ -37,21 +42,32 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
       </header>
 
       {saved && (
-        <p className="mb-4 max-w-3xl rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">
+        <p className="mb-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">
           Your profile is saved.
         </p>
       )}
-      <form action={updateMyProfile} className="card max-w-3xl space-y-6 p-5">
-        <h2 className="font-semibold">My information</h2>
-        <ProfileFields person={me} photoUrl={me.photoVersion ? `/people/${me.id}/photo?v=${encodeURIComponent(me.photoVersion)}` : null} />
-        <button className="btn-primary">Save</button>
-      </form>
+      <div className="grid gap-6 lg:grid-cols-5">
+        <div className="min-w-0 space-y-6 lg:col-span-3">
+          <form action={updateMyProfile} className="card space-y-6 p-5">
+            <h2 className="font-semibold">My information</h2>
+            <ProfileFields person={me} photoUrl={me.photoVersion ? `/people/${me.id}/photo?v=${encodeURIComponent(me.photoVersion)}` : null} />
+            <button className="btn-primary">Save</button>
+          </form>
 
-      <section id="notifications" className="card mt-6 max-w-3xl scroll-mt-4 p-5">
-        <h2 className="font-semibold">Notifications</h2>
-        <p className="mb-4 text-sm text-slate-500">How we let you know about your schedule. Tap one to choose what it tells you about.</p>
-        <NotificationSettings prefs={prefs} email={me.email} vapidKey={publicKey} />
-      </section>
+          <AssignmentsSection person={person} data={data} editable={false} />
+
+          <section id="notifications" className="card scroll-mt-4 p-5">
+            <h2 className="font-semibold">Notifications</h2>
+            <p className="mb-4 text-sm text-slate-500">How we let you know about your schedule. Tap one to choose what it tells you about.</p>
+            <NotificationSettings prefs={prefs} email={me.email} vapidKey={publicKey} />
+          </section>
+        </div>
+
+        <div className="min-w-0 space-y-6 lg:col-span-2">
+          <HourLimitSection personId={me.id} data={data} editable={false} />
+          <ShiftSections data={data} day={day} scheduleHref={`/my/${me.scheduleToken}`} own />
+        </div>
+      </div>
     </>
   );
 }

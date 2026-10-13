@@ -48,6 +48,9 @@ export const people = pgTable("people", {
   approved: boolean("approved").notNull().default(true),
   notes: text("notes"),
   role: personRole("role").notNull().default("employee"),
+  // Most hours they can be scheduled in a week (0–29), set on their profile.
+  // Empty means the department default for their type (Admin settings).
+  weeklyHourLimit: integer("weekly_hour_limit"),
   // When they first reviewed their notification settings (asked right after their first sign-in).
   notificationsSetAt: localTime("notifications_set_at"),
   // Secret part of the person's "My schedule" link. Opening that link is how

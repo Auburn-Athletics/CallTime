@@ -958,6 +958,15 @@ export type PickupCandidate = Eligible & {
   hoursLeft: number | null;
 };
 
+/** A person's weekly hour limit (their own, else the department default for their type), hours scheduled this week, and what's left. */
+export async function hourLimitFor(person: Pick<Person, "id" | "type" | "weeklyHourLimit">, day: string) {
+  const [limits, hours] = await Promise.all([weeklyLimits(), weekHours([person.id], day)]);
+  const fallback = limits[person.type];
+  const limit = person.weeklyHourLimit ?? fallback;
+  const scheduled = hours.get(person.id) ?? 0;
+  return { own: person.weeklyHourLimit, fallback, limit, scheduled, left: limit == null ? null : limit - scheduled };
+}
+
 type PickupShift = { id: number; eventId: number; positionId: number; startsAt: string; endsAt: string; showTypeId: number | null };
 
 /**
@@ -1006,8 +1015,8 @@ export async function pickupCandidates(shift: PickupShift): Promise<PickupCandid
   );
   const length = hoursBetween(shift.startsAt, shift.endsAt);
   return qualified
-    .map(({ id, name, firstName, lastName, type, photoVersion }) => {
-      const limit = limits[type];
+    .map(({ id, name, firstName, lastName, type, photoVersion, weeklyHourLimit }) => {
+      const limit = weeklyHourLimit ?? limits[type];
       const worked = hours.get(id) ?? 0;
       return { id, name, firstName, lastName, type, photoVersion, weekHours: worked, limit, hoursLeft: limit == null ? null : limit - worked };
     })

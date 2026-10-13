@@ -1,0 +1,1 @@
+ALTER TABLE "people" ADD COLUMN "weekly_hour_limit" integer;

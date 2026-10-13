@@ -1529,3 +1529,16 @@ export async function updateMyProfile(form: FormData) {
   revalidatePath("/", "layout");
   redirect("/profile?saved=1");
 }
+
+/** An administrator setting someone's weekly hour limit (0–29) on their profile; empty uses the department default. */
+export async function setHourLimit(_prev: { ok?: string; error?: string } | null, form: FormData): Promise<{ ok?: string; error?: string }> {
+  await requireRole("admin");
+  const personId = id.parse(form.get("personId"));
+  const raw = String(form.get("limit") ?? "");
+  const limit = raw === "" ? null : z.coerce.number().int().min(0).max(29).safeParse(raw).data;
+  if (limit === undefined) return { error: "Pick 0 to 29 hours." };
+  const db = await getDb();
+  await db.update(people).set({ weeklyHourLimit: limit }).where(eq(people.id, personId));
+  revalidatePath("/", "layout");
+  return { ok: "Saved." };
+}
