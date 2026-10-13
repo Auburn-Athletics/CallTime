@@ -196,7 +196,7 @@ export async function listEvents(fromDay: string, toDay: string, showTypeId?: nu
         showTypeId ? eq(events.showTypeId, showTypeId) : undefined,
       ),
     )
-    .orderBy(asc(events.callTime));
+    .orderBy(asc(events.callTime), asc(events.id));
   const all = await shiftsFor(rows.map((e) => e.id));
   return rows.map((e) => ({ ...e, shifts: all.filter((s) => s.eventId === e.id) }));
 }
@@ -206,6 +206,15 @@ export async function getEvent(id: number): Promise<EventWithShifts | null> {
   const [event] = await db.select().from(events).where(eq(events.id, id));
   if (!event) return null;
   return { ...event, shifts: await shiftsFor([id]) };
+}
+
+/** Every crew of the game an event belongs to, in the order they were added (just the event itself for a single crew). */
+export async function getEventGroup(event: EventWithShifts): Promise<EventWithShifts[]> {
+  if (!event.groupId) return [event];
+  const db = await getDb();
+  const rows = await db.select().from(events).where(eq(events.groupId, event.groupId)).orderBy(asc(events.id));
+  const all = await shiftsFor(rows.map((e) => e.id));
+  return rows.map((e) => ({ ...e, shifts: all.filter((s) => s.eventId === e.id) }));
 }
 
 export type Eligible = Pick<PersonWithPositions, "id" | "name" | "firstName" | "lastName" | "type" | "photoVersion">;
@@ -387,11 +396,10 @@ export async function anniversariesWithin(fromDay: string, days: number) {
     .sort((a, b) => a.on.localeCompare(b.on));
 }
 
+/** Open shifts a scheduler posted for crew to pick up (Open shifts in the crew picker) and nobody has taken yet. Unfilled spots don't count. */
 export async function openShiftsSoon(fromDay: string, days: number) {
   const list = await listEvents(fromDay, addDays(fromDay, days));
-  return list
-    .map((e) => ({ event: e, open: e.shifts.filter((s) => s.status === "open" || s.status === "declined") }))
-    .filter((x) => x.open.length > 0);
+  return list.map((e) => ({ event: e, open: e.shifts.filter((s) => s.pickup && !s.personId) })).filter((x) => x.open.length > 0);
 }
 
 export async function getPhoto(personId: number) {

@@ -119,6 +119,8 @@ export async function copyGames(input: {
 
   let assigned = 0;
   let leftOpen = 0;
+  // Copied crews of one game stay one game.
+  const newGroup = new Map<number, number>();
   for (const e of source) {
     const [copy] = await db
       .insert(events)
@@ -132,8 +134,13 @@ export async function copyGames(input: {
         startsAt: moveDays(e.startsAt, offset),
         endsAt: moveDays(e.endsAt, offset),
         notes: e.notes,
+        groupId: e.groupId ? (newGroup.get(e.groupId) ?? null) : null,
       })
       .returning({ id: events.id });
+    if (e.groupId && !newGroup.has(e.groupId)) {
+      newGroup.set(e.groupId, copy.id);
+      await db.update(events).set({ groupId: copy.id }).where(eq(events.id, copy.id));
+    }
 
     for (const s of e.shifts) {
       const startsAt = moveDays(s.startsAt, offset);

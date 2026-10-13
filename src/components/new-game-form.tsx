@@ -25,6 +25,10 @@ export function NewGameForm({
 }) {
   const [showTypeId, setShowTypeId] = useState<number | null>(initialShowTypeId ?? null);
   const showType = showTypes.find((t) => t.id === showTypeId);
+  // A second crew on the same game, e.g. videoboard alongside broadcast. Its crew is listed after the first.
+  const [second, setSecond] = useState(false);
+  const [showTypeId2, setShowTypeId2] = useState<number | null>(null);
+  const showType2 = second ? showTypes.find((t) => t.id === showTypeId2 && t.id !== showTypeId) : undefined;
 
   return (
     <form action={createEvent} className="card max-w-3xl divide-y divide-slate-100">
@@ -53,6 +57,51 @@ export function NewGameForm({
               ))}
             </select>
           </label>
+          {second ? (
+            <label className="sm:col-start-2">
+              <span className="flex items-baseline justify-between">
+                <span className="label">Second show type</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSecond(false);
+                    setShowTypeId2(null);
+                  }}
+                  className="text-xs font-medium text-slate-500 hover:text-red-700"
+                >
+                  Remove
+                </button>
+              </span>
+              <select
+                name="showTypeId2"
+                required
+                value={showTypeId2 ?? ""}
+                onChange={(e) => setShowTypeId2(Number(e.target.value) || null)}
+                className="input"
+              >
+                <option value="" disabled>
+                  Choose a second show type
+                </option>
+                {showTypes
+                  .filter((t) => t.id !== showTypeId)
+                  .map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          ) : (
+            showTypes.length > 1 && (
+              <button
+                type="button"
+                onClick={() => setSecond(true)}
+                className="justify-self-start text-sm font-medium text-brand hover:underline sm:col-start-2"
+              >
+                + Add a second show type
+              </button>
+            )
+          )}
           <label className="sm:col-span-2">
             <span className="label">Game</span>
             <input name="title" required placeholder="Football vs. Georgia" className="input" />
@@ -62,8 +111,11 @@ export function NewGameForm({
 
       <Step n={2} title="Positions needed">
         {showType ? (
-          // Keyed by show type so switching resets the boxes to that show type's list.
-          <PositionPicker key={showType.id} showType={showType} allPositions={allPositions} />
+          <div className="space-y-6">
+            {/* Keyed by show type so switching resets the boxes to that show type's list. */}
+            <PositionPicker key={showType.id} showType={showType} allPositions={allPositions} crew={showType2 ? 1 : undefined} />
+            {showType2 && <PositionPicker key={`2-${showType2.id}`} showType={showType2} allPositions={allPositions} crew={2} />}
+          </div>
         ) : (
           <p className="text-sm text-slate-500">Choose a show type to see its positions.</p>
         )}
@@ -97,7 +149,7 @@ export function NewGameForm({
       </Step>
 
       <div className="flex gap-2 p-5">
-        <button className="btn-primary" disabled={!showType}>
+        <button className="btn-primary" disabled={!showType || (second && !showType2)}>
           Create game
         </button>
         <Link href={`/schedule?view=day&date=${day}`} className="btn-secondary">
@@ -120,7 +172,9 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
   );
 }
 
-function PositionPicker({ showType, allPositions }: { showType: ShowTypeWithPositions; allPositions: Position[] }) {
+/** One crew's positions. `crew` is 1 or 2 when the game has two show types; the second crew's fields end in "2". */
+function PositionPicker({ showType, allPositions, crew }: { showType: ShowTypeWithPositions; allPositions: Position[]; crew?: 1 | 2 }) {
+  const suffix = crew === 2 ? "2" : "";
   const [extra, setExtra] = useState<Position[]>([]);
   const listed = [
     ...showType.positions.map((p) => ({ id: p.positionId, name: p.positionName, count: p.count })),
@@ -130,6 +184,11 @@ function PositionPicker({ showType, allPositions }: { showType: ShowTypeWithPosi
 
   return (
     <div>
+      {crew && (
+        <p className="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+          {crew === 1 ? "First crew (listed first)" : "Second crew (listed after)"}
+        </p>
+      )}
       <p className="mb-3 flex items-center gap-2 text-sm text-slate-600">
         <span className={`h-2 w-2 rounded-full ${showColor(showType.color).dot}`} />
         {showType.positions.length
@@ -138,7 +197,7 @@ function PositionPicker({ showType, allPositions }: { showType: ShowTypeWithPosi
       </p>
       <ul className="grid gap-2 sm:grid-cols-2">
         {listed.map((p) => (
-          <PositionRow key={p.id} position={p} />
+          <PositionRow key={p.id} position={p} suffix={suffix} />
         ))}
       </ul>
       {others.length > 0 && (
@@ -163,7 +222,7 @@ function PositionPicker({ showType, allPositions }: { showType: ShowTypeWithPosi
   );
 }
 
-function PositionRow({ position }: { position: { id: number; name: string; count: number } }) {
+function PositionRow({ position, suffix }: { position: { id: number; name: string; count: number }; suffix: string }) {
   const [on, setOn] = useState(true);
   return (
     <li
@@ -172,14 +231,14 @@ function PositionRow({ position }: { position: { id: number; name: string; count
       }`}
     >
       <label className="flex flex-1 cursor-pointer items-center gap-2">
-        <input type="checkbox" name={`pos-${position.id}`} checked={on} onChange={(e) => setOn(e.target.checked)} className="accent-brand" />
+        <input type="checkbox" name={`pos${suffix}-${position.id}`} checked={on} onChange={(e) => setOn(e.target.checked)} className="accent-brand" />
         {position.name}
       </label>
       <label className="flex items-center gap-1 text-xs text-slate-500">
         ×
         <input
           type="number"
-          name={`count-${position.id}`}
+          name={`count${suffix}-${position.id}`}
           min={1}
           max={30}
           defaultValue={position.count}

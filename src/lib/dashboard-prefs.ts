@@ -7,7 +7,7 @@ export const WIDGETS = [
   { id: "events", label: "Events in the next 7 days" },
   { id: "birthdays", label: "Birthdays in the next 7 days" },
   { id: "anniversaries", label: "Work anniversaries in the next 7 days" },
-  { id: "open", label: "Open positions" },
+  { id: "open", label: "Open shifts" },
   { id: "files", label: "Shared files" },
   { id: "slack", label: "Slack" },
 ] as const;

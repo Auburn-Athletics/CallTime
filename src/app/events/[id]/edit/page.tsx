@@ -21,7 +21,10 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
       <form action={updateEvent} className="card max-w-3xl p-5">
         <input type="hidden" name="id" value={event.id} />
         <EventFields event={event} showTypes={showTypes.filter((t) => canManageGames(viewer, t.id))} allowNone={isAdmin(viewer)} />
-        <p className="mt-4 text-xs text-slate-500">Shifts that use the event&apos;s call or end time move with it.</p>
+        <p className="mt-4 text-xs text-slate-500">
+          Shifts that use the event&apos;s call or end time move with it.
+          {event.groupId && " This game has two crews: the name, times, place and notes change for both, the show type only for this one."}
+        </p>
         <div className="mt-6 flex gap-2">
           <button className="btn-primary">Save</button>
           <Link href={`/events/${event.id}`} className="btn-secondary">
@@ -31,7 +34,10 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
       </form>
       <form action={deleteEvent} className="mt-6 max-w-3xl">
         <input type="hidden" name="id" value={event.id} />
-        <ConfirmButton message="Delete this event and all its shifts?" className="btn-danger">
+        <ConfirmButton
+          message={event.groupId ? "Delete this game, both its crews, and all their shifts?" : "Delete this event and all its shifts?"}
+          className="btn-danger"
+        >
           Delete event
         </ConfirmButton>
       </form>

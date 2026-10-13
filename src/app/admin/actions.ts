@@ -40,7 +40,7 @@ export async function saveTopColor(_prev: Result, form: FormData): Promise<Resul
   return { ok: `Saved. The top bar is now ${hex.toUpperCase()}.` };
 }
 
-const LOGO_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
+const LOGO_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml"];
 const MAX_LOGO_BYTES = 2 * 1024 * 1024;
 
 /** The department logo shown top left. */
@@ -48,7 +48,14 @@ export async function saveLogo(_prev: Result, form: FormData): Promise<Result> {
   await requireRole("admin");
   const file = form.get("logo");
   if (!(file instanceof File) || file.size === 0) return { error: "Choose a logo image." };
-  if (!LOGO_TYPES.includes(file.type)) return { error: "Logos must be PNG, JPEG, WebP, or GIF." };
+  // Browsers can't draw EPS, and converting it needs Ghostscript, so point to SVG, which is vector like EPS.
+  if (/\.eps$/i.test(file.name) || /postscript|eps/i.test(file.type)) {
+    return {
+      error:
+        "Web browsers can't show EPS files. Save the logo as SVG (keeps it sharp at any size) or PNG and upload that. In Illustrator: File › Export › Export As.",
+    };
+  }
+  if (!LOGO_TYPES.includes(file.type)) return { error: "Logos must be SVG, PNG, JPEG, WebP, or GIF." };
   if (file.size > MAX_LOGO_BYTES) return { error: "Logos must be under 2 MB." };
   const data = Buffer.from(await file.arrayBuffer()).toString("base64");
   await setSettings({ logo: data, logoType: file.type, logoVersion: String(Date.now()) });

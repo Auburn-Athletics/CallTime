@@ -149,7 +149,7 @@ export function LogoForm({ logoUrl, navColor, navText }: { logoUrl: string | nul
           <input
             type="file"
             name="logo"
-            accept="image/png,image/jpeg,image/webp,image/gif"
+            accept="image/svg+xml,image/png,image/jpeg,image/webp,image/gif,.svg,.eps"
             required
             className="max-w-full text-sm"
             aria-label="Logo image"

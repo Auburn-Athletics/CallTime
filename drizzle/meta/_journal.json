@@ -169,6 +169,13 @@
       "when": 1791916834717,
       "tag": "0023_no_awaiting_reply",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1791916998321,
+      "tag": "0024_game_crews",
+      "breakpoints": true
     }
   ]
 }

@@ -197,7 +197,7 @@ async function Anniversaries(day: string) {
 
 async function OpenPositions(day: string) {
   const list = await openShiftsSoon(day, 21);
-  if (!list.length) return <Empty>Every position in the next 3 weeks is filled.</Empty>;
+  if (!list.length) return <Empty>No open shifts posted for the next 3 weeks.</Empty>;
   return (
     <ul className="card divide-y divide-slate-100">
       {list.map(({ event, open }) => (
@@ -210,6 +210,7 @@ async function OpenPositions(day: string) {
           </div>
           <span className="text-amber-700">
             {open.length} open: {[...new Set(open.map((s) => s.positionName))].join(", ")}
+            {open.some((s) => !s.publishedAt) && <span className="ml-1 text-xs text-slate-500">(not published yet)</span>}
           </span>
         </li>
       ))}

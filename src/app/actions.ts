@@ -1,6 +1,6 @@
 "use server";
 
-import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, notInArray } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, ne, notInArray, or } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -135,18 +135,18 @@ function fields(form: FormData) {
  * Positions picked on the new-game form: a checked "pos-<id>" box with a
  * "count-<id>" number beside it.
  */
-function pickedPositions(form: FormData) {
+function pickedPositions(form: FormData, prefix = "") {
   return [...form.keys()]
-    .filter((k) => k.startsWith("pos-"))
+    .filter((k) => k.startsWith(`pos${prefix}-`))
     .map((k) => {
-      const positionId = id.parse(k.slice(4));
+      const positionId = id.parse(k.slice(`pos${prefix}-`.length));
       const count = z.coerce
         .number()
         .int()
         .min(1)
         .max(30)
         .catch(1)
-        .parse(form.get(`count-${positionId}`));
+        .parse(form.get(`count${prefix}-${positionId}`));
       return { positionId, count };
     });
 }
@@ -155,6 +155,8 @@ const newGameInput = z
   .object({
     title: z.string().trim().min(1, "Give the game a name"),
     showTypeId: z.coerce.number().int().positive(),
+    // A second crew on the same game, e.g. videoboard alongside broadcast.
+    showTypeId2: z.coerce.number().int().positive().optional().catch(undefined),
     day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     start: z.string().regex(/^\d{2}:\d{2}$/),
     // On air (the game's start); empty means it starts at call time.
@@ -171,27 +173,40 @@ const newGameInput = z
     const at = (t: string) => `${t < g.start ? addDays(g.day, 1) : g.day} ${t}:00`;
     const endsAt = g.end === g.start ? `${addDays(g.day, 1)} ${g.end}:00` : at(g.end);
     const startsAt = g.onAir ? at(g.onAir) : callTime;
-    return { title: g.title, showTypeId: g.showTypeId, notes: g.notes, callTime, startsAt: startsAt > endsAt ? callTime : startsAt, endsAt };
+    return {
+      game: { title: g.title, showTypeId: g.showTypeId, notes: g.notes, callTime, startsAt: startsAt > endsAt ? callTime : startsAt, endsAt },
+      showTypeId2: g.showTypeId2 !== g.showTypeId ? g.showTypeId2 : undefined,
+    };
   });
 
-/** Creates a game from the schedule: show type, the positions it needs, times, and notes for the crew. */
+/**
+ * Creates a game from the schedule: show type, the positions it needs, times,
+ * and notes for the crew. With a second show type (broadcast and videoboard on
+ * one game) it creates one event per crew, linked by groupId, first crew first.
+ */
 export async function createEvent(form: FormData) {
-  const game = newGameInput.parse(fields(form));
+  const { game, showTypeId2 } = newGameInput.parse(fields(form));
   await needGames(game.showTypeId);
-  const picked = pickedPositions(form);
+  if (showTypeId2) await needGames(showTypeId2);
   const db = await getDb();
-  const [event] = await db.insert(events).values(game).returning();
-  const newShifts = picked.flatMap((p) =>
-    Array.from({ length: p.count }, () => ({
-      eventId: event.id,
-      positionId: p.positionId,
-      startsAt: event.callTime,
-      endsAt: event.endsAt,
-    })),
-  );
-  if (newShifts.length) await db.insert(shifts).values(newShifts);
+  const crews = [{ showTypeId: game.showTypeId, picked: pickedPositions(form) }];
+  if (showTypeId2) crews.push({ showTypeId: showTypeId2, picked: pickedPositions(form, "2") });
+  const ids: number[] = [];
+  for (const crew of crews) {
+    const groupId: number | null = ids[0] ?? null;
+    const [{ id: eventId }] = await db
+      .insert(events)
+      .values({ ...game, showTypeId: crew.showTypeId, groupId })
+      .returning({ id: events.id });
+    if (crews.length > 1 && !ids.length) await db.update(events).set({ groupId: eventId }).where(eq(events.id, eventId));
+    ids.push(eventId);
+    const newShifts = crew.picked.flatMap((p) =>
+      Array.from({ length: p.count }, () => ({ eventId, positionId: p.positionId, startsAt: game.callTime, endsAt: game.endsAt })),
+    );
+    if (newShifts.length) await db.insert(shifts).values(newShifts);
+  }
   revalidatePath("/", "layout");
-  redirect(`/events/${event.id}`);
+  redirect(`/events/${ids[0]}`);
 }
 
 export async function updateEvent(form: FormData) {
@@ -202,16 +217,26 @@ export async function updateEvent(form: FormData) {
   await needGames(before?.showTypeId ?? null);
   if (data.showTypeId !== (before?.showTypeId ?? null)) await needGames(data.showTypeId);
   await db.update(events).set(data).where(eq(events.id, eventId));
-  // Shifts that still had the event's old times follow the new ones.
+  // The game's other crews share everything but the show type.
+  const shared = { ...data, showTypeId: undefined };
+  const crewIds = before?.groupId
+    ? (await db.select({ id: events.id }).from(events).where(eq(events.groupId, before.groupId))).map((e) => e.id)
+    : [eventId];
+  if (crewIds.length > 1)
+    await db
+      .update(events)
+      .set(shared)
+      .where(and(inArray(events.id, crewIds), ne(events.id, eventId)));
+  // Shifts that still had the game's old times follow the new ones.
   if (before) {
     await db
       .update(shifts)
       .set({ startsAt: data.callTime })
-      .where(and(eq(shifts.eventId, eventId), eq(shifts.startsAt, before.callTime)));
+      .where(and(inArray(shifts.eventId, crewIds), eq(shifts.startsAt, before.callTime)));
     await db
       .update(shifts)
       .set({ endsAt: data.endsAt })
-      .where(and(eq(shifts.eventId, eventId), eq(shifts.endsAt, before.endsAt)));
+      .where(and(inArray(shifts.eventId, crewIds), eq(shifts.endsAt, before.endsAt)));
   }
   revalidatePath("/", "layout");
   redirect(`/events/${eventId}`);
@@ -220,9 +245,14 @@ export async function updateEvent(form: FormData) {
 export async function deleteEvent(form: FormData) {
   const eventId = id.parse(form.get("id"));
   const db = await getDb();
-  const [event] = await db.select({ showTypeId: events.showTypeId }).from(events).where(eq(events.id, eventId));
+  const [event] = await db.select({ showTypeId: events.showTypeId, groupId: events.groupId }).from(events).where(eq(events.id, eventId));
   await needGames(event?.showTypeId ?? null);
-  await db.delete(events).where(eq(events.id, eventId));
+  // Deleting a game deletes all its crews.
+  if (event?.groupId) {
+    const crews = await db.select({ showTypeId: events.showTypeId }).from(events).where(eq(events.groupId, event.groupId));
+    for (const c of crews) await needGames(c.showTypeId);
+    await db.delete(events).where(or(eq(events.groupId, event.groupId), eq(events.id, event.groupId)));
+  } else await db.delete(events).where(eq(events.id, eventId));
   revalidatePath("/", "layout");
   redirect("/schedule");
 }

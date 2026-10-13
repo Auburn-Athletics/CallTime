@@ -1,5 +1,18 @@
 import { sql } from "drizzle-orm";
-import { boolean, customType, date, integer, pgEnum, pgTable, primaryKey, serial, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import {
+  type AnyPgColumn,
+  boolean,
+  customType,
+  date,
+  integer,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  serial,
+  text,
+  timestamp,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
 
 // Times are stored as wall-clock local time (no time zone). The pilot runs in
 // one department, so every event and shift is in that department's local time.
@@ -221,6 +234,9 @@ export const events = pgTable("events", {
   startsAt: localTime("starts_at").notNull(),
   endsAt: localTime("ends_at").notNull(),
   notes: text("notes"),
+  // A game with two crews (e.g. broadcast and videoboard) is one event per
+  // show type, sharing groupId = the first event's id. Null for a single crew.
+  groupId: integer("group_id").references((): AnyPgColumn => events.id, { onDelete: "set null" }),
 });
 
 // One position to fill on one event. Shift times default to the event's

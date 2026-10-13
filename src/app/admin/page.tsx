@@ -65,7 +65,9 @@ export default async function AdminSettingsPage() {
 
       <section className="card mb-6 p-5">
         <h2 className="text-lg font-semibold">Logo</h2>
-        <p className="mb-4 text-sm text-slate-500">Shown in the top left of every page. A wide PNG with a see-through background looks best.</p>
+        <p className="mb-4 text-sm text-slate-500">
+          Shown in the top left of every page. A wide SVG or PNG with a see-through background looks best. EPS files need saving as SVG or PNG first.
+        </p>
         <LogoForm logoUrl={branding.logoUrl} navColor={branding.navColor} navText={branding.navText} />
       </section>
 

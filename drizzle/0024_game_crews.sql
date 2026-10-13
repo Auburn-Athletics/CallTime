@@ -1,0 +1,2 @@
+ALTER TABLE "events" ADD COLUMN "group_id" integer;--> statement-breakpoint
+ALTER TABLE "events" ADD CONSTRAINT "events_group_id_events_id_fk" FOREIGN KEY ("group_id") REFERENCES "public"."events"("id") ON DELETE set null ON UPDATE no action;
