@@ -2,8 +2,10 @@
 
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { removePushSubscription, saveChannelPrefs, savePushSubscription } from "@/app/notification-actions";
-import type { NotifyChannel, NotifyEvent } from "@/db/schema";
+import type { NotifyEvent } from "@/db/schema";
 import { CHANNELS, EVENTS, type NotifyPrefs } from "@/lib/notify-options";
+
+type NotifyChannel = keyof NotifyPrefs;
 
 type DeviceState = "checking" | "unsupported" | "blocked" | "off" | "on";
 
@@ -61,10 +63,10 @@ const DEVICE_NOTE: Record<DeviceState, string> = {
 };
 
 /**
- * Text message, email and push notification switches. Turning one on (or
+ * Email and push notification switches. Turning one on (or
  * tapping it) opens a box to pick what to be notified about.
  */
-export function NotificationSettings({ prefs, phone, email, vapidKey }: { prefs: NotifyPrefs; phone: string | null; email: string | null; vapidKey: string }) {
+export function NotificationSettings({ prefs, email, vapidKey }: { prefs: NotifyPrefs; email: string | null; vapidKey: string }) {
   const [editing, setEditing] = useState<{ channel: NotifyChannel; events: NotifyEvent[]; round: number } | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const push = usePushDevice(vapidKey);
@@ -81,7 +83,6 @@ export function NotificationSettings({ prefs, phone, email, vapidKey }: { prefs:
     if (channel === "push") push.disable();
   };
   const where: Record<NotifyChannel, string> = {
-    sms: phone ? `To ${phone}` : "Add a phone number to your profile first.",
     email: email ? `To ${email}` : "Add an email to your profile first.",
     push: DEVICE_NOTE[push.state],
   };

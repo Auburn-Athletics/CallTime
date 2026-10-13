@@ -50,7 +50,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
       <section id="notifications" className="card mt-6 max-w-3xl scroll-mt-4 p-5">
         <h2 className="font-semibold">Notifications</h2>
         <p className="mb-4 text-sm text-slate-500">How we let you know about your schedule. Tap one to choose what it tells you about.</p>
-        <NotificationSettings prefs={prefs} phone={me.phone} email={me.email} vapidKey={publicKey} />
+        <NotificationSettings prefs={prefs} email={me.email} vapidKey={publicKey} />
       </section>
     </>
   );

@@ -20,7 +20,7 @@ export default async function WelcomePage({ searchParams }: { searchParams: Prom
         How should we let you know about your schedule? Everything is on to start. Tap one to choose what it tells you about. You can change this any
         time from your profile.
       </p>
-      <NotificationSettings prefs={prefs} phone={me.phone} email={me.email} vapidKey={publicKey} />
+      <NotificationSettings prefs={prefs} email={me.email} vapidKey={publicKey} />
       <form action={finishNotificationSetup} className="mt-6">
         <input type="hidden" name="next" value={next ?? "/"} />
         <button className="btn-primary w-full py-3 text-base">Continue</button>

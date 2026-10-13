@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { notifyChannel, notifyEvent, people, pushSubscriptions } from "@/db/schema";
+import { notifyEvent, people, pushSubscriptions } from "@/db/schema";
 import { setChannelPrefs } from "@/lib/notify";
 import { currentPerson } from "@/lib/session";
 import { nowLocal } from "@/lib/time";
@@ -21,9 +21,8 @@ async function me() {
 /** Saves which alerts one channel (text, email or push) sends. No alerts turns the channel off. */
 export async function saveChannelPrefs(_prev: Result, form: FormData): Promise<Result> {
   const person = await me();
-  const channel = z.enum(notifyChannel.enumValues).parse(form.get("channel"));
+  const channel = z.enum(["email", "push"]).parse(form.get("channel"));
   const on = form.getAll("events").map((e) => z.enum(notifyEvent.enumValues).parse(e));
-  if (channel === "sms" && on.length && !(person.phone ?? "").replace(/\D/g, "")) return { error: "Add a phone number to your profile to get texts." };
   await setChannelPrefs(person.id, channel, on);
   await markNotificationsSet();
   revalidatePath("/", "layout");
