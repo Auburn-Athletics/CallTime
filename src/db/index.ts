@@ -17,8 +17,14 @@ async function connect(): Promise<Db> {
     const { default: postgres } = await import("postgres");
     const { drizzle } = await import("drizzle-orm/postgres-js");
     const { migrate } = await import("drizzle-orm/postgres-js/migrator");
-    const db = drizzle(postgres(url, { prepare: false }), { schema });
-    await migrate(db, { migrationsFolder });
+    const client = postgres(url, { prepare: false });
+    const db = drizzle(client, { schema });
+    try {
+      await migrate(db, { migrationsFolder });
+    } catch (error) {
+      await client.end({ timeout: 5 }).catch(() => {});
+      throw error;
+    }
     return db as unknown as Db;
   }
 
@@ -35,8 +41,28 @@ async function connect(): Promise<Db> {
 // Reuse one connection across hot reloads in development.
 const globalForDb = globalThis as unknown as { dbPromise?: Promise<Db> };
 
+// When a new version goes live, several server copies can start at once and
+// run the same database update together; all but one then fail. So a failed
+// connect is retried after a pause (by then the update is done and there's
+// nothing left to run), and a failure is never kept, or that copy would answer
+// every page with an error until it was shut down.
+async function connectWithRetry(): Promise<Db> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await connect();
+    } catch (error) {
+      if (attempt >= 4) throw error;
+      console.error(`Database connect failed (attempt ${attempt}), retrying`, error);
+      await new Promise((r) => setTimeout(r, 1000 * attempt));
+    }
+  }
+}
+
 export function getDb(): Promise<Db> {
-  globalForDb.dbPromise ??= connect();
+  globalForDb.dbPromise ??= connectWithRetry().catch((error) => {
+    globalForDb.dbPromise = undefined;
+    throw error;
+  });
   return globalForDb.dbPromise;
 }
 
