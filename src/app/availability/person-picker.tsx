@@ -2,8 +2,18 @@
 
 import { useRouter } from "next/navigation";
 
-/** Picks whose availability to show. */
-export function PersonPicker({ people, value, date }: { people: { id: number; name: string }[]; value?: number; date: string }) {
+/** Picks whose availability to show; administrators can also pick All employees. */
+export function PersonPicker({
+  people,
+  value,
+  date,
+  allowAll = false,
+}: {
+  people: { id: number; name: string }[];
+  value?: number | "all";
+  date: string;
+  allowAll?: boolean;
+}) {
   const router = useRouter();
   return (
     <select
@@ -15,6 +25,7 @@ export function PersonPicker({ people, value, date }: { people: { id: number; na
       <option value="" disabled>
         Pick an employee
       </option>
+      {allowAll && <option value="all">All employees</option>}
       {people.map((p) => (
         <option key={p.id} value={p.id}>
           {p.name}
