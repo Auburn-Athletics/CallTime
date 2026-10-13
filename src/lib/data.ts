@@ -634,3 +634,60 @@ export async function listLeave(opts: { personId?: number } = {}): Promise<Leave
   }
   return out;
 }
+
+export type ScheduledRow = {
+  shiftId: number;
+  personId: number;
+  firstName: string;
+  lastName: string;
+  type: Person["type"];
+  eventId: number;
+  title: string;
+  showTypeId: number | null;
+  showTypeName: string | null;
+  showTypeColor: string | null;
+  positionId: number;
+  positionName: string;
+  startsAt: string;
+  endsAt: string;
+  hours: number;
+};
+
+/**
+ * Every shift with someone in it that starts in [fromDay, toDay), across all
+ * show types and positions. Declined shifts aren't counted.
+ */
+export async function scheduledHours(fromDay: string, toDay: string): Promise<ScheduledRow[]> {
+  const db = await getDb();
+  const rows = await db
+    .select({
+      shiftId: shifts.id,
+      personId: people.id,
+      firstName: people.firstName,
+      lastName: people.lastName,
+      type: people.type,
+      eventId: events.id,
+      title: events.title,
+      showTypeId: events.showTypeId,
+      showTypeName: showTypes.name,
+      showTypeColor: showTypes.color,
+      positionId: positions.id,
+      positionName: positions.name,
+      startsAt: shifts.startsAt,
+      endsAt: shifts.endsAt,
+    })
+    .from(shifts)
+    .innerJoin(people, eq(people.id, shifts.personId))
+    .innerJoin(events, eq(events.id, shifts.eventId))
+    .innerJoin(positions, eq(positions.id, shifts.positionId))
+    .leftJoin(showTypes, eq(showTypes.id, events.showTypeId))
+    .where(
+      and(
+        or(eq(shifts.status, "confirmed"), eq(shifts.status, "offered")),
+        gte(shifts.startsAt, `${fromDay} 00:00:00`),
+        lt(shifts.startsAt, `${toDay} 00:00:00`),
+      ),
+    )
+    .orderBy(asc(shifts.startsAt), asc(people.lastName));
+  return rows.map((r) => ({ ...r, hours: hoursBetween(r.startsAt, r.endsAt) }));
+}

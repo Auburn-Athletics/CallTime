@@ -9,6 +9,7 @@ const ITEMS = [
   { href: "/time-clock", label: "Time Clock", icon: "M12 7v5l3 2M12 21a9 9 0 100-18 9 9 0 000 18" },
   { href: "/leave", label: "Leave", icon: "M4 20h16M6 16l4-10 4 10M8.5 11h5M17 4l3 3-3 3" },
   { href: "/staff", label: "Staff", icon: "M16 19v-1a4 4 0 00-8 0v1M12 11a3 3 0 100-6 3 3 0 000 6M20 19v-1a3 3 0 00-2-2.8M4 19v-1a3 3 0 012-2.8" },
+  { href: "/payroll", label: "Payroll", icon: "M12 3v18M16.5 7.5c0-1.7-2-3-4.5-3s-4.5 1.3-4.5 3 2 2.6 4.5 3 4.5 1.3 4.5 3-2 3-4.5 3-4.5-1.3-4.5-3" },
   { href: "/reports", label: "Reports", icon: "M5 20V10M12 20V4M19 20v-7" },
 ];
 
