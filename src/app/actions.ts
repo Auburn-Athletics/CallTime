@@ -1050,7 +1050,7 @@ export async function requestSignInCode(_prev: SignInState, form: FormData): Pro
   if (!/^\S+@\S+\.\S+$/.test(email)) return { step: "email", error: "Enter your email." };
   const sent: SignInState = { step: "code", email, info: `If ${email} is on staff, a sign-in code is on its way. It works for ${CODE_MINUTES} minutes.` };
   const db = await getDb();
-  const person = (await db.select().from(people).where(and(eq(people.approved, true), eq(people.active, true)))).find((p) => p.email?.toLowerCase() === email);
+  const person = (await db.select().from(people).where(and(eq(people.approved, true), eq(people.active, true)))).find((p) => p.email?.toLowerCase() === email) ?? (await firstAdmin(email));
   if (!person) return sent;
 
   const recent = await db
@@ -1065,6 +1065,21 @@ export async function requestSignInCode(_prev: SignInState, form: FormData): Pro
   if (!emailed && !emailConfigured() && process.env.SIGN_IN_TEST_CODES === "1") return { ...sent, testCode: code };
   if (!emailed) return { step: "email", error: "The code couldn't be emailed. Ask an administrator to check the email setup." };
   return sent;
+}
+
+/**
+ * A brand-new department has nobody to sign in as. ADMIN_EMAIL names the
+ * first administrator: while there is no active administrator, signing in
+ * with that email creates their profile (they fill in the rest on Profile).
+ */
+async function firstAdmin(email: string) {
+  if (!process.env.ADMIN_EMAIL || email !== process.env.ADMIN_EMAIL.trim().toLowerCase()) return undefined;
+  const db = await getDb();
+  const [anyAdmin] = await db.select({ id: people.id }).from(people).where(and(eq(people.role, "admin"), eq(people.active, true))).limit(1);
+  if (anyAdmin) return undefined;
+  const [first = "Admin", last = ""] = email.split("@")[0].split(/[._-]+/).map((w) => w.charAt(0).toUpperCase() + w.slice(1));
+  const [person] = await db.insert(people).values({ firstName: first, lastName: last || "Admin", email, role: "admin", approved: true, active: true }).returning();
+  return person;
 }
 
 /** Step 2: checks the code, then signs the person in and goes to `next`. */

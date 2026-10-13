@@ -96,3 +96,17 @@ string (for example Supabase) to use a real database; migrations run on start.
 | `npm run seed` | Load sample data into an empty database |
 | `npm run db:generate` | Create a migration after editing `src/db/schema.ts` |
 | `npm run typecheck` / `npm run lint` | Checks |
+
+## Going live (Vercel + Supabase)
+
+1. **Supabase**: new project (free plan). Project Settings › Database › Connection string › "Transaction pooler" (port 6543). Copy it and put the database password in it.
+2. **Vercel**: Add New › Project › import the GitHub repo. Before Deploy, add Environment Variables:
+   - `DATABASE_URL`: the Supabase connection string. Tables are created on first use.
+   - `SESSION_SECRET`: a long random string (required when hosted).
+   - `ADMIN_EMAIL`: your email. While there's no administrator, signing in with it creates your administrator profile.
+   - `APP_URL`: the site's address, e.g. `https://crewscheduler.vercel.app` (links in emails).
+   - `APP_TIME_ZONE`: `America/Chicago` (the default).
+   - `RESEND_API_KEY`, `EMAIL_FROM`: email for sign-in codes and notifications. Resend only sends to anyone once you verify a domain you control.
+   - `CRON_SECRET`: a random string, for shift reminders (below).
+   - Never set `SIGN_IN_TEST_CODES` on the live site.
+3. **Shift reminders**: Vercel doesn't keep a server running, and its free cron runs once a day, so use a free scheduler (e.g. cron-job.org) to call `https://<site>/api/cron/reminders` every 5 minutes with the header `Authorization: Bearer <CRON_SECRET>`.

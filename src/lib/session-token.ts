@@ -12,6 +12,8 @@ let secret: string | undefined;
 function getSecret() {
   if (secret) return secret;
   if (process.env.SESSION_SECRET) return (secret = process.env.SESSION_SECRET);
+  // Hosted servers can't keep a file between restarts, so the secret has to be set.
+  if (process.env.DATABASE_URL) throw new Error("Set SESSION_SECRET (a long random string) in the server's environment.");
   const dir = path.join(process.cwd(), ".data");
   const file = path.join(dir, "session-secret");
   if (!existsSync(file)) {
