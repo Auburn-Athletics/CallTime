@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { MiniCalendar } from "@/components/mini-calendar";
 import { PersonSearch } from "@/components/person-search";
+import { ScheduleTools } from "@/components/schedule-tools";
 import { ShowFilter } from "@/components/show-filter";
 import { allows, parseFilter, type ScheduleFilter } from "@/lib/schedule-filter";
 import { EmployeeView, ListView, PositionView } from "./crew-views";
@@ -132,9 +133,18 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
         title="Schedule"
         subtitle={title(view, date, from, to)}
         actions={
-          <Link href={newEventHref} className="btn-primary">
-            New game
-          </Link>
+          <>
+            <Link href={newEventHref} className="btn-secondary">
+              New game
+            </Link>
+            <ScheduleTools
+              date={date}
+              from={from}
+              to={to}
+              showTypes={showTypes.map(({ id, name, color }) => ({ id, name, color }))}
+              unpublished={allEvents.reduce((n, e) => n + e.shifts.filter((s) => !s.publishedAt).length, 0)}
+            />
+          </>
         }
       />
 

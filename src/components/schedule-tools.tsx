@@ -1,0 +1,546 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useTransition } from "react";
+import {
+  copyGames,
+  deleteGames,
+  gamesInRange,
+  publishPreview,
+  publishSchedule,
+  type ToolGame,
+} from "@/app/schedule/tools-actions";
+import { showColor } from "@/lib/show-colors";
+import { MONTHS, monthWeeks } from "./mini-calendar";
+
+type TypeInfo = { id: number; name: string; color: string };
+type Mode = "day" | "week";
+
+const pad = (n: number) => String(n).padStart(2, "0");
+const sundayOf = (d: string) => {
+  const date = new Date(`${d}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - date.getUTCDay());
+  return date.toISOString().slice(0, 10);
+};
+const short = (d: string) =>
+  new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+const clock = (local: string) => {
+  const [h, m] = local.slice(11, 16).split(":").map(Number);
+  return `${h % 12 || 12}${m ? `:${pad(m)}` : ""}${h < 12 ? "a" : "p"}`;
+};
+const rangeLabel = (mode: Mode, d: string) =>
+  mode === "day" ? short(d) : `${short(sundayOf(d))} – ${short(new Date(Date.parse(`${sundayOf(d)}T00:00:00Z`) + 6 * 86_400_000).toISOString().slice(0, 10))}`;
+
+/** A month calendar for picking one day, or a whole Sunday-to-Saturday week. */
+export function PickCalendar({ mode, value, onChange, label }: { mode: Mode; value: string; onChange: (d: string) => void; label: string }) {
+  const [year, setYear] = useState(Number(value.slice(0, 4)));
+  const [month, setMonth] = useState(Number(value.slice(5, 7)) - 1);
+  const weeks = monthWeeks(year, month);
+  const step = (dir: 1 | -1) => {
+    const m = month + dir;
+    setMonth((m + 12) % 12);
+    if (m < 0) setYear(year - 1);
+    if (m > 11) setYear(year + 1);
+  };
+  const thisYear = new Date().getFullYear();
+  return (
+    <div className="rounded-xl border border-slate-200 p-3" role="group" aria-label={label}>
+      <div className="mb-2 flex items-center gap-1">
+        <select value={month} onChange={(e) => setMonth(Number(e.target.value))} aria-label={`${label} month`} className="min-w-0 flex-1 rounded-md border-0 bg-transparent py-1 pl-1 text-sm font-semibold">
+          {MONTHS.map((m, i) => (
+            <option key={m} value={i}>
+              {m}
+            </option>
+          ))}
+        </select>
+        <select value={year} onChange={(e) => setYear(Number(e.target.value))} aria-label={`${label} year`} className="rounded-md border-0 bg-transparent py-1 pl-1 text-sm font-semibold">
+          {[...new Set([thisYear - 1, thisYear, thisYear + 1, thisYear + 2, year])].sort().map((y) => (
+            <option key={y} value={y}>
+              {y}
+            </option>
+          ))}
+        </select>
+        <button type="button" onClick={() => step(-1)} className="rounded-md px-2 py-1 text-slate-600 hover:bg-slate-100" aria-label={`${label} previous month`}>
+          ‹
+        </button>
+        <button type="button" onClick={() => step(1)} className="rounded-md px-2 py-1 text-slate-600 hover:bg-slate-100" aria-label={`${label} next month`}>
+          ›
+        </button>
+      </div>
+      <table className="w-full text-center text-sm">
+        <thead>
+          <tr className="text-xs text-slate-400">
+            {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => (
+              <th key={i} className="pb-1 font-medium">
+                {d}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {weeks.map((week) => {
+            const weekPicked = mode === "week" && week.includes(value);
+            return (
+              <tr key={week[0]} className={weekPicked ? "bg-brand text-white" : ""}>
+                {week.map((d) => {
+                  const inMonth = d.slice(0, 7) === `${year}-${pad(month + 1)}`;
+                  const dayPicked = mode === "day" && d === value;
+                  return (
+                    <td key={d} className="p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => onChange(mode === "week" ? week[0] : d)}
+                        aria-label={`${label} ${d}`}
+                        aria-pressed={dayPicked || weekPicked}
+                        className={`mx-auto flex h-8 w-8 items-center justify-center rounded-full tabular-nums ${
+                          dayPicked ? "bg-brand font-semibold text-white" : weekPicked ? "font-semibold" : inMonth ? "hover:bg-slate-100" : "text-slate-300 hover:bg-slate-100"
+                        }`}
+                      >
+                        {Number(d.slice(8))}
+                      </button>
+                    </td>
+                  );
+                })}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** The games in a day or week as a checklist, all picked to start. */
+function GameChecklist({
+  games,
+  picked,
+  setPicked,
+  types,
+  loading,
+}: {
+  games: ToolGame[];
+  picked: Set<number>;
+  setPicked: (s: Set<number>) => void;
+  types: Map<number, TypeInfo>;
+  loading: boolean;
+}) {
+  if (loading) return <p className="py-6 text-center text-sm text-slate-500">Loading games…</p>;
+  if (!games.length) return <p className="py-6 text-center text-sm text-slate-500">No games in these dates.</p>;
+  const toggle = (id: number) => {
+    const next = new Set(picked);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setPicked(next);
+  };
+  return (
+    <div>
+      <div className="mb-1 flex items-center justify-between text-xs">
+        <span className="text-slate-500">
+          {picked.size} of {games.length} games picked
+        </span>
+        <span className="flex gap-3">
+          <button type="button" className="font-medium text-brand hover:underline" onClick={() => setPicked(new Set(games.map((g) => g.id)))}>
+            All
+          </button>
+          <button type="button" className="font-medium text-brand hover:underline" onClick={() => setPicked(new Set())}>
+            None
+          </button>
+        </span>
+      </div>
+      <ul className="max-h-64 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200">
+        {games.map((g) => {
+          const type = g.showTypeId ? types.get(g.showTypeId) : undefined;
+          return (
+            <li key={g.id}>
+              <label className="flex cursor-pointer items-start gap-3 px-3 py-2 text-sm hover:bg-slate-50">
+                <input type="checkbox" className="mt-1 h-4 w-4 accent-brand" checked={picked.has(g.id)} onChange={() => toggle(g.id)} />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-medium">{g.title}</span>
+                  <span className="flex items-center gap-1.5 text-xs text-slate-500">
+                    <span className={`h-2 w-2 shrink-0 rounded-full ${showColor(type?.color).dot}`} />
+                    {type?.name ?? "No show type"} · {short(g.day)} · {clock(g.startsAt)} – {clock(g.endsAt)} · {g.filled}/{g.total} filled
+                  </span>
+                </span>
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+/** Loads the games for a day or week whenever the pick changes. */
+function useGames(mode: Mode, date: string, active: boolean) {
+  const [games, setGames] = useState<ToolGame[]>([]);
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [loading, setLoading] = useState(false);
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    if (!active) return;
+    let stale = false;
+    setLoading(true);
+    gamesInRange({ mode, date }).then((r) => {
+      if (stale) return;
+      setGames(r.games);
+      setPicked(new Set(r.games.map((g) => g.id)));
+      setLoading(false);
+    });
+    return () => {
+      stale = true;
+    };
+  }, [mode, date, active, version]);
+  return { games, picked, setPicked, loading, reload: () => setVersion((v) => v + 1) };
+}
+
+function Dialog({
+  dialogRef,
+  title,
+  onClose,
+  children,
+}: {
+  dialogRef: React.RefObject<HTMLDialogElement | null>;
+  title: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <dialog
+      ref={dialogRef}
+      aria-label={title}
+      onClose={onClose}
+      onClick={(e) => e.target === dialogRef.current && dialogRef.current?.close()}
+      className="m-auto w-[min(52rem,calc(100vw-1.5rem))] rounded-2xl p-0 shadow-xl backdrop:bg-slate-900/40"
+    >
+      <div className="flex max-h-[90vh] flex-col">
+        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+          <h2 className="text-lg font-semibold">{title}</h2>
+          <button type="button" onClick={() => dialogRef.current?.close()} className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="Close">
+            ✕
+          </button>
+        </div>
+        {children}
+      </div>
+    </dialog>
+  );
+}
+
+function ModeSelect({ mode, setMode, label }: { mode: Mode; setMode: (m: Mode) => void; label: string }) {
+  return (
+    <label className="block text-sm">
+      <span className="label">{label}</span>
+      <select value={mode} onChange={(e) => setMode(e.target.value as Mode)} className="input">
+        <option value="day">Day</option>
+        <option value="week">Week</option>
+      </select>
+    </label>
+  );
+}
+
+function DeleteDialog({ dialogRef, start, types, open, onClose }: ToolProps) {
+  const router = useRouter();
+  const [mode, setMode] = useState<Mode>("day");
+  const [date, setDate] = useState(start);
+  const [what, setWhat] = useState<"games" | "crew">("games");
+  const [confirming, setConfirming] = useState(false);
+  const [result, setResult] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const { games, picked, setPicked, loading, reload } = useGames(mode, date, open);
+  useEffect(() => setConfirming(false), [mode, date, what, picked]);
+
+  const run = () =>
+    startTransition(async () => {
+      const r = await deleteGames({ eventIds: [...picked], what });
+      setResult(what === "games" ? `Deleted ${r.count} ${r.count === 1 ? "game" : "games"}.` : `Took the crew off ${r.count} ${r.count === 1 ? "game" : "games"}. Their shifts are open again.`);
+      setConfirming(false);
+      reload();
+      router.refresh();
+    });
+
+  return (
+    <Dialog dialogRef={dialogRef} title="Delete schedule" onClose={onClose}>
+      <div className="grid gap-5 overflow-y-auto p-5 md:grid-cols-2">
+        <div className="space-y-3">
+          <ModeSelect mode={mode} setMode={setMode} label="Delete a" />
+          <PickCalendar mode={mode} value={date} onChange={setDate} label="Delete" />
+        </div>
+        <div className="space-y-4">
+          <p className="text-sm font-medium">{rangeLabel(mode, date)}</p>
+          <GameChecklist games={games} picked={picked} setPicked={setPicked} types={types} loading={loading} />
+          <fieldset className="space-y-1.5 text-sm">
+            <legend className="label">What to delete</legend>
+            <label className="flex items-start gap-2">
+              <input type="radio" name="what" className="mt-1 accent-brand" checked={what === "games"} onChange={() => setWhat("games")} />
+              The games and all their shifts
+            </label>
+            <label className="flex items-start gap-2">
+              <input type="radio" name="what" className="mt-1 accent-brand" checked={what === "crew"} onChange={() => setWhat("crew")} />
+              Only the employees (keep the games and open shifts)
+            </label>
+          </fieldset>
+          {result && (
+            <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">
+              {result}
+            </p>
+          )}
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 px-5 py-3">
+        {confirming && <span className="mr-auto text-sm text-red-700">This can&rsquo;t be undone.</span>}
+        <button type="button" className="btn-secondary" onClick={() => dialogRef.current?.close()}>
+          {result ? "Done" : "Cancel"}
+        </button>
+        <button type="button" className="btn-danger" disabled={!picked.size || pending} onClick={() => (confirming ? run() : setConfirming(true))}>
+          {pending ? "Deleting…" : confirming ? `Yes, delete ${picked.size} ${picked.size === 1 ? "game" : "games"}` : `Delete ${picked.size} ${picked.size === 1 ? "game" : "games"}`}
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
+function CopyDialog({ dialogRef, start, types, open, onClose }: ToolProps) {
+  const router = useRouter();
+  const [mode, setMode] = useState<Mode>("week");
+  const [from, setFrom] = useState(sundayOf(start));
+  const [to, setTo] = useState("");
+  const [withCrew, setWithCrew] = useState(true);
+  const [result, setResult] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const { games, picked, setPicked, loading } = useGames(mode, from, open);
+  const sameRange = !!to && (mode === "week" ? sundayOf(to) === sundayOf(from) : to === from);
+
+  const changeMode = (m: Mode) => {
+    setMode(m);
+    if (m === "week") setFrom(sundayOf(from));
+    setTo("");
+  };
+  const run = () =>
+    startTransition(async () => {
+      const r = await copyGames({ mode, from, to, eventIds: [...picked], withCrew });
+      setResult(
+        `Copied ${r.games} ${r.games === 1 ? "game" : "games"} to ${rangeLabel(mode, to)}.` +
+          (withCrew ? ` ${r.assigned} crew spots filled${r.leftOpen ? `, ${r.leftOpen} left open because the person is unavailable or already working then` : ""}.` : ""),
+      );
+      router.refresh();
+    });
+
+  return (
+    <Dialog dialogRef={dialogRef} title="Copy and paste schedule" onClose={onClose}>
+      <div className="space-y-5 overflow-y-auto p-5">
+        <div className="max-w-xs">
+          <ModeSelect mode={mode} setMode={changeMode} label="Choose schedule view" />
+        </div>
+        <div className="grid gap-5 md:grid-cols-3">
+          <div>
+            <p className="mb-2 text-sm">
+              <span className="font-medium">Copy from:</span> {rangeLabel(mode, from)}
+            </p>
+            <PickCalendar mode={mode} value={from} onChange={setFrom} label="Copy from" />
+          </div>
+          <div>
+            <p className="mb-2 text-sm">
+              <span className="font-medium">Copy to:</span> {to ? rangeLabel(mode, to) : <span className="text-slate-400">pick a {mode}</span>}
+            </p>
+            <PickCalendar mode={mode} value={to || from} onChange={setTo} label="Copy to" />
+            {sameRange && <p className="mt-1 text-xs text-red-700">Pick a different {mode} to paste to.</p>}
+          </div>
+          <fieldset className="space-y-2 text-sm">
+            <legend className="label">Options</legend>
+            <label className="flex items-start gap-2">
+              <input type="radio" name="crew" className="mt-1 accent-brand" checked={!withCrew} onChange={() => setWithCrew(false)} />
+              Copy shifts only
+            </label>
+            <label className="flex items-start gap-2">
+              <input type="radio" name="crew" className="mt-1 accent-brand" checked={withCrew} onChange={() => setWithCrew(true)} />
+              Copy shifts and employee assignments
+            </label>
+            {withCrew && (
+              <p className="text-xs text-slate-500">
+                Anyone unavailable or already working at the new time is left off, and their shift stays open.
+              </p>
+            )}
+          </fieldset>
+        </div>
+        <div>
+          <p className="label">Games to copy</p>
+          <GameChecklist games={games} picked={picked} setPicked={setPicked} types={types} loading={loading} />
+        </div>
+        {result && (
+          <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">
+            {result}
+          </p>
+        )}
+      </div>
+      <div className="flex justify-end gap-2 border-t border-slate-100 px-5 py-3">
+        <button type="button" className="btn-secondary" onClick={() => dialogRef.current?.close()}>
+          {result ? "Done" : "Cancel"}
+        </button>
+        <button type="button" className="btn-primary" disabled={!picked.size || !to || sameRange || pending} onClick={run}>
+          {pending ? "Copying…" : "Copy and paste schedule"}
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
+function PublishDialog({ dialogRef, from: initialFrom, to: initialTo, open, onClose }: { dialogRef: React.RefObject<HTMLDialogElement | null>; from: string; to: string; open: boolean; onClose: () => void }) {
+  const router = useRouter();
+  const [from, setFrom] = useState(initialFrom);
+  const [last, setLast] = useState(initialTo);
+  const [preview, setPreview] = useState<{ shifts: number; people: number } | null>(null);
+  const [result, setResult] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const valid = !!from && !!last && last >= from;
+  const end = valid ? new Date(Date.parse(`${last}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10) : "";
+
+  useEffect(() => {
+    if (!open || !valid) return;
+    let stale = false;
+    publishPreview({ from, to: end }).then((p) => !stale && setPreview(p));
+    return () => {
+      stale = true;
+    };
+  }, [open, from, end, valid, result]);
+
+  const run = () =>
+    startTransition(async () => {
+      const r = await publishSchedule({ from, to: end });
+      setResult(
+        r.shifts === 0
+          ? "Nothing new to publish."
+          : `Published ${r.shifts} ${r.shifts === 1 ? "shift" : "shifts"} and notified ${r.people} ${r.people === 1 ? "person" : "people"}${r.emailed ? ` (${r.emailed} by email)` : ""}.`,
+      );
+      router.refresh();
+    });
+
+  return (
+    <Dialog dialogRef={dialogRef} title="Publish schedule" onClose={onClose}>
+      <div className="space-y-4 p-5">
+        <p className="text-sm text-slate-600">
+          Publishing finalizes these dates. The crew see their shifts on their My schedule page and get a notification listing what is new or changed.
+        </p>
+        <div className="flex flex-wrap gap-3">
+          <label className="text-sm">
+            <span className="label">Start date</span>
+            <input type="date" className="input" value={from} onChange={(e) => setFrom(e.target.value)} />
+          </label>
+          <label className="text-sm">
+            <span className="label">End date</span>
+            <input type="date" className="input" value={last} onChange={(e) => setLast(e.target.value)} />
+          </label>
+        </div>
+        {valid && preview && !result && (
+          <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm" role="status">
+            {preview.shifts === 0
+              ? "Everything in these dates is already published."
+              : `${preview.shifts} new or changed ${preview.shifts === 1 ? "shift" : "shifts"} · ${preview.people} ${preview.people === 1 ? "person" : "people"} to notify`}
+          </p>
+        )}
+        {result && (
+          <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">
+            {result}
+          </p>
+        )}
+      </div>
+      <div className="flex justify-end gap-2 border-t border-slate-100 px-5 py-3">
+        <button type="button" className="btn-secondary" onClick={() => dialogRef.current?.close()}>
+          {result ? "Done" : "Cancel"}
+        </button>
+        <button type="button" className="btn-primary" disabled={!valid || pending || !preview?.shifts} onClick={run}>
+          {pending ? "Publishing…" : preview?.people ? `Publish and notify ${preview.people}` : "Publish"}
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
+type ToolProps = {
+  dialogRef: React.RefObject<HTMLDialogElement | null>;
+  start: string;
+  types: Map<number, TypeInfo>;
+  open: boolean;
+  onClose: () => void;
+};
+
+/**
+ * The schedule's Publish button and Tools menu (Delete schedule, Copy and
+ * paste schedule). Each opens its own pop-up.
+ */
+export function ScheduleTools({
+  date,
+  from,
+  to,
+  showTypes,
+  unpublished,
+}: {
+  date: string;
+  from: string;
+  to: string;
+  showTypes: TypeInfo[];
+  unpublished: number;
+}) {
+  const [menu, setMenu] = useState(false);
+  const [opened, setOpened] = useState<"delete" | "copy" | "publish" | null>(null);
+  const [round, setRound] = useState(0); // remounts a pop-up so it starts fresh each time
+  const refs = { delete: useRef<HTMLDialogElement>(null), copy: useRef<HTMLDialogElement>(null), publish: useRef<HTMLDialogElement>(null) };
+  const menuBox = useRef<HTMLDivElement>(null);
+  const types = new Map(showTypes.map((t) => [t.id, t]));
+
+  useEffect(() => {
+    if (opened) refs[opened].current?.showModal();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [opened, round]);
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: MouseEvent) => menuBox.current && !menuBox.current.contains(e.target as Node) && setMenu(false);
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [menu]);
+
+  const show = (which: "delete" | "copy" | "publish") => {
+    setMenu(false);
+    setRound((r) => r + 1);
+    setOpened(which);
+  };
+  const close = () => setOpened(null);
+
+  return (
+    <>
+      <button type="button" className="btn-primary relative" onClick={() => show("publish")}>
+        Publish
+        {unpublished > 0 && (
+          <span className="ml-1.5 rounded-full bg-accent px-1.5 text-xs font-semibold text-white" title={`${unpublished} unpublished shifts in view`}>
+            {unpublished}
+          </span>
+        )}
+      </button>
+      <div ref={menuBox} className="relative">
+        <button type="button" className="btn-secondary" aria-expanded={menu} aria-haspopup="menu" onClick={() => setMenu(!menu)}>
+          Tools ▾
+        </button>
+        {menu && (
+          <div role="menu" className="absolute right-0 z-30 mt-1 w-56 rounded-xl border border-slate-200 bg-white py-1 shadow-lg">
+            <button type="button" role="menuitem" className="block w-full px-4 py-2 text-left text-sm hover:bg-slate-50" onClick={() => show("copy")}>
+              Copy and paste schedule
+            </button>
+            <button type="button" role="menuitem" className="block w-full px-4 py-2 text-left text-sm text-red-700 hover:bg-red-50" onClick={() => show("delete")}>
+              Delete schedule
+            </button>
+          </div>
+        )}
+      </div>
+      {opened === "delete" && <DeleteDialog key={round} dialogRef={refs.delete} start={date} types={types} open onClose={close} />}
+      {opened === "copy" && <CopyDialog key={round} dialogRef={refs.copy} start={date} types={types} open onClose={close} />}
+      {opened === "publish" && (
+        <PublishDialog
+          key={round}
+          dialogRef={refs.publish}
+          from={from}
+          to={new Date(Date.parse(`${to}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10)}
+          open
+          onClose={close}
+        />
+      )}
+    </>
+  );
+}

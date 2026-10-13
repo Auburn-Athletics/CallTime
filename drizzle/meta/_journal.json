@@ -15,6 +15,34 @@
       "when": 1791865545780,
       "tag": "0001_seen_and_schedule_link",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1791866104120,
+      "tag": "0002_publish_and_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1791866275029,
+      "tag": "0003_time_clock",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1791866603556,
+      "tag": "0004_punch_details",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1791866831519,
+      "tag": "0005_punch_approval",
+      "breakpoints": true
     }
   ]
 }

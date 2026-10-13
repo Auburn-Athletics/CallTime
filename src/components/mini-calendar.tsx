@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { useState } from "react";
 
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+export const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 
 /** The six Sunday-to-Saturday weeks that show a month, as YYYY-MM-DD strings. */
-function monthWeeks(year: number, month: number): string[][] {
+export function monthWeeks(year: number, month: number): string[][] {
   const first = new Date(Date.UTC(year, month, 1));
   const start = new Date(first);
   start.setUTCDate(1 - first.getUTCDay());

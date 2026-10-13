@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gt, gte, inArray, isNull, lt } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, or } from "drizzle-orm";
 import { getDb } from "@/db";
 import {
   documents,
@@ -13,6 +13,8 @@ import {
   showTypePositions,
   showTypes,
   unavailability,
+  notifications,
+  timePunches,
   type Event,
   type Person,
   type Position,
@@ -32,6 +34,7 @@ export type ShiftRow = {
   startsAt: string;
   endsAt: string;
   seenAt: string | null;
+  publishedAt: string | null;
 };
 
 export type EventWithShifts = Event & { shifts: ShiftRow[] };
@@ -140,6 +143,7 @@ async function shiftsFor(eventIds: number[]): Promise<ShiftRow[]> {
       startsAt: shifts.startsAt,
       endsAt: shifts.endsAt,
       seenAt: shifts.seenAt,
+      publishedAt: shifts.publishedAt,
     })
     .from(shifts)
     .innerJoin(positions, eq(positions.id, shifts.positionId))
@@ -220,7 +224,7 @@ export async function eligibleByPosition(event: EventWithShifts): Promise<Record
   return result;
 }
 
-export async function upcomingShiftsFor(personId: number, fromDay: string) {
+export async function upcomingShiftsFor(personId: number, fromDay: string, opts: { publishedOnly?: boolean } = {}) {
   const db = await getDb();
   return db
     .select({
@@ -239,7 +243,13 @@ export async function upcomingShiftsFor(personId: number, fromDay: string) {
     .from(shifts)
     .innerJoin(events, eq(events.id, shifts.eventId))
     .innerJoin(positions, eq(positions.id, shifts.positionId))
-    .where(and(eq(shifts.personId, personId), gte(shifts.startsAt, `${fromDay} 00:00:00`)))
+    .where(
+      and(
+        eq(shifts.personId, personId),
+        gte(shifts.startsAt, `${fromDay} 00:00:00`),
+        opts.publishedOnly ? isNotNull(shifts.publishedAt) : undefined,
+      ),
+    )
     .orderBy(asc(shifts.startsAt));
 }
 
@@ -423,11 +433,145 @@ export async function personByScheduleToken(token: string) {
   return person ?? null;
 }
 
-/** Marks a person's shifts from fromDay on as seen, keeping the first time they saw each. */
+/** Marks a person's published shifts from fromDay on as seen, keeping the first time they saw each. */
 export async function markShiftsSeen(personId: number, fromDay: string, at: string) {
   const db = await getDb();
   await db
     .update(shifts)
     .set({ seenAt: at })
-    .where(and(eq(shifts.personId, personId), gte(shifts.startsAt, `${fromDay} 00:00:00`), isNull(shifts.seenAt)));
+    .where(
+      and(
+        eq(shifts.personId, personId),
+        gte(shifts.startsAt, `${fromDay} 00:00:00`),
+        isNull(shifts.seenAt),
+        isNotNull(shifts.publishedAt),
+      ),
+    );
+}
+
+/** A crew member's latest notifications, newest first. */
+export async function notificationsFor(personId: number, limit = 5) {
+  const db = await getDb();
+  return db.select().from(notifications).where(eq(notifications.personId, personId)).orderBy(desc(notifications.createdAt)).limit(limit);
+}
+
+export type Punch = {
+  id: number;
+  personId: number;
+  firstName: string;
+  lastName: string;
+  photoVersion: string | null;
+  clockIn: string;
+  clockOut: string | null;
+  source: string;
+  notes: string | null;
+  approvedAt: string | null;
+  showTypeId: number | null;
+  shiftId: number | null;
+  eventId: number | null;
+  title: string | null;
+  showTypeName: string | null;
+  positionName: string | null;
+  shiftStart: string | null;
+  shiftEnd: string | null;
+};
+
+/**
+ * Clock-ins that started in [fromDay, toDay), newest first, optionally for one
+ * person. With includeOpen, also anyone still on the clock from before fromDay.
+ */
+export async function punchesBetween(
+  fromDay: string,
+  toDay: string,
+  opts: { personId?: number; includeOpen?: boolean; finishedOnly?: boolean; approved?: boolean } = {},
+): Promise<Punch[]> {
+  const db = await getDb();
+  const inRange = and(gte(timePunches.clockIn, `${fromDay} 00:00:00`), lt(timePunches.clockIn, `${toDay} 00:00:00`));
+  const rows = await db
+    .select({
+      id: timePunches.id,
+      personId: timePunches.personId,
+      firstName: people.firstName,
+      lastName: people.lastName,
+      clockIn: timePunches.clockIn,
+      clockOut: timePunches.clockOut,
+      source: timePunches.source,
+      notes: timePunches.notes,
+      approvedAt: timePunches.approvedAt,
+      punchShowTypeId: timePunches.showTypeId,
+      punchPositionId: timePunches.positionId,
+      shiftId: timePunches.shiftId,
+      eventId: events.id,
+      title: events.title,
+      eventShowTypeId: events.showTypeId,
+      shiftPositionId: shifts.positionId,
+      shiftStart: shifts.startsAt,
+      shiftEnd: shifts.endsAt,
+    })
+    .from(timePunches)
+    .innerJoin(people, eq(people.id, timePunches.personId))
+    .leftJoin(shifts, eq(shifts.id, timePunches.shiftId))
+    .leftJoin(events, eq(events.id, shifts.eventId))
+    .where(
+      and(
+        opts.includeOpen ? or(inRange, and(isNull(timePunches.clockOut), lt(timePunches.clockIn, `${fromDay} 00:00:00`))) : inRange,
+        opts.personId ? eq(timePunches.personId, opts.personId) : undefined,
+        opts.finishedOnly ? isNotNull(timePunches.clockOut) : undefined,
+        opts.approved === undefined ? undefined : opts.approved ? isNotNull(timePunches.approvedAt) : isNull(timePunches.approvedAt),
+      ),
+    )
+    .orderBy(desc(timePunches.clockIn));
+  const [photos, positionRows, typeRows] = await Promise.all([
+    db.select({ personId: personPhotos.personId, updatedAt: personPhotos.updatedAt }).from(personPhotos),
+    listPositions(),
+    listShowTypes(),
+  ]);
+  const positionName = new Map(positionRows.map((p) => [p.id, p.name]));
+  const typeName = new Map(typeRows.map((t) => [t.id, t.name]));
+  return rows.map(({ punchShowTypeId, punchPositionId, eventShowTypeId, shiftPositionId, ...r }) => {
+    const pos = punchPositionId ?? shiftPositionId;
+    const type = punchShowTypeId ?? eventShowTypeId;
+    return {
+      ...r,
+      photoVersion: photos.find((p) => p.personId === r.personId)?.updatedAt ?? null,
+      showTypeId: type ?? null,
+      positionName: pos ? (positionName.get(pos) ?? null) : null,
+      showTypeName: type ? (typeName.get(type) ?? null) : null,
+    };
+  });
+}
+
+/** Clock-ins that started on a day, plus anyone still on the clock from before it. */
+export function punchesFor(day: string) {
+  return punchesBetween(day, addDays(day, 1), { includeOpen: true });
+}
+
+/** The person's open punch, if they are on the clock. */
+export async function openPunch(personId: number) {
+  const db = await getDb();
+  const [row] = await db
+    .select()
+    .from(timePunches)
+    .where(and(eq(timePunches.personId, personId), isNull(timePunches.clockOut)))
+    .orderBy(desc(timePunches.clockIn))
+    .limit(1);
+  return row ?? null;
+}
+
+/**
+ * The shift a clock-in at `at` is most likely for: the person's published or
+ * assigned shift that is under way, or starts within the next three hours.
+ */
+export async function shiftToClockInto(personId: number, at: string) {
+  const db = await getDb();
+  const later = new Date(`${at.replace(" ", "T")}Z`);
+  later.setUTCHours(later.getUTCHours() + 3);
+  const limit = later.toISOString().slice(0, 19).replace("T", " ");
+  const [row] = await db
+    .select({ id: shifts.id })
+    .from(shifts)
+    .where(and(eq(shifts.personId, personId), lt(shifts.startsAt, limit), gt(shifts.endsAt, at), inArray(shifts.status, ["offered", "confirmed"])))
+    .orderBy(asc(shifts.startsAt))
+    .limit(1);
+  return row?.id ?? null;
 }

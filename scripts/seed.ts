@@ -11,6 +11,7 @@ import {
   shifts,
   showTypePositions,
   showTypes,
+  timePunches,
   unavailability,
 } from "../src/db/schema";
 import { addDays, nowLocal, today } from "../src/lib/time";
@@ -166,7 +167,9 @@ async function main() {
           startsAt: event.callTime,
           endsAt: event.endsAt,
           // Most crew have already opened their schedule link; a few have not.
-          seenAt: pick && (pick.idx + p.day) % 3 !== 0 ? nowLocal() : null,
+          seenAt: pick && p.day <= 5 && (pick.idx + p.day) % 3 !== 0 ? nowLocal() : null,
+          // This week's schedule is published; later weeks are still drafts.
+          publishedAt: p.day <= 5 ? nowLocal() : null,
         });
       }
     }
@@ -194,17 +197,39 @@ async function main() {
       })
       .returning();
     const crew: [string, number][] = [["Director", 1], ["Technical Director", 2], ["Audio (A1)", 3], ["Graphics", 5], ["Camera", 6], ["Camera", 7], ["Camera", 8]];
-    await db.insert(shifts).values(
-      crew.map(([position, idx]) => ({
-        eventId: event.id,
-        positionId: pos[position],
-        personId: personRows[idx].id,
-        status: "confirmed" as const,
-        startsAt: event.callTime,
-        endsAt: event.endsAt,
+    const past = await db
+      .insert(shifts)
+      .values(
+        crew.map(([position, idx]) => ({
+          eventId: event.id,
+          positionId: pos[position],
+          personId: personRows[idx].id,
+          status: "confirmed" as const,
+          startsAt: event.callTime,
+          endsAt: event.endsAt,
+          publishedAt: event.callTime,
+          seenAt: event.callTime,
+        })),
+      )
+      .returning();
+    // Their clock-ins: most a few minutes early, one late.
+    await db.insert(timePunches).values(
+      past.map((s, i) => ({
+        personId: s.personId!,
+        shiftId: s.id,
+        clockIn: `${day} ${i === 2 ? "15:12:00" : `14:5${i}:00`}`,
+        clockOut: `${day} 21:0${i}:00`,
+        // Two weeks ago is approved for payroll; last week is waiting.
+        approvedAt: w === 2 ? `${addDays(day, 1)} 09:00:00` : null,
       })),
     );
   }
+
+  // Someone on the clock right now for office hours, with no shift.
+  const now = nowLocal();
+  const earlier = new Date(`${now.replace(" ", "T")}Z`);
+  earlier.setUTCMinutes(earlier.getUTCMinutes() - 75);
+  await db.insert(timePunches).values({ personId: personRows[0].id, clockIn: earlier.toISOString().slice(0, 19).replace("T", " "), source: "self" });
 
   // One new hire who signed up and is waiting for approval.
   await db.insert(people).values({

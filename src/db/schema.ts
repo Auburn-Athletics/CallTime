@@ -163,6 +163,42 @@ export const shifts = pgTable("shifts", {
   endsAt: localTime("ends_at").notNull(),
   // When the person on the shift first saw it; cleared when the person or the times change.
   seenAt: localTime("seen_at"),
+  // Set when the scheduler publishes it. Crew only see published shifts;
+  // changing the person or times puts the shift back to unpublished.
+  publishedAt: localTime("published_at"),
+});
+
+// Clock-ins and clock-outs. A punch links to the shift it was for when there
+// is one; clockOut stays empty while the person is on the clock.
+export const timePunches = pgTable("time_punches", {
+  id: serial("id").primaryKey(),
+  personId: integer("person_id")
+    .notNull()
+    .references(() => people.id, { onDelete: "cascade" }),
+  shiftId: integer("shift_id").references(() => shifts.id, { onDelete: "set null" }),
+  clockIn: localTime("clock_in").notNull(),
+  clockOut: localTime("clock_out"),
+  // Who recorded it: the crew member from their phone, or a scheduler by hand.
+  source: text("source").notNull().default("self"),
+  // What they worked, when a scheduler adds the time by hand (or from the shift).
+  showTypeId: integer("show_type_id").references(() => showTypes.id, { onDelete: "set null" }),
+  positionId: integer("position_id").references(() => positions.id, { onDelete: "set null" }),
+  notes: text("notes"),
+  // Set when an admin approves the finished time for payroll. Editing the
+  // times clears it so the change gets approved again.
+  approvedAt: localTime("approved_at"),
+});
+
+// Messages to crew members, such as "your schedule was published". Shown on
+// their My schedule page, and emailed when an email service is set up.
+export const notifications = pgTable("notifications", {
+  id: serial("id").primaryKey(),
+  personId: integer("person_id")
+    .notNull()
+    .references(() => people.id, { onDelete: "cascade" }),
+  message: text("message").notNull(),
+  createdAt: localTime("created_at").notNull(),
+  emailedAt: localTime("emailed_at"),
 });
 
 // Key documents admins share with the whole department (handbooks, call

@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, isNull, lt } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -19,9 +19,10 @@ import {
   shiftStatus,
   showTypePositions,
   showTypes,
+  timePunches,
   unavailability,
 } from "@/db/schema";
-import { eligibleByPosition, getEvent } from "@/lib/data";
+import { eligibleByPosition, getEvent, openPunch, personByScheduleToken, shiftToClockInto } from "@/lib/data";
 import { parsePrefs, PREFS_COOKIE, type WidgetId } from "@/lib/dashboard-prefs";
 import { SHOW_TYPE_COLORS } from "@/lib/show-colors";
 import { addDays, fromInputValue, nowLocal, today } from "@/lib/time";
@@ -176,7 +177,7 @@ export async function setPositionCrew(form: FormData) {
   const current = event.shifts.filter((s) => s.positionId === positionId);
   for (const s of current) {
     if (s.personId && !wanted.includes(s.personId)) {
-      await db.update(shifts).set({ personId: null, status: "open", seenAt: null }).where(eq(shifts.id, s.id));
+      await db.update(shifts).set({ personId: null, status: "open", seenAt: null, publishedAt: null }).where(eq(shifts.id, s.id));
       s.personId = null;
     }
   }
@@ -184,7 +185,7 @@ export async function setPositionCrew(form: FormData) {
   for (const personId of wanted.filter((p) => !current.some((s) => s.personId === p))) {
     const slot = open.shift();
     if (slot) {
-      await db.update(shifts).set({ personId, status: "offered", seenAt: null }).where(eq(shifts.id, slot.id));
+      await db.update(shifts).set({ personId, status: "offered", seenAt: null, publishedAt: null }).where(eq(shifts.id, slot.id));
     } else {
       await db.insert(shifts).values({
         eventId,
@@ -213,7 +214,7 @@ export async function updateShiftTimes(form: FormData) {
   const endsAt = fromInputValue(z.string().min(1).parse(form.get("endsAt")));
   if (endsAt <= startsAt) return;
   const db = await getDb();
-  await db.update(shifts).set({ startsAt, endsAt, seenAt: null }).where(eq(shifts.id, shiftId));
+  await db.update(shifts).set({ startsAt, endsAt, seenAt: null, publishedAt: null }).where(eq(shifts.id, shiftId));
   revalidatePath("/", "layout");
 }
 
@@ -437,4 +438,146 @@ export async function deleteDocument(form: FormData) {
   const db = await getDb();
   await db.delete(documents).where(eq(documents.id, docId));
   revalidatePath("/");
+}
+
+// Time clock
+
+/** Clocks a person in (linking the shift they are working) or, if they are on the clock, out. */
+async function togglePunch(personId: number, source: "self" | "scheduler") {
+  const db = await getDb();
+  const at = nowLocal();
+  const open = await openPunch(personId);
+  if (open) {
+    await db.update(timePunches).set({ clockOut: at }).where(eq(timePunches.id, open.id));
+  } else {
+    await db.insert(timePunches).values({ personId, shiftId: await shiftToClockInto(personId, at), clockIn: at, source });
+  }
+  revalidatePath("/time-clock", "layout");
+}
+
+/** From a crew member's My schedule page. */
+export async function clockFromMySchedule(form: FormData) {
+  const token = z.string().parse(form.get("token"));
+  const person = await personByScheduleToken(token);
+  if (!person || !person.active) return;
+  await togglePunch(person.id, "self");
+  revalidatePath(`/my/${token}`);
+}
+
+/** A scheduler clocking someone in or out by hand from the Time Clock tab. */
+export async function clockForPerson(form: FormData) {
+  await togglePunch(id.parse(form.get("personId")), "scheduler");
+}
+
+/** A scheduler correcting a punch's times. */
+export async function updatePunch(form: FormData) {
+  const punchId = id.parse(form.get("punchId"));
+  const clockIn = fromInputValue(z.string().min(1).parse(form.get("clockIn")));
+  const out = z.string().parse(form.get("clockOut") ?? "");
+  const clockOut = out ? fromInputValue(out) : null;
+  if (clockOut && clockOut <= clockIn) return;
+  const notes = z.string().trim().max(2000).parse(form.get("notes") ?? "") || null;
+  const db = await getDb();
+  const [before] = await db.select().from(timePunches).where(eq(timePunches.id, punchId));
+  if (!before) return;
+  // Changed times need a fresh approval; a notes-only edit keeps it.
+  const timesChanged = before.clockIn !== clockIn || before.clockOut !== clockOut;
+  await db
+    .update(timePunches)
+    .set({ clockIn, clockOut, notes, ...(timesChanged ? { approvedAt: null } : {}) })
+    .where(eq(timePunches.id, punchId));
+  revalidatePath("/time-clock", "layout");
+}
+
+export async function deletePunch(form: FormData) {
+  const db = await getDb();
+  await db.delete(timePunches).where(eq(timePunches.id, id.parse(form.get("punchId"))));
+  revalidatePath("/time-clock", "layout");
+}
+
+/**
+ * An admin adding time by hand for someone who forgot to clock in: the
+ * clock-in, and the clock-out unless "Only clock in" is checked. The show type
+ * and position must be ones the person is approved and qualified for.
+ */
+export async function addClockTime(_prev: { error?: string; ok?: string } | null, form: FormData) {
+  const parsed = z
+    .object({
+      personId: id,
+      showTypeId: id,
+      positionId: id,
+      clockIn: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),
+      clockOut: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/).optional(),
+      onlyClockIn: z.literal("on").optional(),
+      notes: z.string().trim().max(2000).optional(),
+    })
+    .safeParse(Object.fromEntries([...form.entries()].filter(([, v]) => v !== "")));
+  if (!parsed.success) return { error: "Pick the employee, show type, position, and times." };
+  const { personId, showTypeId, positionId, notes, onlyClockIn } = parsed.data;
+  const clockIn = fromInputValue(parsed.data.clockIn);
+  const clockOut = onlyClockIn || !parsed.data.clockOut ? null : fromInputValue(parsed.data.clockOut);
+  if (!onlyClockIn && !clockOut) return { error: "Pick the clock-out time, or check Only clock in." };
+  if (clockOut && clockOut <= clockIn) return { error: "Clock out has to be after clock in." };
+
+  const db = await getDb();
+  const [approved] = await db
+    .select()
+    .from(personShowTypes)
+    .where(and(eq(personShowTypes.personId, personId), eq(personShowTypes.showTypeId, showTypeId)));
+  const [qualified] = await db
+    .select()
+    .from(personPositions)
+    .where(and(eq(personPositions.personId, personId), eq(personPositions.positionId, positionId)));
+  if (!approved || !qualified) return { error: "That person isn't set up for that show type and position." };
+  if (!clockOut && (await openPunch(personId))) return { error: "They're already on the clock. Clock them out first." };
+
+  // Link the scheduled shift this time covers, when there is one for that position.
+  const [shift] = await db
+    .select({ id: shifts.id })
+    .from(shifts)
+    .where(
+      and(
+        eq(shifts.personId, personId),
+        eq(shifts.positionId, positionId),
+        lt(shifts.startsAt, clockOut ?? addHours(clockIn, 3)),
+        gt(shifts.endsAt, clockIn),
+      ),
+    )
+    .limit(1);
+  await db.insert(timePunches).values({
+    personId,
+    showTypeId,
+    positionId,
+    shiftId: shift?.id ?? null,
+    clockIn,
+    clockOut,
+    notes: notes || null,
+    source: "scheduler",
+  });
+  revalidatePath("/time-clock", "layout");
+  return { ok: clockOut ? "Clock time added." : "Clocked in. They're on the clock now." };
+}
+
+const addHours = (local: string, n: number) => {
+  const d = new Date(`${local.replace(" ", "T")}Z`);
+  d.setUTCHours(d.getUTCHours() + n);
+  return d.toISOString().slice(0, 19).replace("T", " ");
+};
+
+/** Approves finished clock-ins for payroll (one, or every checked row). */
+export async function approvePunches(form: FormData) {
+  const punchIds = [...new Set(form.getAll("punchIds").map((v) => id.parse(v)))];
+  if (!punchIds.length) return;
+  const db = await getDb();
+  await db
+    .update(timePunches)
+    .set({ approvedAt: nowLocal() })
+    .where(and(inArray(timePunches.id, punchIds), isNotNull(timePunches.clockOut), isNull(timePunches.approvedAt)));
+  revalidatePath("/time-clock", "layout");
+}
+
+export async function unapprovePunch(form: FormData) {
+  const db = await getDb();
+  await db.update(timePunches).set({ approvedAt: null }).where(eq(timePunches.id, id.parse(form.get("punchId"))));
+  revalidatePath("/time-clock", "layout");
 }

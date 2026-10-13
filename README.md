@@ -30,6 +30,18 @@ string (for example Supabase) to use a real database; migrations run on start.
   position within a show type (`?f=`), and narrowed to one employee's shifts
   with the employee search (`?person=`). The timeline has one lane per show
   type and a start and end date picker.
+- **Schedule tools**: Publish (finalizes a date range; crew only see published
+  shifts and get a notification listing new or changed ones, emailed through
+  Resend when `RESEND_API_KEY`, `EMAIL_FROM`, and `APP_URL` are set). Tools menu:
+  Copy and paste schedule (a day or week, with or without the crew; anyone
+  unavailable or busy is left off) and Delete schedule (whole games, or only the
+  crew).
+- **Time Clock**: Overview is live (refreshes every few seconds) with who is on
+  the clock, who should be, and every clock-in. Crew clock in and out from their
+  My schedule link. Add clock time lets an admin enter a forgotten clock-in (and
+  clock-out, unless "Only clock in"), limited to the person's show types and
+  positions, with notes. Manage time sheets lists finished shifts by day to
+  approve for payroll, with a CSV of approved hours.
 - **Seen**: each person has a private "My schedule" link (on their staff page).
   Opening it marks their upcoming shifts as seen, which shows an eye on those
   shifts for the scheduler. Changing who is on a shift or its times clears it.

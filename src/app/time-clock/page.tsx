@@ -1,0 +1,171 @@
+import Link from "next/link";
+import { clockForPerson } from "@/app/actions";
+import { LiveRefresh } from "@/components/live-refresh";
+import { Avatar, Empty } from "@/components/ui";
+import { listEvents, listPeople, punchesFor } from "@/lib/data";
+import { hours, lateBy, punchLabel, PunchTable } from "./punch-table";
+import { addDays, formatDay, formatTime, hoursBetween, nowLocal, today } from "@/lib/time";
+
+export const metadata = { title: "Time Clock" };
+
+const isDay = (v?: string) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
+
+/**
+ * Every clock-in for a day, live: who is on the clock right now, who should
+ * be and isn't, and each punch with its times (schedulers can fix them).
+ */
+export default async function TimeClockPage({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
+  const { date: picked } = await searchParams;
+  const now = nowLocal();
+  const day = isDay(picked) ? picked! : today();
+  const isToday = day === today();
+
+  const [punches, games, people] = await Promise.all([punchesFor(day), listEvents(day, addDays(day, 1)), listPeople()]);
+  const onClock = punches.filter((p) => !p.clockOut);
+  const punchedShiftIds = new Set(punches.map((p) => p.shiftId).filter(Boolean));
+  const onClockIds = new Set(onClock.map((p) => p.personId));
+  // Crew whose shift has started (or, on other days, any shift that day) with no clock-in for it.
+  const missing = games
+    .flatMap((g) => g.shifts.map((s) => ({ ...s, title: g.title })))
+    .filter((s) => s.personId && s.status !== "declined" && !punchedShiftIds.has(s.id) && (!isToday || s.startsAt <= now))
+    .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  const late = punches.filter((p) => lateBy(p) > 0).length;
+  const total = punches.reduce((sum, p) => sum + hoursBetween(p.clockIn, p.clockOut ?? now), 0);
+
+  return (
+    <>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold">{formatDay(`${day} 00:00:00`)}</h2>
+        {isToday && <LiveRefresh />}
+      </div>
+
+      <div className="mb-6 flex flex-wrap items-center gap-2">
+        <Link href={`/time-clock?date=${addDays(day, -1)}`} className="btn-secondary" aria-label="Previous day">
+          ‹
+        </Link>
+        <Link href="/time-clock" className="btn-secondary">
+          Today
+        </Link>
+        <Link href={`/time-clock?date=${addDays(day, 1)}`} className="btn-secondary" aria-label="Next day">
+          ›
+        </Link>
+        <form action="/time-clock" className="flex items-center gap-2">
+          <input type="date" name="date" defaultValue={day} className="input w-auto" aria-label="Day" />
+          <button className="btn-secondary">Go</button>
+        </form>
+      </div>
+
+      <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Tile label="On the clock now" value={onClock.length} tone="emerald" />
+        <Tile label="Clock-ins" value={punches.length} />
+        <Tile label="Late" value={late} tone={late ? "amber" : undefined} />
+        <Tile label="Hours so far" value={hours(total)} />
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-5">
+        <div className="min-w-0 space-y-6 lg:col-span-3">
+          <section className="card">
+            <h2 className="border-b border-slate-100 p-4 font-semibold">On the clock</h2>
+            {onClock.length ? (
+              <ul className="divide-y divide-slate-100">
+                {onClock.map((p) => (
+                  <li key={p.id} className="flex flex-wrap items-center gap-3 p-4 text-sm">
+                    <Avatar person={{ id: p.personId, firstName: p.firstName, lastName: p.lastName, photoVersion: p.photoVersion }} size={36} />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium">
+                        {p.firstName} {p.lastName}
+                      </p>
+                      <p className="text-slate-500">
+                        {punchLabel(p)} · in at {formatTime(p.clockIn)}
+                        {lateBy(p) > 0 && <span className="font-medium text-amber-700"> · {lateBy(p)} min late</span>}
+                      </p>
+                    </div>
+                    <span className="font-semibold tabular-nums text-emerald-700">{hours(hoursBetween(p.clockIn, now))}</span>
+                    <form action={clockForPerson}>
+                      <input type="hidden" name="personId" value={p.personId} />
+                      <button className="btn-secondary">Clock out</button>
+                    </form>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="p-4 text-sm text-slate-500">No one is on the clock.</p>
+            )}
+          </section>
+
+          <section className="card">
+            <h2 className="border-b border-slate-100 p-4 font-semibold">All clock-ins</h2>
+            {punches.length ? <PunchTable punches={punches} day={day} now={now} /> : <Empty>No clock-ins {isToday ? "yet today" : "this day"}.</Empty>}
+          </section>
+        </div>
+
+        <div className="min-w-0 space-y-6 lg:col-span-2">
+          <section className="card">
+            <h2 className="border-b border-slate-100 p-4 font-semibold">{isToday ? "Should be clocked in" : "Scheduled, no clock-in"}</h2>
+            {missing.length ? (
+              <ul className="divide-y divide-slate-100">
+                {missing.map((s) => (
+                  <li key={s.id} className="flex items-center justify-between gap-3 p-4 text-sm">
+                    <div className="min-w-0">
+                      <p className="font-medium">{s.personName}</p>
+                      <p className="text-slate-500">
+                        {s.title} · {s.positionName} · {formatTime(s.startsAt)} – {formatTime(s.endsAt)}
+                      </p>
+                    </div>
+                    {isToday && !onClockIds.has(s.personId!) && (
+                      <form action={clockForPerson}>
+                        <input type="hidden" name="personId" value={s.personId!} />
+                        <button className="btn-secondary shrink-0">Clock in</button>
+                      </form>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="p-4 text-sm text-slate-500">Everyone scheduled so far has clocked in.</p>
+            )}
+          </section>
+
+          {isToday && (
+            <section className="card p-4">
+              <h2 className="mb-1 font-semibold">Clock someone in</h2>
+              <p className="mb-3 text-sm text-slate-500">
+                Clocks them in now. Crew clock themselves in and out from their My schedule link. For a time that already
+                passed, use{" "}
+                <Link href="/time-clock/add" className="font-medium text-brand hover:underline">
+                  Add clock time
+                </Link>
+                .
+              </p>
+              <form action={clockForPerson} className="flex gap-2">
+                <select name="personId" className="input" required aria-label="Person" defaultValue="">
+                  <option value="" disabled>
+                    Pick a person
+                  </option>
+                  {people
+                    .filter((p) => !onClockIds.has(p.id))
+                    .map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.lastName}, {p.firstName}
+                      </option>
+                    ))}
+                </select>
+                <button className="btn-primary shrink-0">Clock in</button>
+              </form>
+            </section>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
+
+function Tile({ label, value, tone }: { label: string; value: number | string; tone?: "emerald" | "amber" }) {
+  const color = tone === "emerald" ? "text-emerald-700" : tone === "amber" ? "text-amber-700" : "text-slate-900";
+  return (
+    <div className="card p-4">
+      <p className="text-xs text-slate-500">{label}</p>
+      <p className={`mt-1 text-2xl font-semibold tabular-nums ${color}`}>{value}</p>
+    </div>
+  );
+}

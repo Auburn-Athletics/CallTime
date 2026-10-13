@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { Avatar, ShowTypeChip, StatusBadge } from "@/components/ui";
-import { getPhoto, listShowTypes, markShiftsSeen, personByScheduleToken, upcomingShiftsFor } from "@/lib/data";
+import { clockFromMySchedule } from "@/app/actions";
+import { getPhoto, listShowTypes, markShiftsSeen, notificationsFor, openPunch, personByScheduleToken, upcomingShiftsFor } from "@/lib/data";
 import { formatDay, formatTime, nowLocal, today } from "@/lib/time";
 
 export const metadata = { title: "My schedule", robots: { index: false } };
@@ -16,7 +17,13 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
 
   const day = today();
   await markShiftsSeen(person.id, day, nowLocal());
-  const [shifts, showTypes, photo] = await Promise.all([upcomingShiftsFor(person.id, day), listShowTypes(), getPhoto(person.id)]);
+  const [shifts, showTypes, photo, notes] = await Promise.all([
+    upcomingShiftsFor(person.id, day, { publishedOnly: true }),
+    listShowTypes(),
+    getPhoto(person.id),
+    notificationsFor(person.id, 1),
+  ]);
+  const punch = await openPunch(person.id);
   const typeById = new Map(showTypes.map((t) => [t.id, t]));
 
   return (
@@ -28,6 +35,29 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
           <p className="text-sm text-slate-500">{person.name}</p>
         </div>
       </div>
+
+      <form action={clockFromMySchedule} className="card mb-4 flex items-center justify-between gap-3 p-4">
+        <input type="hidden" name="token" value={token} />
+        <div className="text-sm">
+          <p className="font-semibold">{punch ? "You're on the clock" : "Not clocked in"}</p>
+          {punch && <p className="text-slate-500">Since {formatTime(punch.clockIn)}</p>}
+        </div>
+        <button className={punch ? "btn-secondary" : "btn-primary"}>{punch ? "Clock out" : "Clock in"}</button>
+      </form>
+
+      {notes[0] && (
+        <div className="mb-4 rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900" role="status">
+          <p className="mb-1 font-semibold">{notes[0].message.split("\n")[0]}</p>
+          <ul className="list-disc space-y-0.5 pl-5">
+            {notes[0].message
+              .split("\n")
+              .slice(1)
+              .map((line, i) => (
+                <li key={i}>{line}</li>
+              ))}
+          </ul>
+        </div>
+      )}
 
       {shifts.length === 0 ? (
         <div className="card p-6 text-center text-slate-500">You have no upcoming shifts.</div>
