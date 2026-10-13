@@ -233,19 +233,33 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
 function PositionPicker({ showType, allPositions, crew }: { showType: ShowTypeWithPositions; allPositions: Position[]; crew?: 1 | 2 }) {
   const suffix = crew === 2 ? "2" : "";
   const [extra, setExtra] = useState<Position[]>([]);
+  // Positions unchecked for this game.
+  const [off, setOff] = useState<Set<number>>(new Set());
   const listed = [
     ...showType.positions.map((p) => ({ id: p.positionId, name: p.positionName, count: p.count })),
     ...extra.map((p) => ({ ...p, count: 1 })),
   ];
   const others = allPositions.filter((p) => !listed.some((l) => l.id === p.id));
+  const allOff = listed.length > 0 && listed.every((p) => off.has(p.id));
 
   return (
     <div>
-      {crew && (
-        <p className="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">
-          {crew === 1 ? "First crew (listed first)" : "Second crew (listed after)"}
-        </p>
-      )}
+      <div className="mb-2 flex items-center justify-between gap-3">
+        {crew && (
+          <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+            {crew === 1 ? "First crew (listed first)" : "Second crew (listed after)"}
+          </p>
+        )}
+        {listed.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setOff(allOff ? new Set() : new Set(listed.map((p) => p.id)))}
+            className="ml-auto text-sm font-medium text-brand hover:underline"
+          >
+            {allOff ? "Select all" : "Deselect all"}
+          </button>
+        )}
+      </div>
       <p className="mb-3 flex items-center gap-2 text-sm text-slate-600">
         <span className={`h-2 w-2 rounded-full ${showColor(showType.color).dot}`} />
         {showType.positions.length
@@ -254,7 +268,20 @@ function PositionPicker({ showType, allPositions, crew }: { showType: ShowTypeWi
       </p>
       <ul className="grid gap-2 sm:grid-cols-2">
         {listed.map((p) => (
-          <PositionRow key={p.id} position={p} suffix={suffix} />
+          <PositionRow
+            key={p.id}
+            position={p}
+            suffix={suffix}
+            on={!off.has(p.id)}
+            setOn={(on) =>
+              setOff((o) => {
+                const next = new Set(o);
+                if (on) next.delete(p.id);
+                else next.add(p.id);
+                return next;
+              })
+            }
+          />
         ))}
       </ul>
       {others.length > 0 && (
@@ -279,8 +306,17 @@ function PositionPicker({ showType, allPositions, crew }: { showType: ShowTypeWi
   );
 }
 
-function PositionRow({ position, suffix }: { position: { id: number; name: string; count: number }; suffix: string }) {
-  const [on, setOn] = useState(true);
+function PositionRow({
+  position,
+  suffix,
+  on,
+  setOn,
+}: {
+  position: { id: number; name: string; count: number };
+  suffix: string;
+  on: boolean;
+  setOn: (on: boolean) => void;
+}) {
   return (
     <li
       className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm ${
