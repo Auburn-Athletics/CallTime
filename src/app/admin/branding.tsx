@@ -26,7 +26,7 @@ function Preview({ color, logoUrl }: { color: string; logoUrl: string | null }) 
   const text = textOn(color);
   return (
     <div className="w-full max-w-56 rounded-xl p-3 shadow-inner" style={{ background: color, color: text }} aria-label="Preview">
-      <div className="mb-3 px-2 text-sm font-semibold">
+      <div className="mb-3 flex justify-center px-2 text-center text-sm font-semibold">
         <Brand logoUrl={logoUrl} className="max-h-8" />
       </div>
       <div className="nav-item-active rounded-md px-2 py-1.5 text-xs font-medium">Schedule</div>
@@ -141,7 +141,10 @@ export function LogoForm({ logoUrl, navColor, navText }: { logoUrl: string | nul
   const [state, action, saving] = useActionState(saveLogo, null);
   return (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-      <div className="flex h-20 w-56 shrink-0 items-center rounded-xl px-4 text-lg font-semibold" style={{ background: navColor, color: navText }}>
+      <div
+        className="flex h-20 w-56 shrink-0 items-center justify-center rounded-xl px-4 text-center text-lg font-semibold"
+        style={{ background: navColor, color: navText }}
+      >
         <Brand logoUrl={logoUrl} className="max-h-14" />
       </div>
       <div className="min-w-0 flex-1 space-y-3">

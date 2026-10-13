@@ -13,8 +13,18 @@ const ITEMS: Item[] = [
   { href: "/time-clock", label: "Time Clock", short: "Clock", icon: "M12 7v5l3 2M12 21a9 9 0 100-18 9 9 0 000 18", min: "scheduler" },
   { href: "/leave", label: "Leave", icon: "M4 20h16M6 16l4-10 4 10M8.5 11h5M17 4l3 3-3 3", min: "scheduler" },
   { href: "/availability", label: "Availability", short: "Avail.", icon: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4", min: "scheduler" },
-  { href: "/staff", label: "Staff", icon: "M16 19v-1a4 4 0 00-8 0v1M12 11a3 3 0 100-6 3 3 0 000 6M20 19v-1a3 3 0 00-2-2.8M4 19v-1a3 3 0 012-2.8", min: "scheduler" },
-  { href: "/payroll", label: "Payroll", icon: "M12 3v18M16.5 7.5c0-1.7-2-3-4.5-3s-4.5 1.3-4.5 3 2 2.6 4.5 3 4.5 1.3 4.5 3-2 3-4.5 3-4.5-1.3-4.5-3", min: "admin" },
+  {
+    href: "/staff",
+    label: "Staff",
+    icon: "M16 19v-1a4 4 0 00-8 0v1M12 11a3 3 0 100-6 3 3 0 000 6M20 19v-1a3 3 0 00-2-2.8M4 19v-1a3 3 0 012-2.8",
+    min: "scheduler",
+  },
+  {
+    href: "/payroll",
+    label: "Payroll",
+    icon: "M12 3v18M16.5 7.5c0-1.7-2-3-4.5-3s-4.5 1.3-4.5 3 2 2.6 4.5 3 4.5 1.3 4.5 3-2 3-4.5 3-4.5-1.3-4.5-3",
+    min: "admin",
+  },
   { href: "/reports", label: "Reports", icon: "M5 20V10M12 20V4M19 20v-7", min: "admin" },
 ];
 
@@ -31,7 +41,16 @@ export type NavViewer = { role: Role; scheduleToken: string } | null;
 
 function Icon({ d }: { d: string }) {
   return (
-    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg
+      viewBox="0 0 24 24"
+      className="h-5 w-5"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
       <path d={d} />
     </svg>
   );
@@ -54,7 +73,7 @@ export function Nav({ me, branding, badges = {} }: { me: NavViewer; branding: Br
     <>
       {/* Desktop sidebar */}
       <aside style={colors} className="hidden w-56 shrink-0 flex-col px-3 py-6 md:flex">
-        <Link href={items[0].href} className="mb-8 px-3 text-lg font-semibold tracking-tight">
+        <Link href={items[0].href} className="mb-8 flex justify-center px-3 text-center text-lg font-semibold tracking-tight">
           <Brand logoUrl={branding.logoUrl} />
         </Link>
         <nav className="flex flex-col gap-1">
@@ -96,7 +115,10 @@ export function Nav({ me, branding, badges = {} }: { me: NavViewer; branding: Br
 function Badge({ n, className = "" }: { n?: number; className?: string }) {
   if (!n) return null;
   return (
-    <span className={`min-w-5 rounded-full bg-red-600 px-1.5 text-center text-[10px] leading-5 font-semibold text-white ${className}`} aria-label={`${n} waiting`}>
+    <span
+      className={`min-w-5 rounded-full bg-red-600 px-1.5 text-center text-[10px] leading-5 font-semibold text-white ${className}`}
+      aria-label={`${n} waiting`}
+    >
       {n > 99 ? "99+" : n}
     </span>
   );

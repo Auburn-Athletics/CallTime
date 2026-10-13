@@ -82,23 +82,39 @@ export default async function DashboardPage() {
                       <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${shown ? "left-4.5" : "left-0.5"}`} />
                     </button>
                     <span className={`flex-1 text-sm ${shown ? "" : "text-slate-400"}`}>{label}</span>
-                    <button
-                      name="op"
-                      value={`up:${id}`}
-                      disabled={i === 0}
-                      className="btn px-2 py-1 text-slate-500 hover:bg-slate-100"
-                      aria-label={`Move ${label} up`}
-                    >
-                      ↑
+                    <button name="op" value={`up:${id}`} disabled={i === 0} className={MOVE_BUTTON} aria-label={`Move ${label} up`}>
+                      <svg
+                        viewBox="0 0 20 20"
+                        className="h-5 w-5"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth={2.5}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden
+                      >
+                        <path d="M5 12.5l5-5 5 5" />
+                      </svg>
                     </button>
                     <button
                       name="op"
                       value={`down:${id}`}
                       disabled={i === prefs.order.length - 1}
-                      className="btn px-2 py-1 text-slate-500 hover:bg-slate-100"
+                      className={MOVE_BUTTON}
                       aria-label={`Move ${label} down`}
                     >
-                      ↓
+                      <svg
+                        viewBox="0 0 20 20"
+                        className="h-5 w-5"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth={2.5}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden
+                      >
+                        <path d="M5 7.5l5 5 5-5" />
+                      </svg>
                     </button>
                   </li>
                 );
@@ -194,6 +210,10 @@ async function Anniversaries(day: string) {
     </ul>
   );
 }
+
+/** Customize dashboard's move up / move down buttons: bordered and in brand color so they're easy to spot and tap. */
+const MOVE_BUTTON =
+  "flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-brand shadow-sm hover:border-brand hover:bg-brand hover:text-white disabled:border-slate-200 disabled:bg-slate-50 disabled:text-slate-300 disabled:shadow-none";
 
 async function OpenPositions(day: string) {
   const list = await openShiftsSoon(day, 21);
