@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { addShift, removeShift, setShiftStatus } from "@/app/actions";
-import { CrewPicker } from "@/components/crew-picker";
+import { addShift, removeShift, updateShiftTimes } from "@/app/actions";
+import { CrewPicker, type CrewHours } from "@/components/crew-picker";
+import { weeklyLimits } from "@/lib/settings";
 import { CoverageBar, PageHeader, SeenEye, ShowTypeChip, StatusBadge } from "@/components/ui";
 import {
   coverage,
@@ -13,8 +14,9 @@ import {
   pickupCandidates,
   type PickupCandidate,
   type ShiftRow,
+  weekHours,
 } from "@/lib/data";
-import { formatDay, formatTime, nowLocal } from "@/lib/time";
+import { dayKey, formatDay, formatTime, hoursBetween, nowLocal, toInputValue } from "@/lib/time";
 import { canManageGames, canSchedule, requirePage } from "@/lib/permissions";
 
 export default async function EventPage({ params }: { params: Promise<{ id: string }> }) {
@@ -29,6 +31,15 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
     listPeople({ includeInactive: true }),
   ]);
   const nameOf = new Map(staff.map((p) => [p.id, p.name]));
+  // Hours each available person is scheduled the week of the game, and their weekly limit, for the crew picker.
+  const [week, limits] = await Promise.all([
+    weekHours(
+      staff.map((p) => p.id),
+      dayKey(event.callTime),
+    ),
+    weeklyLimits(),
+  ]);
+  const hours: CrewHours = Object.fromEntries(staff.map((p) => [p.id, { week: week.get(p.id) ?? 0, limit: p.weeklyHourLimit ?? limits[p.type] }]));
   // Released shifts not picked up yet, with who could pick each one up and their hours left that week.
   const now = nowLocal();
   const takers = new Map<number, PickupCandidate[]>();
@@ -114,6 +125,8 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
                     eligible={eligible[g.positionId] ?? []}
                     assignedIds={assignedIds}
                     openCount={posted.length}
+                    hours={hours}
+                    shiftHours={hoursBetween(rows[0]?.startsAt ?? event.callTime, rows[0]?.endsAt ?? event.endsAt)}
                   />
                 )}
               </div>
@@ -144,18 +157,39 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
                         s.pickup &&
                         s.personId && <span className="ml-2 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-normal text-sky-800">Picked up</span>
                       )}
-                      {(s.startsAt !== event.callTime || s.endsAt !== event.endsAt) && (
-                        <span className="ml-2 text-xs font-normal text-slate-500">
-                          {formatTime(s.startsAt)} – {formatTime(s.endsAt)}
+                      {s.startsAt !== event.callTime && (
+                        <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-amber-200 ring-inset">
+                          Call {formatTime(s.startsAt)}
                         </span>
                       )}
+                      {s.endsAt !== event.endsAt && <span className="ml-2 text-xs font-normal text-slate-500">until {formatTime(s.endsAt)}</span>}
                     </span>
                     <span className="flex items-center gap-2">
                       <StatusBadge status={s.status} />
                       {can(g.positionId) && (
                         <>
-                          {s.personId && s.status !== "confirmed" && <StatusButton shiftId={s.id} status="confirmed" label="Mark confirmed" />}
-                          {s.personId && s.status !== "declined" && <StatusButton shiftId={s.id} status="declined" label="Declined" />}
+                          <details key={`${s.startsAt}-${s.endsAt}`} className="relative">
+                            <summary className="cursor-pointer list-none rounded-md px-2 py-1 text-xs font-medium text-brand hover:bg-slate-100">
+                              Times
+                            </summary>
+                            {/* A different call or end time for just this person. */}
+                            <form
+                              action={updateShiftTimes}
+                              className="absolute right-0 z-10 mt-1 w-64 space-y-2 rounded-xl border border-slate-200 bg-white p-3 text-xs shadow-lg"
+                            >
+                              <input type="hidden" name="shiftId" value={s.id} />
+                              <label className="block">
+                                <span className="label">Call time</span>
+                                <input type="datetime-local" name="startsAt" required defaultValue={toInputValue(s.startsAt)} className="input" />
+                              </label>
+                              <label className="block">
+                                <span className="label">End</span>
+                                <input type="datetime-local" name="endsAt" required defaultValue={toInputValue(s.endsAt)} className="input" />
+                              </label>
+                              <button className="btn-primary w-full">Save times</button>
+                              <p className="text-slate-500">Changing times puts the shift back to unpublished until you publish again.</p>
+                            </form>
+                          </details>
                           {!s.personId && (
                             <form action={removeShift}>
                               <input type="hidden" name="shiftId" value={s.id} />
@@ -191,16 +225,6 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
         </form>
       )}
     </>
-  );
-}
-
-function StatusButton({ shiftId, status, label }: { shiftId: number; status: string; label: string }) {
-  return (
-    <form action={setShiftStatus}>
-      <input type="hidden" name="shiftId" value={shiftId} />
-      <input type="hidden" name="status" value={status} />
-      <button className="btn-secondary px-2 py-1 text-xs">{label}</button>
-    </form>
   );
 }
 

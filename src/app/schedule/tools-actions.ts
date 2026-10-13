@@ -192,8 +192,29 @@ export async function publishSchedule(input: { from: string; to: string }) {
   const from = day.parse(input.from);
   const to = day.parse(input.to);
   const rows = await unpublished(from, to, await requireRole("scheduler"));
-  if (!rows.length) return { shifts: 0, people: 0, emailed: 0, openNotified: 0 };
+  const range = `${formatShortDay(`${from} 00:00:00`)} – ${formatShortDay(`${addDays(to, -1)} 00:00:00`)}`;
+  return publishRows(rows, `Your schedule for ${range} is posted`);
+}
 
+/**
+ * Publishes one position on one game, from its crew picker's Publish button:
+ * the people on it hear about their shift, and open spots go out to everyone
+ * who could pick them up.
+ */
+export async function publishPosition(eventId: number, positionId: number) {
+  const v = await requireRole("scheduler");
+  const event = await getEvent(eventId);
+  if (!event) return { shifts: 0, people: 0, emailed: 0, openNotified: 0 };
+  const first = dayKeyOf(event.shifts.reduce((m, s) => (s.startsAt < m ? s.startsAt : m), event.callTime));
+  const rows = (await unpublished(first, addDays(first, 2), v)).filter((r) => r.eventId === eventId && r.positionId === positionId);
+  return publishRows(rows, `You're on the schedule: ${event.title}`);
+}
+
+const dayKeyOf = (local: string) => local.slice(0, 10);
+
+/** Marks shifts published and tells each person on them, and everyone who could pick up the open ones. */
+async function publishRows(rows: Awaited<ReturnType<typeof unpublished>>, addedSubject: string) {
+  if (!rows.length) return { shifts: 0, people: 0, emailed: 0, openNotified: 0 };
   const db = await getDb();
   const now = nowLocal();
   await db
@@ -208,7 +229,6 @@ export async function publishSchedule(input: { from: string; to: string }) {
 
   const byPerson = new Map<number, typeof rows>();
   for (const r of rows) if (r.personId) byPerson.set(r.personId, [...(byPerson.get(r.personId) ?? []), r]);
-  const range = `${formatShortDay(`${from} 00:00:00`)} – ${formatShortDay(`${addDays(to, -1)} 00:00:00`)}`;
   const line = (r: (typeof rows)[number]) =>
     `${formatDay(r.startsAt)}: ${r.title}, ${r.positionName}, ${formatTime(r.startsAt)} – ${formatTime(r.endsAt)}`;
 
@@ -217,11 +237,7 @@ export async function publishSchedule(input: { from: string; to: string }) {
   for (const [personId, list] of byPerson) {
     const added = list.filter((r) => !r.everPublished);
     const changed = list.filter((r) => r.everPublished);
-    if (
-      added.length &&
-      (await notify(personId, "published", { subject: `Your schedule for ${range} is posted`, text: added.map(line).join("\n") })).email
-    )
-      emailed++;
+    if (added.length && (await notify(personId, "published", { subject: addedSubject, text: added.map(line).join("\n") })).email) emailed++;
     if (changed.length && (await notify(personId, "changed", { subject: "Your schedule changed", text: changed.map(line).join("\n") })).email)
       emailed++;
   }

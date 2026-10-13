@@ -34,6 +34,11 @@ const VIEW_LABELS: Record<View, string> = {
   employees: "Employees",
   list: "List",
 };
+/** The view buttons in two groups: crew views, and calendar views. */
+const VIEW_GROUPS: { label: string; views: View[]; on: string; border: string }[] = [
+  { label: "Crew", views: ["positions", "employees", "list"], on: "bg-accent text-white", border: "border-orange-200" },
+  { label: "Calendar", views: ["day", "week", "month", "timeline"], on: "bg-brand text-white", border: "border-slate-300" },
+];
 /** Views that always cover one Sunday-to-Saturday week. */
 const WEEK_VIEWS: View[] = ["week", "positions", "employees", "list"];
 const MAX_TIMELINE_DAYS = 92;
@@ -86,7 +91,8 @@ function daysIn(from: string, to: string) {
 export default async function SchedulePage({ searchParams }: { searchParams: Promise<Search> }) {
   const viewer = await requirePage("scheduler");
   const search = await searchParams;
-  const view: View = VIEWS.includes(search.view as View) ? (search.view as View) : "week";
+  // Positions is the default view (Jake, 2026-10-13).
+  const view: View = VIEWS.includes(search.view as View) ? (search.view as View) : "positions";
   const date = isDay(search.date) ? search.date! : today();
   const filter = parseFilter(search.f);
   // A new game starts on the show type being looked at, when there is just one.
@@ -167,19 +173,28 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
 
         <div className="min-w-0 flex-1">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap rounded-lg border border-slate-300 bg-white p-0.5" role="tablist" aria-label="View">
-              {VIEWS.map((v) => (
-                <Link
-                  key={v}
-                  href={href({ view: v, from: undefined, to: undefined })}
-                  role="tab"
-                  aria-selected={v === view}
-                  className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium ${
-                    v === view ? "bg-brand text-white" : "text-slate-600 hover:bg-slate-100"
-                  }`}
-                >
-                  {VIEW_LABELS[v]}
-                </Link>
+            {/* Two kinds of view, kept apart: who's working (orange) and the calendar (navy). */}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              {VIEW_GROUPS.map((g, i) => (
+                <div key={g.label} className="flex items-center gap-3">
+                  {i > 0 && <span className="hidden h-7 w-px bg-slate-300 sm:block" aria-hidden />}
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-semibold tracking-wide text-slate-400 uppercase">{g.label}</span>
+                    <div className={`flex flex-wrap rounded-lg border bg-white p-0.5 ${g.border}`} role="tablist" aria-label={`${g.label} views`}>
+                      {g.views.map((v) => (
+                        <Link
+                          key={v}
+                          href={href({ view: v, from: undefined, to: undefined })}
+                          role="tab"
+                          aria-selected={v === view}
+                          className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium ${v === view ? g.on : "text-slate-600 hover:bg-slate-100"}`}
+                        >
+                          {VIEW_LABELS[v]}
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                </div>
               ))}
             </div>
 
@@ -319,11 +334,12 @@ function DayView({ events, typeById, focused }: { events: EventWithShifts[]; typ
                 <Link href={`/events/${e.id}`} className="text-lg font-medium hover:underline">
                   {e.title}
                 </Link>
-                <p className="text-sm text-slate-500">
-                  Call {formatTime(e.callTime)} · Air {formatTime(e.startsAt)} – {formatTime(e.endsAt)}
-                  {e.venue && ` · ${e.venue}`}
-                  {e.outlet && ` · ${e.outlet}`}
+                <p className="text-sm text-slate-600">
+                  <span className="font-medium">Call Time:</span> {formatTime(e.callTime)}
+                  <span className="mx-2 text-slate-300">|</span>
+                  <span className="font-medium">On Air:</span> {formatTime(e.startsAt)} – {formatTime(e.endsAt)}
                 </p>
+                {(e.venue || e.outlet) && <p className="text-sm text-slate-500">{[e.venue, e.outlet].filter(Boolean).join(" · ")}</p>}
               </div>
               <div className="flex items-center gap-2">
                 <ShowTypeChip showType={type} />
@@ -341,6 +357,12 @@ function DayView({ events, typeById, focused }: { events: EventWithShifts[]; typ
                     <span className="text-slate-500">{s.positionName}</span>
                     <span className="flex items-center gap-2">
                       <span className={s.personName ? "" : "text-slate-400"}>{s.personName ?? "Unfilled"}</span>
+                      {/* Someone called at a different time than the game's call time. */}
+                      {s.startsAt !== e.callTime && (
+                        <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-amber-200 ring-inset">
+                          Call {formatTime(s.startsAt)}
+                        </span>
+                      )}
                       {s.personId && <SeenEye seenAt={s.seenAt} className="text-slate-500" />}
                       <StatusBadge status={s.status} />
                     </span>

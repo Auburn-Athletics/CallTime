@@ -1,17 +1,22 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { setPositionCrew } from "@/app/actions";
+import { useActionState, useRef, useState } from "react";
+import { saveCrew } from "@/app/actions";
 import type { Eligible } from "@/lib/data";
-import { PERSON_TYPE_LABEL } from "@/lib/people";
 import { Avatar } from "./ui";
 
 const MAX_OPEN = 100;
 
+export type CrewHours = Record<number, { week: number; limit: number | null }>;
+
+const hrs = (h: number) => `${Math.round(h * 10) / 10}h`;
+
 /**
- * The pop-up a scheduler opens on a position: everyone qualified, approved
- * for the show type, and free at that time. Tap as many as needed, set any open shifts
- * for crew to pick up, then Done.
+ * The pop-up a scheduler opens on a position, laid out like Humanity's: Who is
+ * working (remove with the red button) and Available (add with the green one),
+ * each with their scheduled hours that week. Only people qualified for the
+ * position at this show level and free at that time are available.
+ * Update saves who's on it; Publish saves and notifies them; Go back closes.
  */
 export function CrewPicker({
   eventId,
@@ -21,6 +26,8 @@ export function CrewPicker({
   eligible,
   assignedIds,
   openCount = 0,
+  hours,
+  shiftHours,
 }: {
   eventId: number;
   positionId: number;
@@ -30,21 +37,94 @@ export function CrewPicker({
   assignedIds: number[];
   /** Open shifts posted for crew to pick up themselves. */
   openCount?: number;
+  /** Hours each person is scheduled that week, and their weekly limit. */
+  hours: CrewHours;
+  /** Length of this position's shift, to flag people it would put over their limit. */
+  shiftHours: number;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const [state, action, pending] = useActionState(saveCrew, null);
   const [picked, setPicked] = useState<number[]>(assignedIds);
   const [query, setQuery] = useState("");
   const [openShifts, setOpenShifts] = useState(String(openCount));
+  const [round, setRound] = useState(0);
+  // The message from Update or Publish shows until the picker is closed and opened again.
+  const [sentRound, setSentRound] = useState(-1);
   const openNumber = Math.min(MAX_OPEN, Math.max(0, Math.floor(Number(openShifts) || 0)));
-  const shown = eligible.filter((p) => p.name.toLowerCase().includes(query.toLowerCase()));
+  const match = (p: Eligible) => p.name.toLowerCase().includes(query.toLowerCase());
+  const working = picked.map((id) => eligible.find((p) => p.id === id)).filter((p): p is Eligible => !!p);
+  const available = eligible.filter((p) => !picked.includes(p.id) && match(p));
+  const changed = picked.length !== assignedIds.length || picked.some((id) => !assignedIds.includes(id)) || openNumber !== openCount;
 
   const open = () => {
     setPicked(assignedIds);
     setQuery("");
     setOpenShifts(String(openCount));
+    setRound((r) => r + 1);
     dialog.current?.showModal();
   };
-  const toggle = (id: number) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  const add = (id: number) => setPicked((p) => [...p, id]);
+  const remove = (id: number) => setPicked((p) => p.filter((x) => x !== id));
+
+  const row = (p: Eligible, on: boolean) => {
+    const h = hours[p.id] ?? { week: 0, limit: null };
+    // People already on it count this shift in their week; for others, it would be added.
+    const after = h.week + (assignedIds.includes(p.id) ? 0 : shiftHours);
+    const over = h.limit != null && after > h.limit + 1e-9;
+    return (
+      <li key={p.id} className="flex items-center gap-3 px-4 py-2">
+        <Avatar person={p} size={32} />
+        <span className="min-w-0 flex-1 text-sm">
+          <span className="font-medium">
+            {p.lastName}, {p.firstName}
+          </span>
+          <span className="mx-1.5 text-slate-300">|</span>
+          <span className={`tabular-nums ${over ? "font-medium text-amber-700" : "text-slate-500"}`} title="Scheduled this week">
+            {hrs(h.week)}
+            {h.limit != null && <span className="text-slate-400"> of {h.limit}h</span>}
+          </span>
+          {over && <span className="block text-xs text-amber-700">This shift puts them over their weekly limit</span>}
+        </span>
+        {on ? (
+          <button
+            type="button"
+            onClick={() => remove(p.id)}
+            className="rounded-full text-red-500 hover:bg-red-50"
+            aria-label={`Take ${p.name} off ${positionName}`}
+          >
+            <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth={1.6} aria-hidden>
+              <circle cx="12" cy="12" r="9" />
+              <path d="M9 9l6 6M15 9l-6 6" strokeLinecap="round" />
+            </svg>
+          </button>
+        ) : (
+          <button type="button" onClick={() => add(p.id)} className="rounded-full text-emerald-600 hover:bg-emerald-50" aria-label={`Add ${p.name}`}>
+            <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth={1.6} aria-hidden>
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 8v8M8 12h8" strokeLinecap="round" />
+            </svg>
+          </button>
+        )}
+      </li>
+    );
+  };
+
+  const section = (title: string, list: Eligible[], on: boolean, empty: string) => (
+    <details open className="group border-b border-slate-100">
+      <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-2.5 text-sm font-semibold text-slate-600">
+        {title} ({list.length})
+        <svg
+          viewBox="0 0 20 20"
+          className="h-4 w-4 rotate-180 text-slate-400 transition-transform group-open:rotate-0"
+          fill="currentColor"
+          aria-hidden
+        >
+          <path d="M5 12l5-5 5 5z" />
+        </svg>
+      </summary>
+      {list.length ? <ul className="pb-2">{list.map((p) => row(p, on))}</ul> : <p className="px-4 pb-3 text-sm text-slate-500">{empty}</p>}
+    </details>
+  );
 
   return (
     <>
@@ -54,16 +134,10 @@ export function CrewPicker({
       <dialog
         ref={dialog}
         aria-label={`Select ${positionName}`}
-        className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-2xl p-0 shadow-xl backdrop:bg-slate-900/40"
+        className="m-auto w-[min(32rem,calc(100vw-1.5rem))] rounded-2xl p-0 shadow-xl backdrop:bg-slate-900/40"
         onClick={(e) => e.target === dialog.current && dialog.current?.close()}
       >
-        <form
-          action={async (form) => {
-            await setPositionCrew(form);
-            dialog.current?.close();
-          }}
-          className="flex max-h-[80vh] flex-col"
-        >
+        <form key={round} action={action} onSubmit={() => setSentRound(round)} className="flex max-h-[85vh] flex-col">
           <input type="hidden" name="eventId" value={eventId} />
           <input type="hidden" name="positionId" value={positionId} />
           {picked.map((id) => (
@@ -74,7 +148,7 @@ export function CrewPicker({
           <div className="border-b border-slate-100 p-4">
             <h2 className="text-lg font-semibold">{positionName}</h2>
             <p className="text-sm text-slate-500">
-              {picked.length} selected · {needed} needed
+              {picked.length} working · {needed} needed
               {picked.length > needed && <span className="text-sky-700"> · extra spots will be added</span>}
             </p>
             {eligible.length > 8 && (
@@ -82,47 +156,24 @@ export function CrewPicker({
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search"
+                placeholder="Search available"
                 className="input mt-3"
                 aria-label="Search people"
               />
             )}
           </div>
 
-          <ul className="flex-1 overflow-y-auto p-2">
-            {shown.map((p) => {
-              const on = picked.includes(p.id);
-              return (
-                <li key={p.id}>
-                  <button
-                    type="button"
-                    onClick={() => toggle(p.id)}
-                    aria-pressed={on}
-                    className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left ${on ? "bg-brand-light" : "hover:bg-slate-50"}`}
-                  >
-                    <Avatar person={p} size={36} />
-                    <span className="flex-1">
-                      <span className="block text-sm font-medium">{p.name}</span>
-                      <span className="block text-xs text-slate-500">{PERSON_TYPE_LABEL[p.type]}</span>
-                    </span>
-                    <span
-                      className={`flex h-6 w-6 items-center justify-center rounded-full border text-sm ${
-                        on ? "border-brand bg-brand text-white" : "border-slate-300"
-                      }`}
-                      aria-hidden
-                    >
-                      {on && "✓"}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-            {eligible.length === 0 && (
-              <li className="p-4 text-sm text-slate-500">
-                No one is qualified for {positionName}, approved for this show type, and free at this time.
-              </li>
+          <div className="flex-1 overflow-y-auto">
+            {section("Who Is Working", working, true, "No one yet. Add people from Available.")}
+            {section(
+              "Available",
+              available,
+              false,
+              eligible.length === picked.length
+                ? `No one else is qualified for ${positionName} on this show type and free at this time.`
+                : "No one matches that search.",
             )}
-          </ul>
+          </div>
 
           <div className="border-t border-slate-100 px-4 py-3">
             <div className="flex items-center justify-between gap-3">
@@ -161,14 +212,32 @@ export function CrewPicker({
               </span>
             </div>
             {Number(openShifts) > MAX_OPEN && <p className="mt-1 text-xs text-amber-700">The most is {MAX_OPEN} open shifts per position.</p>}
-            {openNumber > 0 && <p className="mt-1 text-xs text-slate-500">When you publish, everyone qualified and free at this time gets a notification.</p>}
           </div>
 
-          <div className="flex justify-end gap-2 border-t border-slate-100 p-4">
-            <button type="button" onClick={() => dialog.current?.close()} className="btn-secondary">
-              Cancel
-            </button>
-            <button className="btn-primary min-w-24">Done</button>
+          <div className="border-t border-slate-100 p-4">
+            {changed ? (
+              <p className="mb-2 text-xs text-amber-700">Unsaved changes</p>
+            ) : sentRound !== round ? null : state?.error ? (
+              <p className="mb-2 text-xs text-red-700" role="alert">
+                {state.error}
+              </p>
+            ) : state?.ok ? (
+              <p className="mb-2 text-xs text-emerald-700" role="status">
+                {state.ok}
+              </p>
+            ) : null}
+            <div className="flex flex-wrap justify-end gap-2">
+              <button type="button" onClick={() => dialog.current?.close()} className="btn-secondary mr-auto">
+                ‹ Go back
+              </button>
+              <button name="intent" value="update" className="btn-secondary" disabled={pending}>
+                {pending ? "Saving…" : "Update"}
+              </button>
+              <button name="intent" value="publish" className="btn-primary" disabled={pending}>
+                Publish
+              </button>
+            </div>
+            <p className="mt-2 text-xs text-slate-500">Update adds them to the shift. Publish also sends them a notification.</p>
           </div>
         </form>
       </dialog>

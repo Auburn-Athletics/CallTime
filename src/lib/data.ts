@@ -58,9 +58,17 @@ export type PersonWithPositions = Person & {
   photoVersion: string | null; // set when the person has a profile picture
 };
 
+// Positions are listed alphabetically, ignoring capitals, except that EIC - Field
+// goes right in front of E2 (Jake, 2026-10-13).
+const eicField = sql`lower(regexp_replace(${positions.name}, '[^a-zA-Z0-9]', '', 'g')) like 'eicfield%'`;
+const positionOrder = [sql`case when ${eicField} then 'e2' else lower(${positions.name}) end`, sql`case when ${eicField} then 0 else 1 end`];
+
 export async function listPositions(): Promise<Position[]> {
   const db = await getDb();
-  return db.select().from(positions).orderBy(asc(positions.sortOrder), asc(positions.name));
+  return db
+    .select()
+    .from(positions)
+    .orderBy(...positionOrder);
 }
 
 export async function listShowTypes(): Promise<ShowType[]> {
@@ -137,7 +145,7 @@ export async function listShowTypesWithPositions(): Promise<ShowTypeWithPosition
     })
     .from(showTypePositions)
     .innerJoin(positions, eq(positions.id, showTypePositions.positionId))
-    .orderBy(asc(positions.sortOrder), asc(positions.name));
+    .orderBy(...positionOrder);
   return types.map((t) => ({
     ...t,
     positions: rows.filter((r) => r.showTypeId === t.id).map((r) => ({ positionId: r.positionId, positionName: r.positionName, count: r.count })),
@@ -169,7 +177,7 @@ async function shiftsFor(eventIds: number[]): Promise<ShiftRow[]> {
     .innerJoin(positions, eq(positions.id, shifts.positionId))
     .leftJoin(people, eq(people.id, shifts.personId))
     .where(inArray(shifts.eventId, eventIds))
-    .orderBy(asc(positions.sortOrder), asc(shifts.id));
+    .orderBy(...positionOrder, asc(shifts.id));
 }
 
 /**
@@ -850,7 +858,7 @@ export async function clockState(personId: number, now: string): Promise<ClockSt
     .from(personPositions)
     .innerJoin(positions, eq(positions.id, personPositions.positionId))
     .where(eq(personPositions.personId, personId))
-    .orderBy(asc(positions.sortOrder), asc(positions.name));
+    .orderBy(...positionOrder);
   const punched = db
     .select({ id: timePunches.shiftId })
     .from(timePunches)

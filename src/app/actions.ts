@@ -45,6 +45,7 @@ import { defaultCount } from "@/lib/positions";
 import { emailConfigured, sendEmail } from "@/lib/email";
 import { canManageGames, canSchedule, isAdmin, PermissionError, requireRole } from "@/lib/permissions";
 import { notify } from "@/lib/notify";
+import { publishPosition } from "@/app/schedule/tools-actions";
 import { currentPerson } from "@/lib/session";
 import { makeSessionToken, SESSION_COOKIE, SESSION_DAYS } from "@/lib/session-token";
 import { createHash, randomInt, timingSafeEqual } from "node:crypto";
@@ -157,14 +158,21 @@ const newGameInput = z
     showTypeId: z.coerce.number().int().positive(),
     day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     start: z.string().regex(/^\d{2}:\d{2}$/),
+    // On air (the game's start); empty means it starts at call time.
+    onAir: z
+      .string()
+      .regex(/^(\d{2}:\d{2})?$/)
+      .optional(),
     end: z.string().regex(/^\d{2}:\d{2}$/),
     notes: optional,
   })
   .transform((g) => {
-    const startsAt = `${g.day} ${g.start}:00`;
-    // An end time earlier than the start means the game runs past midnight.
-    const endDay = g.end <= g.start ? addDays(g.day, 1) : g.day;
-    return { title: g.title, showTypeId: g.showTypeId, notes: g.notes, startsAt, endsAt: `${endDay} ${g.end}:00` };
+    const callTime = `${g.day} ${g.start}:00`;
+    // Times earlier than the call time are after midnight.
+    const at = (t: string) => `${t < g.start ? addDays(g.day, 1) : g.day} ${t}:00`;
+    const endsAt = g.end === g.start ? `${addDays(g.day, 1)} ${g.end}:00` : at(g.end);
+    const startsAt = g.onAir ? at(g.onAir) : callTime;
+    return { title: g.title, showTypeId: g.showTypeId, notes: g.notes, callTime, startsAt: startsAt > endsAt ? callTime : startsAt, endsAt };
   });
 
 /** Creates a game from the schedule: show type, the positions it needs, times, and notes for the crew. */
@@ -173,15 +181,12 @@ export async function createEvent(form: FormData) {
   await needGames(game.showTypeId);
   const picked = pickedPositions(form);
   const db = await getDb();
-  const [event] = await db
-    .insert(events)
-    .values({ ...game, callTime: game.startsAt })
-    .returning();
+  const [event] = await db.insert(events).values(game).returning();
   const newShifts = picked.flatMap((p) =>
     Array.from({ length: p.count }, () => ({
       eventId: event.id,
       positionId: p.positionId,
-      startsAt: event.startsAt,
+      startsAt: event.callTime,
       endsAt: event.endsAt,
     })),
   );
@@ -248,12 +253,32 @@ export async function removeShift(form: FormData) {
  * first, then get a new shift if the position is already full.
  */
 export async function setPositionCrew(form: FormData) {
+  await applyCrew(form);
+}
+
+/**
+ * The crew picker's Update and Publish buttons: Update puts the picked people
+ * on the position; Publish does that and then publishes the position, which
+ * notifies them (Jake, 2026-10-13).
+ */
+export async function saveCrew(_prev: { ok?: string; error?: string } | null, form: FormData): Promise<{ ok?: string; error?: string }> {
+  const saved = await applyCrew(form);
+  if (!saved) return { error: "That game is gone. Go back and refresh." };
+  if (form.get("intent") !== "publish") return { ok: "Updated. Publish when you're ready to notify them." };
+  const r = await publishPosition(saved.eventId, saved.positionId);
+  if (!r.shifts) return { ok: "Updated. Everything here was already published." };
+  const told = r.people + r.openNotified;
+  return { ok: `Published. ${told} ${told === 1 ? "person was" : "people were"} notified.` };
+}
+
+// Scheduled people go straight on as confirmed; there's no confirm step (Jake, 2026-10-13).
+async function applyCrew(form: FormData) {
   const eventId = id.parse(form.get("eventId"));
   const positionId = id.parse(form.get("positionId"));
   const selected = [...new Set(form.getAll("personIds").map((v) => id.parse(v)))];
 
   const event = await getEvent(eventId);
-  if (!event) return;
+  if (!event) return null;
   await needSchedule(event.showTypeId, positionId);
   // Only people the picker would have offered can be put on the position.
   const allowed = new Set((await eligibleByPosition(event))[positionId]?.map((p) => p.id) ?? []);
@@ -284,14 +309,14 @@ export async function setPositionCrew(form: FormData) {
     if (slot) {
       await db
         .update(shifts)
-        .set({ personId, status: "offered", seenAt: null, publishedAt: null, ...NOT_RELEASED })
+        .set({ personId, status: "confirmed", seenAt: null, publishedAt: null, ...NOT_RELEASED })
         .where(eq(shifts.id, slot.id));
     } else {
       await db.insert(shifts).values({
         eventId,
         positionId,
         personId,
-        status: "offered",
+        status: "confirmed",
         startsAt: event.callTime,
         endsAt: event.endsAt,
       });
@@ -322,6 +347,7 @@ export async function setPositionCrew(form: FormData) {
     }
   }
   revalidatePath("/", "layout");
+  return { eventId, positionId };
 }
 
 /** Clears a shift's release when a scheduler changes who is on it. */
@@ -830,6 +856,22 @@ export async function deletePosition(form: FormData) {
   if (used) return;
   await db.delete(positions).where(eq(positions.id, positionId));
   revalidatePath("/", "layout");
+}
+
+/** Renaming a show type from Staff › Show types. Its games, positions and staff keep it. */
+export async function renameShowType(_prev: { error?: string; ok?: string } | null, form: FormData): Promise<{ error?: string; ok?: string }> {
+  await requireRole("admin");
+  const showTypeId = id.parse(form.get("id"));
+  const name = String(form.get("name") ?? "").trim();
+  if (!name) return { error: "Give it a name." };
+  if (name.length > 60) return { error: "Keep it under 60 characters." };
+  const db = await getDb();
+  const all = await db.select({ id: showTypes.id, name: showTypes.name }).from(showTypes);
+  if (all.some((t) => t.id !== showTypeId && t.name.toLowerCase() === name.toLowerCase()))
+    return { error: `There's already a show type called ${name}.` };
+  await db.update(showTypes).set({ name }).where(eq(showTypes.id, showTypeId));
+  revalidatePath("/", "layout");
+  return { ok: "Renamed." };
 }
 
 /** Deleting a show type keeps its events; they just lose the label. */

@@ -1,4 +1,5 @@
 import { worksAt } from "@/lib/people";
+import { RenameShowType } from "./rename-show-type";
 import Link from "next/link";
 import { addShowTypePosition, deleteShowType, removeShowTypePosition } from "@/app/actions";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -107,7 +108,8 @@ export default async function ShowTypesPage() {
                   <button className="btn-secondary">Add position</button>
                 </form>
 
-                <div className="flex justify-end border-t border-slate-100 px-4 py-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-4 py-2">
+                  <RenameShowType id={t.id} name={t.name} />
                   <form action={deleteShowType}>
                     <input type="hidden" name="id" value={t.id} />
                     <ConfirmButton

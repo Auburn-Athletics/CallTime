@@ -69,18 +69,22 @@ export function NewGameForm({
         )}
       </Step>
 
-      <Step n={3} title="Game time">
-        <div className="grid grid-cols-2 gap-4 sm:max-w-sm">
+      <Step n={3} title="Call Time">
+        <div className="grid grid-cols-3 gap-3 sm:max-w-md">
           <label>
-            <span className="label">Start</span>
-            <input type="time" name="start" required defaultValue="18:00" className="input" />
+            <span className="label">Call time</span>
+            <input type="time" name="start" required defaultValue="17:00" className="input" />
+          </label>
+          <label>
+            <span className="label">On air</span>
+            <input type="time" name="onAir" defaultValue="18:00" className="input" />
           </label>
           <label>
             <span className="label">End</span>
             <input type="time" name="end" required defaultValue="21:00" className="input" />
           </label>
         </div>
-        <p className="mt-2 text-xs text-slate-500">Crew shifts use these times. You can change one person&apos;s times after.</p>
+        <p className="mt-2 text-xs text-slate-500">Crew shifts run from call time to end. You can change one person&apos;s times after.</p>
       </Step>
 
       <Step n={4} title="Notes for the crew">
