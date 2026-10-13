@@ -48,7 +48,7 @@ import { publishPosition } from "@/app/schedule/tools-actions";
 import { currentPerson } from "@/lib/session";
 import { makeSessionToken, SESSION_COOKIE, SESSION_DAYS } from "@/lib/session-token";
 import { createHash, randomInt, timingSafeEqual } from "node:crypto";
-import { addDays, formatDay, formatTime, fromInputValue, hoursBetween, nowLocal, toDate, toLocal, today } from "@/lib/time";
+import { addDays, dayKey, formatDay, formatTime, fromInputValue, hoursBetween, nowLocal, toDate, toLocal, today } from "@/lib/time";
 
 const optional = z
   .string()
@@ -337,6 +337,27 @@ async function applyCrew(form: FormData) {
 
   const db = await getDb();
   const current = event.shifts.filter((s) => s.positionId === positionId);
+  // Call and end times from the picker (Jake, 2026-10-13): the position's shifts on the game's
+  // times move to them; people given their own times keep those.
+  const base = current.find((s) => !s.pickup) ?? current[0];
+  const was = { startsAt: base?.startsAt ?? event.callTime, endsAt: base?.endsAt ?? event.endsAt };
+  let times = was;
+  const hm = /^\d{2}:\d{2}$/;
+  const callAt = String(form.get("callAt") ?? "");
+  const endAt = String(form.get("endAt") ?? "");
+  if (hm.test(callAt) && hm.test(endAt)) {
+    const day = dayKey(was.startsAt);
+    times = { startsAt: `${day} ${callAt}:00`, endsAt: `${endAt <= callAt ? addDays(day, 1) : day} ${endAt}:00` };
+    if (times.startsAt !== was.startsAt || times.endsAt !== was.endsAt) {
+      const moving = current.filter((s) => s.startsAt === was.startsAt && s.endsAt === was.endsAt).map((s) => s.id);
+      if (moving.length)
+        await db
+          .update(shifts)
+          .set({ ...times, seenAt: null, publishedAt: null })
+          .where(inArray(shifts.id, moving));
+      for (const s of current) if (moving.includes(s.id)) Object.assign(s, times, { publishedAt: null });
+    }
+  }
   for (const s of current) {
     if (s.personId && !wanted.includes(s.personId)) {
       await db
@@ -368,8 +389,8 @@ async function applyCrew(form: FormData) {
         positionId,
         personId,
         status: "confirmed",
-        startsAt: event.callTime,
-        endsAt: event.endsAt,
+        startsAt: times.startsAt,
+        endsAt: times.endsAt,
       });
     }
   }
@@ -391,8 +412,8 @@ async function applyCrew(form: FormData) {
           eventId,
           positionId,
           pickup: true,
-          startsAt: event.callTime,
-          endsAt: event.endsAt,
+          startsAt: times.startsAt,
+          endsAt: times.endsAt,
         })),
       );
     }

@@ -19,7 +19,7 @@ import {
   type ShiftRow,
   weekHours,
 } from "@/lib/data";
-import { dayKey, formatDay, formatTime, hoursBetween, nowLocal, toInputValue } from "@/lib/time";
+import { dayKey, formatDay, formatTime, nowLocal, toInputValue } from "@/lib/time";
 import { canManageGames, canSchedule, isAdmin, requirePage } from "@/lib/permissions";
 
 export default async function EventPage({ params }: { params: Promise<{ id: string }> }) {
@@ -122,7 +122,8 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
                       openCount={posted.length}
                       hours={hours}
                       canPublish={isAdmin(viewer)}
-                      shiftHours={hoursBetween(rows[0]?.startsAt ?? crew.callTime, rows[0]?.endsAt ?? crew.endsAt)}
+                      callTime={rows[0]?.startsAt ?? crew.callTime}
+                      endTime={rows[0]?.endsAt ?? crew.endsAt}
                     />
                   )}
                 </div>

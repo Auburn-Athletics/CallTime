@@ -58,7 +58,8 @@ export function PickBlock({
           openCount={data.openCount}
           hours={data.hours}
           canPublish={data.canPublish}
-          shiftHours={data.shiftHours}
+          callTime={data.callTime}
+          endTime={data.endTime}
           autoOpen
           onClose={() => setData(null)}
         />

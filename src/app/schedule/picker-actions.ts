@@ -3,7 +3,7 @@
 import { eligibleByPosition, getEvent, listPeople, weekHours } from "@/lib/data";
 import { canSchedule, isAdmin, requireRole } from "@/lib/permissions";
 import { weeklyLimits } from "@/lib/settings";
-import { dayKey, hoursBetween } from "@/lib/time";
+import { dayKey } from "@/lib/time";
 import type { CrewHours } from "@/components/crew-picker";
 
 /**
@@ -41,7 +41,8 @@ export async function loadCrewPicker(eventId: number, positionId: number) {
     openCount: posted.length,
     hours,
     canPublish: isAdmin(viewer),
-    shiftHours: hoursBetween(rows[0]?.startsAt ?? event.callTime, rows[0]?.endsAt ?? event.endsAt),
+    callTime: rows[0]?.startsAt ?? event.callTime,
+    endTime: rows[0]?.endsAt ?? event.endsAt,
   };
 }
 

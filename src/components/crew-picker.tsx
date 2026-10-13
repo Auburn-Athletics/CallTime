@@ -27,7 +27,8 @@ export function CrewPicker({
   assignedIds,
   openCount = 0,
   hours,
-  shiftHours,
+  callTime,
+  endTime,
   canPublish,
   gameTitle,
   autoOpen,
@@ -43,8 +44,9 @@ export function CrewPicker({
   openCount?: number;
   /** Hours each person is scheduled that week, and their weekly limit. */
   hours: CrewHours;
-  /** Length of this position's shift, to flag people it would put over their limit. */
-  shiftHours: number;
+  /** The position's call and end times on this game ("YYYY-MM-DD HH:MM:SS"); they can be changed here (Jake, 2026-10-13). */
+  callTime: string;
+  endTime: string;
   /** Only administrators publish; schedulers get Update only. */
   canPublish: boolean;
   /** The game's name, shown under the position when opened from the schedule. */
@@ -58,6 +60,13 @@ export function CrewPicker({
   const [picked, setPicked] = useState<number[]>(assignedIds);
   const [query, setQuery] = useState("");
   const [openShifts, setOpenShifts] = useState(String(openCount));
+  const callHm = callTime.slice(11, 16);
+  const endHm = endTime.slice(11, 16);
+  const [call, setCall] = useState(callHm);
+  const [end, setEnd] = useState(endHm);
+  // Length of the shift, to flag people it would put over their weekly limit; an end at or before the call is after midnight.
+  const minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  const shiftHours = call && end ? ((minutes(end) - minutes(call) + 1440) % 1440 || 1440) / 60 : 0;
   const [round, setRound] = useState(0);
   // The message from Update or Publish shows until the picker is closed and opened again.
   const [sentRound, setSentRound] = useState(-1);
@@ -69,12 +78,19 @@ export function CrewPicker({
   const match = (p: Eligible) => p.name.toLowerCase().includes(query.toLowerCase());
   const working = picked.map((id) => eligible.find((p) => p.id === id)).filter((p): p is Eligible => !!p);
   const available = eligible.filter((p) => !picked.includes(p.id) && match(p));
-  const changed = picked.length !== assignedIds.length || picked.some((id) => !assignedIds.includes(id)) || openNumber !== openCount;
+  const changed =
+    picked.length !== assignedIds.length ||
+    picked.some((id) => !assignedIds.includes(id)) ||
+    openNumber !== openCount ||
+    call !== callHm ||
+    end !== endHm;
 
   const open = () => {
     setPicked(assignedIds);
     setQuery("");
     setOpenShifts(String(openCount));
+    setCall(callHm);
+    setEnd(endHm);
     setRound((r) => r + 1);
     dialog.current?.showModal();
   };
@@ -194,6 +210,17 @@ export function CrewPicker({
                 ? `No one else is qualified for ${positionName} on this show type and free at this time.`
                 : "No one matches that search.",
             )}
+          </div>
+
+          <div className="flex items-end gap-3 border-t border-slate-100 px-4 py-3">
+            <label className="flex-1 text-sm">
+              <span className="block font-medium">Call time</span>
+              <input type="time" name="callAt" required value={call} onChange={(e) => setCall(e.target.value)} className="input mt-1" />
+            </label>
+            <label className="flex-1 text-sm">
+              <span className="block font-medium">End</span>
+              <input type="time" name="endAt" required value={end} onChange={(e) => setEnd(e.target.value)} className="input mt-1" />
+            </label>
           </div>
 
           <div className="border-t border-slate-100 px-4 py-3">
