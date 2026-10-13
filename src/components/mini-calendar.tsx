@@ -1,0 +1,164 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+const pad = (n: number) => String(n).padStart(2, "0");
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+
+/** The six Sunday-to-Saturday weeks that show a month, as YYYY-MM-DD strings. */
+function monthWeeks(year: number, month: number): string[][] {
+  const first = new Date(Date.UTC(year, month, 1));
+  const start = new Date(first);
+  start.setUTCDate(1 - first.getUTCDay());
+  return Array.from({ length: 6 }, (_, w) =>
+    Array.from({ length: 7 }, (_, d) => {
+      const day = new Date(start);
+      day.setUTCDate(start.getUTCDate() + w * 7 + d);
+      return iso(day);
+    }),
+  );
+}
+
+/**
+ * A small month calendar for jumping around the schedule: pick a month and
+ * year from the dropdowns or arrows, tap a day to see that day, or tap the
+ * arrow at the start of a row to see that whole week.
+ */
+export function MiniCalendar({
+  selected,
+  today,
+  view,
+  f,
+  person,
+}: {
+  selected: string;
+  today: string;
+  view: string;
+  f?: string;
+  person?: number;
+}) {
+  const [year, setYear] = useState(Number(selected.slice(0, 4)));
+  const [month, setMonth] = useState(Number(selected.slice(5, 7)) - 1);
+  const weeks = monthWeeks(year, month);
+  const thisYear = Number(today.slice(0, 4));
+  const years = Array.from({ length: 7 }, (_, i) => thisYear - 3 + i);
+  if (!years.includes(year)) years.push(year);
+  years.sort();
+
+  // The positions, employees, and list views stay put and jump to the picked week.
+  const keepView = ["positions", "employees", "list"].includes(view);
+  const href = (v: string, date: string) =>
+    `/schedule?view=${v}&date=${date}${f ? `&f=${encodeURIComponent(f)}` : ""}${person ? `&person=${person}` : ""}`;
+  const step = (dir: 1 | -1) => {
+    const m = month + dir;
+    setMonth((m + 12) % 12);
+    if (m < 0) setYear(year - 1);
+    if (m > 11) setYear(year + 1);
+  };
+  const selectedWeek = view === "week" || keepView ? weeks.find((w) => w.includes(selected)) : undefined;
+
+  return (
+    <div className="card p-3 select-none">
+      <div className="mb-2 flex items-center gap-1">
+        <select
+          value={month}
+          onChange={(e) => setMonth(Number(e.target.value))}
+          className="min-w-0 flex-1 rounded-md border-0 bg-transparent py-1 pr-6 pl-1 text-sm font-semibold focus:ring-2 focus:ring-brand/20"
+          aria-label="Month"
+        >
+          {MONTHS.map((m, i) => (
+            <option key={m} value={i}>
+              {m}
+            </option>
+          ))}
+        </select>
+        <select
+          value={year}
+          onChange={(e) => setYear(Number(e.target.value))}
+          className="rounded-md border-0 bg-transparent py-1 pr-6 pl-1 text-sm font-semibold focus:ring-2 focus:ring-brand/20"
+          aria-label="Year"
+        >
+          {years.map((y) => (
+            <option key={y} value={y}>
+              {y}
+            </option>
+          ))}
+        </select>
+        <button type="button" onClick={() => step(-1)} className="rounded-md px-2 py-1 text-slate-600 hover:bg-slate-100" aria-label="Previous month">
+          ‹
+        </button>
+        <button type="button" onClick={() => step(1)} className="rounded-md px-2 py-1 text-slate-600 hover:bg-slate-100" aria-label="Next month">
+          ›
+        </button>
+      </div>
+
+      <table className="w-full text-center text-sm">
+        <thead>
+          <tr className="text-xs text-slate-400">
+            <th className="w-6" aria-label="Week" />
+            {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => (
+              <th key={i} className="pb-1 font-medium">
+                {d}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {weeks.map((week) => {
+            const isSelectedWeek = week === selectedWeek;
+            return (
+              <tr key={week[0]} className={isSelectedWeek ? "bg-brand-light" : ""}>
+                <td>
+                  <Link
+                    href={href(keepView ? view : "week", week[0])}
+                    className="flex h-8 w-6 items-center justify-center rounded text-xs text-slate-400 hover:bg-slate-100 hover:text-brand"
+                    aria-label={`Week of ${week[0]}`}
+                    title="Show this week"
+                  >
+                    ▸
+                  </Link>
+                </td>
+                {week.map((d) => {
+                  const inMonth = d.slice(0, 7) === `${year}-${pad(month + 1)}`;
+                  const isSelected = view === "day" && d === selected;
+                  const isToday = d === today;
+                  return (
+                    <td key={d} className="p-0.5">
+                      <Link
+                        href={href(keepView ? view : "day", d)}
+                        aria-current={isSelected ? "date" : undefined}
+                        className={`mx-auto flex h-8 w-8 items-center justify-center rounded-full tabular-nums ${
+                          isSelected
+                            ? "bg-brand font-semibold text-white"
+                            : isToday
+                              ? "font-semibold text-brand ring-2 ring-brand"
+                              : inMonth
+                                ? "text-slate-800 hover:bg-slate-100"
+                                : "text-slate-300 hover:bg-slate-100"
+                        }`}
+                      >
+                        {Number(d.slice(8))}
+                      </Link>
+                    </td>
+                  );
+                })}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+
+      <div className="mt-2 flex justify-between gap-2 border-t border-slate-100 pt-2 text-xs">
+        <Link href={href(keepView ? view : "day", today)} className="rounded px-2 py-1 font-medium text-brand hover:bg-brand-light">
+          Today
+        </Link>
+        <Link href={href("month", `${year}-${pad(month + 1)}-01`)} className="rounded px-2 py-1 font-medium text-brand hover:bg-brand-light">
+          Open {MONTHS[month]} {year}
+        </Link>
+      </div>
+    </div>
+  );
+}

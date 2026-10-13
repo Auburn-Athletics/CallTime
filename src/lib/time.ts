@@ -26,11 +26,9 @@ export function addDays(day: string, n: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** Monday of the week containing `day` (YYYY-MM-DD). */
+/** Sunday of the week containing `day` (YYYY-MM-DD). Weeks run Sunday to Saturday. */
 export function weekStart(day: string): string {
-  const d = toDate(day);
-  const offset = (d.getUTCDay() + 6) % 7;
-  return addDays(day, -offset);
+  return addDays(day, -toDate(day).getUTCDay());
 }
 
 export function today(timeZone = process.env.APP_TIME_ZONE ?? "America/Chicago"): string {

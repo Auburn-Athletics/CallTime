@@ -165,6 +165,8 @@ async function main() {
           status: pick ? (p.day < 4 ? "confirmed" : "offered") : "open",
           startsAt: event.callTime,
           endsAt: event.endsAt,
+          // Most crew have already opened their schedule link; a few have not.
+          seenAt: pick && (pick.idx + p.day) % 3 !== 0 ? nowLocal() : null,
         });
       }
     }

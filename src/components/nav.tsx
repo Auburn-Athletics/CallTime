@@ -22,7 +22,7 @@ function Icon({ d }: { d: string }) {
 export function Nav() {
   const pathname = usePathname();
   // New hires filling in their profile don't see the scheduler's navigation.
-  if (pathname.startsWith("/join")) return null;
+  if (pathname.startsWith("/join") || pathname.startsWith("/my/")) return null;
   const active = (href: string) =>
     href === "/" ? pathname === "/" : pathname.startsWith(href) || (href === "/schedule" && pathname.startsWith("/events"));
 

@@ -1,24 +1,47 @@
 import Link from "next/link";
-import { EventCard } from "@/components/event-card";
-import { Empty, PageHeader, ShowTypeChip, StatusBadge } from "@/components/ui";
+import { MiniCalendar } from "@/components/mini-calendar";
+import { PersonSearch } from "@/components/person-search";
+import { ShowFilter } from "@/components/show-filter";
+import { allows, parseFilter, type ScheduleFilter } from "@/lib/schedule-filter";
+import { EmployeeView, ListView, PositionView } from "./crew-views";
+import { Empty, PageHeader, SeenEye, ShowTypeChip, StatusBadge } from "@/components/ui";
 import type { ShowType } from "@/db/schema";
-import { coverage, listEvents, listShowTypes, type EventWithShifts } from "@/lib/data";
+import {
+  coverage,
+  listEvents,
+  listPeople,
+  listPositions,
+  listShowTypesWithPositions,
+  unavailableBetween,
+  type EventWithShifts,
+} from "@/lib/data";
 import { showColor } from "@/lib/show-colors";
 import { addDays, dayKey, formatDay, formatShortDay, formatTime, toDate, today, weekStart } from "@/lib/time";
 
 export const metadata = { title: "Schedule" };
 
-const VIEWS = ["day", "week", "month", "timeline"] as const;
+const VIEWS = ["day", "week", "month", "timeline", "positions", "employees", "list"] as const;
 type View = (typeof VIEWS)[number];
+const VIEW_LABELS: Record<View, string> = {
+  day: "Day",
+  week: "Week",
+  month: "Month",
+  timeline: "Timeline",
+  positions: "Positions",
+  employees: "Employees",
+  list: "List",
+};
+/** Views that always cover one Sunday-to-Saturday week. */
+const WEEK_VIEWS: View[] = ["week", "positions", "employees", "list"];
 const MAX_TIMELINE_DAYS = 92;
 const isDay = (v?: string) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
-type Search = { view?: string; date?: string; from?: string; to?: string; show?: string };
+type Search = { view?: string; date?: string; from?: string; to?: string; f?: string; person?: string };
 
 /** The date range a view covers: [from, to). */
 function rangeFor(view: View, date: string, search: Search): { from: string; to: string } {
   if (view === "day") return { from: date, to: addDays(date, 1) };
-  if (view === "week") {
+  if (WEEK_VIEWS.includes(view)) {
     const from = weekStart(date);
     return { from, to: addDays(from, 7) };
   }
@@ -36,7 +59,7 @@ function rangeFor(view: View, date: string, search: Search): { from: string; to:
 
 function shiftDate(view: View, date: string, dir: 1 | -1): string {
   if (view === "day") return addDays(date, dir);
-  if (view === "week") return addDays(date, 7 * dir);
+  if (WEEK_VIEWS.includes(view)) return addDays(date, 7 * dir);
   const d = toDate(date);
   d.setUTCDate(1);
   d.setUTCMonth(d.getUTCMonth() + dir);
@@ -61,10 +84,31 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   const search = await searchParams;
   const view: View = VIEWS.includes(search.view as View) ? (search.view as View) : "week";
   const date = isDay(search.date) ? search.date! : today();
-  const showId = Number(search.show) || undefined;
+  const filter = parseFilter(search.f);
+  // A new game starts on the show type being looked at, when there is just one.
+  const showId = filter?.size === 1 ? [...filter.keys()][0] : undefined;
   const { from, to } = rangeFor(view, date, search);
 
-  const [showTypes, events] = await Promise.all([listShowTypes(), listEvents(from, to, showId)]);
+  const [showTypes, allEvents, people] = await Promise.all([listShowTypesWithPositions(), listEvents(from, to), listPeople()]);
+  const crew =
+    view === "positions" || view === "employees" ? await Promise.all([listPositions(), unavailableBetween(from, to)]) : null;
+
+  // Searching for an employee narrows every view to the games they work, and each game to their own shifts.
+  const focus = people.find((p) => p.id === Number(search.person));
+  // The show type and position filter keeps games of the picked show types, and only the picked positions on them.
+  const filtered = filter
+    ? allEvents
+        .filter((e) => allows(filter, e.showTypeId))
+        .map((e) => ({ ...e, shifts: e.shifts.filter((s) => allows(filter, e.showTypeId, s.positionId)) }))
+        .filter((e) => e.shifts.length > 0 || filter.get(e.showTypeId!) === "all")
+    : allEvents;
+  const events = focus
+    ? filtered
+        .map((e) => ({ ...e, shifts: e.shifts.filter((s) => s.personId === focus.id) }))
+        .filter((e) => e.shifts.length > 0)
+    : filtered;
+  const noShifts = !!focus && events.length === 0;
+  const wide = view === "positions" || view === "employees" || view === "timeline";
   const typeById = new Map(showTypes.map((t) => [t.id, t]));
   const byDay = new Map<string, EventWithShifts[]>();
   for (const e of events) {
@@ -75,7 +119,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   // Builds a link that keeps the current view, date, and filter unless overridden.
   const href = (over: Partial<Record<keyof Search, string | undefined>>) => {
     const params = new URLSearchParams();
-    const merged: Search = { view, date, show: search.show, from: search.from, to: search.to, ...over };
+    const merged: Search = { view, date, f: search.f, person: focus ? String(focus.id) : undefined, from: search.from, to: search.to, ...over };
     for (const [k, v] of Object.entries(merged)) if (v) params.set(k, v);
     return `/schedule?${params}`;
   };
@@ -94,95 +138,147 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
         }
       />
 
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5" role="tablist" aria-label="View">
-          {VIEWS.map((v) => (
-            <Link
-              key={v}
-              href={href({ view: v, from: undefined, to: undefined })}
-              role="tab"
-              aria-selected={v === view}
-              className={`rounded-md px-3 py-1.5 text-sm font-medium capitalize ${
-                v === view ? "bg-brand text-white" : "text-slate-600 hover:bg-slate-100"
-              }`}
-            >
-              {v}
-            </Link>
-          ))}
-        </div>
-
-        {view === "timeline" ? (
-          <form action="/schedule" className="flex flex-wrap items-end gap-2">
-            <input type="hidden" name="view" value="timeline" />
-            {search.show && <input type="hidden" name="show" value={search.show} />}
-            <label className="text-sm">
-              <span className="label">Start date</span>
-              <input type="date" name="from" defaultValue={from} className="input" required />
-            </label>
-            <label className="text-sm">
-              <span className="label">End date</span>
-              <input type="date" name="to" defaultValue={addDays(to, -1)} className="input" required />
-            </label>
-            <button className="btn-secondary">Show</button>
-          </form>
-        ) : (
-          <div className="flex items-center gap-1">
-            <Link href={href({ date: shiftDate(view, date, -1) })} className="btn-secondary" aria-label="Previous">
-              ‹
-            </Link>
-            <Link href={href({ date: today() })} className="btn-secondary">
-              Today
-            </Link>
-            <Link href={href({ date: shiftDate(view, date, 1) })} className="btn-secondary" aria-label="Next">
-              ›
-            </Link>
+      <div className={wide ? "" : "lg:flex lg:items-start lg:gap-6"}>
+        <aside className={wide ? "mb-4 sm:max-w-xs" : "mb-4 lg:sticky lg:top-6 lg:mb-0 lg:w-72 lg:shrink-0"}>
+          {/* Open beside the schedule on desktop; folded on phones, and for the wide grids, so the schedule gets the room. */}
+          <details className={wide ? "" : "lg:hidden"}>
+            <summary className="btn-secondary w-full cursor-pointer list-none">Pick a date</summary>
+            <div className="mt-2">
+              <MiniCalendar selected={date} today={today()} view={view} f={search.f} person={focus?.id} />
+            </div>
+          </details>
+          <div className={wide ? "hidden" : "hidden lg:block"}>
+            <MiniCalendar selected={date} today={today()} view={view} f={search.f} person={focus?.id} />
           </div>
-        )}
-      </div>
+        </aside>
 
-      <div className="mb-6 flex flex-wrap gap-2" aria-label="Show type">
-        <Link
-          href={href({ show: undefined })}
-          className={`rounded-full px-3 py-1 text-sm font-medium ring-1 ring-inset ${
-            !showId ? "bg-brand text-white ring-brand" : "bg-white text-slate-700 ring-slate-300 hover:bg-slate-50"
-          }`}
-        >
-          All shows
-        </Link>
-        {showTypes.map((t) => (
-          <Link
-            key={t.id}
-            href={href({ show: String(t.id) })}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium ring-1 ring-inset ${
-              showId === t.id ? "bg-brand text-white ring-brand" : "bg-white text-slate-700 ring-slate-300 hover:bg-slate-50"
-            }`}
-          >
-            <span className={`h-2 w-2 rounded-full ${showColor(t.color).dot}`} />
-            {t.name}
-          </Link>
-        ))}
-      </div>
+        <div className="min-w-0 flex-1">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap rounded-lg border border-slate-300 bg-white p-0.5" role="tablist" aria-label="View">
+              {VIEWS.map((v) => (
+                <Link
+                  key={v}
+                  href={href({ view: v, from: undefined, to: undefined })}
+                  role="tab"
+                  aria-selected={v === view}
+                  className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium ${
+                    v === view ? "bg-brand text-white" : "text-slate-600 hover:bg-slate-100"
+                  }`}
+                >
+                  {VIEW_LABELS[v]}
+                </Link>
+              ))}
+            </div>
 
-      {view !== "day" && (
-        <p className="mb-3 text-xs text-slate-500">Click a day to add a game.</p>
-      )}
-      {view === "day" && <DayView events={events} typeById={typeById} />}
-      {view === "week" && <WeekView days={daysIn(from, to)} byDay={byDay} typeById={typeById} showId={showId} />}
-      {view === "month" && (
-        <MonthView days={daysIn(from, to)} month={date.slice(0, 7)} byDay={byDay} typeById={typeById} showId={showId} />
-      )}
-      {view === "timeline" && (
-        <TimelineView
-          days={daysIn(from, to)}
-          events={events}
-          showTypes={showId ? showTypes.filter((t) => t.id === showId) : showTypes}
-        />
-      )}
+            {view === "timeline" ? (
+              <form action="/schedule" className="flex flex-wrap items-end gap-2">
+                <input type="hidden" name="view" value="timeline" />
+                {search.f && <input type="hidden" name="f" value={search.f} />}
+                {focus && <input type="hidden" name="person" value={focus.id} />}
+                <label className="text-sm">
+                  <span className="label">Start date</span>
+                  <input type="date" name="from" defaultValue={from} className="input" required />
+                </label>
+                <label className="text-sm">
+                  <span className="label">End date</span>
+                  <input type="date" name="to" defaultValue={addDays(to, -1)} className="input" required />
+                </label>
+                <button className="btn-secondary">Show</button>
+              </form>
+            ) : (
+              <div className="flex items-center gap-1">
+                <Link href={href({ date: shiftDate(view, date, -1) })} className="btn-secondary" aria-label="Previous">
+                  ‹
+                </Link>
+                <Link href={href({ date: today() })} className="btn-secondary">
+                  Today
+                </Link>
+                <Link href={href({ date: shiftDate(view, date, 1) })} className="btn-secondary" aria-label="Next">
+                  ›
+                </Link>
+              </div>
+            )}
+          </div>
+
+          <div className="mb-6 flex flex-wrap items-start gap-3">
+            <ShowFilter
+              types={showTypes.map((t) => ({
+                id: t.id,
+                name: t.name,
+                color: t.color,
+                positions: t.positions.map(({ positionId, positionName }) => ({ positionId, positionName })),
+              }))}
+            />
+            <PersonSearch
+              people={people.map(({ id, firstName, lastName, photoVersion }) => ({ id, firstName, lastName, photoVersion }))}
+              selected={focus && { id: focus.id, firstName: focus.firstName, lastName: focus.lastName, photoVersion: focus.photoVersion }}
+            />
+          </div>
+
+
+          {(view === "week" || view === "month" || view === "timeline") && (
+            <p className="mb-3 text-xs text-slate-500">Click a day to add a game.</p>
+          )}
+          {noShifts && view !== "day" && (
+            <Empty>
+              {focus.firstName} {focus.lastName} has no shifts in these dates.
+            </Empty>
+          )}
+          {view === "day" && <DayView events={events} typeById={typeById} focused={!!focus} />}
+          {view === "week" && <WeekView days={daysIn(from, to)} byDay={byDay} typeById={typeById} showId={showId} focused={!!focus} />}
+          {view === "month" && (
+            <MonthView
+              days={daysIn(from, to)}
+              month={date.slice(0, 7)}
+              byDay={byDay}
+              typeById={typeById}
+              showId={showId}
+              focused={!!focus}
+            />
+          )}
+          {view === "positions" && crew && !noShifts && (
+            <PositionView days={daysIn(from, to)} events={events} positions={crew[0]} typeById={typeById} />
+          )}
+          {view === "employees" && crew && (
+            <EmployeeView
+              days={daysIn(from, to)}
+              events={events}
+              people={focus ? [focus] : filter ? people.filter((p) => fitsFilter(p, filter)) : people}
+              typeById={typeById}
+              unavailable={crew[1]}
+              hideOpen={!!focus}
+            />
+          )}
+          {view === "list" && !noShifts && <ListView days={daysIn(from, to)} events={events} typeById={typeById} />}
+          {view === "timeline" && (
+            <TimelineView
+              days={daysIn(from, to)}
+              events={events}
+              showTypes={filter ? showTypes.filter((t) => filter.has(t.id)) : showTypes}
+              focused={!!focus}
+            />
+          )}
+        </div>
+      </div>
     </>
   );
 }
 
 type TypeMap = Map<number, ShowType>;
+
+/** Approved for a picked show type, and qualified for one of its picked positions. */
+function fitsFilter(person: { showTypeIds: number[]; positionIds: number[] }, filter: ScheduleFilter) {
+  return person.showTypeIds.some((t) => {
+    const positions = filter.get(t);
+    return positions === "all" || (!!positions && person.positionIds.some((p) => positions.includes(p)));
+  });
+}
+
+/** With an employee picked, a game's crew line shows their own position and status instead of how full it is. */
+function focusLine(event: EventWithShifts) {
+  return event.shifts.map((s) => `${s.positionName} · ${STATUS_WORD[s.status]}`).join(", ");
+}
+const STATUS_WORD = { open: "open", offered: "not confirmed", confirmed: "confirmed", declined: "declined" } as const;
 
 function newGameHref(day: string, showId?: number) {
   return `/events/new?date=${day}${showId ? `&show=${showId}` : ""}`;
@@ -207,7 +303,7 @@ function AddGameArea({ day, showId, label }: { day: string; showId?: number; lab
   );
 }
 
-function DayView({ events, typeById }: { events: EventWithShifts[]; typeById: TypeMap }) {
+function DayView({ events, typeById, focused }: { events: EventWithShifts[]; typeById: TypeMap; focused?: boolean }) {
   if (!events.length) return <Empty>No games this day. Use New game to add one.</Empty>;
   return (
     <div className="space-y-4">
@@ -229,9 +325,11 @@ function DayView({ events, typeById }: { events: EventWithShifts[]; typeById: Ty
               </div>
               <div className="flex items-center gap-2">
                 <ShowTypeChip showType={type} />
-                <span className="text-xs text-slate-500">
-                  {c.confirmed}/{c.total} confirmed
-                </span>
+                {!focused && (
+                  <span className="text-xs text-slate-500">
+                    {c.confirmed}/{c.total} confirmed
+                  </span>
+                )}
               </div>
             </div>
             {e.shifts.length > 0 && (
@@ -241,6 +339,7 @@ function DayView({ events, typeById }: { events: EventWithShifts[]; typeById: Ty
                     <span className="text-slate-500">{s.positionName}</span>
                     <span className="flex items-center gap-2">
                       <span className={s.personName ? "" : "text-slate-400"}>{s.personName ?? "Unfilled"}</span>
+                      {s.personId && <SeenEye seenAt={s.seenAt} className="text-slate-500" />}
                       <StatusBadge status={s.status} />
                     </span>
                   </li>
@@ -259,11 +358,13 @@ function WeekView({
   byDay,
   typeById,
   showId,
+  focused,
 }: {
   days: string[];
   byDay: Map<string, EventWithShifts[]>;
   typeById: TypeMap;
   showId?: number;
+  focused?: boolean;
 }) {
   const now = today();
   return (
@@ -276,7 +377,7 @@ function WeekView({
             <div className="pointer-events-none relative space-y-2 pb-6 [&_a]:pointer-events-auto">
               <p className={`text-sm font-semibold ${d === now ? "text-accent" : "text-slate-600"}`}>{formatDay(`${d} 00:00:00`)}</p>
               {list.map((e) => (
-                <EventCard key={e.id} event={e} showType={typeById.get(e.showTypeId ?? -1)} showDay={false} />
+                <WeekEvent key={e.id} event={e} showType={typeById.get(e.showTypeId ?? -1)} focused={focused} />
               ))}
             </div>
           </div>
@@ -286,24 +387,44 @@ function WeekView({
   );
 }
 
+/** A compact game block for the week grid: name, time, and how full the crew is. */
+function WeekEvent({ event, showType, focused }: { event: EventWithShifts; showType?: ShowType; focused?: boolean }) {
+  const c = coverage(event);
+  const colors = showColor(showType?.color);
+  return (
+    <Link href={`/events/${event.id}`} className={`block rounded-lg px-2 py-1.5 text-xs ring-1 ring-inset hover:brightness-95 ${colors.chip}`}>
+      <span className="block font-medium break-words">{event.title}</span>
+      <span className="block opacity-80">
+        {formatTime(event.startsAt)} – {formatTime(event.endsAt)}
+      </span>
+      <span className="block opacity-80">
+        {focused ? focusLine(event) : <>{c.confirmed}/{c.total} confirmed</>}
+        {!focused && c.open > 0 && <span className="font-semibold text-amber-700"> · {c.open} open</span>}
+      </span>
+    </Link>
+  );
+}
+
 function MonthView({
   days,
   month,
   byDay,
   typeById,
   showId,
+  focused,
 }: {
   days: string[];
   month: string;
   byDay: Map<string, EventWithShifts[]>;
   typeById: TypeMap;
   showId?: number;
+  focused?: boolean;
 }) {
   const now = today();
   return (
     <div className="card overflow-hidden">
       <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50 text-center text-xs font-medium text-slate-500">
-        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
+        {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
           <div key={d} className="py-2">
             {d}
           </div>
@@ -336,14 +457,14 @@ function MonthView({
                     <Link
                       key={e.id}
                       href={`/events/${e.id}`}
-                      title={`${e.title} · ${formatTime(e.callTime)} call`}
+                      title={`${e.title} · ${formatTime(e.callTime)} call${focused ? ` · ${focusLine(e)}` : ""}`}
                       className={`flex items-center gap-1 rounded px-1 py-0.5 text-[11px] leading-tight hover:bg-slate-100 ${showColor(type?.color).chip} ring-0`}
                     >
                       <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${showColor(type?.color).dot}`} />
                       <span className="hidden truncate sm:inline">
                         {formatTime(e.callTime)} {e.title}
                       </span>
-                      {c.open > 0 && <span className="ml-auto hidden font-semibold text-amber-700 sm:inline">{c.open}</span>}
+                      {!focused && c.open > 0 && <span className="ml-auto hidden font-semibold text-amber-700 sm:inline">{c.open}</span>}
                     </Link>
                   );
                 })}
@@ -358,7 +479,17 @@ function MonthView({
 }
 
 /** One lane per show type, one column per day, so the mix of shows over a stretch of dates reads at a glance. */
-function TimelineView({ days, events, showTypes }: { days: string[]; events: EventWithShifts[]; showTypes: ShowType[] }) {
+function TimelineView({
+  days,
+  events,
+  showTypes,
+  focused,
+}: {
+  days: string[];
+  events: EventWithShifts[];
+  showTypes: ShowType[];
+  focused?: boolean;
+}) {
   const lanes: { key: string; type: ShowType | null; events: EventWithShifts[] }[] = showTypes.map((t) => ({
     key: String(t.id),
     type: t,
@@ -382,14 +513,22 @@ function TimelineView({ days, events, showTypes }: { days: string[]; events: Eve
           </div>
         ))}
         {lanes.map((lane) => (
-          <Lane key={lane.key} lane={lane} days={days} />
+          <Lane key={lane.key} lane={lane} days={days} focused={focused} />
         ))}
       </div>
     </div>
   );
 }
 
-function Lane({ lane, days }: { lane: { type: ShowType | null; events: EventWithShifts[] }; days: string[] }) {
+function Lane({
+  lane,
+  days,
+  focused,
+}: {
+  lane: { type: ShowType | null; events: EventWithShifts[] };
+  days: string[];
+  focused?: boolean;
+}) {
   const label = (d: string) => `Add a ${lane.type?.name ?? ""} game on ${formatDay(`${d} 00:00:00`)}`.replace("a  game", "a game");
   const colors = showColor(lane.type?.color);
   return (
@@ -414,7 +553,7 @@ function Lane({ lane, days }: { lane: { type: ShowType | null; events: EventWith
                 >
                   <span className="block truncate font-medium">{e.title}</span>
                   <span className="block opacity-80">
-                    {formatTime(e.callTime)} call · {c.confirmed}/{c.total}
+                    {formatTime(e.callTime)} call · {focused ? focusLine(e) : `${c.confirmed}/${c.total}`}
                   </span>
                 </Link>
               );

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { addShift, removeShift, setShiftStatus } from "@/app/actions";
 import { CrewPicker } from "@/components/crew-picker";
-import { CoverageBar, PageHeader, ShowTypeChip, StatusBadge } from "@/components/ui";
+import { CoverageBar, PageHeader, SeenEye, ShowTypeChip, StatusBadge } from "@/components/ui";
 import { coverage, eligibleByPosition, getEvent, listPositions, listShowTypes, type ShiftRow } from "@/lib/data";
 import { formatDay, formatTime } from "@/lib/time";
 
@@ -87,6 +87,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
                   <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm">
                     <span className={s.personName ? "font-medium" : "text-slate-400"}>
                       {s.personName ?? "Open"}
+                      {s.personId && <SeenEye seenAt={s.seenAt} className="ml-1.5 text-slate-500" />}
                       {(s.startsAt !== event.callTime || s.endsAt !== event.endsAt) && (
                         <span className="ml-2 text-xs font-normal text-slate-500">
                           {formatTime(s.startsAt)} – {formatTime(s.endsAt)}

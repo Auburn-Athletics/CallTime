@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { addUnavailable, approvePerson, rejectPerson, removeUnavailable, setPersonActive, updatePerson } from "@/app/actions";
 import { ConfirmButton } from "@/components/confirm-button";
 import { ProfileFields, QualificationFields } from "@/components/person-form";
-import { Avatar, Empty, PERSON_TYPE_LABEL, StatusBadge } from "@/components/ui";
+import { headers } from "next/headers";
+import { Avatar, Empty, PERSON_TYPE_LABEL, SeenEye, StatusBadge } from "@/components/ui";
 import { getPerson, hoursWorked, listPositions, listShowTypes, upcomingShiftsFor } from "@/lib/data";
 import { addDays, formatDay, formatTime, timeSince, today } from "@/lib/time";
 
@@ -19,6 +20,8 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
     hoursWorked(person.id, addDays(day, 1)),
   ]);
   const futureOff = person.unavailable.filter((u) => u.day >= day);
+  const h = await headers();
+  const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
 
   return (
     <>
@@ -100,12 +103,24 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                         {s.positionName} · {formatDay(s.startsAt)} · {formatTime(s.startsAt)} – {formatTime(s.endsAt)}
                       </p>
                     </div>
-                    <StatusBadge status={s.status} />
+                    <span className="flex items-center gap-2 text-slate-500">
+                      <SeenEye seenAt={s.seenAt} />
+                      <StatusBadge status={s.status} />
+                    </span>
                   </li>
                 ))}
               </ul>
             ) : (
               <p className="p-4 text-sm text-slate-500">No upcoming shifts.</p>
+            )}
+            {person.approved && (
+              <details className="border-t border-slate-100 p-4 text-sm">
+                <summary className="cursor-pointer font-medium text-brand">My schedule link</summary>
+                <p className="mt-2 mb-2 text-slate-600">
+                  Send this to {person.firstName}. When they open it, their shifts get an eye so you know they have seen them.
+                </p>
+                <code className="block rounded-lg bg-slate-100 px-3 py-2 break-all select-all">{`${origin}/my/${person.scheduleToken}`}</code>
+              </details>
             )}
           </section>
 

@@ -176,7 +176,7 @@ export async function setPositionCrew(form: FormData) {
   const current = event.shifts.filter((s) => s.positionId === positionId);
   for (const s of current) {
     if (s.personId && !wanted.includes(s.personId)) {
-      await db.update(shifts).set({ personId: null, status: "open" }).where(eq(shifts.id, s.id));
+      await db.update(shifts).set({ personId: null, status: "open", seenAt: null }).where(eq(shifts.id, s.id));
       s.personId = null;
     }
   }
@@ -184,7 +184,7 @@ export async function setPositionCrew(form: FormData) {
   for (const personId of wanted.filter((p) => !current.some((s) => s.personId === p))) {
     const slot = open.shift();
     if (slot) {
-      await db.update(shifts).set({ personId, status: "offered" }).where(eq(shifts.id, slot.id));
+      await db.update(shifts).set({ personId, status: "offered", seenAt: null }).where(eq(shifts.id, slot.id));
     } else {
       await db.insert(shifts).values({
         eventId,
@@ -213,7 +213,7 @@ export async function updateShiftTimes(form: FormData) {
   const endsAt = fromInputValue(z.string().min(1).parse(form.get("endsAt")));
   if (endsAt <= startsAt) return;
   const db = await getDb();
-  await db.update(shifts).set({ startsAt, endsAt }).where(eq(shifts.id, shiftId));
+  await db.update(shifts).set({ startsAt, endsAt, seenAt: null }).where(eq(shifts.id, shiftId));
   revalidatePath("/", "layout");
 }
 

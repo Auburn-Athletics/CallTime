@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gt, gte, inArray, lt } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNull, lt } from "drizzle-orm";
 import { getDb } from "@/db";
 import {
   documents,
@@ -31,6 +31,7 @@ export type ShiftRow = {
   status: ShiftStatus;
   startsAt: string;
   endsAt: string;
+  seenAt: string | null;
 };
 
 export type EventWithShifts = Event & { shifts: ShiftRow[] };
@@ -138,6 +139,7 @@ async function shiftsFor(eventIds: number[]): Promise<ShiftRow[]> {
       status: shifts.status,
       startsAt: shifts.startsAt,
       endsAt: shifts.endsAt,
+      seenAt: shifts.seenAt,
     })
     .from(shifts)
     .innerJoin(positions, eq(positions.id, shifts.positionId))
@@ -229,6 +231,10 @@ export async function upcomingShiftsFor(personId: number, fromDay: string) {
       status: shifts.status,
       startsAt: shifts.startsAt,
       endsAt: shifts.endsAt,
+      seenAt: shifts.seenAt,
+      showTypeId: events.showTypeId,
+      venue: events.venue,
+      notes: events.notes,
     })
     .from(shifts)
     .innerJoin(events, eq(events.id, shifts.eventId))
@@ -397,4 +403,31 @@ export async function getDocument(id: number) {
   const db = await getDb();
   const [doc] = await db.select().from(documents).where(eq(documents.id, id));
   return doc ?? null;
+}
+
+/** Days people marked themselves unavailable in [fromDay, toDay), as "personId:day" keys. */
+export async function unavailableBetween(fromDay: string, toDay: string): Promise<Set<string>> {
+  const db = await getDb();
+  const rows = await db
+    .select({ personId: unavailability.personId, day: unavailability.day })
+    .from(unavailability)
+    .where(and(gte(unavailability.day, fromDay), lt(unavailability.day, toDay)));
+  return new Set(rows.map((r) => `${r.personId}:${r.day}`));
+}
+
+/** The person a "My schedule" link belongs to. */
+export async function personByScheduleToken(token: string) {
+  if (!/^[0-9a-f]{32}$/.test(token)) return null;
+  const db = await getDb();
+  const [person] = await db.select().from(people).where(and(eq(people.scheduleToken, token), eq(people.approved, true)));
+  return person ?? null;
+}
+
+/** Marks a person's shifts from fromDay on as seen, keeping the first time they saw each. */
+export async function markShiftsSeen(personId: number, fromDay: string, at: string) {
+  const db = await getDb();
+  await db
+    .update(shifts)
+    .set({ seenAt: at })
+    .where(and(eq(shifts.personId, personId), gte(shifts.startsAt, `${fromDay} 00:00:00`), isNull(shifts.seenAt)));
 }

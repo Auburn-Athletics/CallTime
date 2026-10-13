@@ -1,0 +1,316 @@
+import Link from "next/link";
+import { Avatar, Empty, SeenEye } from "@/components/ui";
+import type { Position, ShowType } from "@/db/schema";
+import type { EventWithShifts, PersonWithPositions, ShiftRow } from "@/lib/data";
+import { showColor } from "@/lib/show-colors";
+import { dayKey, formatTime, hoursBetween, toDate, today } from "@/lib/time";
+
+// Week views that answer "who and what": one row per position or per person,
+// one column per day, plus a plain list grouped by day.
+
+type TypeMap = Map<number, ShowType>;
+type Placed = { shift: ShiftRow; event: EventWithShifts; type?: ShowType };
+
+const hours = (n: number) => `${Number.isInteger(n) ? n : n.toFixed(1)}h`;
+const timeRange = (s: { startsAt: string; endsAt: string }) => `${formatTime(s.startsAt)} – ${formatTime(s.endsAt)}`;
+const lastFirst = (p: { firstName: string; lastName: string }) => `${p.lastName}, ${p.firstName}`;
+
+function placeShifts(events: EventWithShifts[], typeById: TypeMap): Placed[] {
+  return events
+    .flatMap((event) => event.shifts.map((shift) => ({ shift, event, type: typeById.get(event.showTypeId ?? -1) })))
+    .sort((a, b) => a.shift.startsAt.localeCompare(b.shift.startsAt) || a.event.title.localeCompare(b.event.title));
+}
+
+function DayHeader({ day }: { day: string }) {
+  const d = toDate(day);
+  const isToday = day === today();
+  return (
+    <div className={`border-b border-slate-200 bg-slate-50 px-2 py-2 text-xs font-medium ${isToday ? "text-accent" : "text-slate-500"}`}>
+      {d.toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" })} {d.getUTCMonth() + 1}/{d.getUTCDate()}
+    </div>
+  );
+}
+
+/** A sticky grid with a label column and one column per day; scrolls sideways on phones. */
+function WeekGrid({ days, corner, children }: { days: string[]; corner: string; children: React.ReactNode }) {
+  return (
+    <div className="card overflow-x-auto">
+      {/* Always one week: a narrow name column on phones so a day or two fits beside it. */}
+      <div className="grid min-w-max grid-cols-[8rem_repeat(7,7.5rem)] sm:grid-cols-[11rem_repeat(7,minmax(8rem,1fr))] lg:min-w-0">
+        <div className="sticky left-0 z-10 border-r border-b border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-500">
+          {corner}
+        </div>
+        {days.map((d) => (
+          <DayHeader key={d} day={d} />
+        ))}
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function RowLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="sticky left-0 z-10 flex items-start gap-2 border-r border-b border-slate-200 bg-white px-3 py-2 text-sm">
+      {children}
+    </div>
+  );
+}
+
+/** One shift as a small colored block that opens its game. */
+function ShiftBlock({ p, detail }: { p: Placed; detail: string }) {
+  const colors = showColor(p.type?.color);
+  const offered = p.shift.status === "offered";
+  return (
+    <Link
+      href={`/events/${p.event.id}`}
+      className={`block rounded-md px-2 py-1 text-xs ring-1 ring-inset hover:brightness-95 ${colors.chip} ${offered ? "border border-dashed border-current" : ""}`}
+      title={`${p.event.title} · ${p.shift.positionName} · ${timeRange(p.shift)}${offered ? " · not confirmed yet" : ""}`}
+    >
+      <span className="flex items-start justify-between gap-1">
+        <span className="truncate font-medium">{p.event.title}</span>
+        {p.shift.personId && <SeenEye seenAt={p.shift.seenAt} className="mt-0.5" />}
+      </span>
+      <span className="block truncate">{detail}</span>
+      <span className="block opacity-80">{timeRange(p.shift)}</span>
+    </Link>
+  );
+}
+
+/** Rows are positions: who is working each position each day, and which spots are still open. */
+export function PositionView({
+  days,
+  events,
+  positions,
+  typeById,
+}: {
+  days: string[];
+  events: EventWithShifts[];
+  positions: Position[];
+  typeById: TypeMap;
+}) {
+  const placed = placeShifts(events, typeById);
+  if (!placed.length) return <Empty>No shifts this week.</Empty>;
+  const rows = positions.filter((pos) => placed.some((p) => p.shift.positionId === pos.id));
+  return (
+    <WeekGrid days={days} corner="Position">
+      {rows.map((pos) => {
+        const mine = placed.filter((p) => p.shift.positionId === pos.id);
+        const total = mine.reduce((sum, p) => sum + hoursBetween(p.shift.startsAt, p.shift.endsAt), 0);
+        const people = new Set(mine.map((p) => p.shift.personId).filter(Boolean)).size;
+        const open = mine.filter((p) => !p.shift.personId).length;
+        return (
+          <PositionRow key={pos.id} days={days} shifts={mine}>
+            <div className="min-w-0">
+              <p className="font-medium">{pos.name}</p>
+              <p className="text-xs text-slate-500">
+                {hours(total)} · {people} {people === 1 ? "person" : "people"}
+                {open > 0 && <span className="font-semibold text-amber-700"> · {open} open</span>}
+              </p>
+            </div>
+          </PositionRow>
+        );
+      })}
+    </WeekGrid>
+  );
+}
+
+function PositionRow({ days, shifts, children }: { days: string[]; shifts: Placed[]; children: React.ReactNode }) {
+  return (
+    <>
+      <RowLabel>{children}</RowLabel>
+      {days.map((d) => (
+        <div key={d} className="space-y-1 border-b border-slate-100 p-1">
+          {shifts
+            .filter((p) => dayKey(p.shift.startsAt) === d)
+            .map((p) => (
+              <ShiftBlock key={p.shift.id} p={p} detail={p.shift.personName ?? "Open"} />
+            ))}
+        </div>
+      ))}
+    </>
+  );
+}
+
+/** Open spots for the same game, position, and times, as one block with a count. */
+function groupOpen(open: Placed[]) {
+  const groups = new Map<string, { p: Placed; count: number }>();
+  for (const p of open) {
+    const k = `${p.event.id}|${p.shift.positionId}|${p.shift.startsAt}|${p.shift.endsAt}`;
+    const g = groups.get(k);
+    if (g) g.count++;
+    else groups.set(k, { p, count: 1 });
+  }
+  return [...groups.values()];
+}
+
+/** Rows are people: everyone on staff, with a block on each day they are scheduled. */
+export function EmployeeView({
+  days,
+  events,
+  people,
+  typeById,
+  unavailable,
+  hideOpen,
+}: {
+  days: string[];
+  events: EventWithShifts[];
+  people: PersonWithPositions[];
+  typeById: TypeMap;
+  unavailable: Set<string>;
+  hideOpen?: boolean;
+}) {
+  const placed = placeShifts(events, typeById);
+  const open = placed.filter((p) => !p.shift.personId);
+  return (
+    <WeekGrid days={days} corner="Employee">
+      {!hideOpen && (
+        <>
+      <RowLabel>
+        <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-100 text-xs font-semibold text-amber-800">
+          {open.length}
+        </span>
+        <span className="font-medium">Open shifts</span>
+      </RowLabel>
+      {days.map((d) => (
+        <div key={d} className="space-y-1 border-b border-slate-200 bg-amber-50/40 p-1">
+          {groupOpen(open.filter((p) => dayKey(p.shift.startsAt) === d)).map(({ p, count }) => (
+            <ShiftBlock key={p.shift.id} p={p} detail={count > 1 ? `${p.shift.positionName} ×${count}` : p.shift.positionName} />
+          ))}
+        </div>
+      ))}
+        </>
+      )}
+
+      {people.map((person) => {
+        const mine = placed.filter((p) => p.shift.personId === person.id);
+        const total = mine.reduce((sum, p) => sum + hoursBetween(p.shift.startsAt, p.shift.endsAt), 0);
+        return (
+          <EmployeeRow key={person.id} days={days} shifts={mine} unavailable={(d) => unavailable.has(`${person.id}:${d}`)}>
+            <Avatar person={person} size={28} />
+            <div className="min-w-0">
+              <Link href={`/staff/${person.id}`} className="block truncate font-medium hover:underline">
+                {lastFirst(person)}
+              </Link>
+              {mine.length > 0 && (
+                <p className="text-xs text-slate-500">
+                  {hours(total)} · {mine.length} {mine.length === 1 ? "shift" : "shifts"}
+                </p>
+              )}
+            </div>
+          </EmployeeRow>
+        );
+      })}
+    </WeekGrid>
+  );
+}
+
+function EmployeeRow({
+  days,
+  shifts,
+  unavailable,
+  children,
+}: {
+  days: string[];
+  shifts: Placed[];
+  unavailable: (day: string) => boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <>
+      <RowLabel>{children}</RowLabel>
+      {days.map((d) => {
+        const off = unavailable(d);
+        return (
+          <div key={d} className={`space-y-1 border-b border-slate-100 p-1 ${off ? "bg-slate-100" : ""}`}>
+            {off && <p className="px-1 text-[11px] text-slate-500">Unavailable</p>}
+            {shifts
+              .filter((p) => dayKey(p.shift.startsAt) === d)
+              .map((p) => (
+                <ShiftBlock key={p.shift.id} p={p} detail={p.shift.positionName} />
+              ))}
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+/** Day by day: each position on each game with its show type, time window, and who is working it. */
+export function ListView({ days, events, typeById }: { days: string[]; events: EventWithShifts[]; typeById: TypeMap }) {
+  const placed = placeShifts(events, typeById);
+  if (!placed.length) return <Empty>No shifts this week.</Empty>;
+  const now = today();
+  return (
+    <div className="space-y-6">
+      {days.map((d) => {
+        const dayShifts = placed.filter((p) => dayKey(p.shift.startsAt) === d);
+        if (!dayShifts.length) return null;
+        // One line per game, position, and time window, with everyone on it.
+        const groups = new Map<string, Placed[]>();
+        for (const p of dayShifts) {
+          const k = `${p.event.id}|${p.shift.positionId}|${p.shift.startsAt}|${p.shift.endsAt}`;
+          groups.set(k, [...(groups.get(k) ?? []), p]);
+        }
+        const date = toDate(d);
+        return (
+          <section key={d}>
+            <h2 className="mb-2 flex items-center gap-3">
+              <span
+                className={`inline-flex h-11 w-11 items-center justify-center rounded-lg text-xl font-semibold tabular-nums ${
+                  d === now ? "bg-brand text-white" : "bg-slate-100 text-slate-700"
+                }`}
+              >
+                {date.getUTCDate()}
+              </span>
+              <span>
+                <span className={`block font-semibold ${d === now ? "text-brand" : ""}`}>
+                  {date.toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" })}
+                </span>
+                <span className="block text-xs text-slate-500">
+                  {date.toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" })}
+                </span>
+              </span>
+            </h2>
+            <ul className="card divide-y divide-slate-100">
+              {[...groups.values()].map((group) => {
+                const first = group[0];
+                const names = group.filter((p) => p.shift.personId);
+                const openCount = group.length - names.length;
+                const colors = showColor(first.type?.color);
+                return (
+                  <li key={first.shift.id} className={`flex flex-wrap items-start justify-between gap-x-4 gap-y-1 border-l-4 px-4 py-3 ${colors.edge}`}>
+                    <Link href={`/events/${first.event.id}`} className="min-w-0 hover:underline">
+                      <span className="block text-xs font-medium text-slate-500">{first.type?.name ?? "No show type"}</span>
+                      <span className="block font-medium">
+                        {first.event.title} · {first.shift.positionName}
+                      </span>
+                      <span className="block text-sm text-slate-600">
+                        {timeRange(first.shift)} · {hours(hoursBetween(first.shift.startsAt, first.shift.endsAt))}
+                      </span>
+                    </Link>
+                    <div className="text-sm sm:text-right">
+                      {names.map((p) => (
+                        <p key={p.shift.id}>
+                          {p.shift.personName}
+                          <SeenEye seenAt={p.shift.seenAt} className="ml-1 text-slate-500" />
+                          {p.shift.status === "offered" && <span className="text-xs text-slate-400"> (not confirmed)</span>}
+                        </p>
+                      ))}
+                      {openCount > 0 && (
+                        <p className="font-medium text-amber-700">
+                          {names.length === 0 ? "Empty shift · " : ""}
+                          {openCount} open {openCount === 1 ? "spot" : "spots"}
+                        </p>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
+  );
+}

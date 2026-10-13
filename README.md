@@ -24,8 +24,15 @@ string (for example Supabase) to use a real database; migrations run on start.
 - **Dashboard**: who's working today, events in the next 7 days, birthdays and
   work anniversaries in the next 7 days, open positions, and shared files that
   admins upload. Each person can hide and reorder panels.
-- **Schedule**: day, week, month, and timeline views, filterable by show type.
-  The timeline has one lane per show type and a start and end date picker.
+- **Schedule**: day, week, month, timeline, positions, employees, and list views.
+  Weeks run Sunday to Saturday. A mini calendar with month and year dropdowns
+  jumps to a day or a week. Every view can be filtered by show type and by
+  position within a show type (`?f=`), and narrowed to one employee's shifts
+  with the employee search (`?person=`). The timeline has one lane per show
+  type and a start and end date picker.
+- **Seen**: each person has a private "My schedule" link (on their staff page).
+  Opening it marks their upcoming shifts as seen, which shows an eye on those
+  shifts for the scheduler. Changing who is on a shift or its times clears it.
 - **Games**: click a day on the schedule, pick the show type, keep the
   positions that show type needs, set start and end times, and add notes for
   the crew. On the game, "Select crew" on each position opens a picker that

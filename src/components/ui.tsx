@@ -87,3 +87,22 @@ export function ShowTypeChip({ showType }: { showType?: { name: string; color: s
     </span>
   );
 }
+
+/** The eye that shows a crew member has seen a shift they are on. */
+export function SeenEye({ seenAt, className = "" }: { seenAt: string | null; className?: string }) {
+  if (!seenAt) return null;
+  const when = new Date(`${seenAt.replace(" ", "T")}Z`).toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "UTC",
+  });
+  return (
+    <span className={`inline-flex shrink-0 align-middle ${className}`} title={`Seen ${when}`} aria-label={`Seen ${when}`} role="img">
+      <svg viewBox="0 0 20 20" fill="currentColor" className="h-3.5 w-3.5" aria-hidden>
+        <path d="M10 4C5.5 4 2.2 7.1 1 10c1.2 2.9 4.5 6 9 6s7.8-3.1 9-6c-1.2-2.9-4.5-6-9-6zm0 10a4 4 0 110-8 4 4 0 010 8zm0-6a2 2 0 100 4 2 2 0 000-4z" />
+      </svg>
+    </span>
+  );
+}

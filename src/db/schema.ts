@@ -52,6 +52,12 @@ export const people = pgTable("people", {
   // False for profiles new hires created themselves until a scheduler approves them.
   approved: boolean("approved").notNull().default(true),
   notes: text("notes"),
+  // Secret part of the person's "My schedule" link. Opening that link is how
+  // the scheduler knows they have seen their shifts (until sign-in exists).
+  scheduleToken: text("schedule_token")
+    .notNull()
+    .unique()
+    .default(sql`replace(gen_random_uuid()::text, '-', '')`),
 });
 
 export const personPhotos = pgTable("person_photos", {
@@ -155,6 +161,8 @@ export const shifts = pgTable("shifts", {
   status: shiftStatus("status").notNull().default("open"),
   startsAt: localTime("starts_at").notNull(),
   endsAt: localTime("ends_at").notNull(),
+  // When the person on the shift first saw it; cleared when the person or the times change.
+  seenAt: localTime("seen_at"),
 });
 
 // Key documents admins share with the whole department (handbooks, call
