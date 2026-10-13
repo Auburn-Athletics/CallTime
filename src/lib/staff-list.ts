@@ -35,7 +35,7 @@ export async function staffList(search: StaffSearch) {
   const positionName = show && positionId ? positionsOf(show).find((p) => p.id === positionId)?.name : undefined;
   const heading = show ? `${show.name}${positionName ? ` · ${positionName}` : ""}` : STAFF_LISTS[list];
 
-  return { q, list, show, positionId, people, heading, active, inactive, pending, showTypes, positionsOf, inShow };
+  return { q, list, show, positionId, people, heading, active, inactive, pending, showTypes, positions, positionsOf, inShow };
 }
 
 export const graduationLabel = graduationTerm;

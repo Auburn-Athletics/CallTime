@@ -622,6 +622,67 @@ export async function approvePeople(form: FormData) {
   revalidatePath("/", "layout");
 }
 
+/**
+ * Staff › Bulk edit (admins): adds the checked people to a position on the
+ * picked show types, or takes them off. New positions start at the
+ * position's rates, as on Add person. Removing with no show types picked
+ * takes the position off them entirely.
+ */
+export async function bulkAssign(_prev: { error?: string; ok?: string } | null, form: FormData) {
+  await requireRole("admin");
+  const personIds = [...new Set(form.getAll("personIds").map((v) => id.parse(v)))];
+  const positionId = Number(form.get("positionId"));
+  const showTypeIds = [...new Set(form.getAll("showTypeIds").map((v) => id.parse(v)))];
+  const remove = form.get("mode") === "remove";
+  if (!personIds.length) return { error: "Check at least one person first." };
+  if (!Number.isInteger(positionId) || positionId < 1) return { error: "Pick a position." };
+  const db = await getDb();
+  const [position] = await db.select().from(positions).where(eq(positions.id, positionId));
+  if (!position) return { error: "That position no longer exists." };
+  if (!remove && !position.hourlyOnly && !showTypeIds.length) return { error: "Pick at least one show type." };
+  const who = await db.select({ id: people.id, type: people.type }).from(people).where(inArray(people.id, personIds));
+  const n = who.length;
+  const many = `${n} ${n === 1 ? "person" : "people"}`;
+
+  if (remove) {
+    const levels = and(inArray(personPositionShowTypes.personId, personIds), eq(personPositionShowTypes.positionId, positionId));
+    if (showTypeIds.length) {
+      await db.delete(personPositionShowTypes).where(and(levels, inArray(personPositionShowTypes.showTypeId, showTypeIds)));
+    } else {
+      await db.delete(personPositionShowTypes).where(levels);
+      await db.delete(personPositions).where(and(inArray(personPositions.personId, personIds), eq(personPositions.positionId, positionId)));
+    }
+    revalidatePath("/", "layout");
+    return { ok: showTypeIds.length ? `Updated ${many}.` : `Took ${position.name} off ${many}.` };
+  }
+
+  // People who already have the position keep their own pay rates.
+  await db
+    .insert(personPositions)
+    .values(
+      who.map((p) =>
+        position.hourlyOnly
+          ? { personId: p.id, positionId, hourlyRateCents: startingHourly(position, p.type) }
+          : {
+              personId: p.id,
+              positionId,
+              hourlyRateCents: position.hourlyRateCents,
+              vbRateCents: position.vbRateCents,
+              linearRateCents: position.linearRateCents,
+              footballRateCents: position.footballRateCents,
+            },
+      ),
+    )
+    .onConflictDoNothing();
+  if (showTypeIds.length)
+    await db
+      .insert(personPositionShowTypes)
+      .values(who.flatMap((p) => showTypeIds.map((showTypeId) => ({ personId: p.id, positionId, showTypeId }))))
+      .onConflictDoNothing();
+  revalidatePath("/", "layout");
+  return { ok: `Added ${position.name} to ${many}.` };
+}
+
 export async function rejectPerson(form: FormData) {
   await requireRole("admin");
   const personId = id.parse(form.get("id"));
