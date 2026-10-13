@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { AccountMenu } from "@/components/account-menu";
 import { Nav } from "@/components/nav";
 import { clockOutsWaiting } from "@/lib/data";
-import { atLeast, canSchedule, viewer } from "@/lib/permissions";
+import { isAdmin, viewer } from "@/lib/permissions";
 import { getBranding } from "@/lib/settings";
 import "./globals.css";
 
@@ -24,10 +24,8 @@ export async function generateViewport(): Promise<Viewport> {
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const [me, branding] = await Promise.all([viewer(), getBranding()]);
-  // Clock-outs waiting for this person to approve show as a count on the Time Clock tab.
-  const waiting = atLeast(me, "scheduler")
-    ? (await clockOutsWaiting()).filter((p) => canSchedule(me, p.showTypeId ?? p.eventShowType, p.positionId ?? p.shiftPosition)).length
-    : 0;
+  // Clock-outs waiting for approval show as a count on the Time Clock tab (administrators only).
+  const waiting = isAdmin(me) ? (await clockOutsWaiting()).length : 0;
   return (
     <html lang="en">
       <body>

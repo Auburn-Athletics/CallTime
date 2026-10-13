@@ -42,7 +42,7 @@ import { parseRate } from "@/lib/money";
 import { RATE_FIELD, RATE_KINDS, startingHourly, type RateKind } from "@/lib/pay";
 import { defaultCount } from "@/lib/positions";
 import { emailConfigured, sendEmail } from "@/lib/email";
-import { canManageGames, canSchedule, isAdmin, PermissionError, requireRole } from "@/lib/permissions";
+import { canManageGames, canSchedule, isAdmin, PermissionError, requireRole, viewer } from "@/lib/permissions";
 import { notify } from "@/lib/notify";
 import { publishPosition } from "@/app/schedule/tools-actions";
 import { currentPerson } from "@/lib/session";
@@ -84,28 +84,9 @@ async function needShift(shiftId: number) {
   await needSchedule(row?.showTypeId ?? null, row?.positionId ?? null);
 }
 
-/** Of these clock-ins, the ones the signed-in person may approve or change. */
-async function allowedPunches(punchIds: number[]) {
-  const v = await requireRole("scheduler");
-  if (isAdmin(v) || !punchIds.length) return punchIds;
-  const db = await getDb();
-  const rows = await db
-    .select({
-      id: timePunches.id,
-      showTypeId: timePunches.showTypeId,
-      positionId: timePunches.positionId,
-      shiftPosition: shifts.positionId,
-      eventShowType: events.showTypeId,
-    })
-    .from(timePunches)
-    .leftJoin(shifts, eq(shifts.id, timePunches.shiftId))
-    .leftJoin(events, eq(events.id, shifts.eventId))
-    .where(inArray(timePunches.id, punchIds));
-  return rows.filter((r) => canSchedule(v, r.showTypeId ?? r.eventShowType, r.positionId ?? r.shiftPosition)).map((r) => r.id);
-}
-
-async function needPunches(punchIds: number[]) {
-  if ((await allowedPunches(punchIds)).length !== punchIds.length) throw new PermissionError(OUT_OF_SCOPE);
+/** Timesheets (approving, changing or deleting clock-ins) are for administrators only (Jake, 2026-10-13). */
+async function needPunches() {
+  await requireRole("admin");
 }
 
 const eventInput = z
@@ -291,9 +272,14 @@ export async function setPositionCrew(form: FormData) {
  * notifies them (Jake, 2026-10-13).
  */
 export async function saveCrew(_prev: { ok?: string; error?: string } | null, form: FormData): Promise<{ ok?: string; error?: string }> {
+  const publish = form.get("intent") === "publish";
+  // Only administrators publish (Jake, 2026-10-13); schedulers save, and an admin publishes.
+  const admin = isAdmin(await viewer());
+  if (publish && !admin) return { error: "Only administrators can publish. Use Update to save the crew." };
   const saved = await applyCrew(form);
   if (!saved) return { error: "That game is gone. Go back and refresh." };
-  if (form.get("intent") !== "publish") return { ok: "Updated. Publish when you're ready to notify them." };
+  if (!publish)
+    return { ok: admin ? "Updated. Publish when you're ready to notify them." : "Updated. An administrator will publish it and notify them." };
   const r = await publishPosition(saved.eventId, saved.positionId);
   if (!r.shifts) return { ok: "Updated. Everything here was already published." };
   const told = r.people + r.openNotified;
@@ -992,6 +978,14 @@ export async function clockIn(_prev: ClockResult, form: FormData): Promise<Clock
   const now = nowLocal();
   const state = await clockState(person.id, now);
   if (state.open) return { error: "You're already clocked in." };
+  // Office Hours and training: schedulers clock in any time, with no shift.
+  if (form.get("anytime") === "1") {
+    if (!state.anytime.some((p) => p.id === positionId)) return { error: "You can't clock in for that without a shift." };
+    const db = await getDb();
+    await db.insert(timePunches).values({ personId: person.id, shiftId: null, positionId, showTypeId: null, clockIn: now, source: "self" });
+    revalidatePath("/", "layout");
+    return { ok: "You're clocked in." };
+  }
   if (!state.shift) return { error: "You don't have a shift to clock in for." };
   if (!state.shift.canClockIn)
     return { error: `You can clock in from ${formatTime(state.shift.opensAt)}, ${CLOCK_IN_EARLY_MINUTES} minutes before your shift.` };
@@ -1169,14 +1163,15 @@ export async function takeBackShift(_prev: ClockResult, form: FormData): Promise
 
 /** A scheduler clocking someone in or out by hand from the Time Clock tab. */
 export async function clockForPerson(form: FormData) {
-  await requireRole("scheduler");
+  // Clocking someone else in or out is for administrators only.
+  await requireRole("admin");
   await togglePunch(id.parse(form.get("personId")), "scheduler");
 }
 
 /** A scheduler correcting a punch's times. */
 export async function updatePunch(form: FormData) {
   const punchId = id.parse(form.get("punchId"));
-  await needPunches([punchId]);
+  await needPunches();
   const clockIn = fromInputValue(z.string().min(1).parse(form.get("clockIn")));
   const out = z.string().parse(form.get("clockOut") ?? "");
   const clockOut = out ? fromInputValue(out) : null;
@@ -1201,7 +1196,7 @@ export async function updatePunch(form: FormData) {
 
 export async function deletePunch(form: FormData) {
   const punchId = id.parse(form.get("punchId"));
-  await needPunches([punchId]);
+  await needPunches();
   const db = await getDb();
   await db.delete(timePunches).where(eq(timePunches.id, punchId));
   revalidatePath("/time-clock", "layout");
@@ -1229,8 +1224,7 @@ export async function addClockTime(_prev: { error?: string; ok?: string } | null
     .safeParse(Object.fromEntries([...form.entries()].filter(([, v]) => v !== "")));
   if (!parsed.success) return { error: "Pick the employee, show type, position, and times." };
   const { personId, showTypeId, positionId, notes, onlyClockIn } = parsed.data;
-  const v = await requireRole("scheduler");
-  if (!canSchedule(v, showTypeId, positionId)) return { error: "That show type and position aren't in your scheduler permissions." };
+  await requireRole("admin");
   const clockIn = fromInputValue(parsed.data.clockIn);
   const clockOut = onlyClockIn || !parsed.data.clockOut ? null : fromInputValue(parsed.data.clockOut);
   if (!onlyClockIn && !clockOut) return { error: "Pick the clock-out time, or check Only clock in." };
@@ -1285,8 +1279,8 @@ const addHours = (local: string, n: number) => {
 
 /** Approves finished clock-ins for payroll (one, or every checked row). */
 export async function approvePunches(form: FormData) {
-  // Schedulers approve only the clock-outs for their show types and positions.
-  const punchIds = await allowedPunches([...new Set(form.getAll("punchIds").map((v) => id.parse(v)))]);
+  await needPunches();
+  const punchIds = [...new Set(form.getAll("punchIds").map((v) => id.parse(v)))];
   if (!punchIds.length) return;
   const db = await getDb();
   await db
@@ -1298,7 +1292,7 @@ export async function approvePunches(form: FormData) {
 
 export async function unapprovePunch(form: FormData) {
   const punchId = id.parse(form.get("punchId"));
-  await needPunches([punchId]);
+  await needPunches();
   const db = await getDb();
   await db.update(timePunches).set({ approvedAt: null }).where(eq(timePunches.id, punchId));
   revalidatePath("/time-clock", "layout");

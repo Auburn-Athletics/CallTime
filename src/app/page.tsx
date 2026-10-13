@@ -57,7 +57,7 @@ export default async function DashboardPage() {
       <PageHeader title="Dashboard" subtitle={formatDay(`${day} 00:00:00`)} />
       {banner}
 
-      {(clock.open || clock.shift) && <ClockCard state={clock} />}
+      {(clock.open || clock.shift || clock.anytime.length > 0) && <ClockCard state={clock} />}
       <OpenShifts offers={offers} />
 
       <details className="group mb-6">

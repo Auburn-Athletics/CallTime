@@ -855,14 +855,20 @@ export type ClockState = {
   lastOut: { clockIn: string; clockOut: string; approved: boolean } | null;
   /** Positions they're approved to work. */
   positions: { id: number; name: string }[];
+  /**
+   * Office Hours and training: their hourly-only positions, which schedulers
+   * and administrators clock in for any time, with no shift (Jake, 2026-10-13).
+   */
+  anytime: { id: number; name: string }[];
 };
 
 /** Everything the clock card needs for one person. */
 export async function clockState(personId: number, now: string): Promise<ClockState> {
   const db = await getDb();
   const open = await openPunch(personId);
+  const [me] = await db.select({ role: people.role }).from(people).where(eq(people.id, personId));
   const positionsRows = await db
-    .select({ id: positions.id, name: positions.name })
+    .select({ id: positions.id, name: positions.name, hourlyOnly: positions.hourlyOnly })
     .from(personPositions)
     .innerJoin(positions, eq(positions.id, personPositions.positionId))
     .where(eq(personPositions.personId, personId))
@@ -913,7 +919,8 @@ export async function clockState(personId: number, now: string): Promise<ClockSt
       : null,
     shift: next && opensAt ? { ...next, opensAt, canClockIn: opensAt <= now } : null,
     lastOut: last ? { clockIn: last.clockIn, clockOut: last.clockOut!, approved: !!last.approvedAt } : null,
-    positions: positionsRows,
+    positions: positionsRows.map(({ id, name }) => ({ id, name })),
+    anytime: me && me.role !== "employee" ? positionsRows.filter((p) => p.hourlyOnly).map(({ id, name }) => ({ id, name })) : [],
   };
 }
 

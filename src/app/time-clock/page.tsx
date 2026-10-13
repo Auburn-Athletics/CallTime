@@ -16,7 +16,7 @@ const isDay = (v?: string) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
  * be and isn't, and each punch with its times (schedulers can fix them).
  */
 export default async function TimeClockPage({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
-  await requirePage("scheduler");
+  await requirePage("admin");
   const { date: picked } = await searchParams;
   const now = nowLocal();
   const day = isDay(picked) ? picked! : today();
@@ -97,7 +97,11 @@ export default async function TimeClockPage({ searchParams }: { searchParams: Pr
 
           <section className="card">
             <h2 className="border-b border-slate-100 p-4 font-semibold">All clock-ins</h2>
-            {punches.length ? <PunchTable punches={punches} day={day} now={now} /> : <Empty>No clock-ins {isToday ? "yet today" : "this day"}.</Empty>}
+            {punches.length ? (
+              <PunchTable punches={punches} day={day} now={now} />
+            ) : (
+              <Empty>No clock-ins {isToday ? "yet today" : "this day"}.</Empty>
+            )}
           </section>
         </div>
 
@@ -132,8 +136,7 @@ export default async function TimeClockPage({ searchParams }: { searchParams: Pr
             <section className="card p-4">
               <h2 className="mb-1 font-semibold">Clock someone in</h2>
               <p className="mb-3 text-sm text-slate-500">
-                Clocks them in now. Crew clock themselves in and out from their My schedule link. For a time that already
-                passed, use{" "}
+                Clocks them in now. Crew clock themselves in and out from their My schedule link. For a time that already passed, use{" "}
                 <Link href="/time-clock/add" className="font-medium text-brand hover:underline">
                   Add clock time
                 </Link>

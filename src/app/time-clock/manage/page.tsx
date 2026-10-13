@@ -15,7 +15,7 @@ type Search = { from?: string; to?: string; person?: string; show?: string; stat
  * filtered by dates, approval, employee, and show type.
  */
 export default async function ManageTimeSheetsPage({ searchParams }: { searchParams: Promise<Search> }) {
-  const viewer = await requirePage("scheduler");
+  const viewer = await requirePage("admin");
   const search = await searchParams;
   let from = isDay(search.from) ? search.from! : addDays(today(), -6);
   let to = isDay(search.to) ? search.to! : today();

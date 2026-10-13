@@ -152,6 +152,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
               to={to}
               showTypes={showTypes.map(({ id, name, color }) => ({ id, name, color }))}
               unpublished={allEvents.reduce((n, e) => n + e.shifts.filter((s) => !s.publishedAt).length, 0)}
+              canPublish={isAdmin(viewer)}
             />
           </>
         }

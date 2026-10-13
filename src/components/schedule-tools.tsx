@@ -2,14 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import {
-  copyGames,
-  deleteGames,
-  gamesInRange,
-  publishPreview,
-  publishSchedule,
-  type ToolGame,
-} from "@/app/schedule/tools-actions";
+import { copyGames, deleteGames, gamesInRange, publishPreview, publishSchedule, type ToolGame } from "@/app/schedule/tools-actions";
 import { showColor } from "@/lib/show-colors";
 import { MONTHS, monthWeeks } from "./mini-calendar";
 
@@ -29,7 +22,9 @@ const clock = (local: string) => {
   return `${h % 12 || 12}${m ? `:${pad(m)}` : ""}${h < 12 ? "a" : "p"}`;
 };
 const rangeLabel = (mode: Mode, d: string) =>
-  mode === "day" ? short(d) : `${short(sundayOf(d))} – ${short(new Date(Date.parse(`${sundayOf(d)}T00:00:00Z`) + 6 * 86_400_000).toISOString().slice(0, 10))}`;
+  mode === "day"
+    ? short(d)
+    : `${short(sundayOf(d))} – ${short(new Date(Date.parse(`${sundayOf(d)}T00:00:00Z`) + 6 * 86_400_000).toISOString().slice(0, 10))}`;
 
 /** A month calendar for picking one day, or a whole Sunday-to-Saturday week. */
 export function PickCalendar({ mode, value, onChange, label }: { mode: Mode; value: string; onChange: (d: string) => void; label: string }) {
@@ -46,24 +41,44 @@ export function PickCalendar({ mode, value, onChange, label }: { mode: Mode; val
   return (
     <div className="rounded-xl border border-slate-200 p-3" role="group" aria-label={label}>
       <div className="mb-2 flex items-center gap-1">
-        <select value={month} onChange={(e) => setMonth(Number(e.target.value))} aria-label={`${label} month`} className="min-w-0 flex-1 rounded-md border-0 bg-transparent py-1 pl-1 text-sm font-semibold">
+        <select
+          value={month}
+          onChange={(e) => setMonth(Number(e.target.value))}
+          aria-label={`${label} month`}
+          className="min-w-0 flex-1 rounded-md border-0 bg-transparent py-1 pl-1 text-sm font-semibold"
+        >
           {MONTHS.map((m, i) => (
             <option key={m} value={i}>
               {m}
             </option>
           ))}
         </select>
-        <select value={year} onChange={(e) => setYear(Number(e.target.value))} aria-label={`${label} year`} className="rounded-md border-0 bg-transparent py-1 pl-1 text-sm font-semibold">
+        <select
+          value={year}
+          onChange={(e) => setYear(Number(e.target.value))}
+          aria-label={`${label} year`}
+          className="rounded-md border-0 bg-transparent py-1 pl-1 text-sm font-semibold"
+        >
           {[...new Set([thisYear - 1, thisYear, thisYear + 1, thisYear + 2, year])].sort().map((y) => (
             <option key={y} value={y}>
               {y}
             </option>
           ))}
         </select>
-        <button type="button" onClick={() => step(-1)} className="rounded-md px-2 py-1 text-slate-600 hover:bg-slate-100" aria-label={`${label} previous month`}>
+        <button
+          type="button"
+          onClick={() => step(-1)}
+          className="rounded-md px-2 py-1 text-slate-600 hover:bg-slate-100"
+          aria-label={`${label} previous month`}
+        >
           ‹
         </button>
-        <button type="button" onClick={() => step(1)} className="rounded-md px-2 py-1 text-slate-600 hover:bg-slate-100" aria-label={`${label} next month`}>
+        <button
+          type="button"
+          onClick={() => step(1)}
+          className="rounded-md px-2 py-1 text-slate-600 hover:bg-slate-100"
+          aria-label={`${label} next month`}
+        >
           ›
         </button>
       </div>
@@ -93,7 +108,13 @@ export function PickCalendar({ mode, value, onChange, label }: { mode: Mode; val
                         aria-label={`${label} ${d}`}
                         aria-pressed={dayPicked || weekPicked}
                         className={`mx-auto flex h-8 w-8 items-center justify-center rounded-full tabular-nums ${
-                          dayPicked ? "bg-brand font-semibold text-white" : weekPicked ? "font-semibold" : inMonth ? "hover:bg-slate-100" : "text-slate-300 hover:bg-slate-100"
+                          dayPicked
+                            ? "bg-brand font-semibold text-white"
+                            : weekPicked
+                              ? "font-semibold"
+                              : inMonth
+                                ? "hover:bg-slate-100"
+                                : "text-slate-300 hover:bg-slate-100"
                         }`}
                       >
                         {Number(d.slice(8))}
@@ -215,7 +236,12 @@ function Dialog({
       <div className="flex max-h-[90vh] flex-col">
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
           <h2 className="text-lg font-semibold">{title}</h2>
-          <button type="button" onClick={() => dialogRef.current?.close()} className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="Close">
+          <button
+            type="button"
+            onClick={() => dialogRef.current?.close()}
+            className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100"
+            aria-label="Close"
+          >
             ✕
           </button>
         </div>
@@ -251,7 +277,11 @@ function DeleteDialog({ dialogRef, start, types, open, onClose }: ToolProps) {
   const run = () =>
     startTransition(async () => {
       const r = await deleteGames({ eventIds: [...picked], what });
-      setResult(what === "games" ? `Deleted ${r.count} ${r.count === 1 ? "game" : "games"}.` : `Took the crew off ${r.count} ${r.count === 1 ? "game" : "games"}. Their shifts are open again.`);
+      setResult(
+        what === "games"
+          ? `Deleted ${r.count} ${r.count === 1 ? "game" : "games"}.`
+          : `Took the crew off ${r.count} ${r.count === 1 ? "game" : "games"}. Their shifts are open again.`,
+      );
       setConfirming(false);
       reload();
       router.refresh();
@@ -291,7 +321,11 @@ function DeleteDialog({ dialogRef, start, types, open, onClose }: ToolProps) {
           {result ? "Done" : "Cancel"}
         </button>
         <button type="button" className="btn-danger" disabled={!picked.size || pending} onClick={() => (confirming ? run() : setConfirming(true))}>
-          {pending ? "Deleting…" : confirming ? `Yes, delete ${picked.size} ${picked.size === 1 ? "game" : "games"}` : `Delete ${picked.size} ${picked.size === 1 ? "game" : "games"}`}
+          {pending
+            ? "Deleting…"
+            : confirming
+              ? `Yes, delete ${picked.size} ${picked.size === 1 ? "game" : "games"}`
+              : `Delete ${picked.size} ${picked.size === 1 ? "game" : "games"}`}
         </button>
       </div>
     </Dialog>
@@ -319,7 +353,9 @@ function CopyDialog({ dialogRef, start, types, open, onClose }: ToolProps) {
       const r = await copyGames({ mode, from, to, eventIds: [...picked], withCrew });
       setResult(
         `Copied ${r.games} ${r.games === 1 ? "game" : "games"} to ${rangeLabel(mode, to)}.` +
-          (withCrew ? ` ${r.assigned} crew spots filled${r.leftOpen ? `, ${r.leftOpen} left open because the person is unavailable or already working then` : ""}.` : ""),
+          (withCrew
+            ? ` ${r.assigned} crew spots filled${r.leftOpen ? `, ${r.leftOpen} left open because the person is unavailable or already working then` : ""}.`
+            : ""),
       );
       router.refresh();
     });
@@ -355,9 +391,7 @@ function CopyDialog({ dialogRef, start, types, open, onClose }: ToolProps) {
               Copy shifts and employee assignments
             </label>
             {withCrew && (
-              <p className="text-xs text-slate-500">
-                Anyone unavailable or already working at the new time is left off, and their shift stays open.
-              </p>
+              <p className="text-xs text-slate-500">Anyone unavailable or already working at the new time is left off, and their shift stays open.</p>
             )}
           </fieldset>
         </div>
@@ -383,7 +417,19 @@ function CopyDialog({ dialogRef, start, types, open, onClose }: ToolProps) {
   );
 }
 
-function PublishDialog({ dialogRef, from: initialFrom, to: initialTo, open, onClose }: { dialogRef: React.RefObject<HTMLDialogElement | null>; from: string; to: string; open: boolean; onClose: () => void }) {
+function PublishDialog({
+  dialogRef,
+  from: initialFrom,
+  to: initialTo,
+  open,
+  onClose,
+}: {
+  dialogRef: React.RefObject<HTMLDialogElement | null>;
+  from: string;
+  to: string;
+  open: boolean;
+  onClose: () => void;
+}) {
   const router = useRouter();
   const [from, setFrom] = useState(initialFrom);
   const [last, setLast] = useState(initialTo);
@@ -474,12 +520,15 @@ export function ScheduleTools({
   to,
   showTypes,
   unpublished,
+  canPublish,
 }: {
   date: string;
   from: string;
   to: string;
   showTypes: TypeInfo[];
   unpublished: number;
+  /** Only administrators publish. */
+  canPublish: boolean;
 }) {
   const [menu, setMenu] = useState(false);
   const [opened, setOpened] = useState<"delete" | "copy" | "publish" | null>(null);
@@ -508,14 +557,19 @@ export function ScheduleTools({
 
   return (
     <>
-      <button type="button" className="btn-primary relative" onClick={() => show("publish")}>
-        Publish
-        {unpublished > 0 && (
-          <span className="ml-1.5 rounded-full bg-accent px-1.5 text-xs font-semibold text-white" title={`${unpublished} unpublished shifts in view`}>
-            {unpublished}
-          </span>
-        )}
-      </button>
+      {canPublish && (
+        <button type="button" className="btn-primary relative" onClick={() => show("publish")}>
+          Publish
+          {unpublished > 0 && (
+            <span
+              className="ml-1.5 rounded-full bg-accent px-1.5 text-xs font-semibold text-white"
+              title={`${unpublished} unpublished shifts in view`}
+            >
+              {unpublished}
+            </span>
+          )}
+        </button>
+      )}
       <div ref={menuBox} className="relative">
         <button type="button" className="btn-secondary" aria-expanded={menu} aria-haspopup="menu" onClick={() => setMenu(!menu)}>
           Tools ▾
@@ -525,7 +579,12 @@ export function ScheduleTools({
             <button type="button" role="menuitem" className="block w-full px-4 py-2 text-left text-sm hover:bg-slate-50" onClick={() => show("copy")}>
               Copy and paste schedule
             </button>
-            <button type="button" role="menuitem" className="block w-full px-4 py-2 text-left text-sm text-red-700 hover:bg-red-50" onClick={() => show("delete")}>
+            <button
+              type="button"
+              role="menuitem"
+              className="block w-full px-4 py-2 text-left text-sm text-red-700 hover:bg-red-50"
+              onClick={() => show("delete")}
+            >
               Delete schedule
             </button>
           </div>

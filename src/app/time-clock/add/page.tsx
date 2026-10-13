@@ -7,7 +7,7 @@ import { requirePage } from "@/lib/permissions";
 export const metadata = { title: "Add clock time" };
 
 export default async function AddClockTimePage() {
-  await requirePage("scheduler");
+  await requirePage("admin");
   const [people, showTypes, positions] = await Promise.all([listPeople(), listShowTypesWithPositions(), listPositions()]);
   const positionName = new Map(positions.map((p) => [p.id, p.name]));
   // Each person's approved show types, each with the positions they are qualified for in it.

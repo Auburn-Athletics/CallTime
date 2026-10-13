@@ -22,8 +22,18 @@ function useElapsed(start: number) {
 }
 
 function Notice({ state }: { state: { error?: string; ok?: string } | null }) {
-  if (state?.error) return <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">{state.error}</p>;
-  if (state?.ok) return <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">{state.ok}</p>;
+  if (state?.error)
+    return (
+      <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
+        {state.error}
+      </p>
+    );
+  if (state?.ok)
+    return (
+      <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">
+        {state.ok}
+      </p>
+    );
   return null;
 }
 
@@ -57,7 +67,11 @@ function OnTheClock({ open, token }: { open: NonNullable<ClockState["open"]>; to
         Since {formatTime(open.clockIn)}
         {open.positionName && ` · ${open.positionName}`}
       </p>
-      <button type="button" className="btn w-full max-w-xs bg-red-600 py-3 text-base text-white hover:bg-red-700" onClick={() => dialog.current?.showModal()}>
+      <button
+        type="button"
+        className="btn w-full max-w-xs bg-red-600 py-3 text-base text-white hover:bg-red-700"
+        onClick={() => dialog.current?.showModal()}
+      >
         Clock out
       </button>
       <Notice state={result} />
@@ -108,8 +122,8 @@ function ClockInStep({ state, token }: { state: ClockState; token?: string }) {
           <h2 className="font-semibold">Time clock</h2>
           {shift ? (
             <p className="text-sm text-slate-600">
-              {shift.startsAt.slice(0, 10) === state.now.slice(0, 10) ? "Today" : formatShortDay(shift.startsAt)}: {shift.title}, {shift.positionName}, {formatTime(shift.startsAt)} –{" "}
-              {formatTime(shift.endsAt)}
+              {shift.startsAt.slice(0, 10) === state.now.slice(0, 10) ? "Today" : formatShortDay(shift.startsAt)}: {shift.title}, {shift.positionName}
+              , {formatTime(shift.startsAt)} – {formatTime(shift.endsAt)}
             </p>
           ) : (
             <p className="text-sm text-slate-500">No upcoming shift to clock in for.</p>
@@ -124,7 +138,7 @@ function ClockInStep({ state, token }: { state: ClockState; token?: string }) {
         </p>
       )}
 
-      {shift && !shift.canClockIn && (
+      {shift && !shift.canClockIn && !picking && (
         <>
           <button type="button" className="btn-primary w-full py-3 text-base" disabled>
             Clock in
@@ -151,7 +165,13 @@ function ClockInStep({ state, token }: { state: ClockState; token?: string }) {
                     key={p.id}
                     className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2.5 text-sm ${positionId === String(p.id) ? "border-brand bg-brand-light font-medium" : "border-slate-200"}`}
                   >
-                    <input type="radio" name="positionId" value={p.id} checked={positionId === String(p.id)} onChange={() => setPositionId(String(p.id))} />
+                    <input
+                      type="radio"
+                      name="positionId"
+                      value={p.id}
+                      checked={positionId === String(p.id)}
+                      onChange={() => setPositionId(String(p.id))}
+                    />
                     {p.name}
                     {p.id === shift.positionId && <span className="ml-auto text-xs font-normal text-slate-500">Scheduled</span>}
                   </label>
@@ -172,7 +192,37 @@ function ClockInStep({ state, token }: { state: ClockState; token?: string }) {
         </form>
       )}
       <Notice state={result} />
+      {state.anytime.length > 0 && <AnytimeClockIn positions={state.anytime} token={token} />}
     </div>
   );
 }
 
+/** Office Hours and training areas: schedulers clock in any time, no shift needed. */
+function AnytimeClockIn({ positions, token }: { positions: ClockState["anytime"]; token?: string }) {
+  const [result, action, pending] = useActionState(clockIn, null);
+  const [positionId, setPositionId] = useState(positions.length === 1 ? String(positions[0].id) : "");
+  return (
+    <form action={action} className="mt-5 border-t border-slate-100 pt-4">
+      {token && <input type="hidden" name="token" value={token} />}
+      <input type="hidden" name="anytime" value="1" />
+      <fieldset>
+        <legend className="label">Office Hours &amp; training (no shift needed)</legend>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {positions.map((p) => (
+            <label
+              key={p.id}
+              className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2.5 text-sm ${positionId === String(p.id) ? "border-brand bg-brand-light font-medium" : "border-slate-200"}`}
+            >
+              <input type="radio" name="positionId" value={p.id} checked={positionId === String(p.id)} onChange={() => setPositionId(String(p.id))} />
+              {p.name}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <button className="btn-secondary mt-3 w-full py-2.5" disabled={!positionId || pending}>
+        {pending ? "Clocking in…" : "Clock in"}
+      </button>
+      <Notice state={result} />
+    </form>
+  );
+}

@@ -186,7 +186,7 @@ async function isFree(personId: number, startsAt: string, endsAt: string) {
 
 /** Unpublished shifts (new or changed since the last publish) in [from, to), and who they would notify. */
 export async function publishPreview(input: { from: string; to: string }) {
-  const rows = await unpublished(day.parse(input.from), day.parse(input.to), await requireRole("scheduler"));
+  const rows = await unpublished(day.parse(input.from), day.parse(input.to), await requireRole("admin"));
   return { shifts: rows.length, people: new Set(rows.map((r) => r.personId).filter(Boolean)).size };
 }
 
@@ -198,7 +198,8 @@ export async function publishPreview(input: { from: string; to: string }) {
 export async function publishSchedule(input: { from: string; to: string }) {
   const from = day.parse(input.from);
   const to = day.parse(input.to);
-  const rows = await unpublished(from, to, await requireRole("scheduler"));
+  // Only administrators publish (Jake, 2026-10-13).
+  const rows = await unpublished(from, to, await requireRole("admin"));
   const range = `${formatShortDay(`${from} 00:00:00`)} – ${formatShortDay(`${addDays(to, -1)} 00:00:00`)}`;
   return publishRows(rows, `Your schedule for ${range} is posted`);
 }
@@ -209,7 +210,7 @@ export async function publishSchedule(input: { from: string; to: string }) {
  * who could pick them up.
  */
 export async function publishPosition(eventId: number, positionId: number) {
-  const v = await requireRole("scheduler");
+  const v = await requireRole("admin");
   const event = await getEvent(eventId);
   if (!event) return { shifts: 0, people: 0, emailed: 0, openNotified: 0 };
   const first = dayKeyOf(event.shifts.reduce((m, s) => (s.startsAt < m ? s.startsAt : m), event.callTime));

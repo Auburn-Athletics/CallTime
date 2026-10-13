@@ -28,6 +28,7 @@ export function CrewPicker({
   openCount = 0,
   hours,
   shiftHours,
+  canPublish,
 }: {
   eventId: number;
   positionId: number;
@@ -41,6 +42,8 @@ export function CrewPicker({
   hours: CrewHours;
   /** Length of this position's shift, to flag people it would put over their limit. */
   shiftHours: number;
+  /** Only administrators publish; schedulers get Update only. */
+  canPublish: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [state, action, pending] = useActionState(saveCrew, null);
@@ -233,11 +236,17 @@ export function CrewPicker({
               <button name="intent" value="update" className="btn-secondary" disabled={pending}>
                 {pending ? "Saving…" : "Update"}
               </button>
-              <button name="intent" value="publish" className="btn-primary" disabled={pending}>
-                Publish
-              </button>
+              {canPublish && (
+                <button name="intent" value="publish" className="btn-primary" disabled={pending}>
+                  Publish
+                </button>
+              )}
             </div>
-            <p className="mt-2 text-xs text-slate-500">Update adds them to the shift. Publish also sends them a notification.</p>
+            <p className="mt-2 text-xs text-slate-500">
+              {canPublish
+                ? "Update adds them to the shift. Publish also sends them a notification."
+                : "Update adds them to the shift. An administrator publishes the schedule and notifies them."}
+            </p>
           </div>
         </form>
       </dialog>
