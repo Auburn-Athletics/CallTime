@@ -3,11 +3,26 @@
 import { startTransition, useActionState, useState } from "react";
 import { editPosition } from "@/app/actions";
 import type { RateSet } from "@/lib/pay";
-import { RateBoxes } from "./rate-boxes";
+import { HourlyOnlyBoxes, RateBoxes } from "./rate-boxes";
 
 /** A position's name with an Edit button that opens its name and its per hour, linear and football rates for changes. */
-export function EditPosition({ id, name, rates, staff }: { id: number; name: string; rates: RateSet; staff: number }) {
+export function EditPosition({
+  id,
+  name,
+  rates,
+  staff,
+  hourlyOnly = false,
+  tesCents = null,
+}: {
+  id: number;
+  name: string;
+  rates: RateSet;
+  staff: number;
+  hourlyOnly?: boolean;
+  tesCents?: number | null;
+}) {
   const [editing, setEditing] = useState(false);
+  const [single, setSingle] = useState(hourlyOnly);
   const [state, action, pending] = useActionState(async (prev: { error?: string; ok?: string } | null, form: FormData) => {
     const result = await editPosition(prev, form);
     if (result.ok) setEditing(false);
@@ -43,7 +58,11 @@ export function EditPosition({ id, name, rates, staff }: { id: number; name: str
         <span className="label">Position name</span>
         <input name="name" required maxLength={60} defaultValue={name} autoFocus className="input py-1" />
       </label>
-      <RateBoxes label={name} rates={rates} dense />
+      <label className="flex items-center gap-2 text-xs text-slate-600">
+        <input type="checkbox" name="hourlyOnly" checked={single} onChange={(e) => setSingle(e.target.checked)} className="h-4 w-4 accent-brand" />
+        Hourly only: one hourly rate for every show type (like Office Hours)
+      </label>
+      {single ? <HourlyOnlyBoxes label={name} student={rates.hourly} tes={tesCents} dense /> : <RateBoxes label={name} rates={rates} dense />}
       {staff > 0 && (
         <label className="flex items-center gap-2 text-xs text-slate-600">
           <input type="checkbox" name="applyToStaff" className="h-4 w-4 accent-brand" />

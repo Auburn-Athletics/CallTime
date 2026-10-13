@@ -23,9 +23,24 @@ export function StatusBadge({ status }: { status: ShiftStatus }) {
   );
 }
 
-export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: React.ReactNode }) {
+/** A page's title and buttons. "sticky" keeps it at the top of the screen while the page scrolls. */
+export function PageHeader({
+  title,
+  subtitle,
+  actions,
+  sticky = false,
+}: {
+  title: string;
+  subtitle?: string;
+  actions?: React.ReactNode;
+  sticky?: boolean;
+}) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <div
+      className={`mb-6 flex flex-wrap items-end justify-between gap-3 ${
+        sticky ? "sticky top-0 z-20 -mx-4 bg-slate-50/95 px-4 py-2 backdrop-blur md:-mx-8 md:px-8" : ""
+      }`}
+    >
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}
@@ -39,7 +54,10 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
 export function CoverageBar({ confirmed, offered, total }: { confirmed: number; offered: number; total: number }) {
   if (total === 0) return <div className="h-1.5 rounded-full bg-slate-100" />;
   return (
-    <div className="flex h-1.5 overflow-hidden rounded-full bg-amber-200" title={`${confirmed} confirmed, ${offered} awaiting, ${total - confirmed - offered} open`}>
+    <div
+      className="flex h-1.5 overflow-hidden rounded-full bg-amber-200"
+      title={`${confirmed} confirmed, ${offered} awaiting, ${total - confirmed - offered} open`}
+    >
       <div className="bg-emerald-500" style={{ width: `${(confirmed / total) * 100}%` }} />
       <div className="bg-sky-400" style={{ width: `${(offered / total) * 100}%` }} />
     </div>
@@ -49,7 +67,13 @@ export function CoverageBar({ confirmed, offered, total }: { confirmed: number; 
 export { PERSON_TYPE_LABEL } from "@/lib/people";
 
 /** A person's profile picture, or their initials when they have none. */
-export function Avatar({ person, size = 36 }: { person: { id: number; firstName: string; lastName: string; photoVersion?: string | null }; size?: number }) {
+export function Avatar({
+  person,
+  size = 36,
+}: {
+  person: { id: number; firstName: string; lastName: string; photoVersion?: string | null };
+  size?: number;
+}) {
   const style = { width: size, height: size };
   if (person.photoVersion) {
     return (
@@ -81,7 +105,9 @@ export function Empty({ children }: { children: React.ReactNode }) {
 export function ShowTypeChip({ showType }: { showType?: { name: string; color: string } | null }) {
   if (!showType) return null;
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ring-inset ${showColor(showType.color).chip}`}>
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ring-inset ${showColor(showType.color).chip}`}
+    >
       <span className={`h-1.5 w-1.5 rounded-full ${showColor(showType.color).dot}`} />
       {showType.name}
     </span>

@@ -28,8 +28,8 @@ export const payBasis = (showTypeName: string | null | undefined): RateKind => {
 /** A position's (or a person's) four rates in cents. */
 export type RateSet = Record<RateKind, number | null | undefined>;
 
-/** A rate in cents and which kind it is. */
-export type Rate = { basis: RateKind; cents: number };
+/** A rate in cents and which kind it is. "plain" marks an hourly-only position's rate (labelled just "/hr"). */
+export type Rate = { basis: RateKind; cents: number; plain?: boolean };
 
 /** What a shift pays: hours times an hourly rate, or the per-game amount. */
 export const payFor = (rate: Rate, hours: number) => (perHour(rate.basis) ? Math.round(hours * rate.cents) : rate.cents);
@@ -37,7 +37,7 @@ export const payFor = (rate: Rate, hours: number) => (perHour(rate.basis) ? Math
 const SHORT: Record<RateKind, string> = { hourly: "/hr digital", vb: "/hr VB", linear: " linear", football: " football" };
 
 /** "$15.50/hr digital", "$14.00/hr VB", "$75.00 linear" or "$90.00 football". */
-export const rateLabel = (rate: Rate) => `${money(rate.cents)}${SHORT[rate.basis]}`;
+export const rateLabel = (rate: Rate) => `${money(rate.cents)}${rate.plain ? "/hr" : SHORT[rate.basis]}`;
 
 /** Every rate that's set, joined with dots, or "No rate set". */
 export const ratesLabel = (rates: RateSet) =>
@@ -50,12 +50,46 @@ export const pickRate = (showTypeName: string | null | undefined, rates: RateSet
   return cents == null ? null : { basis, cents };
 };
 
+/**
+ * Hourly-only positions (Office Hours, Training) pay one hourly rate whatever
+ * the show type: the student rate, or the TES rate for TES staff.
+ */
+export type HourlyOnly = { hourlyOnly?: boolean | null; hourlyRateCents?: number | null; tesRateCents?: number | null };
+
+/** "$9.00/hr students · $11.00/hr TES" for an hourly-only position. */
+export const hourlyOnlyLabel = (p: HourlyOnly) =>
+  [p.hourlyRateCents != null && `${money(p.hourlyRateCents)}/hr students`, p.tesRateCents != null && `${money(p.tesRateCents)}/hr TES`]
+    .filter(Boolean)
+    .join(" · ") || "No rate set";
+
+/** A position's rates as one line: the hourly-only pair, or the four kinds. */
+export const positionRatesLabel = (p: HourlyOnly & RateRow) => (p.hourlyOnly ? hourlyOnlyLabel(p) : ratesLabel(ratesOf(p)));
+
+/** The hourly rate a new person in an hourly-only position starts at. */
+export const startingHourly = (p: HourlyOnly, personType: string | null | undefined) =>
+  personType === "tes" ? (p.tesRateCents ?? p.hourlyRateCents ?? null) : (p.hourlyRateCents ?? null);
+
 /** Full-time staff aren't paid any of these rates for their shifts (Jake, 2026-10-13), so theirs show as $0. */
 export const paysNothing = (personType: string | null | undefined) => personType === "full_time";
 
-/** The rate a person is paid on a shift: $0 for full-time staff, else the picked rate. */
-export const personRate = (personType: string | null | undefined, showTypeName: string | null | undefined, rates: RateSet): Rate | null =>
-  paysNothing(personType) ? { basis: payBasis(showTypeName), cents: 0 } : pickRate(showTypeName, rates);
+/**
+ * The rate a person is paid on a shift: $0 for full-time staff; for an
+ * hourly-only position their hourly rate (else the student or TES rate);
+ * otherwise the rate the show type picks from their own rates or the position's.
+ */
+export const personRate = (
+  personType: string | null | undefined,
+  showTypeName: string | null | undefined,
+  own: RateRow | null | undefined,
+  position: (HourlyOnly & RateRow) | null | undefined,
+): Rate | null => {
+  if (position?.hourlyOnly) {
+    if (paysNothing(personType)) return { basis: "hourly", cents: 0, plain: true };
+    const cents = own?.hourlyRateCents ?? startingHourly(position, personType);
+    return cents == null ? null : { basis: "hourly", cents, plain: true };
+  }
+  return paysNothing(personType) ? { basis: payBasis(showTypeName), cents: 0 } : pickRate(showTypeName, ratesOf(own, position));
+};
 
 type RateRow = { hourlyRateCents?: number | null; vbRateCents?: number | null; linearRateCents?: number | null; footballRateCents?: number | null };
 

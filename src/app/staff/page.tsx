@@ -91,6 +91,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageHeader
+        sticky
         title="Staff"
         actions={
           admin && (

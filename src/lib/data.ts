@@ -736,6 +736,7 @@ export async function positionRates() {
         personId: people.id,
         firstName: people.firstName,
         lastName: people.lastName,
+        type: people.type,
         hourlyRateCents: personPositions.hourlyRateCents,
         vbRateCents: personPositions.vbRateCents,
         linearRateCents: personPositions.linearRateCents,
@@ -773,7 +774,7 @@ export async function payRateLookup() {
     if (positionId == null) return null;
     const m = personId == null ? undefined : mine.get(`${personId}:${positionId}`);
     const b = base.get(positionId);
-    return personRate(personId == null ? null : typeOf.get(personId), showTypeName, ratesOf(m, b));
+    return personRate(personId == null ? null : typeOf.get(personId), showTypeName, m, b);
   };
 }
 

@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { setPositionRate } from "@/app/actions";
 import { rateInput } from "@/lib/money";
-import { perHour, RATE_FIELD, RATE_KIND_LABEL, RATE_KINDS, type RateKind, type RateSet } from "@/lib/pay";
+import { perHour, RATE_FIELD, RATE_KIND_LABEL, RATE_KINDS, type RateSet } from "@/lib/pay";
 
 function Feedback({ state }: { state: { error?: string; ok?: string } | null }) {
   if (state?.error)
@@ -21,20 +21,31 @@ function Feedback({ state }: { state: { error?: string; ok?: string } | null }) 
   return null;
 }
 
-function RateInput({ kind, rates, label }: { kind: RateKind; rates: RateSet; label: string }) {
-  const unit = perHour(kind) ? "/hr" : "/game";
+function RateInput({
+  name,
+  heading,
+  cents,
+  unit,
+  ariaLabel,
+}: {
+  name: string;
+  heading: string;
+  cents: number | null | undefined;
+  unit: string;
+  ariaLabel: string;
+}) {
   return (
     <label className="block text-xs text-slate-500">
-      {RATE_KIND_LABEL[kind]}
+      {heading}
       <span className="relative mt-0.5 flex items-center">
         <span className="pointer-events-none absolute left-3 text-sm text-slate-500">$</span>
         <input
-          name={RATE_FIELD[kind]}
+          name={name}
           inputMode="decimal"
-          defaultValue={rateInput(rates[kind])}
+          defaultValue={rateInput(cents)}
           placeholder="0.00"
           className={`input w-full pl-6 text-right tabular-nums ${unit === "/hr" ? "pr-10" : "pr-14"}`}
-          aria-label={`${label} ${RATE_KIND_LABEL[kind].toLowerCase()} rate`}
+          aria-label={ariaLabel}
         />
         <span className="pointer-events-none absolute right-3 text-xs text-slate-500">{unit}</span>
       </span>
@@ -49,21 +60,40 @@ export function PositionRateForm({
   rates,
   staffCount,
   differ,
+  hourlyOnly = false,
+  tesCents,
 }: {
   positionId: number;
   name: string;
   rates: RateSet;
   staffCount: number;
   differ: number;
+  /** Office Hours, Training: one hourly rate, for students and for TES. */
+  hourlyOnly?: boolean;
+  tesCents?: number | null;
 }) {
   const [state, action, pending] = useActionState(setPositionRate, null);
   return (
     <form action={action} className="space-y-2">
       <input type="hidden" name="positionId" value={positionId} />
       <div className="grid grid-cols-2 gap-2">
-        {RATE_KINDS.map((k) => (
-          <RateInput key={k} kind={k} rates={rates} label={name} />
-        ))}
+        {hourlyOnly ? (
+          <>
+            <RateInput name="rate" heading="Hourly rate · Students" cents={rates.hourly} unit="/hr" ariaLabel={`${name} student hourly rate`} />
+            <RateInput name="tes" heading="Hourly rate · TES" cents={tesCents} unit="/hr" ariaLabel={`${name} TES hourly rate`} />
+          </>
+        ) : (
+          RATE_KINDS.map((k) => (
+            <RateInput
+              key={k}
+              name={RATE_FIELD[k]}
+              heading={RATE_KIND_LABEL[k]}
+              cents={rates[k]}
+              unit={perHour(k) ? "/hr" : "/game"}
+              ariaLabel={`${name} ${RATE_KIND_LABEL[k].toLowerCase()} rate`}
+            />
+          ))
+        )}
       </div>
       <button className="btn-primary" disabled={pending}>
         {pending ? "Saving…" : "Save"}

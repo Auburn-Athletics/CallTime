@@ -5,7 +5,7 @@ import { shifts } from "@/db/schema";
 import { ConfirmButton } from "@/components/confirm-button";
 import { PageHeader } from "@/components/ui";
 import { listPeople, listPositions, listShowTypesWithPositions } from "@/lib/data";
-import { ratesLabel, ratesOf } from "@/lib/pay";
+import { positionRatesLabel, ratesOf } from "@/lib/pay";
 import { requirePage } from "@/lib/permissions";
 import { showColor } from "@/lib/show-colors";
 import { StaffTabs } from "../tabs";
@@ -28,7 +28,7 @@ export default async function PositionsPage() {
 
   return (
     <>
-      <PageHeader title="Staff" actions={<AddPosition showTypes={showTypes.map((t) => ({ id: t.id, name: t.name }))} />} />
+      <PageHeader sticky title="Staff" actions={<AddPosition showTypes={showTypes.map((t) => ({ id: t.id, name: t.name }))} />} />
       <StaffTabs />
 
       <div className="max-w-3xl">
@@ -43,8 +43,8 @@ export default async function PositionsPage() {
               return (
                 <li key={p.id} className="flex flex-wrap items-start gap-x-3 gap-y-2 px-4 py-3 sm:flex-nowrap">
                   <div className="min-w-0 flex-1">
-                    <EditPosition id={p.id} name={p.name} rates={ratesOf(p)} staff={staff} />
-                    <p className="mt-0.5 text-xs text-slate-600 tabular-nums">{ratesLabel(ratesOf(p))}</p>
+                    <EditPosition id={p.id} name={p.name} rates={ratesOf(p)} staff={staff} hourlyOnly={p.hourlyOnly} tesCents={p.tesRateCents} />
+                    <p className="mt-0.5 text-xs text-slate-600 tabular-nums">{positionRatesLabel(p)}</p>
                     <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
                       {usedIn.length ? (
                         usedIn.map((t) => (
@@ -82,8 +82,8 @@ export default async function PositionsPage() {
         )}
         <p className="mt-3 text-xs text-slate-500">
           Linear show types pay the Linear rate per game and football show types the Football rate per game; videoboard show types pay the VB rate per
-          hour, and the rest the Digital rate per hour. Set how many of each position a game needs on the Show types tab. Approve staff for positions
-          on their profile.
+          hour, and the rest the Digital rate per hour. Hourly-only positions, like Office Hours, pay their student or TES hourly rate on every show
+          type. Set how many of each position a game needs on the Show types tab. Approve staff for positions on their profile.
         </p>
       </div>
     </>

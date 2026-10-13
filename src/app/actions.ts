@@ -1,6 +1,6 @@
 "use server";
 
-import { and, desc, eq, gt, inArray, isNotNull, isNull, lt } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, notInArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -38,7 +38,7 @@ import {
 import { parsePrefs, PREFS_COOKIE, type WidgetId } from "@/lib/dashboard-prefs";
 import { SHOW_TYPE_COLORS } from "@/lib/show-colors";
 import { parseRate } from "@/lib/money";
-import { RATE_FIELD, RATE_KINDS, type RateKind } from "@/lib/pay";
+import { RATE_FIELD, RATE_KINDS, startingHourly, type RateKind } from "@/lib/pay";
 import { defaultCount } from "@/lib/positions";
 import { emailConfigured, sendEmail } from "@/lib/email";
 import { canManageGames, canSchedule, isAdmin, PermissionError, requireRole } from "@/lib/permissions";
@@ -406,9 +406,19 @@ async function saveQualifications(personId: number, form: FormData) {
   const added = positionIds.filter((pid) => !had.some((h) => h.positionId === pid));
   if (added.length) {
     const rates = await db.select().from(positions).where(inArray(positions.id, added));
+    const [who] = await db.select({ type: people.type }).from(people).where(eq(people.id, personId));
     await db.insert(personPositions).values(
       added.map((positionId) => {
         const r = rates.find((r) => r.id === positionId);
+        if (r?.hourlyOnly)
+          return {
+            personId,
+            positionId,
+            hourlyRateCents: startingHourly(r, who?.type),
+            vbRateCents: null,
+            linearRateCents: null,
+            footballRateCents: null,
+          };
         return {
           personId,
           positionId,
@@ -490,6 +500,32 @@ function formRates(form: FormData, suffix = "", at?: number): RateColumns | unde
   const [hourly, vb, linear, football] = RATE_KINDS.map(read);
   if ([hourly, vb, linear, football].includes(undefined)) return undefined;
   return { hourlyRateCents: hourly!, vbRateCents: vb!, linearRateCents: linear!, footballRateCents: football! };
+}
+
+/** An hourly-only position's student ("rate") and TES ("tes") hourly rates; undefined if one isn't a dollar amount. */
+function formHourlyOnly(form: FormData): (RateColumns & { tesRateCents: number | null }) | undefined {
+  const student = parseRate(String(form.get("rate") ?? ""));
+  const tes = parseRate(String(form.get("tes") ?? ""));
+  if (student === undefined || tes === undefined) return undefined;
+  return { hourlyRateCents: student, tesRateCents: tes, vbRateCents: null, linearRateCents: null, footballRateCents: null };
+}
+
+/** Gives everyone approved for an hourly-only position its student or TES rate, by their type. */
+async function applyHourlyOnly(positionId: number, rates: { hourlyRateCents: number | null; tesRateCents?: number | null }) {
+  const db = await getDb();
+  const tes = db.select({ id: people.id }).from(people).where(eq(people.type, "tes"));
+  const clear = { vbRateCents: null, linearRateCents: null, footballRateCents: null };
+  const a = await db
+    .update(personPositions)
+    .set({ hourlyRateCents: rates.tesRateCents ?? rates.hourlyRateCents, ...clear })
+    .where(and(eq(personPositions.positionId, positionId), inArray(personPositions.personId, tes)))
+    .returning();
+  const b = await db
+    .update(personPositions)
+    .set({ hourlyRateCents: rates.hourlyRateCents, ...clear })
+    .where(and(eq(personPositions.positionId, positionId), notInArray(personPositions.personId, tes)))
+    .returning();
+  return a.length + b.length;
 }
 
 /**
@@ -742,7 +778,8 @@ export async function editPosition(_prev: { error?: string; ok?: string } | null
   const name = String(form.get("name") ?? "").trim();
   if (!name) return { error: "Give the position a name." };
   if (name.length > 60) return { error: "Keep the name under 60 characters." };
-  const rates = formRates(form);
+  const hourlyOnly = form.get("hourlyOnly") === "on";
+  const rates = hourlyOnly ? formHourlyOnly(form) : formRates(form);
   if (!rates) return { error: "Enter the rates as dollar amounts, like 12.50, or leave them blank." };
   const db = await getDb();
   const all = await db.select().from(positions);
@@ -750,9 +787,12 @@ export async function editPosition(_prev: { error?: string; ok?: string } | null
     return { error: `There's already a position called ${name}.` };
   await db
     .update(positions)
-    .set({ name, ...rates })
+    .set({ name, hourlyOnly, tesRateCents: null, ...rates })
     .where(eq(positions.id, positionId));
-  if (form.get("applyToStaff") === "on") await db.update(personPositions).set(rates).where(eq(personPositions.positionId, positionId));
+  if (form.get("applyToStaff") === "on") {
+    if (hourlyOnly) await applyHourlyOnly(positionId, rates);
+    else await db.update(personPositions).set(rates).where(eq(personPositions.positionId, positionId));
+  }
   revalidatePath("/", "layout");
   return { ok: "Saved." };
 }
@@ -1132,13 +1172,17 @@ export async function denyLeave(form: FormData) {
 export async function setPositionRate(_prev: { error?: string; ok?: string } | null, form: FormData) {
   await requireRole("admin");
   const positionId = id.parse(form.get("positionId"));
-  const rates = formRates(form);
-  if (!rates) return { error: "Enter a dollar amount, like 12.50." };
   const db = await getDb();
+  const [position] = await db.select().from(positions).where(eq(positions.id, positionId));
+  if (!position) return { error: "That position was deleted." };
+  const rates = position.hourlyOnly ? formHourlyOnly(form) : formRates(form);
+  if (!rates) return { error: "Enter a dollar amount, like 12.50." };
   await db.update(positions).set(rates).where(eq(positions.id, positionId));
   let updated = 0;
   if (form.get("applyToStaff") === "on") {
-    updated = (await db.update(personPositions).set(rates).where(eq(personPositions.positionId, positionId)).returning()).length;
+    updated = position.hourlyOnly
+      ? await applyHourlyOnly(positionId, rates)
+      : (await db.update(personPositions).set(rates).where(eq(personPositions.positionId, positionId)).returning()).length;
   }
   revalidatePath("/", "layout");
   return { ok: updated ? `Saved, and updated ${updated} ${updated === 1 ? "person" : "people"}.` : "Saved." };

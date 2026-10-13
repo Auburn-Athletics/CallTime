@@ -21,3 +21,39 @@ export function RateBoxes({ label, rates, dense = false }: { label: string; rate
     </div>
   );
 }
+
+/** An hourly-only position's two boxes: the student and the TES hourly rate. */
+export function HourlyOnlyBoxes({
+  label,
+  student,
+  tes,
+  dense = false,
+}: {
+  label: string;
+  student?: number | null;
+  tes?: number | null;
+  dense?: boolean;
+}) {
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      {(
+        [
+          ["rate", "Hourly rate · Students", student, "student"],
+          ["tes", "Hourly rate · TES", tes, "TES"],
+        ] as const
+      ).map(([name, heading, cents, who]) => (
+        <label key={name} className="block min-w-0 text-sm">
+          <span className="label">{heading}</span>
+          <input
+            name={name}
+            inputMode="decimal"
+            defaultValue={rateInput(cents)}
+            placeholder="$0.00"
+            className={`input ${dense ? "py-1" : ""}`}
+            aria-label={`${label} ${who} hourly rate`}
+          />
+        </label>
+      ))}
+    </div>
+  );
+}

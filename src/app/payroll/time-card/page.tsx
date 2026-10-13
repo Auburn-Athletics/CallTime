@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { positionRates } from "@/lib/data";
-import { RATE_KINDS, ratesLabel, ratesOf } from "@/lib/pay";
+import { positionRatesLabel, RATE_KINDS, rateLabel, ratesLabel, ratesOf, startingHourly } from "@/lib/pay";
 import { showColor } from "@/lib/show-colors";
 import { PayrollHeader } from "../window";
 import { PositionRateForm } from "./rate-form";
@@ -15,16 +15,27 @@ export const metadata = { title: "Payroll · Time Card" };
 export default async function TimeCardPage() {
   await requirePage("admin");
   const rows = await positionRates();
-  const missing = rows.filter((p) => RATE_KINDS.every((k) => ratesOf(p)[k] == null)).length;
-  const same = (a: object, b: object) => ratesLabel(ratesOf(a)) === ratesLabel(ratesOf(b));
+  const missing = rows.filter((p) => RATE_KINDS.every((k) => ratesOf(p)[k] == null) && p.tesRateCents == null).length;
+  type Row = (typeof rows)[number];
+  type Person = Row["staff"][number];
+  // A person's rates match the position's: for an hourly-only position, the student or TES rate for their type.
+  const same = (s: Person, p: Row) =>
+    p.hourlyOnly ? s.hourlyRateCents === startingHourly(p, s.type) : ratesLabel(ratesOf(s)) === ratesLabel(ratesOf(p));
+  const personLabel = (s: Person, p: Row) =>
+    p.hourlyOnly
+      ? s.hourlyRateCents == null
+        ? "No rate set"
+        : rateLabel({ basis: "hourly", cents: s.hourlyRateCents, plain: true })
+      : ratesLabel(ratesOf(s));
 
   return (
     <>
       <PayrollHeader path="/payroll/time-card" />
       <p className="mb-4 max-w-3xl text-sm text-slate-600">
         Set the pay for each position. Linear show types pay the Linear rate per game and football show types the Football rate per game; videoboard
-        show types pay the VB rate per hour, and the rest the Digital rate per hour. When an employee is approved for a position on their staff
-        profile, they get that position&rsquo;s rate. You can change one person&rsquo;s rate on their profile.
+        show types pay the VB rate per hour, and the rest the Digital rate per hour. Hourly-only positions, like Office Hours, pay one hourly rate for
+        students and one for TES on every show type. When an employee is approved for a position on their staff profile, they get that
+        position&rsquo;s rate. You can change one person&rsquo;s rate on their profile.
       </p>
       {missing > 0 && (
         <p className="mb-4 max-w-3xl rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -40,7 +51,7 @@ export default async function TimeCardPage() {
               <div className="min-w-0">
                 <p className="font-medium">
                   {p.name}
-                  <span className="ml-2 text-sm font-normal text-slate-500">{ratesLabel(ratesOf(p))}</span>
+                  <span className="ml-2 text-sm font-normal text-slate-500">{positionRatesLabel(p)}</span>
                 </p>
                 <div className="mt-1 flex flex-wrap gap-1.5">
                   {p.showTypes.length ? (
@@ -65,9 +76,7 @@ export default async function TimeCardPage() {
                           <Link href={`/staff/${s.personId}`} className="truncate hover:underline">
                             {s.lastName}, {s.firstName}
                           </Link>
-                          <span className={`tabular-nums ${!same(s, p) ? "font-medium text-amber-700" : "text-slate-500"}`}>
-                            {ratesLabel(ratesOf(s))}
-                          </span>
+                          <span className={`tabular-nums ${!same(s, p) ? "font-medium text-amber-700" : "text-slate-500"}`}>{personLabel(s, p)}</span>
                         </li>
                       ))}
                     </ul>
@@ -77,7 +86,15 @@ export default async function TimeCardPage() {
                 )}
               </div>
               <div className="md:w-80">
-                <PositionRateForm positionId={p.id} name={p.name} rates={ratesOf(p)} staffCount={p.staff.length} differ={differ} />
+                <PositionRateForm
+                  positionId={p.id}
+                  name={p.name}
+                  rates={ratesOf(p)}
+                  staffCount={p.staff.length}
+                  differ={differ}
+                  hourlyOnly={p.hourlyOnly}
+                  tesCents={p.tesRateCents}
+                />
               </div>
             </li>
           );

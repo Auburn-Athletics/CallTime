@@ -80,6 +80,10 @@ export const positions = pgTable("positions", {
   // linear show types and one for football (see src/lib/pay.ts).
   linearRateCents: integer("linear_rate_cents"),
   footballRateCents: integer("football_rate_cents"),
+  // Positions like Office Hours and Training pay one hourly rate whatever the
+  // show type: hourly_rate_cents for students and tes_rate_cents for TES.
+  hourlyOnly: boolean("hourly_only").notNull().default(false),
+  tesRateCents: integer("tes_rate_cents"),
 });
 
 // Which positions a person is qualified to work.

@@ -11,7 +11,8 @@ type Group = {
   color: string | null;
   /** Which of a position's rates this show type pays (Linear, Football or hourly); the rate box under it edits that one. */
   basis: RateKind;
-  positions: { id: number; name: string; rates: RateSet }[];
+  /** hourlyOnly positions (Office Hours, Training) always edit the one hourly rate. */
+  positions: { id: number; name: string; rates: RateSet; hourlyOnly?: boolean }[];
 };
 
 const dollars = (cents: number | null | undefined) => (cents == null ? "" : (cents / 100).toFixed(2));
@@ -169,8 +170,9 @@ export function PositionAssignments({
                   <ul className="pb-2">
                     {g.positions.map((p) => {
                       const on = picked.has(p.id);
-                      const flat = !perHour(g.basis);
-                      const key = `${g.basis}-${p.id}`;
+                      const basis = p.hourlyOnly ? "hourly" : g.basis;
+                      const flat = !perHour(basis);
+                      const key = `${basis}-${p.id}`;
                       return (
                         <li key={p.id} className="flex items-center gap-3 py-1.5 pr-4 pl-10">
                           <label className="flex min-w-0 flex-1 items-center gap-2 text-sm">
@@ -187,7 +189,7 @@ export function PositionAssignments({
                                 onChange={(e) => change(() => setRateText({ ...rateText, [key]: e.target.value }))}
                                 placeholder="0.00"
                                 className={`rounded-lg border border-slate-300 py-1 pl-5 text-right text-sm tabular-nums ${flat ? "w-28 pr-12" : "w-24 pr-8"}`}
-                                aria-label={`${p.name} ${RATE_KIND_LABEL[g.basis].toLowerCase()} rate (${g.name})`}
+                                aria-label={`${p.name} ${p.hourlyOnly ? "hourly" : RATE_KIND_LABEL[basis].toLowerCase()} rate (${g.name})`}
                               />
                               <span className="pointer-events-none absolute right-2.5 text-xs text-slate-500">{flat ? "/game" : "/hr"}</span>
                             </span>

@@ -23,7 +23,7 @@ export default async function ShowTypesPage() {
 
   return (
     <>
-      <PageHeader title="Staff" actions={<AddShowType positions={positions.map((p) => ({ id: p.id, name: p.name }))} />} />
+      <PageHeader sticky title="Staff" actions={<AddShowType positions={positions.map((p) => ({ id: p.id, name: p.name }))} />} />
       <StaffTabs />
 
       <div className="max-w-3xl space-y-3">
