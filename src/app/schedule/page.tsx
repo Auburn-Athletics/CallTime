@@ -19,7 +19,7 @@ import {
 } from "@/lib/data";
 import { showColor } from "@/lib/show-colors";
 import { addDays, dayKey, formatDay, formatShortDay, formatTime, toDate, today, weekStart } from "@/lib/time";
-import { isAdmin, requirePage } from "@/lib/permissions";
+import { canSchedule, isAdmin, requirePage } from "@/lib/permissions";
 
 export const metadata = { title: "Schedule" };
 
@@ -90,6 +90,8 @@ function daysIn(from: string, to: string) {
 
 export default async function SchedulePage({ searchParams }: { searchParams: Promise<Search> }) {
   const viewer = await requirePage("scheduler");
+  // Shift blocks on the crew views open the crew picker for positions the viewer schedules.
+  const canPick = (showTypeId: number | null, positionId: number) => canSchedule(viewer, showTypeId, positionId);
   const search = await searchParams;
   // Positions is the default view (Jake, 2026-10-13).
   const view: View = VIEWS.includes(search.view as View) ? (search.view as View) : "positions";
@@ -256,7 +258,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
             <MonthView days={daysIn(from, to)} month={date.slice(0, 7)} byDay={byDay} typeById={typeById} showId={showId} focused={!!focus} />
           )}
           {view === "positions" && crew && !noShifts && (
-            <PositionView days={daysIn(from, to)} events={events} positions={crew[0]} typeById={typeById} rateOf={crew[2]} />
+            <PositionView days={daysIn(from, to)} events={events} positions={crew[0]} typeById={typeById} rateOf={crew[2]} canPick={canPick} />
           )}
           {view === "employees" && crew && (
             <EmployeeView
@@ -266,9 +268,10 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
               typeById={typeById}
               unavailable={crew[1]}
               hideOpen={!!focus}
+              canPick={canPick}
             />
           )}
-          {view === "list" && !noShifts && <ListView days={daysIn(from, to)} events={events} typeById={typeById} />}
+          {view === "list" && !noShifts && <ListView days={daysIn(from, to)} events={events} typeById={typeById} canPick={canPick} />}
           {view === "timeline" && (
             <TimelineView
               days={daysIn(from, to)}

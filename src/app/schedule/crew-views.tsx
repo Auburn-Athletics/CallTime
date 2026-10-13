@@ -6,12 +6,15 @@ import type { EventWithShifts, PersonWithPositions, ShiftRow } from "@/lib/data"
 import { money } from "@/lib/money";
 import { showColor } from "@/lib/show-colors";
 import { dayKey, formatTime, hoursBetween, toDate, today } from "@/lib/time";
+import { PickBlock } from "./pick-block";
 
 // Week views that answer "who and what": one row per position or per person,
 // one column per day, plus a plain list grouped by day.
 
 type TypeMap = Map<number, ShowType>;
 type Placed = { shift: ShiftRow; event: EventWithShifts; type?: ShowType };
+/** Whether the viewer can pick crew for a position on a show type; those shifts open the crew picker. */
+type CanPick = (showTypeId: number | null, positionId: number) => boolean;
 
 const hours = (n: number) => `${Number.isInteger(n) ? n : n.toFixed(1)}h`;
 const timeRange = (s: { startsAt: string; endsAt: string }) => `${formatTime(s.startsAt)} – ${formatTime(s.endsAt)}`;
@@ -53,21 +56,30 @@ function RowLabel({ children }: { children: React.ReactNode }) {
   return <div className="sticky left-0 z-10 flex items-start gap-2 border-r border-b border-slate-200 bg-white px-3 py-2 text-sm">{children}</div>;
 }
 
-/** One shift as a small colored block that opens its game. */
-function ShiftBlock({ p, detail }: { p: Placed; detail: string }) {
+/** One shift as a small colored block that opens its game, or with `pick`, that position's crew picker. */
+function ShiftBlock({ p, detail, pick }: { p: Placed; detail: string; pick?: boolean }) {
   const colors = showColor(p.type?.color);
-  return (
-    <Link
-      href={`/events/${p.event.id}`}
-      className={`block rounded-md px-2 py-1 text-xs ring-1 ring-inset hover:brightness-95 ${colors.chip}`}
-      title={`${p.event.title} · ${p.shift.positionName} · ${timeRange(p.shift)}`}
-    >
+  const className = `block rounded-md px-2 py-1 text-xs ring-1 ring-inset hover:brightness-95 ${colors.chip}`;
+  const title = `${p.event.title} · ${p.shift.positionName} · ${timeRange(p.shift)}`;
+  const body = (
+    <>
       <span className="flex items-start justify-between gap-1">
         <span className="truncate font-medium">{p.event.title}</span>
         {p.shift.personId && <SeenEye seenAt={p.shift.seenAt} className="mt-0.5" />}
       </span>
       <span className="block truncate">{detail}</span>
       <span className="block opacity-80">{timeRange(p.shift)}</span>
+    </>
+  );
+  if (pick)
+    return (
+      <PickBlock eventId={p.event.id} positionId={p.shift.positionId} className={`w-full ${className}`} title={`${title}. Select crew`}>
+        {body}
+      </PickBlock>
+    );
+  return (
+    <Link href={`/events/${p.event.id}`} className={className} title={title}>
+      {body}
     </Link>
   );
 }
@@ -79,11 +91,13 @@ export function PositionView({
   positions,
   typeById,
   rateOf,
+  canPick,
 }: {
   days: string[];
   events: EventWithShifts[];
   positions: Position[];
   typeById: TypeMap;
+  canPick: CanPick;
   /** The rate for a person (or an open spot) in a position and show type: theirs, else the position's. */
   rateOf: (personId: number | null, positionId: number, showTypeName: string | null | undefined) => Rate | null;
 }) {
@@ -108,7 +122,7 @@ export function PositionView({
         const budget = costs.reduce<number>((n, c) => n + (c ?? 0), 0);
         const unpriced = costs.some((c) => c == null);
         return (
-          <PositionRow key={pos.id} days={days} shifts={mine}>
+          <PositionRow key={pos.id} days={days} shifts={mine} canPick={canPick}>
             <div className="min-w-0">
               <p className="font-medium">{pos.name}</p>
               <PositionTotals hours={total} people={people} budget={unpriced && !budget ? null : budget} />
@@ -178,7 +192,7 @@ function PositionTotals({ hours: h, people, budget }: { hours: number; people: n
   );
 }
 
-function PositionRow({ days, shifts, children }: { days: string[]; shifts: Placed[]; children: React.ReactNode }) {
+function PositionRow({ days, shifts, canPick, children }: { days: string[]; shifts: Placed[]; canPick: CanPick; children: React.ReactNode }) {
   return (
     <>
       <RowLabel>{children}</RowLabel>
@@ -187,7 +201,7 @@ function PositionRow({ days, shifts, children }: { days: string[]; shifts: Place
           {shifts
             .filter((p) => dayKey(p.shift.startsAt) === d)
             .map((p) => (
-              <ShiftBlock key={p.shift.id} p={p} detail={p.shift.personName ?? "Open"} />
+              <ShiftBlock key={p.shift.id} p={p} detail={p.shift.personName ?? "Open"} pick={canPick(p.event.showTypeId, p.shift.positionId)} />
             ))}
         </div>
       ))}
@@ -215,6 +229,7 @@ export function EmployeeView({
   typeById,
   unavailable,
   hideOpen,
+  canPick,
 }: {
   days: string[];
   events: EventWithShifts[];
@@ -222,6 +237,7 @@ export function EmployeeView({
   typeById: TypeMap;
   unavailable: Map<string, string[]>;
   hideOpen?: boolean;
+  canPick: CanPick;
 }) {
   const placed = placeShifts(events, typeById);
   const open = placed.filter((p) => !p.shift.personId);
@@ -238,7 +254,12 @@ export function EmployeeView({
           {days.map((d) => (
             <div key={d} className="space-y-1 border-b border-slate-200 bg-amber-50/40 p-1">
               {groupOpen(open.filter((p) => dayKey(p.shift.startsAt) === d)).map(({ p, count }) => (
-                <ShiftBlock key={p.shift.id} p={p} detail={count > 1 ? `${p.shift.positionName} ×${count}` : p.shift.positionName} />
+                <ShiftBlock
+                  key={p.shift.id}
+                  p={p}
+                  detail={count > 1 ? `${p.shift.positionName} ×${count}` : p.shift.positionName}
+                  pick={canPick(p.event.showTypeId, p.shift.positionId)}
+                />
               ))}
             </div>
           ))}
@@ -249,7 +270,7 @@ export function EmployeeView({
         const mine = placed.filter((p) => p.shift.personId === person.id);
         const total = mine.reduce((sum, p) => sum + hoursBetween(p.shift.startsAt, p.shift.endsAt), 0);
         return (
-          <EmployeeRow key={person.id} days={days} shifts={mine} unavailable={(d) => unavailable.get(`${person.id}:${d}`) ?? []}>
+          <EmployeeRow key={person.id} days={days} shifts={mine} unavailable={(d) => unavailable.get(`${person.id}:${d}`) ?? []} canPick={canPick}>
             <Avatar person={person} size={28} />
             <div className="min-w-0">
               <Link href={`/staff/${person.id}`} className="block truncate font-medium hover:underline">
@@ -272,11 +293,13 @@ function EmployeeRow({
   days,
   shifts,
   unavailable,
+  canPick,
   children,
 }: {
   days: string[];
   shifts: Placed[];
   unavailable: (day: string) => string[];
+  canPick: CanPick;
   children: React.ReactNode;
 }) {
   return (
@@ -299,7 +322,7 @@ function EmployeeRow({
             {shifts
               .filter((p) => dayKey(p.shift.startsAt) === d)
               .map((p) => (
-                <ShiftBlock key={p.shift.id} p={p} detail={p.shift.positionName} />
+                <ShiftBlock key={p.shift.id} p={p} detail={p.shift.positionName} pick={canPick(p.event.showTypeId, p.shift.positionId)} />
               ))}
           </div>
         );
@@ -309,7 +332,7 @@ function EmployeeRow({
 }
 
 /** Day by day: each position on each game with its show type, time window, and who is working it. */
-export function ListView({ days, events, typeById }: { days: string[]; events: EventWithShifts[]; typeById: TypeMap }) {
+export function ListView({ days, events, typeById, canPick }: { days: string[]; events: EventWithShifts[]; typeById: TypeMap; canPick: CanPick }) {
   const placed = placeShifts(events, typeById);
   if (!placed.length) return <Empty>No shifts this week.</Empty>;
   const now = today();
@@ -350,20 +373,36 @@ export function ListView({ days, events, typeById }: { days: string[]; events: E
                 const names = group.filter((p) => p.shift.personId);
                 const openCount = group.length - names.length;
                 const colors = showColor(first.type?.color);
+                const label = (
+                  <>
+                    <span className="block text-xs font-medium text-slate-500">{first.type?.name ?? "No show type"}</span>
+                    <span className="block font-medium">
+                      {first.event.title} · {first.shift.positionName}
+                    </span>
+                    <span className="block text-sm text-slate-600">
+                      {timeRange(first.shift)} · {hours(hoursBetween(first.shift.startsAt, first.shift.endsAt))}
+                    </span>
+                  </>
+                );
                 return (
                   <li
                     key={first.shift.id}
                     className={`flex flex-wrap items-start justify-between gap-x-4 gap-y-1 border-l-4 px-4 py-3 ${colors.edge}`}
                   >
-                    <Link href={`/events/${first.event.id}`} className="min-w-0 hover:underline">
-                      <span className="block text-xs font-medium text-slate-500">{first.type?.name ?? "No show type"}</span>
-                      <span className="block font-medium">
-                        {first.event.title} · {first.shift.positionName}
-                      </span>
-                      <span className="block text-sm text-slate-600">
-                        {timeRange(first.shift)} · {hours(hoursBetween(first.shift.startsAt, first.shift.endsAt))}
-                      </span>
-                    </Link>
+                    {canPick(first.event.showTypeId, first.shift.positionId) ? (
+                      <PickBlock
+                        eventId={first.event.id}
+                        positionId={first.shift.positionId}
+                        className="min-w-0 hover:underline"
+                        title={`${first.event.title} · ${first.shift.positionName}. Select crew`}
+                      >
+                        {label}
+                      </PickBlock>
+                    ) : (
+                      <Link href={`/events/${first.event.id}`} className="min-w-0 hover:underline">
+                        {label}
+                      </Link>
+                    )}
                     <div className="text-sm sm:text-right">
                       {names.map((p) => (
                         <p key={p.shift.id}>

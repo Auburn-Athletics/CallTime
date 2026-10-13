@@ -29,6 +29,9 @@ export function CrewPicker({
   hours,
   shiftHours,
   canPublish,
+  gameTitle,
+  autoOpen,
+  onClose,
 }: {
   eventId: number;
   positionId: number;
@@ -44,6 +47,11 @@ export function CrewPicker({
   shiftHours: number;
   /** Only administrators publish; schedulers get Update only. */
   canPublish: boolean;
+  /** The game's name, shown under the position when opened from the schedule. */
+  gameTitle?: string;
+  /** Opened straight from a shift block on the schedule: no Select crew button, open at once. */
+  autoOpen?: boolean;
+  onClose?: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [state, action, pending] = useActionState(saveCrew, null);
@@ -53,11 +61,9 @@ export function CrewPicker({
   const [round, setRound] = useState(0);
   // The message from Update or Publish shows until the picker is closed and opened again.
   const [sentRound, setSentRound] = useState(-1);
-  // Update closes the picker once it saves (Jake, 2026-10-13); Publish stays open to show who was notified.
-  const intent = useRef<string | null>(null);
+  // Update and Publish close the picker once they save (Jake, 2026-10-13).
   useEffect(() => {
-    if (state?.ok && intent.current === "update") dialog.current?.close();
-    intent.current = null;
+    if (state?.ok) dialog.current?.close();
   }, [state]);
   const openNumber = Math.min(MAX_OPEN, Math.max(0, Math.floor(Number(openShifts) || 0)));
   const match = (p: Eligible) => p.name.toLowerCase().includes(query.toLowerCase());
@@ -72,6 +78,8 @@ export function CrewPicker({
     setRound((r) => r + 1);
     dialog.current?.showModal();
   };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => void (autoOpen && open()), []);
   const add = (id: number) => setPicked((p) => [...p, id]);
   const remove = (id: number) => setPicked((p) => p.filter((x) => x !== id));
 
@@ -137,24 +145,19 @@ export function CrewPicker({
 
   return (
     <>
-      <button type="button" onClick={open} className="btn-secondary">
-        Select crew
-      </button>
+      {!autoOpen && (
+        <button type="button" onClick={open} className="btn-secondary">
+          Select crew
+        </button>
+      )}
       <dialog
         ref={dialog}
+        onClose={onClose}
         aria-label={`Select ${positionName}`}
         className="m-auto w-[min(32rem,calc(100vw-1.5rem))] rounded-2xl p-0 shadow-xl backdrop:bg-slate-900/40"
         onClick={(e) => e.target === dialog.current && dialog.current?.close()}
       >
-        <form
-          key={round}
-          action={action}
-          onSubmit={(e) => {
-            setSentRound(round);
-            intent.current = ((e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value ?? null;
-          }}
-          className="flex max-h-[85vh] flex-col"
-        >
+        <form key={round} action={action} onSubmit={() => setSentRound(round)} className="flex max-h-[85vh] flex-col">
           <input type="hidden" name="eventId" value={eventId} />
           <input type="hidden" name="positionId" value={positionId} />
           {picked.map((id) => (
@@ -164,6 +167,7 @@ export function CrewPicker({
 
           <div className="border-b border-slate-100 p-4">
             <h2 className="text-lg font-semibold">{positionName}</h2>
+            {gameTitle && <p className="text-sm font-medium text-slate-700">{gameTitle}</p>}
             <p className="text-sm text-slate-500">
               {picked.length} working · {needed} needed
               {picked.length > needed && <span className="text-sky-700"> · extra spots will be added</span>}
