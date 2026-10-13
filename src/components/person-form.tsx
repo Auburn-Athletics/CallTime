@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import type { Person, PersonType, Position, ShowType } from "@/db/schema";
-import { PERSON_TYPE_LABEL, PERSON_TYPES } from "@/lib/people";
+import { GRADUATION_TERMS, graduationTerm, PERSON_TYPE_LABEL, PERSON_TYPES } from "@/lib/people";
 import { showColor } from "@/lib/show-colors";
 
 /** The profile a new hire fills in: name, contact, IDs, employment type, photo. */
 export function ProfileFields({ person, photoUrl }: { person?: Person; photoUrl?: string | null }) {
   const [type, setType] = useState<PersonType>(person?.type ?? "student");
   const [preview, setPreview] = useState<string | null>(photoUrl ?? null);
+  const grad = person?.graduationDate?.slice(0, 7) ?? "";
 
   return (
     <div className="grid gap-4 sm:grid-cols-2">
@@ -88,7 +89,18 @@ export function ProfileFields({ person, photoUrl }: { person?: Person; photoUrl?
       {type === "student" && (
         <label>
           <span className="label">Expected graduation</span>
-          <input type="month" name="graduationMonth" required defaultValue={person?.graduationDate?.slice(0, 7) ?? ""} className="input" />
+          <select name="graduationMonth" required defaultValue={grad} className="input">
+            <option value="" disabled>
+              Pick a term
+            </option>
+            {/* Someone already saved with a term outside the list keeps it. */}
+            {grad && !GRADUATION_TERMS.some((t) => t.value === grad) && <option value={grad}>{graduationTerm(grad)}</option>}
+            {GRADUATION_TERMS.map((t) => (
+              <option key={t.value} value={t.value}>
+                {t.label}
+              </option>
+            ))}
+          </select>
         </label>
       )}
       <label>

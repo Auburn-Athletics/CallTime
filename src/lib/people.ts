@@ -7,3 +7,23 @@ export const PERSON_TYPE_LABEL: Record<PersonType, string> = {
 };
 
 export const PERSON_TYPES = Object.keys(PERSON_TYPE_LABEL) as PersonType[];
+
+// Expected graduation is picked by term (Jake, 2026-10-13) and stored as the
+// first of its month: Spring = May, Summer = August, Fall = December.
+const TERM_MONTH = { Spring: 5, Summer: 8, Fall: 12 } as const;
+
+/** The graduation terms to pick from, Fall 2026 through Spring 2031, as { value: "YYYY-MM", label }. */
+export const GRADUATION_TERMS = Array.from({ length: 10 }, (_, i) => {
+  const year = 2026 + Math.ceil(i / 2);
+  const term = i % 2 === 0 ? "Fall" : "Spring";
+  return { value: `${year}-${String(TERM_MONTH[term]).padStart(2, "0")}`, label: `${term} ${year}` };
+});
+
+/** "Fall 2027" for a stored graduation date ("2027-12-01" or "2027-12"); other months as "Jun 2027". */
+export function graduationTerm(d: string | null | undefined) {
+  if (!d) return "";
+  const [year, month] = d.split("-").map(Number);
+  const term = (Object.keys(TERM_MONTH) as (keyof typeof TERM_MONTH)[]).find((t) => TERM_MONTH[t] === month);
+  if (term) return `${term} ${year}`;
+  return new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+}

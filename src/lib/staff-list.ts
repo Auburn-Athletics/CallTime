@@ -1,4 +1,5 @@
 import "server-only";
+import { graduationTerm } from "@/lib/people";
 import { listPeople, listPositions, listShowTypesWithPositions, type PersonWithPositions } from "@/lib/data";
 
 export type StaffSearch = { q?: string; list?: string; show?: string; position?: string };
@@ -38,5 +39,4 @@ export async function staffList(search: StaffSearch) {
   return { q, list, show, positionId, people, heading, active, inactive, pending, showTypes, positionsOf, inShow };
 }
 
-export const graduationLabel = (d: string | null) =>
-  d ? new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" }) : "";
+export const graduationLabel = graduationTerm;

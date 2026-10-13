@@ -131,7 +131,7 @@ export async function importStaff(_prev: ImportResult, form: FormData): Promise<
     }
     const graduation = parseMonth(cells.graduation);
     if (graduation === null) {
-      fail(`Couldn't read the expected graduation "${String(cells.graduation)}". Use a month like May 2027.`);
+      fail(`Couldn't read the expected graduation "${String(cells.graduation)}". Use a term like Spring 2027 or Fall 2027.`);
       continue;
     }
 
@@ -155,7 +155,7 @@ export async function importStaff(_prev: ImportResult, form: FormData): Promise<
 
     // Students need an expected graduation (Jake, 2026-10-13): in the file, or already on their profile.
     if (kind === "student" && !graduation && (!match || (type === "student" && match.type !== "student") || !match.graduationDate)) {
-      fail("Students need an Expected graduation, like May 2027.");
+      fail("Students need an Expected graduation, like Spring 2027.");
       continue;
     }
     if (!match) {

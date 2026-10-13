@@ -10,7 +10,7 @@ const EXAMPLE: Record<string, string> = {
   type: "Student",
   bannerId: "903123456",
   birthday: "5/17/2004",
-  graduation: "May 2027",
+  graduation: "Spring 2027",
   joinedOn: "8/15/2024",
   positions: "Camera; Utility",
   showTypes: "Football videoboard; Digital broadcast",
