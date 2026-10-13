@@ -1,5 +1,6 @@
 "use client";
 
+import { defaultCount } from "@/lib/positions";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { addShowType } from "@/app/actions";
 import { SHOW_TYPE_COLORS } from "@/lib/show-colors";
@@ -57,6 +58,7 @@ function AddShowTypeForm({ positions, close }: { positions: { id: number; name: 
     setDraft("");
   };
   const total = checked.size + extra.length;
+  const allPicked = positions.length > 0 && positions.every((p) => checked.has(p.id));
 
   return (
     <form action={action} className="flex max-h-[90vh] flex-col">
@@ -86,7 +88,18 @@ function AddShowTypeForm({ positions, close }: { positions: { id: number; name: 
         </div>
 
         <fieldset>
-          <legend className="label">Positions needed</legend>
+          <div className="flex items-baseline justify-between gap-3">
+            <legend className="label">Positions needed</legend>
+            {positions.length > 1 && (
+              <button
+                type="button"
+                className="text-sm font-medium text-brand hover:underline"
+                onClick={() => setChecked(allPicked ? new Set() : new Set(positions.map((p) => p.id)))}
+              >
+                {allPicked ? "Deselect all" : "Select all"}
+              </button>
+            )}
+          </div>
           <p className="mb-2 text-xs text-slate-500">Check each position this show type uses and how many a game needs.</p>
           <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
             {positions.map((p) => (
@@ -108,7 +121,7 @@ function AddShowTypeForm({ positions, close }: { positions: { id: number; name: 
                     name={`count-${p.id}`}
                     min={1}
                     max={30}
-                    defaultValue={1}
+                    defaultValue={defaultCount(p.name)}
                     className="w-14 rounded border border-slate-300 px-1 py-0.5 text-right text-sm"
                     aria-label={`Number of ${p.name}`}
                   />

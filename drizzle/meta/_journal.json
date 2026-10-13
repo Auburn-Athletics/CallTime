@@ -127,6 +127,13 @@
       "when": 1791887856161,
       "tag": "0017_rate_card_2026_27",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1791887916161,
+      "tag": "0018_remove_td_equipment_setup",
+      "breakpoints": true
     }
   ]
 }

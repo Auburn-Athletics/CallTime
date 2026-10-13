@@ -39,6 +39,7 @@ import { parsePrefs, PREFS_COOKIE, type WidgetId } from "@/lib/dashboard-prefs";
 import { SHOW_TYPE_COLORS } from "@/lib/show-colors";
 import { parseRate } from "@/lib/money";
 import { RATE_FIELD, RATE_KINDS, type RateKind } from "@/lib/pay";
+import { defaultCount } from "@/lib/positions";
 import { emailConfigured, sendEmail } from "@/lib/email";
 import { canManageGames, canSchedule, isAdmin, PermissionError, requireRole } from "@/lib/permissions";
 import { notify } from "@/lib/notify";
@@ -597,7 +598,13 @@ export async function addShowTypePosition(form: FormData) {
   await requireRole("admin");
   const showTypeId = id.parse(form.get("showTypeId"));
   const name = z.string().trim().min(1).max(60).parse(form.get("name"));
-  const count = z.coerce.number().int().min(1).max(30).catch(1).parse(form.get("count"));
+  const count = z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(30)
+    .catch(defaultCount(name))
+    .parse(form.get("count") ?? undefined);
   const db = await getDb();
   const all = await db.select().from(positions);
   let position = all.find((p) => p.name.toLowerCase() === name.toLowerCase());
@@ -671,7 +678,7 @@ export async function addShowType(_prev: { error?: string; ok?: string } | null,
   for (const n of newNames) {
     let position = all.find((p) => p.name.toLowerCase() === n.toLowerCase());
     if (!position) [position] = await db.insert(positions).values({ name: n, sortOrder: 100 }).returning();
-    if (!picked.some((p) => p.positionId === position.id)) picked.push({ positionId: position.id, count: 1 });
+    if (!picked.some((p) => p.positionId === position.id)) picked.push({ positionId: position.id, count: defaultCount(n) });
   }
   if (picked.length)
     await db
