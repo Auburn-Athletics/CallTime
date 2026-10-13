@@ -6,8 +6,8 @@ import { requirePage, ROLE_LABEL } from "@/lib/permissions";
 import { getBranding, NAV_COLOR_CHOICES } from "@/lib/settings";
 import { ColorForm, LogoForm } from "./branding";
 import { PermissionsList } from "./permissions";
-import { InstagramForm, SlackForm } from "./social";
-import { socialStatus } from "@/lib/social";
+import { SlackForm } from "./social";
+import { slackStatus } from "@/lib/slack";
 
 export const metadata = { title: "Admin settings" };
 
@@ -15,8 +15,8 @@ export const metadata = { title: "Admin settings" };
 export default async function AdminSettingsPage() {
   const me = await requirePage("admin");
   const db = await getDb();
-  const [social, branding, staff, showTypes, positions, scopeShows, scopePositions] = await Promise.all([
-    socialStatus(),
+  const [slack, branding, staff, showTypes, positions, scopeShows, scopePositions] = await Promise.all([
+    slackStatus(),
     getBranding(),
     listPeople({ includeInactive: true }),
     listShowTypes(),
@@ -69,14 +69,8 @@ export default async function AdminSettingsPage() {
 
       <section id="slack" className="card mb-6 scroll-mt-4 p-5">
         <h2 className="text-lg font-semibold">Slack</h2>
-        <p className="mb-4 text-sm text-slate-500">Shows the newest messages from your department channel on everyone&apos;s Dashboard.</p>
-        <SlackForm channel={social.slack?.channel ?? null} />
-      </section>
-
-      <section id="instagram" className="card mb-6 scroll-mt-4 p-5">
-        <h2 className="text-lg font-semibold">Instagram</h2>
-        <p className="mb-4 text-sm text-slate-500">Shows the newest posts from your department account on everyone&apos;s Dashboard.</p>
-        <InstagramForm username={social.instagram ? social.instagram.username : null} />
+        <p className="mb-4 text-sm text-slate-500">Shows the newest messages from your department channels on everyone&apos;s Dashboard.</p>
+        <SlackForm hasToken={slack.hasToken} channels={slack.channels} />
       </section>
 
       <section id="permissions" className="card scroll-mt-4 p-5">

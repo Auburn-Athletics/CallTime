@@ -8,7 +8,7 @@ import { people, personRole, schedulerPositions, schedulerShowTypes } from "@/db
 import { requireRole } from "@/lib/permissions";
 import { normalizeHex } from "@/lib/colors";
 import { setSettings } from "@/lib/settings";
-import { checkInstagram, checkSlack, clearSocialCache } from "@/lib/social";
+import { checkSlack, clearSlackCache, savedSlackToken } from "@/lib/slack";
 
 type Result = { error?: string; ok?: string } | null;
 
@@ -102,45 +102,40 @@ export async function savePermissions(_prev: Result, form: FormData): Promise<Re
   return { ok: "Saved." };
 }
 
-/** The department Slack channel on the Dashboard: a bot token and a channel ID, checked with Slack before saving. */
+/**
+ * The department Slack channels on the Dashboard: a bot token and one or more
+ * channel IDs (or channel links), each checked with Slack before saving. A blank
+ * token keeps the saved one.
+ */
 export async function saveSlack(_prev: Result, form: FormData): Promise<Result> {
   await requireRole("admin");
   if (form.get("remove") === "1") {
-    await setSettings({ slackToken: null, slackChannel: null, slackChannelName: null });
-    clearSocialCache();
+    await setSettings({ slackToken: null, slackChannels: null, slackChannel: null, slackChannelName: null });
+    clearSlackCache();
     revalidatePath("/", "layout");
     return { ok: "Slack is disconnected." };
   }
-  const token = String(form.get("token") ?? "").trim();
-  const channel = String(form.get("channel") ?? "")
-    .trim()
-    .replace(/^.*\/archives\/([A-Z0-9]+).*$/i, "$1")
-    .toUpperCase();
-  if (!token.startsWith("xox")) return { error: "Paste the Bot User OAuth Token. It starts with xoxb-." };
-  if (!/^[CG][A-Z0-9]{6,}$/.test(channel)) return { error: "Paste the channel ID. It starts with C and is at the bottom of the channel's details." };
-  const check = await checkSlack(token, channel);
-  if (check.error) return { error: check.error };
-  await setSettings({ slackToken: token, slackChannel: channel, slackChannelName: check.name ?? null });
-  clearSocialCache();
-  revalidatePath("/", "layout");
-  return { ok: `Connected to #${check.name ?? channel}. Its newest messages are on the Dashboard.` };
-}
-
-/** The department Instagram account on the Dashboard: an access token, checked with Instagram before saving. */
-export async function saveInstagram(_prev: Result, form: FormData): Promise<Result> {
-  await requireRole("admin");
-  if (form.get("remove") === "1") {
-    await setSettings({ igToken: null, igTokenSavedAt: null, igUsername: null });
-    clearSocialCache();
-    revalidatePath("/", "layout");
-    return { ok: "Instagram is disconnected." };
+  const token = String(form.get("token") ?? "").trim() || (await savedSlackToken());
+  if (!token?.startsWith("xox")) return { error: "Paste the Bot User OAuth Token. It starts with xoxb-." };
+  const ids = [
+    ...new Set(
+      String(form.get("channels") ?? "")
+        .split(/[\s,]+/)
+        .map((c) => c.replace(/^.*\/archives\/([A-Z0-9]+).*$/i, "$1").toUpperCase())
+        .filter(Boolean),
+    ),
+  ];
+  if (!ids.length) return { error: "Add at least one channel ID." };
+  const bad = ids.find((c) => !/^[CG][A-Z0-9]{6,}$/.test(c));
+  if (bad) return { error: `"${bad}" isn't a channel ID. Channel IDs start with C and are at the bottom of the channel's details.` };
+  const channels: { id: string; name: string }[] = [];
+  for (const id of ids) {
+    const check = await checkSlack(token, id);
+    if (check.error) return { error: ids.length > 1 ? `${id}: ${check.error}` : check.error };
+    channels.push({ id, name: check.name ?? id });
   }
-  const token = String(form.get("token") ?? "").trim();
-  if (token.length < 20) return { error: "Paste the Instagram access token." };
-  const check = await checkInstagram(token);
-  if (check.error) return { error: check.error };
-  await setSettings({ igToken: token, igTokenSavedAt: String(Date.now()), igUsername: check.username ?? null });
-  clearSocialCache();
+  await setSettings({ slackToken: token, slackChannels: JSON.stringify(channels) });
+  clearSlackCache();
   revalidatePath("/", "layout");
-  return { ok: `Connected to @${check.username}. Its newest posts are on the Dashboard.` };
+  return { ok: `Connected to ${channels.map((c) => `#${c.name}`).join(", ")}. Their newest messages are on the Dashboard.` };
 }
