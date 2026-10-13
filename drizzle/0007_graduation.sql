@@ -1,0 +1,1 @@
+ALTER TABLE "people" ADD COLUMN "graduation_date" date;

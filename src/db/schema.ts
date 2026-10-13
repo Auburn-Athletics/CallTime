@@ -44,6 +44,8 @@ export const people = pgTable("people", {
   bannerId: text("banner_id"), // Auburn student ID
   employeeId: text("employee_id"),
   birthday: date("birthday", { mode: "string" }),
+  // Students' expected graduation (stored as the first of that month).
+  graduationDate: date("graduation_date", { mode: "string" }),
   // The day they signed up or were added; schedulers can correct it for people
   // who worked here before the app existed.
   joinedOn: date("joined_on", { mode: "string" }).notNull().defaultNow(),

@@ -89,6 +89,12 @@ export function ProfileFields({ person, photoUrl }: { person?: Person; photoUrl?
           />
         </label>
       )}
+      {type === "student" && (
+        <label>
+          <span className="label">Expected graduation</span>
+          <input type="month" name="graduationMonth" required defaultValue={person?.graduationDate?.slice(0, 7) ?? ""} className="input" />
+        </label>
+      )}
       <label>
         <span className="label">Birthday</span>
         <input type="date" name="birthday" required defaultValue={person?.birthday ?? ""} className="input" />

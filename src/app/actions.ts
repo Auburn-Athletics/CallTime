@@ -228,6 +228,10 @@ const personInput = z
     bannerId: optional,
     employeeId: optional,
     birthday: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Birthday is required"),
+    graduationMonth: z
+      .string()
+      .regex(/^(\d{4}-\d{2})?$/)
+      .optional(),
     joinedOn: z
       .string()
       .regex(/^(\d{4}-\d{2}-\d{2})?$/)
@@ -240,8 +244,16 @@ const personInput = z
     message: "Students need a 9-digit Banner ID",
     path: ["bannerId"],
   })
-  // Banner IDs only apply to students.
-  .transform((p) => (p.type === "student" ? p : { ...p, bannerId: null }));
+  .refine((p) => p.type !== "student" || !!p.graduationMonth, {
+    message: "Students need an expected graduation date",
+    path: ["graduationMonth"],
+  })
+  // Banner IDs and graduation dates only apply to students.
+  .transform(({ graduationMonth, ...p }) =>
+    p.type === "student"
+      ? { ...p, graduationDate: `${graduationMonth}-01` }
+      : { ...p, bannerId: null, graduationDate: null },
+  );
 
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const MAX_PHOTO_BYTES = 4 * 1024 * 1024;

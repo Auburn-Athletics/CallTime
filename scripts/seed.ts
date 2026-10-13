@@ -99,6 +99,7 @@ async function main() {
         lastName: r.name.split(" ").slice(1).join(" "),
         type: r.type,
         bannerId: r.type === "student" ? `9040${String(10000 + i).padStart(5, "0")}` : null,
+        graduationDate: r.type === "student" ? `${2027 + (i % 3)}-${i % 2 ? "05" : "12"}-01` : null,
         employeeId: `E${String(1001 + i)}`,
         // Staggered start dates, a few months to several years back.
         joinedOn: i % 4 === 1 ? `${2022 - (i % 3)}-${addDays(start, i % 6).slice(5)}` : addDays(start, -(60 + i * 97)),
@@ -264,6 +265,7 @@ async function main() {
     email: "logan.reed@example.edu",
     type: "student",
     bannerId: "904099999",
+    graduationDate: "2029-05-01",
     birthday: "2005-04-18",
     approved: false,
   });
