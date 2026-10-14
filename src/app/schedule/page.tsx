@@ -205,35 +205,21 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
         }
       />
 
-      <div className={wide ? "" : "lg:flex lg:items-start lg:gap-6"}>
-        <aside className={wide ? "mb-4 sm:max-w-xs" : "mb-4 lg:sticky lg:top-6 lg:mb-0 lg:w-72 lg:shrink-0"}>
-          {/* Open beside the schedule on desktop; folded on phones, and for the wide grids, so the schedule gets the room. */}
-          <details className={wide ? "" : "lg:hidden"}>
-            <summary className="btn-secondary w-full cursor-pointer list-none">Pick a Date</summary>
-            <div className="mt-2">
-              <MiniCalendar
-                selected={date}
-                today={today()}
-                view={view}
-                f={search.f}
-                person={focus?.id}
-                span={CREW_VIEWS.includes(view) ? search.span : undefined}
-              />
-            </div>
-          </details>
-          <div className={wide ? "hidden" : "hidden lg:block"}>
-            <MiniCalendar
-              selected={date}
-              today={today()}
-              view={view}
-              f={search.f}
-              person={focus?.id}
-              span={CREW_VIEWS.includes(view) ? search.span : undefined}
-            />
-          </div>
+      {/* The month calendar is always showing (Jake, 2026-10-14): beside the schedule on desktop, or beside its
+          controls with the grid full width below for the wide views; at the top on phones. */}
+      <div className="lg:grid lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start lg:gap-x-6">
+        <aside className={`mb-4 sm:max-w-xs lg:max-w-none ${wide ? "" : "lg:sticky lg:top-6 lg:row-span-2"}`}>
+          <MiniCalendar
+            selected={date}
+            today={today()}
+            view={view}
+            f={search.f}
+            person={focus?.id}
+            span={CREW_VIEWS.includes(view) ? search.span : undefined}
+          />
         </aside>
 
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             {/* Two kinds of view, kept apart: who's working (orange) and the calendar (navy). */}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -310,7 +296,9 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
               selected={focus && { id: focus.id, firstName: focus.firstName, lastName: focus.lastName, photoVersion: focus.photoVersion }}
             />
           </div>
+        </div>
 
+        <div className={`min-w-0 ${wide ? "lg:col-span-2" : "lg:col-start-2"}`}>
           {(view === "week" || view === "month" || view === "timeline") && <p className="mb-3 text-xs text-slate-500">Click a day to add a game.</p>}
           {noShifts && view !== "day" && (
             <Empty>
