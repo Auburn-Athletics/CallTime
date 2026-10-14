@@ -66,16 +66,19 @@ export function BulkEditButton({ positions, showTypes }: { positions: Position[]
   const [round, setRound] = useState(0);
   return (
     <>
-      <button
-        type="button"
-        className={checked.size ? "btn-primary" : "btn-secondary"}
-        onClick={() => {
-          setRound((r) => r + 1);
-          setTimeout(() => dialog.current?.showModal());
-        }}
-      >
-        Bulk Edit{checked.size ? ` (${checked.size})` : ""}
-      </button>
+      {/* Shows once two or more people are checked (Jake, 2026-10-14). The pop-up stays mounted so it can finish after the checks clear. */}
+      {checked.size >= 2 && (
+        <button
+          type="button"
+          className="btn-primary"
+          onClick={() => {
+            setRound((r) => r + 1);
+            setTimeout(() => dialog.current?.showModal());
+          }}
+        >
+          Bulk Edit ({checked.size})
+        </button>
+      )}
       <dialog
         ref={dialog}
         aria-label="Bulk Edit"
