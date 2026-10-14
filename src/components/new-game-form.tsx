@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { createEvent } from "@/app/actions";
 import type { ShowTypeWithPositions } from "@/lib/data";
 import { showColor } from "@/lib/show-colors";
+import { addDays, toDate } from "@/lib/time";
 
 type Position = { id: number; name: string };
 
@@ -31,6 +32,9 @@ export function NewGameForm({
   const [saving, startSaving] = useTransition();
   const [showTypeId, setShowTypeId] = useState<number | null>(initialShowTypeId ?? null);
   const showType = showTypes.find((t) => t.id === showTypeId);
+  // Trainings (Jake, 2026-10-14): no game name, and a start and end time instead of call time and on air.
+  const training = !!showType && isTraining(showType.name);
+  const noun = training ? "training" : "game";
   // A second crew on the same game, e.g. videoboard alongside broadcast. Its crew is listed after the first.
   const [second, setSecond] = useState(false);
   const [showTypeId2, setShowTypeId2] = useState<number | null>(null);
@@ -38,6 +42,15 @@ export function NewGameForm({
   // The first crew's times; the second crew's follow them until changed.
   const [times, setTimes] = useState<Times>({ start: "17:00", onAir: "18:00", end: "21:00" });
   const [times2, setTimes2] = useState<Partial<Times>>({});
+  const [gameDay, setGameDay] = useState(day);
+  // Repeat on weekdays through a last day, like Availability (Jake, 2026-10-14, for weekly trainings).
+  const [repeat, setRepeat] = useState<number[]>([]);
+  const [until, setUntil] = useState("");
+  const count = repeatCount(gameDay, repeat, until);
+  const startRepeat = (days: number[]) => {
+    setRepeat(days);
+    if (days.length && !until) setUntil(addDays(gameDay, 28));
+  };
 
   return (
     <form
@@ -57,7 +70,7 @@ export function NewGameForm({
         <div className="grid gap-4 sm:grid-cols-2">
           <label>
             <span className="label">Day</span>
-            <input type="date" name="day" required defaultValue={day} className="input" />
+            <input type="date" name="day" required value={gameDay} onChange={(e) => setGameDay(e.target.value)} className="input" />
           </label>
           <label>
             <span className="label">Show type</span>
@@ -123,10 +136,14 @@ export function NewGameForm({
               </button>
             )
           )}
-          <label className="sm:col-span-2">
-            <span className="label">Game</span>
-            <input name="title" required placeholder="Football vs. Georgia" className="input" />
-          </label>
+          {training ? (
+            <input type="hidden" name="title" value={showType.name} />
+          ) : (
+            <label className="sm:col-span-2">
+              <span className="label">Game</span>
+              <input name="title" required placeholder="Football vs. Georgia" className="input" />
+            </label>
+          )}
         </div>
       </Step>
 
@@ -142,9 +159,14 @@ export function NewGameForm({
         )}
       </Step>
 
-      <Step n={3} title="Call Time">
+      <Step n={3} title={training ? "Time" : "Call Time"}>
         <div className="space-y-4">
-          <TimeRow label={showType2 ? `${showType?.name} crew` : undefined} times={times} onChange={(t) => setTimes({ ...times, ...t })} />
+          <TimeRow
+            label={showType2 ? `${showType?.name} crew` : undefined}
+            times={times}
+            onChange={(t) => setTimes({ ...times, ...t })}
+            startEnd={training}
+          />
           {showType2 && (
             <TimeRow
               label={`${showType2.name} crew`}
@@ -156,23 +178,31 @@ export function NewGameForm({
           )}
         </div>
         <p className="mt-2 text-xs text-slate-500">
-          Crew shifts run from call time to end. {showType2 ? "The second crew uses the first crew's times unless you change them. " : ""}You can
-          change one person&apos;s times after.
+          {training ? "Shifts run from start to end." : "Crew shifts run from call time to end."}{" "}
+          {showType2 ? "The second crew uses the first crew's times unless you change them. " : ""}You can change one person&apos;s times after.
         </p>
+        <Repeat day={gameDay} repeat={repeat} setRepeat={startRepeat} until={until} setUntil={setUntil} count={count} noun={noun} />
       </Step>
 
       <Step n={4} title="Notes for the crew">
         <textarea
           name="notes"
           rows={4}
-          placeholder={"Sport, opponent, venue, and any directions.\ne.g. Volleyball vs. Florida at Neville Arena. Park in Lot B, wear Auburn polo."}
+          placeholder={
+            training
+              ? "What the training covers, where, and anything to bring."
+              : "Sport, opponent, venue, and any directions.\ne.g. Volleyball vs. Florida at Neville Arena. Park in Lot B, wear Auburn polo."
+          }
           className="input"
         />
       </Step>
 
       <div className="flex gap-2 p-5">
-        <button className="btn-primary" disabled={!showType || (second && !showType2) || saving}>
-          {saving ? "Creating…" : "Create game"}
+        <button
+          className="btn-primary"
+          disabled={!showType || (second && !showType2) || saving || count > MAX_REPEATS || (repeat.length > 0 && !until)}
+        >
+          {saving ? "Creating…" : count > 1 ? `Create ${count} ${noun}s` : `Create ${noun}`}
         </button>
         {onCancel ? (
           <button type="button" onClick={onCancel} className="btn-secondary">
@@ -190,6 +220,90 @@ export function NewGameForm({
 
 type Times = { start: string; onAir: string; end: string };
 
+const WEEKDAY_SHORT = ["S", "M", "T", "W", "T", "F", "S"];
+const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+/** The most games one New Game can repeat into; the server allows the same. */
+const MAX_REPEATS = 60;
+const weekdayOf = (d: string) => toDate(d).getUTCDay();
+/** A show type for trainings, by its name (like pay rules, which go by show type names). */
+const isTraining = (name: string) => /train/i.test(name);
+
+/** How many games: the first day, plus each picked weekday after it through `until`. */
+function repeatCount(day: string, repeat: number[], until: string) {
+  if (!repeat.length || !/^\d{4}-\d{2}-\d{2}$/.test(day) || !/^\d{4}-\d{2}-\d{2}$/.test(until) || until < day) return 1;
+  let n = 1;
+  for (let d = addDays(day, 1); d <= until && n <= MAX_REPEATS; d = addDays(d, 1)) if (repeat.includes(weekdayOf(d))) n++;
+  return n;
+}
+
+/** Repeat on weekdays through a last day, as on the Availability tab. Each repeat is its own game with the same crew needs. */
+function Repeat({
+  day,
+  repeat,
+  setRepeat,
+  until,
+  setUntil,
+  count,
+  noun,
+}: {
+  day: string;
+  repeat: number[];
+  setRepeat: (r: number[]) => void;
+  until: string;
+  setUntil: (u: string) => void;
+  count: number;
+  noun: string;
+}) {
+  const valid = /^\d{4}-\d{2}-\d{2}$/.test(day);
+  const toggle = (d: number) => setRepeat(repeat.includes(d) ? repeat.filter((x) => x !== d) : [...repeat, d].sort());
+  return (
+    <fieldset className="mt-4">
+      <legend className="label">Repeat on</legend>
+      <div className="flex flex-wrap gap-1.5">
+        {WEEKDAY_SHORT.map((w, i) => (
+          <label
+            key={i}
+            className="flex h-9 w-10 cursor-pointer items-center justify-center rounded-lg border border-slate-300 text-sm font-medium has-[:checked]:border-brand has-[:checked]:bg-brand has-[:checked]:text-white"
+          >
+            <input
+              type="checkbox"
+              name="repeatDays"
+              value={i}
+              checked={repeat.includes(i)}
+              onChange={() => toggle(i)}
+              className="sr-only"
+              aria-label={WEEKDAY_NAMES[i]}
+            />
+            {w}
+          </label>
+        ))}
+      </div>
+      {repeat.length ? (
+        <div className="mt-2 flex flex-wrap items-end gap-3">
+          <label className="text-sm">
+            <span className="label">Last day</span>
+            <input type="date" name="untilDay" required min={day} value={until} onChange={(e) => setUntil(e.target.value)} className="input" />
+          </label>
+          <p className={`pb-2 text-xs ${count > MAX_REPEATS ? "text-red-700" : "text-slate-500"}`}>
+            {count > MAX_REPEATS
+              ? `That's more than ${MAX_REPEATS} ${noun}s. Pick an earlier last day.`
+              : `Every ${repeat.map((d) => WEEKDAY_NAMES[d]).join(", ")}: ${count} ${count === 1 ? noun : `${noun}s`}, each with the same positions and times.`}
+          </p>
+        </div>
+      ) : (
+        <p className="mt-1 text-xs text-slate-500">
+          Does not repeat.
+          {valid && (
+            <button type="button" className="ml-1 font-medium text-brand hover:underline" onClick={() => setRepeat([weekdayOf(day)])}>
+              Repeat every {WEEKDAY_NAMES[weekdayOf(day)]}
+            </button>
+          )}
+        </p>
+      )}
+    </fieldset>
+  );
+}
+
 /** Call time, on air and end for one crew. The second crew's fields end in "2". */
 function TimeRow({
   label,
@@ -197,12 +311,15 @@ function TimeRow({
   times,
   onChange,
   reset,
+  startEnd,
 }: {
   label?: string;
   suffix?: string;
   times: Times;
   onChange: (t: Partial<Times>) => void;
   reset?: () => void;
+  /** Just a start and end time (trainings): no on air, and the start is the call time. */
+  startEnd?: boolean;
 }) {
   return (
     <div>
@@ -216,9 +333,9 @@ function TimeRow({
           )}
         </p>
       )}
-      <div className="grid grid-cols-3 gap-3 sm:max-w-md">
+      <div className={`grid gap-3 sm:max-w-md ${startEnd ? "grid-cols-2" : "grid-cols-3"}`}>
         <label>
-          <span className="label">Call time</span>
+          <span className="label">{startEnd ? "Start time" : "Call time"}</span>
           <input
             type="time"
             name={`start${suffix}`}
@@ -228,12 +345,14 @@ function TimeRow({
             className="input"
           />
         </label>
+        {!startEnd && (
+          <label>
+            <span className="label">On air</span>
+            <input type="time" name={`onAir${suffix}`} value={times.onAir} onChange={(e) => onChange({ onAir: e.target.value })} className="input" />
+          </label>
+        )}
         <label>
-          <span className="label">On air</span>
-          <input type="time" name={`onAir${suffix}`} value={times.onAir} onChange={(e) => onChange({ onAir: e.target.value })} className="input" />
-        </label>
-        <label>
-          <span className="label">End</span>
+          <span className="label">{startEnd ? "End time" : "End"}</span>
           <input type="time" name={`end${suffix}`} required value={times.end} onChange={(e) => onChange({ end: e.target.value })} className="input" />
         </label>
       </div>
@@ -258,7 +377,8 @@ function PositionPicker({ showType, allPositions, crew }: { showType: ShowTypeWi
   const suffix = crew === 2 ? "2" : "";
   const [extra, setExtra] = useState<Position[]>([]);
   // Positions unchecked for this game.
-  const [off, setOff] = useState<Set<number>>(new Set());
+  // A training show type starts with nothing checked: usually one training group at a time (Jake, 2026-10-14).
+  const [off, setOff] = useState<Set<number>>(() => (isTraining(showType.name) ? new Set(showType.positions.map((p) => p.positionId)) : new Set()));
   const listed = [
     ...showType.positions.map((p) => ({ id: p.positionId, name: p.positionName, count: p.count })),
     ...extra.map((p) => ({ ...p, count: 1 })),
@@ -287,7 +407,9 @@ function PositionPicker({ showType, allPositions, crew }: { showType: ShowTypeWi
       <p className="mb-3 flex items-center gap-2 text-sm text-slate-600">
         <span className={`h-2 w-2 rounded-full ${showColor(showType.color).dot}`} />
         {showType.positions.length
-          ? `${showType.name} positions. Uncheck any this game doesn't need.`
+          ? isTraining(showType.name)
+            ? `${showType.name} groups. Check the ones you're scheduling.`
+            : `${showType.name} positions. Uncheck any this game doesn't need.`
           : `${showType.name} has no positions set up yet. Add them below, or set defaults under Staff › Show Types.`}
       </p>
       <ul className="grid gap-2 sm:grid-cols-2">

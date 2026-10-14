@@ -182,6 +182,27 @@ const newGameInput = z
     };
   });
 
+/** At most this many games from one New Game with Repeat. */
+const MAX_REPEATS = 60;
+
+/**
+ * The days a new game happens, as day offsets from its first day: just that
+ * day, or with repeatDays (weekdays 0-6) every one of those weekdays from the
+ * first day through untilDay.
+ */
+function repeatDaysFrom(form: FormData, firstDay: string): number[] | { error: string } {
+  const weekdays = [...new Set(form.getAll("repeatDays").map(Number))].filter((d) => Number.isInteger(d) && d >= 0 && d <= 6);
+  if (!weekdays.length) return [0];
+  const until = String(form.get("untilDay") ?? "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(until) || until < firstDay) return { error: "Pick the last day it repeats." };
+  const offsets = [0];
+  for (let n = 1, d = addDays(firstDay, 1); d <= until; n++, d = addDays(d, 1)) {
+    if (weekdays.includes(toDate(d).getUTCDay())) offsets.push(n);
+    if (offsets.length > MAX_REPEATS) return { error: `That repeats more than ${MAX_REPEATS} times. Pick an earlier last day.` };
+  }
+  return offsets;
+}
+
 /**
  * Creates a game from the schedule: show type, the positions it needs, times,
  * and notes for the crew. With a second show type (broadcast and videoboard on
@@ -196,30 +217,45 @@ export async function createEvent(form: FormData) {
     { showTypeId: game.showTypeId, picked: pickedPositions(form), times: { callTime: game.callTime, startsAt: game.startsAt, endsAt: game.endsAt } },
   ];
   if (showTypeId2) crews.push({ showTypeId: showTypeId2, picked: pickedPositions(form, "2"), times: times2 });
-  // All crews and their shifts are saved together, or none are.
+  // Repeat (Jake, 2026-10-14, for weekly trainings): the same game on the picked weekdays through the last day.
+  const days = repeatDaysFrom(form, dayKey(game.callTime));
+  if ("error" in days) throw new Error(days.error);
+  const shift = (ts: string, n: number) => `${addDays(ts.slice(0, 10), n)}${ts.slice(10)}`;
+  const moved = (t: { callTime: string; startsAt: string; endsAt: string }, n: number) => ({
+    callTime: shift(t.callTime, n),
+    startsAt: shift(t.startsAt, n),
+    endsAt: shift(t.endsAt, n),
+  });
+  // All games, crews and shifts are saved together, or none are.
   const ids = await db.transaction(async (tx) => {
     const ids: number[] = [];
-    for (const crew of crews) {
-      const groupId: number | null = ids[0] ?? null;
-      const [{ id: eventId }] = await tx
-        .insert(events)
-        .values({ ...game, ...crew.times, showTypeId: crew.showTypeId, groupId })
-        .returning({ id: events.id });
-      if (crews.length > 1 && !ids.length) await tx.update(events).set({ groupId: eventId }).where(eq(events.id, eventId));
-      ids.push(eventId);
-      const newShifts = crew.picked.flatMap((p) =>
-        Array.from({ length: p.count }, () => ({ eventId, positionId: p.positionId, startsAt: crew.times.callTime, endsAt: crew.times.endsAt })),
-      );
-      if (newShifts.length) await tx.insert(shifts).values(newShifts);
+    for (const offset of days) {
+      let groupId: number | null = null;
+      for (const crew of crews) {
+        const times = moved(crew.times, offset);
+        const [{ id: eventId }]: { id: number }[] = await tx
+          .insert(events)
+          .values({ ...game, ...times, showTypeId: crew.showTypeId, groupId })
+          .returning({ id: events.id });
+        if (crews.length > 1 && groupId == null) {
+          groupId = eventId;
+          await tx.update(events).set({ groupId }).where(eq(events.id, eventId));
+        }
+        ids.push(eventId);
+        const newShifts = crew.picked.flatMap((p) =>
+          Array.from({ length: p.count }, () => ({ eventId, positionId: p.positionId, startsAt: times.callTime, endsAt: times.endsAt })),
+        );
+        if (newShifts.length) await tx.insert(shifts).values(newShifts);
+      }
     }
     return ids;
   });
   await audit(
     "game.created",
-    `Added ${game.title}, ${formatDay(game.callTime)} ${formatTime(game.callTime)}${ids.length > 1 ? " (two crews)" : ""}.`,
-    {
-      eventId: ids[0],
-    },
+    `Added ${game.title}, ${formatDay(game.callTime)} ${formatTime(game.callTime)}${crews.length > 1 ? " (two crews)" : ""}${
+      days.length > 1 ? `, repeating ${days.length} times through ${formatDay(shift(game.callTime, days[days.length - 1]))}` : ""
+    }.`,
+    { eventId: ids[0] },
   );
   revalidatePath("/", "layout");
   // From the schedule's + (Jake, 2026-10-14) the scheduler stays on the schedule.
