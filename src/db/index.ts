@@ -4,6 +4,8 @@ import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import * as schema from "./schema";
 
 export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
+/** The database or an open transaction: anything that can run queries. */
+export type Queryable = Pick<Db, "select" | "insert" | "update" | "delete">;
 
 // With DATABASE_URL set (e.g. a Supabase Postgres connection string) the app
 // talks to that database. Without it, it uses an embedded Postgres (PGlite)
@@ -32,7 +34,8 @@ async function connect(): Promise<Db> {
   const { drizzle } = await import("drizzle-orm/pglite");
   const { migrate } = await import("drizzle-orm/pglite/migrator");
   const dataDir = process.env.PGLITE_DIR ?? path.join(process.cwd(), ".data", "pglite");
-  mkdirSync(dataDir, { recursive: true });
+  // "memory://" keeps the database in memory (tests); anything else is a folder on disk.
+  if (!dataDir.startsWith("memory://")) mkdirSync(dataDir, { recursive: true });
   const db = drizzle(new PGlite(dataDir), { schema });
   await migrate(db, { migrationsFolder });
   return db as unknown as Db;

@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/db";
 import { people, personPositions, personPositionShowTypes, positions, showTypes, type PersonType } from "@/db/schema";
+import { audit } from "@/lib/audit";
 import { startingHourly } from "@/lib/pay";
 import { requireRole } from "@/lib/permissions";
 import { PERSON_TYPE_LABEL } from "@/lib/people";
@@ -217,46 +218,53 @@ async function checkOrImport(_prev: ImportResult, form: FormData): Promise<Impor
   if (form.get("confirm") !== "1" || !plan.length) return summary;
 
   const day = today();
-  for (const p of plan) {
-    let personId = p.existingId;
-    if (personId) {
-      await db.update(people).set(p.person).where(eq(people.id, personId));
-    } else {
-      const [row] = await db
-        .insert(people)
-        .values({ ...p.person, type: p.person.type!, joinedOn: p.person.joinedOn ?? day })
-        .returning({ id: people.id });
-      personId = row.id;
+  // The whole file goes in together: if one row fails, nothing is half imported.
+  await db.transaction(async (tx) => {
+    for (const p of plan) {
+      let personId = p.existingId;
+      if (personId) {
+        await tx.update(people).set(p.person).where(eq(people.id, personId));
+      } else {
+        const [row] = await tx
+          .insert(people)
+          .values({ ...p.person, type: p.person.type!, joinedOn: p.person.joinedOn ?? day })
+          .returning({ id: people.id });
+        personId = row.id;
+      }
+      // Positions and show types in the file are added to what they already have.
+      if (p.positionIds.length) {
+        const kind = p.person.type ?? existing.find((e) => e.id === personId)?.type;
+        await tx
+          .insert(personPositions)
+          .values(
+            p.positionIds.map((positionId) => {
+              const r = allPositions.find((x) => x.id === positionId)!;
+              return r.hourlyOnly
+                ? { personId: personId!, positionId, hourlyRateCents: startingHourly(r, kind) }
+                : {
+                    personId: personId!,
+                    positionId,
+                    hourlyRateCents: r.hourlyRateCents,
+                    vbRateCents: r.vbRateCents,
+                    linearRateCents: r.linearRateCents,
+                    footballRateCents: r.footballRateCents,
+                  };
+            }),
+          )
+          .onConflictDoNothing();
+      }
+      // Show levels: each position in the file on each show type in the file.
+      if (p.showTypeIds.length && p.positionIds.length)
+        await tx
+          .insert(personPositionShowTypes)
+          .values(p.positionIds.flatMap((positionId) => p.showTypeIds.map((showTypeId) => ({ personId: personId!, positionId, showTypeId }))))
+          .onConflictDoNothing();
     }
-    // Positions and show types in the file are added to what they already have.
-    if (p.positionIds.length) {
-      const kind = p.person.type ?? existing.find((e) => e.id === personId)?.type;
-      await db
-        .insert(personPositions)
-        .values(
-          p.positionIds.map((positionId) => {
-            const r = allPositions.find((x) => x.id === positionId)!;
-            return r.hourlyOnly
-              ? { personId: personId!, positionId, hourlyRateCents: startingHourly(r, kind) }
-              : {
-                  personId: personId!,
-                  positionId,
-                  hourlyRateCents: r.hourlyRateCents,
-                  vbRateCents: r.vbRateCents,
-                  linearRateCents: r.linearRateCents,
-                  footballRateCents: r.footballRateCents,
-                };
-          }),
-        )
-        .onConflictDoNothing();
-    }
-    // Show levels: each position in the file on each show type in the file.
-    if (p.showTypeIds.length && p.positionIds.length)
-      await db
-        .insert(personPositionShowTypes)
-        .values(p.positionIds.flatMap((positionId) => p.showTypeIds.map((showTypeId) => ({ personId: personId!, positionId, showTypeId }))))
-        .onConflictDoNothing();
-  }
+  });
+  await audit(
+    "staff.imported",
+    `Imported ${file.name}: added ${summary.adding}, updated ${summary.updating}${summary.pending ? `, ${summary.pending} waiting for approval` : ""}.`,
+  );
   revalidatePath("/", "layout");
   return { ...summary, done: true };
 }

@@ -5,7 +5,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { people, personRole, schedulerPositions, schedulerShowTypes } from "@/db/schema";
-import { requireRole } from "@/lib/permissions";
+import { audit } from "@/lib/audit";
+import { requireRole, ROLE_LABEL } from "@/lib/permissions";
 import { normalizeHex } from "@/lib/colors";
 import { setSettings, setWeeklyLimits, type WeeklyLimits } from "@/lib/settings";
 import { checkSlack, clearSlackCache, savedSlackToken } from "@/lib/slack";
@@ -98,13 +99,21 @@ export async function savePermissions(_prev: Result, form: FormData): Promise<Re
   }
   if (personId === me.id && !active) return { error: "You can't disable your own account." };
 
-  await db.update(people).set({ role, active }).where(eq(people.id, personId));
-  await db.delete(schedulerShowTypes).where(eq(schedulerShowTypes.personId, personId));
-  await db.delete(schedulerPositions).where(eq(schedulerPositions.personId, personId));
-  if (role === "scheduler") {
-    if (showTypeIds.length) await db.insert(schedulerShowTypes).values(showTypeIds.map((showTypeId) => ({ personId, showTypeId })));
-    if (positionIds.length) await db.insert(schedulerPositions).values(positionIds.map((positionId) => ({ personId, positionId })));
-  }
+  await db.transaction(async (tx) => {
+    await tx.update(people).set({ role, active }).where(eq(people.id, personId));
+    await tx.delete(schedulerShowTypes).where(eq(schedulerShowTypes.personId, personId));
+    await tx.delete(schedulerPositions).where(eq(schedulerPositions.personId, personId));
+    if (role === "scheduler") {
+      if (showTypeIds.length) await tx.insert(schedulerShowTypes).values(showTypeIds.map((showTypeId) => ({ personId, showTypeId })));
+      if (positionIds.length) await tx.insert(schedulerPositions).values(positionIds.map((positionId) => ({ personId, positionId })));
+    }
+  });
+  const changes = [
+    person.role !== role && `role ${ROLE_LABEL[person.role]} → ${ROLE_LABEL[role]}`,
+    person.active !== active && (active ? "account enabled" : "account disabled"),
+    role === "scheduler" && `scheduler scope ${showTypeIds.length} show types, ${positionIds.length} positions`,
+  ].filter(Boolean);
+  if (changes.length) await audit("person.permissions", `${person.firstName} ${person.lastName}: ${changes.join("; ")}.`, { personId });
   revalidatePath("/", "layout");
   return { ok: "Saved." };
 }

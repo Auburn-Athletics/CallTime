@@ -1,11 +1,11 @@
 "use server";
 
-import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, ne, notInArray, or } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, ne, notInArray, or, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { getDb } from "@/db";
+import { getDb, type Queryable } from "@/db";
 import {
   documents,
   events,
@@ -41,6 +41,8 @@ import { SHOW_TYPE_COLORS } from "@/lib/show-colors";
 import { parseRate } from "@/lib/money";
 import { RATE_FIELD, RATE_KINDS, startingHourly, type RateKind } from "@/lib/pay";
 import { defaultCount } from "@/lib/positions";
+import { audit } from "@/lib/audit";
+import { isUniqueViolation } from "@/lib/db-errors";
 import { emailConfigured, sendEmail } from "@/lib/email";
 import { canManageGames, canSchedule, isAdmin, PermissionError, requireRole, viewer } from "@/lib/permissions";
 import { notify } from "@/lib/notify";
@@ -194,20 +196,31 @@ export async function createEvent(form: FormData) {
     { showTypeId: game.showTypeId, picked: pickedPositions(form), times: { callTime: game.callTime, startsAt: game.startsAt, endsAt: game.endsAt } },
   ];
   if (showTypeId2) crews.push({ showTypeId: showTypeId2, picked: pickedPositions(form, "2"), times: times2 });
-  const ids: number[] = [];
-  for (const crew of crews) {
-    const groupId: number | null = ids[0] ?? null;
-    const [{ id: eventId }] = await db
-      .insert(events)
-      .values({ ...game, ...crew.times, showTypeId: crew.showTypeId, groupId })
-      .returning({ id: events.id });
-    if (crews.length > 1 && !ids.length) await db.update(events).set({ groupId: eventId }).where(eq(events.id, eventId));
-    ids.push(eventId);
-    const newShifts = crew.picked.flatMap((p) =>
-      Array.from({ length: p.count }, () => ({ eventId, positionId: p.positionId, startsAt: crew.times.callTime, endsAt: crew.times.endsAt })),
-    );
-    if (newShifts.length) await db.insert(shifts).values(newShifts);
-  }
+  // All crews and their shifts are saved together, or none are.
+  const ids = await db.transaction(async (tx) => {
+    const ids: number[] = [];
+    for (const crew of crews) {
+      const groupId: number | null = ids[0] ?? null;
+      const [{ id: eventId }] = await tx
+        .insert(events)
+        .values({ ...game, ...crew.times, showTypeId: crew.showTypeId, groupId })
+        .returning({ id: events.id });
+      if (crews.length > 1 && !ids.length) await tx.update(events).set({ groupId: eventId }).where(eq(events.id, eventId));
+      ids.push(eventId);
+      const newShifts = crew.picked.flatMap((p) =>
+        Array.from({ length: p.count }, () => ({ eventId, positionId: p.positionId, startsAt: crew.times.callTime, endsAt: crew.times.endsAt })),
+      );
+      if (newShifts.length) await tx.insert(shifts).values(newShifts);
+    }
+    return ids;
+  });
+  await audit(
+    "game.created",
+    `Added ${game.title}, ${formatDay(game.callTime)} ${formatTime(game.callTime)}${ids.length > 1 ? " (two crews)" : ""}.`,
+    {
+      eventId: ids[0],
+    },
+  );
   revalidatePath("/", "layout");
   redirect(`/events/${ids[0]}`);
 }
@@ -219,42 +232,49 @@ export async function updateEvent(form: FormData) {
   const [before] = await db.select().from(events).where(eq(events.id, eventId));
   await needGames(before?.showTypeId ?? null);
   if (data.showTypeId !== (before?.showTypeId ?? null)) await needGames(data.showTypeId);
-  await db.update(events).set(data).where(eq(events.id, eventId));
   // The game's other crews share the name, place and notes. Each crew can have its own
   // times (Jake, 2026-10-13); a crew that had the same times as this one keeps matching it.
   const { title, sport, venue, outlet, notes, callTime, startsAt, endsAt } = data;
-  const shared = { title, sport, venue, outlet, notes };
-  const others = before?.groupId
-    ? await db
-        .select()
-        .from(events)
-        .where(and(eq(events.groupId, before.groupId), ne(events.id, eventId)))
-    : [];
-  const sameTimes = (e: typeof before) => !!before && e.callTime === before.callTime && e.startsAt === before.startsAt && e.endsAt === before.endsAt;
-  if (others.length)
-    await db
-      .update(events)
-      .set(shared)
-      .where(
-        inArray(
-          events.id,
-          others.map((e) => e.id),
-        ),
-      );
-  const following = others.filter(sameTimes).map((e) => e.id);
-  if (following.length) await db.update(events).set({ callTime, startsAt, endsAt }).where(inArray(events.id, following));
-  // Shifts that still had their crew's old times follow the new ones.
-  const crewIds = [eventId, ...following];
-  if (before) {
-    await db
-      .update(shifts)
-      .set({ startsAt: callTime })
-      .where(and(inArray(shifts.eventId, crewIds), eq(shifts.startsAt, before.callTime)));
-    await db
-      .update(shifts)
-      .set({ endsAt })
-      .where(and(inArray(shifts.eventId, crewIds), eq(shifts.endsAt, before.endsAt)));
-  }
+  await db.transaction(async (tx) => {
+    await tx.update(events).set(data).where(eq(events.id, eventId));
+    const shared = { title, sport, venue, outlet, notes };
+    const others = before?.groupId
+      ? await tx
+          .select()
+          .from(events)
+          .where(and(eq(events.groupId, before.groupId), ne(events.id, eventId)))
+      : [];
+    const sameTimes = (e: typeof before) =>
+      !!before && e.callTime === before.callTime && e.startsAt === before.startsAt && e.endsAt === before.endsAt;
+    if (others.length)
+      await tx
+        .update(events)
+        .set(shared)
+        .where(
+          inArray(
+            events.id,
+            others.map((e) => e.id),
+          ),
+        );
+    const following = others.filter(sameTimes).map((e) => e.id);
+    if (following.length) await tx.update(events).set({ callTime, startsAt, endsAt }).where(inArray(events.id, following));
+    // Shifts that still had their crew's old times follow the new ones.
+    const crewIds = [eventId, ...following];
+    if (before) {
+      await tx
+        .update(shifts)
+        .set({ startsAt: callTime })
+        .where(and(inArray(shifts.eventId, crewIds), eq(shifts.startsAt, before.callTime)));
+      await tx
+        .update(shifts)
+        .set({ endsAt })
+        .where(and(inArray(shifts.eventId, crewIds), eq(shifts.endsAt, before.endsAt)));
+    }
+  });
+  const moved = before && (before.callTime !== callTime || before.endsAt !== endsAt);
+  await audit("game.updated", `Edited ${title}${moved ? `: now ${formatDay(callTime)} ${formatTime(callTime)} – ${formatTime(endsAt)}` : ""}.`, {
+    eventId,
+  });
   revalidatePath("/", "layout");
   redirect(`/events/${eventId}`);
 }
@@ -262,7 +282,10 @@ export async function updateEvent(form: FormData) {
 export async function deleteEvent(form: FormData) {
   const eventId = id.parse(form.get("id"));
   const db = await getDb();
-  const [event] = await db.select({ showTypeId: events.showTypeId, groupId: events.groupId }).from(events).where(eq(events.id, eventId));
+  const [event] = await db
+    .select({ showTypeId: events.showTypeId, groupId: events.groupId, title: events.title, callTime: events.callTime })
+    .from(events)
+    .where(eq(events.id, eventId));
   await needGames(event?.showTypeId ?? null);
   // Deleting a game deletes all its crews.
   if (event?.groupId) {
@@ -270,6 +293,7 @@ export async function deleteEvent(form: FormData) {
     for (const c of crews) await needGames(c.showTypeId);
     await db.delete(events).where(or(eq(events.groupId, event.groupId), eq(events.id, event.groupId)));
   } else await db.delete(events).where(eq(events.id, eventId));
+  if (event) await audit("game.deleted", `Deleted ${event.title}, ${formatDay(event.callTime)}.`, { eventId: event.groupId ?? eventId });
   revalidatePath("/", "layout");
   redirect("/schedule");
 }
@@ -282,6 +306,7 @@ export async function addShift(form: FormData) {
   if (!event) return;
   await needSchedule(event.showTypeId, positionId);
   await db.insert(shifts).values({ eventId, positionId, startsAt: event.callTime, endsAt: event.endsAt });
+  await audit("shift.added", `Added a ${await positionName(positionId)} spot to ${event.title}.`, { eventId });
   revalidatePath(`/events/${eventId}`);
 }
 
@@ -300,6 +325,7 @@ export async function addPositionShifts(eventId: number, positionId: number, cou
   const endsAt = base?.endsAt ?? event.endsAt;
   const db = await getDb();
   await db.insert(shifts).values(Array.from({ length: n }, () => ({ eventId, positionId, startsAt, endsAt })));
+  await audit("shift.added", `Added ${n} ${await positionName(positionId)} ${n === 1 ? "spot" : "spots"} to ${event.title}.`, { eventId });
   revalidatePath("/", "layout");
   return { ok: true };
 }
@@ -327,6 +353,8 @@ export async function deletePositionShifts(eventId: number, positionId: number) 
         subject: "Your schedule changed",
         text: `You're no longer on ${event.title}, ${s.positionName}, ${formatDay(s.startsAt)} ${formatTime(s.startsAt)} – ${formatTime(s.endsAt)}. That shift was removed.`,
       });
+  const names = gone.flatMap((s) => (s.personName ? [s.personName] : []));
+  await audit("position.removed", `Took ${gone[0].positionName} off ${event.title}${names.length ? ` (was ${names.join(", ")})` : ""}.`, { eventId });
   revalidatePath("/", "layout");
 }
 
@@ -335,6 +363,8 @@ export async function removeShift(form: FormData) {
   await needShift(shiftId);
   const db = await getDb();
   const [shift] = await db.delete(shifts).where(eq(shifts.id, shiftId)).returning();
+  if (shift)
+    await audit("shift.removed", `Removed a ${await positionName(shift.positionId)} spot.`, { eventId: shift.eventId, personId: shift.personId });
   revalidatePath(`/events/${shift?.eventId ?? ""}`);
 }
 
@@ -377,7 +407,8 @@ async function applyCrew(form: FormData) {
   if (!event) return null;
   await needSchedule(event.showTypeId, positionId);
   // Only people the picker would have offered can be put on the position.
-  const allowed = new Set((await eligibleByPosition(event))[positionId]?.map((p) => p.id) ?? []);
+  const offered = (await eligibleByPosition(event))[positionId] ?? [];
+  const allowed = new Set(offered.map((p) => p.id));
   const wanted = selected.filter((p) => allowed.has(p));
 
   const db = await getDb();
@@ -393,78 +424,124 @@ async function applyCrew(form: FormData) {
   if (hm.test(callAt) && hm.test(endAt)) {
     const day = dayKey(was.startsAt);
     times = { startsAt: `${day} ${callAt}:00`, endsAt: `${endAt <= callAt ? addDays(day, 1) : day} ${endAt}:00` };
-    if (times.startsAt !== was.startsAt || times.endsAt !== was.endsAt) {
+  }
+  const timesChanged = times.startsAt !== was.startsAt || times.endsAt !== was.endsAt;
+  // People taken off a shift they could already see, to tell once the change is saved.
+  const removed: { personId: number; personName: string | null; positionName: string; startsAt: string; endsAt: string; told: boolean }[] = [];
+  const addedIds: number[] = [];
+  let openChange = 0;
+
+  // Every change to the position is saved together, or none is.
+  await db.transaction(async (tx) => {
+    if (timesChanged) {
       const moving = current.filter((s) => s.startsAt === was.startsAt && s.endsAt === was.endsAt).map((s) => s.id);
       if (moving.length)
-        await db
+        await tx
           .update(shifts)
           .set({ ...times, seenAt: null, publishedAt: null })
           .where(inArray(shifts.id, moving));
       for (const s of current) if (moving.includes(s.id)) Object.assign(s, times, { publishedAt: null });
     }
-  }
-  for (const s of current) {
-    if (s.personId && !wanted.includes(s.personId)) {
-      await db
-        .update(shifts)
-        .set({ personId: null, status: "open", seenAt: null, publishedAt: null, ...NOT_RELEASED })
-        .where(eq(shifts.id, s.id));
-      // Someone taken off a shift they could already see hears about it right away.
-      if (s.publishedAt) {
-        await notify(s.personId, "changed", {
-          subject: "Your schedule changed",
-          text: `You're no longer on ${event.title}, ${s.positionName}, ${formatDay(s.startsAt)} ${formatTime(s.startsAt)} – ${formatTime(s.endsAt)}.`,
+    for (const s of current) {
+      if (s.personId && !wanted.includes(s.personId)) {
+        await tx
+          .update(shifts)
+          .set({ personId: null, status: "open", seenAt: null, publishedAt: null, ...NOT_RELEASED })
+          .where(eq(shifts.id, s.id));
+        removed.push({
+          personId: s.personId,
+          personName: s.personName,
+          positionName: s.positionName,
+          startsAt: s.startsAt,
+          endsAt: s.endsAt,
+          told: !!s.publishedAt,
         });
+        s.personId = null;
       }
-      s.personId = null;
     }
-  }
-  // People fill the position's unfilled spots, not its open shifts (those stay posted for pickup).
-  const open = current.filter((s) => !s.personId && !s.pickup);
-  for (const personId of wanted.filter((p) => !current.some((s) => s.personId === p))) {
-    const slot = open.shift();
-    if (slot) {
-      await db
-        .update(shifts)
-        .set({ personId, status: "confirmed", seenAt: null, publishedAt: null, ...NOT_RELEASED })
-        .where(eq(shifts.id, slot.id));
-    } else {
-      await db.insert(shifts).values({
-        eventId,
-        positionId,
-        personId,
-        status: "confirmed",
-        startsAt: times.startsAt,
-        endsAt: times.endsAt,
-      });
-    }
-  }
-
-  // Open shifts: how many spots stay posted for qualified, available crew to pick up.
-  if (form.has("openShifts")) {
-    const wantOpen = Math.min(MAX_OPEN_SHIFTS, Math.max(0, Math.floor(Number(form.get("openShifts")) || 0)));
-    const posted = current.filter((s) => s.pickup && !s.personId);
-    if (posted.length > wantOpen) {
-      await db.delete(shifts).where(
-        inArray(
-          shifts.id,
-          posted.slice(wantOpen).map((s) => s.id),
-        ),
-      );
-    } else if (posted.length < wantOpen) {
-      await db.insert(shifts).values(
-        Array.from({ length: wantOpen - posted.length }, () => ({
+    // People fill the position's unfilled spots, not its open shifts (those stay posted for pickup).
+    const open = current.filter((s) => !s.personId && !s.pickup);
+    for (const personId of wanted.filter((p) => !current.some((s) => s.personId === p))) {
+      addedIds.push(personId);
+      const slot = open.shift();
+      if (slot) {
+        await tx
+          .update(shifts)
+          .set({ personId, status: "confirmed", seenAt: null, publishedAt: null, ...NOT_RELEASED })
+          .where(eq(shifts.id, slot.id));
+      } else {
+        await tx.insert(shifts).values({
           eventId,
           positionId,
-          pickup: true,
+          personId,
+          status: "confirmed",
           startsAt: times.startsAt,
           endsAt: times.endsAt,
-        })),
-      );
+        });
+      }
     }
+
+    // Open shifts: how many spots stay posted for qualified, available crew to pick up.
+    if (form.has("openShifts")) {
+      const wantOpen = Math.min(MAX_OPEN_SHIFTS, Math.max(0, Math.floor(Number(form.get("openShifts")) || 0)));
+      const posted = current.filter((s) => s.pickup && !s.personId);
+      openChange = wantOpen - posted.length;
+      if (posted.length > wantOpen) {
+        await tx.delete(shifts).where(
+          inArray(
+            shifts.id,
+            posted.slice(wantOpen).map((s) => s.id),
+          ),
+        );
+      } else if (posted.length < wantOpen) {
+        await tx.insert(shifts).values(
+          Array.from({ length: wantOpen - posted.length }, () => ({
+            eventId,
+            positionId,
+            pickup: true,
+            startsAt: times.startsAt,
+            endsAt: times.endsAt,
+          })),
+        );
+      }
+    }
+  });
+
+  // Someone taken off a shift they could already see hears about it right away.
+  for (const r of removed.filter((r) => r.told)) {
+    await notify(r.personId, "changed", {
+      subject: "Your schedule changed",
+      text: `You're no longer on ${event.title}, ${r.positionName}, ${formatDay(r.startsAt)} ${formatTime(r.startsAt)} – ${formatTime(r.endsAt)}.`,
+    });
   }
+
+  const positionLabel = current[0]?.positionName ?? (await positionName(positionId));
+  const nameOf = (pid: number) => offered.find((p) => p.id === pid)?.name ?? `#${pid}`;
+  const changes = [
+    addedIds.length && `added ${addedIds.map(nameOf).join(", ")}`,
+    removed.length && `took off ${removed.map((r) => r.personName ?? `#${r.personId}`).join(", ")}`,
+    timesChanged && `times now ${formatTime(times.startsAt)} – ${formatTime(times.endsAt)}`,
+    openChange > 0 && `posted ${openChange} more open ${openChange === 1 ? "shift" : "shifts"}`,
+    openChange < 0 && `removed ${-openChange} open ${openChange === -1 ? "shift" : "shifts"}`,
+  ].filter(Boolean);
+  if (changes.length) await audit("crew.saved", `${event.title}, ${positionLabel}: ${changes.join("; ")}.`, { eventId });
+
   revalidatePath("/", "layout");
   return { eventId, positionId };
+}
+
+/** A person's name, for activity entries. */
+async function personName(personId: number) {
+  const db = await getDb();
+  const [row] = await db.select({ firstName: people.firstName, lastName: people.lastName }).from(people).where(eq(people.id, personId));
+  return row ? `${row.firstName} ${row.lastName}` : "someone";
+}
+
+/** A position's name, for activity entries. */
+async function positionName(positionId: number) {
+  const db = await getDb();
+  const [row] = await db.select({ name: positions.name }).from(positions).where(eq(positions.id, positionId));
+  return row?.name ?? "position";
 }
 
 /** Clears a shift's release when a scheduler changes who is on it. */
@@ -480,7 +557,16 @@ export async function updateShiftTimes(form: FormData) {
   const endsAt = fromInputValue(z.string().min(1).parse(form.get("endsAt")));
   if (endsAt <= startsAt) return;
   const db = await getDb();
-  await db.update(shifts).set({ startsAt, endsAt, seenAt: null, publishedAt: null }).where(eq(shifts.id, shiftId));
+  const [shift] = await db.update(shifts).set({ startsAt, endsAt, seenAt: null, publishedAt: null }).where(eq(shifts.id, shiftId)).returning();
+  if (shift)
+    await audit(
+      "shift.times",
+      `Changed a ${await positionName(shift.positionId)} shift to ${formatDay(startsAt)} ${formatTime(startsAt)} – ${formatTime(endsAt)}.`,
+      {
+        eventId: shift.eventId,
+        personId: shift.personId,
+      },
+    );
   revalidatePath("/", "layout");
 }
 
@@ -542,7 +628,7 @@ async function savePhoto(personId: number, form: FormData) {
  * each: "levels" values like "12:3" from Position assignments, or, from Add
  * person, every picked position on every picked show type.
  */
-async function saveQualifications(personId: number, form: FormData) {
+async function saveQualifications(personId: number, form: FormData, db: Queryable) {
   const positionIds = [...new Set(form.getAll("positionIds").map((v) => id.parse(v)))];
   const levels = form.has("levelsSent")
     ? form
@@ -550,7 +636,6 @@ async function saveQualifications(personId: number, form: FormData) {
         .map((v) => String(v).split(":").map(Number))
         .filter(([p, t]) => positionIds.includes(p) && Number.isInteger(t) && t > 0)
     : positionIds.flatMap((p) => form.getAll("showTypeIds").map((t) => [p, id.parse(t)]));
-  const db = await getDb();
   // Positions they keep keep their pay rate; new ones start at the position's rate.
   const had = await db.select().from(personPositions).where(eq(personPositions.personId, personId));
   const dropped = had.filter((h) => !positionIds.includes(h.positionId)).map((h) => h.positionId);
@@ -598,12 +683,16 @@ export async function createPerson(form: FormData) {
   const data = personInput.parse(fields(form));
   if (!form.getAll("positionIds").length) throw new Error("Pick at least one position.");
   const db = await getDb();
-  const [person] = await db
-    .insert(people)
-    .values({ ...data, joinedOn: data.joinedOn ?? today() })
-    .returning();
-  await saveQualifications(person.id, form);
+  const person = await db.transaction(async (tx) => {
+    const [person] = await tx
+      .insert(people)
+      .values({ ...data, joinedOn: data.joinedOn ?? today() })
+      .returning();
+    await saveQualifications(person.id, form, tx);
+    return person;
+  });
   await savePhoto(person.id, form);
+  await audit("person.added", `Added ${person.firstName} ${person.lastName} to staff.`, { personId: person.id });
   revalidatePath("/staff");
   redirect(`/staff/${person.id}`);
 }
@@ -613,9 +702,12 @@ export async function updatePerson(form: FormData) {
   const personId = id.parse(form.get("id"));
   const data = personInput.parse(fields(form));
   const db = await getDb();
-  await db.update(people).set(data).where(eq(people.id, personId));
-  if (form.has("qualifications")) await saveQualifications(personId, form);
+  await db.transaction(async (tx) => {
+    await tx.update(people).set(data).where(eq(people.id, personId));
+    if (form.has("qualifications")) await saveQualifications(personId, form, tx);
+  });
   await savePhoto(personId, form);
+  await audit("person.edited", `Edited ${data.firstName} ${data.lastName}'s details.`, { personId });
   revalidatePath("/", "layout");
   redirect(`/staff/${personId}`);
 }
@@ -635,14 +727,17 @@ export async function savePositionAssignments(_prev: { error?: string; ok?: stri
     if (!r) return { error: "Pay rates have to be dollar amounts, like 12.50." };
     rates.set(pid, r);
   }
-  await saveQualifications(personId, form);
   const db = await getDb();
-  for (const [positionId, r] of rates) {
-    await db
-      .update(personPositions)
-      .set(r)
-      .where(and(eq(personPositions.personId, personId), eq(personPositions.positionId, positionId)));
-  }
+  await db.transaction(async (tx) => {
+    await saveQualifications(personId, form, tx);
+    for (const [positionId, r] of rates) {
+      await tx
+        .update(personPositions)
+        .set(r)
+        .where(and(eq(personPositions.personId, personId), eq(personPositions.positionId, positionId)));
+    }
+  });
+  await audit("person.positions", `Changed ${await personName(personId)}'s positions and pay rates (${positionIds.length} positions).`, { personId });
   revalidatePath("/", "layout");
   return { ok: "Saved." };
 }
@@ -669,8 +764,7 @@ function formHourlyOnly(form: FormData): (RateColumns & { tesRateCents: number |
 }
 
 /** Gives everyone approved for an hourly-only position its student or TES rate, by their type. */
-async function applyHourlyOnly(positionId: number, rates: { hourlyRateCents: number | null; tesRateCents?: number | null }) {
-  const db = await getDb();
+async function applyHourlyOnly(db: Queryable, positionId: number, rates: { hourlyRateCents: number | null; tesRateCents?: number | null }) {
   const tes = db.select({ id: people.id }).from(people).where(eq(people.type, "tes"));
   const clear = { vbRateCents: null, linearRateCents: null, footballRateCents: null };
   const a = await db
@@ -707,6 +801,7 @@ export async function approvePerson(form: FormData) {
   const personId = id.parse(form.get("id"));
   const db = await getDb();
   await db.update(people).set({ approved: true }).where(eq(people.id, personId));
+  await audit("person.approved", `Approved ${await personName(personId)}'s sign-up.`, { personId });
   revalidatePath("/", "layout");
   redirect(`/staff/${personId}`);
 }
@@ -717,10 +812,12 @@ export async function approvePeople(form: FormData) {
   const ids = [...new Set(form.getAll("ids").map((v) => id.parse(v)))];
   if (!ids.length) return;
   const db = await getDb();
-  await db
+  const approved = await db
     .update(people)
     .set({ approved: true })
-    .where(and(inArray(people.id, ids), eq(people.approved, false)));
+    .where(and(inArray(people.id, ids), eq(people.approved, false)))
+    .returning({ firstName: people.firstName, lastName: people.lastName });
+  if (approved.length) await audit("person.approved", `Approved ${approved.map((p) => `${p.firstName} ${p.lastName}`).join(", ")}.`);
   revalidatePath("/", "layout");
 }
 
@@ -752,12 +849,15 @@ export async function bulkAssign(_prev: { error?: string; ok?: string } | null, 
 
   if (remove) {
     const levels = and(inArray(personPositionShowTypes.personId, personIds), inArray(personPositionShowTypes.positionId, positionIds));
-    if (showTypeIds.length) {
-      await db.delete(personPositionShowTypes).where(and(levels, inArray(personPositionShowTypes.showTypeId, showTypeIds)));
-    } else {
-      await db.delete(personPositionShowTypes).where(levels);
-      await db.delete(personPositions).where(and(inArray(personPositions.personId, personIds), inArray(personPositions.positionId, positionIds)));
-    }
+    await db.transaction(async (tx) => {
+      if (showTypeIds.length) {
+        await tx.delete(personPositionShowTypes).where(and(levels, inArray(personPositionShowTypes.showTypeId, showTypeIds)));
+      } else {
+        await tx.delete(personPositionShowTypes).where(levels);
+        await tx.delete(personPositions).where(and(inArray(personPositions.personId, personIds), inArray(personPositions.positionId, positionIds)));
+      }
+    });
+    await audit("person.bulk", `Bulk edit: took ${names} off ${many}${showTypeIds.length ? ` for ${showTypeIds.length} show types` : ""}.`);
     revalidatePath("/", "layout");
     return { ok: showTypeIds.length ? `Updated ${many}.` : `Took ${names} off ${many}.` };
   }
@@ -770,29 +870,32 @@ export async function bulkAssign(_prev: { error?: string; ok?: string } | null, 
   if (missing.length) return { error: `Check a show type for ${missing.map((p) => p.name).join(", ")}.` };
 
   // People who already have a position keep their own pay rates.
-  await db
-    .insert(personPositions)
-    .values(
-      who.flatMap((p) =>
-        picked.map((position) =>
-          position.hourlyOnly
-            ? { personId: p.id, positionId: position.id, hourlyRateCents: startingHourly(position, p.type) }
-            : {
-                personId: p.id,
-                positionId: position.id,
-                hourlyRateCents: position.hourlyRateCents,
-                vbRateCents: position.vbRateCents,
-                linearRateCents: position.linearRateCents,
-                footballRateCents: position.footballRateCents,
-              },
-        ),
-      ),
-    )
-    .onConflictDoNothing();
   const levels = who.flatMap((p) =>
     picked.filter((x) => !x.hourlyOnly).flatMap((x) => showsFor(x.id).map((showTypeId) => ({ personId: p.id, positionId: x.id, showTypeId }))),
   );
-  if (levels.length) await db.insert(personPositionShowTypes).values(levels).onConflictDoNothing();
+  await db.transaction(async (tx) => {
+    await tx
+      .insert(personPositions)
+      .values(
+        who.flatMap((p) =>
+          picked.map((position) =>
+            position.hourlyOnly
+              ? { personId: p.id, positionId: position.id, hourlyRateCents: startingHourly(position, p.type) }
+              : {
+                  personId: p.id,
+                  positionId: position.id,
+                  hourlyRateCents: position.hourlyRateCents,
+                  vbRateCents: position.vbRateCents,
+                  linearRateCents: position.linearRateCents,
+                  footballRateCents: position.footballRateCents,
+                },
+          ),
+        ),
+      )
+      .onConflictDoNothing();
+    if (levels.length) await tx.insert(personPositionShowTypes).values(levels).onConflictDoNothing();
+  });
+  await audit("person.bulk", `Bulk edit: added ${names} to ${many}.`);
   revalidatePath("/", "layout");
   return { ok: `Added ${names} to ${many}.` };
 }
@@ -801,7 +904,11 @@ export async function rejectPerson(form: FormData) {
   await requireRole("admin");
   const personId = id.parse(form.get("id"));
   const db = await getDb();
-  await db.delete(people).where(and(eq(people.id, personId), eq(people.approved, false)));
+  const [gone] = await db
+    .delete(people)
+    .where(and(eq(people.id, personId), eq(people.approved, false)))
+    .returning({ firstName: people.firstName, lastName: people.lastName });
+  if (gone) await audit("person.rejected", `Turned down ${gone.firstName} ${gone.lastName}'s sign-up.`);
   revalidatePath("/staff");
   redirect("/staff");
 }
@@ -816,9 +923,13 @@ export async function deletePerson(form: FormData) {
   const personId = id.parse(form.get("id"));
   if (personId === me.id) return;
   const db = await getDb();
-  const [person] = await db.select({ active: people.active }).from(people).where(eq(people.id, personId));
+  const [person] = await db
+    .select({ active: people.active, firstName: people.firstName, lastName: people.lastName })
+    .from(people)
+    .where(eq(people.id, personId));
   if (!person || person.active) return;
   await db.delete(people).where(eq(people.id, personId));
+  await audit("person.deleted", `Permanently deleted ${person.firstName} ${person.lastName}.`);
   revalidatePath("/", "layout");
   if (form.get("from") === "profile") redirect("/staff?list=inactive");
 }
@@ -831,6 +942,9 @@ export async function setPersonActive(form: FormData) {
   if (!active && personId === me.id) return;
   const db = await getDb();
   await db.update(people).set({ active }).where(eq(people.id, personId));
+  await audit(active ? "person.enabled" : "person.disabled", `${active ? "Enabled" : "Disabled"} ${await personName(personId)}'s account.`, {
+    personId,
+  });
   revalidatePath("/", "layout");
 }
 
@@ -872,8 +986,10 @@ export async function setShowTypePositions(form: FormData) {
     .map(([k, v]) => ({ positionId: id.parse(k.slice(6)), count: z.coerce.number().int().min(0).max(30).catch(0).parse(v) }))
     .filter((r) => r.count > 0);
   const db = await getDb();
-  await db.delete(showTypePositions).where(eq(showTypePositions.showTypeId, showTypeId));
-  if (rows.length) await db.insert(showTypePositions).values(rows.map((r) => ({ ...r, showTypeId })));
+  await db.transaction(async (tx) => {
+    await tx.delete(showTypePositions).where(eq(showTypePositions.showTypeId, showTypeId));
+    if (rows.length) await tx.insert(showTypePositions).values(rows.map((r) => ({ ...r, showTypeId })));
+  });
   revalidatePath("/", "layout");
 }
 
@@ -934,10 +1050,12 @@ export async function removeShowTypePosition(form: FormData) {
   const showTypeId = id.parse(form.get("showTypeId"));
   const positionId = id.parse(form.get("positionId"));
   const db = await getDb();
-  await db.delete(showTypePositions).where(and(eq(showTypePositions.showTypeId, showTypeId), eq(showTypePositions.positionId, positionId)));
-  const [elsewhere] = await db.select().from(showTypePositions).where(eq(showTypePositions.positionId, positionId)).limit(1);
-  const [used] = await db.select({ id: shifts.id }).from(shifts).where(eq(shifts.positionId, positionId)).limit(1);
-  if (!elsewhere && !used) await db.delete(positions).where(eq(positions.id, positionId));
+  await db.transaction(async (tx) => {
+    await tx.delete(showTypePositions).where(and(eq(showTypePositions.showTypeId, showTypeId), eq(showTypePositions.positionId, positionId)));
+    const [elsewhere] = await tx.select().from(showTypePositions).where(eq(showTypePositions.positionId, positionId)).limit(1);
+    const [used] = await tx.select({ id: shifts.id }).from(shifts).where(eq(shifts.positionId, positionId)).limit(1);
+    if (!elsewhere && !used) await tx.delete(positions).where(eq(positions.id, positionId));
+  });
   revalidatePath("/", "layout");
 }
 
@@ -969,19 +1087,20 @@ export async function addShowType(_prev: { error?: string; ok?: string } | null,
   const db = await getDb();
   const existing = await db.select().from(showTypes);
   if (existing.some((t) => t.name.toLowerCase() === name.toLowerCase())) return { error: `There's already a show type called ${name}.` };
-  const [type] = await db.insert(showTypes).values({ name, color, sortOrder: existing.length }).returning();
-
-  const all = await db.select().from(positions);
-  for (const n of newNames) {
-    let position = all.find((p) => p.name.toLowerCase() === n.toLowerCase());
-    if (!position) [position] = await db.insert(positions).values({ name: n, sortOrder: 100 }).returning();
-    if (!picked.some((p) => p.positionId === position.id)) picked.push({ positionId: position.id, count: defaultCount(n) });
-  }
-  if (picked.length)
-    await db
-      .insert(showTypePositions)
-      .values(picked.map((p) => ({ ...p, showTypeId: type.id })))
-      .onConflictDoNothing();
+  await db.transaction(async (tx) => {
+    const [type] = await tx.insert(showTypes).values({ name, color, sortOrder: existing.length }).returning();
+    const all = await tx.select().from(positions);
+    for (const n of newNames) {
+      let position = all.find((p) => p.name.toLowerCase() === n.toLowerCase());
+      if (!position) [position] = await tx.insert(positions).values({ name: n, sortOrder: 100 }).returning();
+      if (!picked.some((p) => p.positionId === position.id)) picked.push({ positionId: position.id, count: defaultCount(n) });
+    }
+    if (picked.length)
+      await tx
+        .insert(showTypePositions)
+        .values(picked.map((p) => ({ ...p, showTypeId: type.id })))
+        .onConflictDoNothing();
+  });
   revalidatePath("/", "layout");
   return { ok: `${name} added with ${picked.length} ${picked.length === 1 ? "position" : "positions"}.` };
 }
@@ -1018,12 +1137,15 @@ export async function addPosition(_prev: { error?: string; ok?: string } | null,
     .filter((n) => Number.isInteger(n) && n > 0)
     .map((showTypeId) => ({ showTypeId, count: count(`count-${showTypeId}`) }));
 
-  const added = await db.insert(positions).values(values).returning();
-  if (picked.length)
-    await db
-      .insert(showTypePositions)
-      .values(added.flatMap((p) => picked.map((t) => ({ ...t, positionId: p.id }))))
-      .onConflictDoNothing();
+  const added = await db.transaction(async (tx) => {
+    const added = await tx.insert(positions).values(values).returning();
+    if (picked.length)
+      await tx
+        .insert(showTypePositions)
+        .values(added.flatMap((p) => picked.map((t) => ({ ...t, positionId: p.id }))))
+        .onConflictDoNothing();
+    return added;
+  });
   revalidatePath("/", "layout");
   const what = added.length === 1 ? added[0].name : `${added.length} positions`;
   return { ok: `${what} added${picked.length ? ` to ${picked.length} ${picked.length === 1 ? "show type" : "show types"}` : ""}.` };
@@ -1046,14 +1168,17 @@ export async function editPosition(_prev: { error?: string; ok?: string } | null
   const all = await db.select().from(positions);
   if (all.some((p) => p.id !== positionId && p.name.toLowerCase() === name.toLowerCase()))
     return { error: `There's already a position called ${name}.` };
-  await db
-    .update(positions)
-    .set({ name, hourlyOnly, tesRateCents: null, ...rates })
-    .where(eq(positions.id, positionId));
-  if (form.get("applyToStaff") === "on") {
-    if (hourlyOnly) await applyHourlyOnly(positionId, rates);
-    else await db.update(personPositions).set(rates).where(eq(personPositions.positionId, positionId));
-  }
+  await db.transaction(async (tx) => {
+    await tx
+      .update(positions)
+      .set({ name, hourlyOnly, tesRateCents: null, ...rates })
+      .where(eq(positions.id, positionId));
+    if (form.get("applyToStaff") === "on") {
+      if (hourlyOnly) await applyHourlyOnly(tx, positionId, rates);
+      else await tx.update(personPositions).set(rates).where(eq(personPositions.positionId, positionId));
+    }
+  });
+  await audit("rates.changed", `Edited position ${name}${form.get("applyToStaff") === "on" ? ", and gave its rates to staff in it" : ""}.`);
   revalidatePath("/", "layout");
   return { ok: "Saved." };
 }
@@ -1157,8 +1282,15 @@ async function togglePunch(personId: number, source: "self" | "scheduler") {
   if (open) {
     await db.update(timePunches).set({ clockOut: at }).where(eq(timePunches.id, open.id));
   } else {
-    await db.insert(timePunches).values({ personId, shiftId: await shiftToClockInto(personId, at), clockIn: at, source });
+    try {
+      await db.insert(timePunches).values({ personId, shiftId: await shiftToClockInto(personId, at), clockIn: at, source });
+    } catch (error) {
+      // Someone else clocked them in a moment ago; they stay clocked in once.
+      if (!isUniqueViolation(error)) throw error;
+    }
   }
+  if (source === "scheduler")
+    await audit(open ? "punch.out" : "punch.in", `Clocked ${await personName(personId)} ${open ? "out" : "in"} by hand.`, { personId });
   revalidatePath("/time-clock", "layout");
 }
 
@@ -1186,8 +1318,8 @@ export async function clockIn(_prev: ClockResult, form: FormData): Promise<Clock
   // Office Hours and training: schedulers clock in any time, with no shift.
   if (form.get("anytime") === "1") {
     if (!state.anytime.some((p) => p.id === positionId)) return { error: "You can't clock in for that without a shift." };
-    const db = await getDb();
-    await db.insert(timePunches).values({ personId: person.id, shiftId: null, positionId, showTypeId: null, clockIn: now, source: "self" });
+    if (!(await insertPunch({ personId: person.id, shiftId: null, positionId, showTypeId: null, clockIn: now, source: "self" })))
+      return { error: "You're already clocked in." };
     revalidatePath("/", "layout");
     return { ok: "You're clocked in." };
   }
@@ -1201,11 +1333,31 @@ export async function clockIn(_prev: ClockResult, form: FormData): Promise<Clock
     .from(shifts)
     .innerJoin(events, eq(events.id, shifts.eventId))
     .where(eq(shifts.id, state.shift.id));
-  await db
-    .insert(timePunches)
-    .values({ personId: person.id, shiftId: state.shift.id, positionId, showTypeId: shift?.showTypeId ?? null, clockIn: now, source: "self" });
+  if (
+    !(await insertPunch({
+      personId: person.id,
+      shiftId: state.shift.id,
+      positionId,
+      showTypeId: shift?.showTypeId ?? null,
+      clockIn: now,
+      source: "self",
+    }))
+  )
+    return { error: "You're already clocked in." };
   revalidatePath("/", "layout");
   return { ok: "You're clocked in." };
+}
+
+/** Saves a clock-in; false when the person already has one open (two taps, or two phones, at once). */
+async function insertPunch(values: typeof timePunches.$inferInsert) {
+  const db = await getDb();
+  try {
+    await db.insert(timePunches).values(values);
+    return true;
+  } catch (error) {
+    if (isUniqueViolation(error)) return false;
+    throw error;
+  }
 }
 
 /** Ends the open clock-in. The time then waits on Time Clock › Manage time sheets for approval. */
@@ -1215,8 +1367,13 @@ export async function clockOut(_prev: ClockResult, form: FormData): Promise<Cloc
   const open = await openPunch(person.id);
   if (!open) return { error: "You're not clocked in." };
   const db = await getDb();
-  await db.update(timePunches).set({ clockOut: nowLocal() }).where(eq(timePunches.id, open.id));
+  const [done] = await db
+    .update(timePunches)
+    .set({ clockOut: nowLocal() })
+    .where(and(eq(timePunches.id, open.id), isNull(timePunches.clockOut)))
+    .returning({ id: timePunches.id });
   revalidatePath("/", "layout");
+  if (!done) return { error: "You're not clocked in." };
   return { ok: "You're clocked out. Your hours were sent for approval." };
 }
 
@@ -1248,6 +1405,12 @@ export async function pickUpShift(_prev: ClockResult, form: FormData): Promise<C
       .where(and(eq(shifts.id, spot.id), isNull(shifts.personId)))
       .returning({ id: shifts.id });
     if (taken) {
+      await audit(
+        "shift.picked_up",
+        `${person.name} picked up an open shift: ${shiftLine(offer)}.`,
+        { eventId: offer.eventId, personId: person.id },
+        person,
+      );
       revalidatePath("/", "layout");
       return { ok: `You picked up ${offer.title}, ${offer.positionName}. It's on your schedule.` };
     }
@@ -1264,19 +1427,12 @@ const hoursText = (h: number) => `${Math.round(h * 10) / 10} ${h === 1 ? "hr" : 
  * person who released it is marked unavailable for that time on their
  * Availability (Jake, 2026-10-13) and told who picked it up.
  */
-async function pickUpReleased(person: { id: number; name: string }, shiftId: number): Promise<ClockResult> {
+async function pickUpReleased(person: { id: number; name: string; firstName: string; lastName: string }, shiftId: number): Promise<ClockResult> {
   const [shift] = await releasedShifts(nowLocal(), { shiftId });
   if (!shift) return { error: "Someone else already picked up that shift, or it was taken back." };
   if (!(await pickupCandidates(shift)).some((c) => c.id === person.id)) return { error: "That shift isn't available to you anymore." };
   const db = await getDb();
   const now = nowLocal();
-  const [taken] = await db
-    .update(shifts)
-    .set({ personId: person.id, status: "confirmed", seenAt: now, releasedAt: null, releaseNote: null })
-    .where(and(eq(shifts.id, shift.id), eq(shifts.personId, shift.personId!), isNotNull(shifts.releasedAt)))
-    .returning({ id: shifts.id });
-  if (!taken) return { error: "Someone else just picked up that shift." };
-
   // The shift's window becomes unavailable time for the person who released it,
   // split at midnight when the shift runs past it.
   const startDay = shift.startsAt.slice(0, 10);
@@ -1285,7 +1441,23 @@ async function pickUpReleased(person: { id: number; name: string }, shiftId: num
   const notes = `Released shift: ${shift.title}, ${shift.positionName}`;
   const slots = [{ startDay, startTime: shift.startsAt.slice(11, 16), endTime: endDay === startDay ? endTime : "23:59" }];
   if (endDay !== startDay && endTime !== "00:00") slots.push({ startDay: endDay, startTime: "00:00", endTime });
-  await db.insert(availabilitySlots).values(slots.map((x) => ({ ...x, personId: shift.personId!, notes, createdAt: now })));
+  // Taking the shift and blocking the releaser's time happen together, or not at all.
+  const taken = await db.transaction(async (tx) => {
+    const [taken] = await tx
+      .update(shifts)
+      .set({ personId: person.id, status: "confirmed", seenAt: now, releasedAt: null, releaseNote: null })
+      .where(and(eq(shifts.id, shift.id), eq(shifts.personId, shift.personId!), isNotNull(shifts.releasedAt)))
+      .returning({ id: shifts.id });
+    if (taken) await tx.insert(availabilitySlots).values(slots.map((x) => ({ ...x, personId: shift.personId!, notes, createdAt: now })));
+    return taken;
+  });
+  if (!taken) return { error: "Someone else just picked up that shift." };
+  await audit(
+    "shift.picked_up",
+    `${person.name} picked up ${shift.releasedByName}'s released shift: ${shiftLine(shift)}.`,
+    { eventId: shift.eventId, personId: person.id },
+    person,
+  );
 
   await notify(shift.personId!, "changed", {
     subject: "Your released shift was picked up",
@@ -1322,6 +1494,12 @@ export async function releaseShift(_prev: ClockResult, form: FormData): Promise<
   const open = await openPunch(person.id);
   if (open?.shiftId === shift.id) return { error: "You're clocked in for that shift, so it can't be released." };
   await db.update(shifts).set({ releasedById: person.id, releasedAt: now, releaseNote: note }).where(eq(shifts.id, shift.id));
+  await audit(
+    "shift.released",
+    `${person.firstName} ${person.lastName} released a shift on ${formatDay(shift.startsAt)}${note ? ` (note: ${note})` : ""}.`,
+    { eventId: shift.eventId, personId: person.id },
+    person,
+  );
 
   const [released] = await releasedShifts(now, { shiftId: shift.id });
   const candidates = released ? await pickupCandidates(released) : [];
@@ -1361,7 +1539,14 @@ export async function takeBackShift(_prev: ClockResult, form: FormData): Promise
     .update(shifts)
     .set(NOT_RELEASED)
     .where(and(eq(shifts.id, shiftId), eq(shifts.personId, person.id), isNotNull(shifts.releasedAt)))
-    .returning({ id: shifts.id });
+    .returning({ id: shifts.id, eventId: shifts.eventId, startsAt: shifts.startsAt });
+  if (back)
+    await audit(
+      "shift.taken_back",
+      `${person.firstName} ${person.lastName} took back their released shift on ${formatDay(back.startsAt)}.`,
+      { eventId: back.eventId, personId: person.id },
+      person,
+    );
   revalidatePath("/", "layout");
   return back ? { ok: "You took the shift back. It's no longer up for pickup." } : { error: "Someone already picked up that shift." };
 }
@@ -1392,10 +1577,22 @@ export async function updatePunch(form: FormData) {
   if (!before) return;
   // Changed times need a fresh approval; a notes-only edit keeps it.
   const timesChanged = before.clockIn !== clockIn || before.clockOut !== clockOut;
-  await db
-    .update(timePunches)
-    .set({ clockIn, clockOut, notes, ...(timesChanged ? { approvedAt: null } : {}) })
-    .where(eq(timePunches.id, punchId));
+  try {
+    await db
+      .update(timePunches)
+      .set({ clockIn, clockOut, notes, ...(timesChanged ? { approvedAt: null } : {}) })
+      .where(eq(timePunches.id, punchId));
+  } catch (error) {
+    // Emptying the clock-out while they have another clock-in open would put them on the clock twice.
+    if (isUniqueViolation(error)) return;
+    throw error;
+  }
+  if (timesChanged)
+    await audit(
+      "punch.edited",
+      `Changed ${await personName(before.personId)}'s clock time from ${punchText(before.clockIn, before.clockOut)} to ${punchText(clockIn, clockOut)}.`,
+      { personId: before.personId },
+    );
   revalidatePath("/time-clock", "layout");
 }
 
@@ -1403,9 +1600,16 @@ export async function deletePunch(form: FormData) {
   const punchId = id.parse(form.get("punchId"));
   await needPunches();
   const db = await getDb();
-  await db.delete(timePunches).where(eq(timePunches.id, punchId));
+  const [gone] = await db.delete(timePunches).where(eq(timePunches.id, punchId)).returning();
+  if (gone)
+    await audit("punch.deleted", `Deleted ${await personName(gone.personId)}'s clock time, ${punchText(gone.clockIn, gone.clockOut)}.`, {
+      personId: gone.personId,
+    });
   revalidatePath("/time-clock", "layout");
 }
+
+const punchText = (clockIn: string, clockOut: string | null) =>
+  `${formatDay(clockIn)} ${formatTime(clockIn)} – ${clockOut ? formatTime(clockOut) : "still on the clock"}`;
 
 /**
  * An admin adding time by hand for someone who forgot to clock in: the
@@ -1462,16 +1666,20 @@ export async function addClockTime(_prev: { error?: string; ok?: string } | null
       ),
     )
     .limit(1);
-  await db.insert(timePunches).values({
-    personId,
-    showTypeId,
-    positionId,
-    shiftId: shift?.id ?? null,
-    clockIn,
-    clockOut,
-    notes: notes || null,
-    source: "scheduler",
-  });
+  if (
+    !(await insertPunch({
+      personId,
+      showTypeId,
+      positionId,
+      shiftId: shift?.id ?? null,
+      clockIn,
+      clockOut,
+      notes: notes || null,
+      source: "scheduler",
+    }))
+  )
+    return { error: "They're already on the clock. Clock them out first." };
+  await audit("punch.added", `Added clock time for ${await personName(personId)}: ${punchText(clockIn, clockOut)}.`, { personId });
   revalidatePath("/time-clock", "layout");
   return { ok: clockOut ? "Clock time added." : "Clocked in. They're on the clock now." };
 }
@@ -1488,10 +1696,14 @@ export async function approvePunches(form: FormData) {
   const punchIds = [...new Set(form.getAll("punchIds").map((v) => id.parse(v)))];
   if (!punchIds.length) return;
   const db = await getDb();
-  await db
+  const done = await db
     .update(timePunches)
     .set({ approvedAt: nowLocal() })
-    .where(and(inArray(timePunches.id, punchIds), isNotNull(timePunches.clockOut), isNull(timePunches.approvedAt)));
+    .where(and(inArray(timePunches.id, punchIds), isNotNull(timePunches.clockOut), isNull(timePunches.approvedAt)))
+    .returning({ personId: timePunches.personId });
+  if (done.length === 1)
+    await audit("punch.approved", `Approved ${await personName(done[0].personId)}'s clock time.`, { personId: done[0].personId });
+  else if (done.length) await audit("punch.approved", `Approved ${done.length} clock times.`);
   revalidatePath("/time-clock", "layout");
 }
 
@@ -1499,7 +1711,15 @@ export async function unapprovePunch(form: FormData) {
   const punchId = id.parse(form.get("punchId"));
   await needPunches();
   const db = await getDb();
-  await db.update(timePunches).set({ approvedAt: null }).where(eq(timePunches.id, punchId));
+  const [undone] = await db.update(timePunches).set({ approvedAt: null }).where(eq(timePunches.id, punchId)).returning();
+  if (undone)
+    await audit(
+      "punch.unapproved",
+      `Took back approval of ${await personName(undone.personId)}'s clock time, ${punchText(undone.clockIn, undone.clockOut)}.`,
+      {
+        personId: undone.personId,
+      },
+    );
   revalidatePath("/time-clock", "layout");
 }
 
@@ -1543,14 +1763,19 @@ export async function approveLeave(form: FormData) {
   const db = await getDb();
   const [leave] = await db.select().from(leaveRequests).where(eq(leaveRequests.id, leaveId));
   if (!leave) return;
-  await db.update(leaveRequests).set({ status: "approved", decidedAt: nowLocal() }).where(eq(leaveRequests.id, leaveId));
   const days: string[] = [];
   for (let d = leave.startDay; d <= leave.endDay; d = addDays(d, 1)) days.push(d);
   const reason = leave.notes ? `Leave: ${leave.notes}`.slice(0, 200) : "Leave";
-  await db
-    .insert(unavailability)
-    .values(days.map((day) => ({ personId: leave.personId, day, reason, leaveRequestId: leave.id })))
-    .onConflictDoNothing();
+  await db.transaction(async (tx) => {
+    await tx.update(leaveRequests).set({ status: "approved", decidedAt: nowLocal() }).where(eq(leaveRequests.id, leaveId));
+    await tx
+      .insert(unavailability)
+      .values(days.map((day) => ({ personId: leave.personId, day, reason, leaveRequestId: leave.id })))
+      .onConflictDoNothing();
+  });
+  await audit("leave.approved", `Approved ${await personName(leave.personId)}'s leave, ${leave.startDay} to ${leave.endDay}.`, {
+    personId: leave.personId,
+  });
   revalidatePath("/", "layout");
 }
 
@@ -1559,8 +1784,15 @@ export async function denyLeave(form: FormData) {
   await requireRole("admin");
   const leaveId = id.parse(form.get("id"));
   const db = await getDb();
-  await db.update(leaveRequests).set({ status: "denied", decidedAt: nowLocal() }).where(eq(leaveRequests.id, leaveId));
-  await db.delete(unavailability).where(eq(unavailability.leaveRequestId, leaveId));
+  const leave = await db.transaction(async (tx) => {
+    const [leave] = await tx.update(leaveRequests).set({ status: "denied", decidedAt: nowLocal() }).where(eq(leaveRequests.id, leaveId)).returning();
+    await tx.delete(unavailability).where(eq(unavailability.leaveRequestId, leaveId));
+    return leave;
+  });
+  if (leave)
+    await audit("leave.denied", `Denied ${await personName(leave.personId)}'s leave, ${leave.startDay} to ${leave.endDay}.`, {
+      personId: leave.personId,
+    });
   revalidatePath("/", "layout");
 }
 
@@ -1577,13 +1809,17 @@ export async function setPositionRate(_prev: { error?: string; ok?: string } | n
   if (!position) return { error: "That position was deleted." };
   const rates = position.hourlyOnly ? formHourlyOnly(form) : formRates(form);
   if (!rates) return { error: "Enter a dollar amount, like 12.50." };
-  await db.update(positions).set(rates).where(eq(positions.id, positionId));
-  let updated = 0;
-  if (form.get("applyToStaff") === "on") {
-    updated = position.hourlyOnly
-      ? await applyHourlyOnly(positionId, rates)
-      : (await db.update(personPositions).set(rates).where(eq(personPositions.positionId, positionId)).returning()).length;
-  }
+  const updated = await db.transaction(async (tx) => {
+    await tx.update(positions).set(rates).where(eq(positions.id, positionId));
+    if (form.get("applyToStaff") !== "on") return 0;
+    return position.hourlyOnly
+      ? await applyHourlyOnly(tx, positionId, rates)
+      : (await tx.update(personPositions).set(rates).where(eq(personPositions.positionId, positionId)).returning()).length;
+  });
+  await audit(
+    "rates.changed",
+    `Changed ${position.name}'s pay rates${updated ? ` and updated ${updated} ${updated === 1 ? "person" : "people"}` : ""}.`,
+  );
   revalidatePath("/", "layout");
   return { ok: updated ? `Saved, and updated ${updated} ${updated === 1 ? "person" : "people"}.` : "Saved." };
 }
@@ -1675,13 +1911,7 @@ export async function requestSignInCode(_prev: SignInState, form: FormData): Pro
     info: `If ${email} is on staff, a sign-in code is on its way. It works for ${CODE_MINUTES} minutes.`,
   };
   const db = await getDb();
-  const person =
-    (
-      await db
-        .select()
-        .from(people)
-        .where(and(eq(people.approved, true), eq(people.active, true)))
-    ).find((p) => p.email?.toLowerCase() === email) ?? (await firstAdmin(email));
+  const person = (await staffByEmail(email)) ?? (await firstAdmin(email));
   if (!person) return sent;
 
   const recent = await db
@@ -1702,6 +1932,18 @@ export async function requestSignInCode(_prev: SignInState, form: FormData): Pro
   if (!emailed && !emailConfigured() && process.env.SIGN_IN_TEST_CODES === "1") return { ...sent, testCode: code };
   if (!emailed) return { step: "email", error: "The code couldn't be emailed. Ask an administrator to check the email setup." };
   return sent;
+}
+
+/** The approved, active staff member with this email (any capitals), if there is one. */
+async function staffByEmail(email: string) {
+  const db = await getDb();
+  const [person] = await db
+    .select()
+    .from(people)
+    .where(and(eq(people.approved, true), eq(people.active, true), sql`lower(${people.email}) = ${email}`))
+    .orderBy(people.id)
+    .limit(1);
+  return person;
 }
 
 /**
@@ -1738,12 +1980,7 @@ export async function verifySignInCode(_prev: SignInState, form: FormData): Prom
   const again = (error: string): SignInState => ({ step: "code", email, error });
   if (code.length !== 6) return again("Enter the 6-digit code from the email.");
   const db = await getDb();
-  const person = (
-    await db
-      .select()
-      .from(people)
-      .where(and(eq(people.approved, true), eq(people.active, true)))
-  ).find((p) => p.email?.toLowerCase() === email);
+  const person = await staffByEmail(email);
   if (!person) return again("That code isn't right, or it expired. Ask for a new one.");
   const [latest] = await db
     .select()
@@ -1752,17 +1989,26 @@ export async function verifySignInCode(_prev: SignInState, form: FormData): Prom
     .orderBy(desc(loginCodes.id))
     .limit(1);
   if (!latest || latest.attempts >= MAX_CODE_ATTEMPTS) return again("That code isn't right, or it expired. Ask for a new one.");
+  // Each try is counted before the code is checked, in one step, so guesses sent all at once still stop at the limit.
+  const [tried] = await db
+    .update(loginCodes)
+    .set({ attempts: sql`${loginCodes.attempts} + 1` })
+    .where(and(eq(loginCodes.id, latest.id), lt(loginCodes.attempts, MAX_CODE_ATTEMPTS), isNull(loginCodes.usedAt)))
+    .returning({ attempts: loginCodes.attempts });
+  if (!tried) return again("Too many tries. Ask for a new code.");
   const ok = timingSafeEqual(Buffer.from(latest.codeHash), Buffer.from(hashCode(code)));
   if (!ok) {
-    await db
-      .update(loginCodes)
-      .set({ attempts: latest.attempts + 1 })
-      .where(eq(loginCodes.id, latest.id));
     return again(
-      latest.attempts + 1 >= MAX_CODE_ATTEMPTS ? "Too many tries. Ask for a new code." : "That code isn't right. Check the email and try again.",
+      tried.attempts >= MAX_CODE_ATTEMPTS ? "Too many tries. Ask for a new code." : "That code isn't right. Check the email and try again.",
     );
   }
-  await db.update(loginCodes).set({ usedAt: nowLocal() }).where(eq(loginCodes.id, latest.id));
+  // A code signs in once.
+  const [used] = await db
+    .update(loginCodes)
+    .set({ usedAt: nowLocal() })
+    .where(and(eq(loginCodes.id, latest.id), isNull(loginCodes.usedAt)))
+    .returning({ id: loginCodes.id });
+  if (!used) return again("That code was already used. Ask for a new one.");
   // A brand-new department has no administrator yet: the first person to sign in becomes one.
   const [anyAdmin] = await db
     .select({ id: people.id })

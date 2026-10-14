@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { events, people, positions, shifts, unavailability } from "@/db/schema";
 import { blockedDuring, coverage, eligibleByPosition, getEvent, listEvents } from "@/lib/data";
+import { audit } from "@/lib/audit";
 import { notify } from "@/lib/notify";
 import { canManageGames, canSchedule, requireRole, type Viewer } from "@/lib/permissions";
 import { addDays, formatDay, formatShortDay, formatTime, nowLocal, toDate, weekStart } from "@/lib/time";
@@ -70,13 +71,17 @@ export async function deleteGames(input: { eventIds: number[]; what: string }): 
   if (!eventIds.length) return { count: 0 };
   await needGames(eventIds);
   const db = await getDb();
+  const titles = await db.select({ title: events.title, callTime: events.callTime }).from(events).where(inArray(events.id, eventIds));
+  const list = titles.map((t) => `${t.title} (${formatShortDay(t.callTime)})`).join(", ");
   if (what === "games") {
     await db.delete(events).where(inArray(events.id, eventIds));
+    await audit("games.deleted", `Deleted ${eventIds.length} ${eventIds.length === 1 ? "game" : "games"}: ${list}.`);
   } else {
     await db
       .update(shifts)
       .set({ personId: null, status: "open", seenAt: null, publishedAt: null, releasedById: null, releasedAt: null, releaseNote: null })
       .where(inArray(shifts.eventId, eventIds));
+    await audit("games.crew_cleared", `Took the crew off ${eventIds.length} ${eventIds.length === 1 ? "game" : "games"}: ${list}.`);
   }
   revalidatePath("/", "layout");
   return { count: eventIds.length };
@@ -117,51 +122,71 @@ export async function copyGames(input: {
     ).map((p) => p.id),
   );
 
+  // Who can come along is checked first; the copies are then saved together, or none are.
+  const free = new Map<number, boolean>();
+  if (withCrew)
+    for (const e of source)
+      for (const s of e.shifts)
+        if (s.personId && s.status !== "declined")
+          free.set(s.id, activeIds.has(s.personId) && (await isFree(s.personId, moveDays(s.startsAt, offset), moveDays(s.endsAt, offset))));
+
   let assigned = 0;
   let leftOpen = 0;
-  // Copied crews of one game stay one game.
-  const newGroup = new Map<number, number>();
-  for (const e of source) {
-    const [copy] = await db
-      .insert(events)
-      .values({
-        title: e.title,
-        showTypeId: e.showTypeId,
-        sport: e.sport,
-        venue: e.venue,
-        outlet: e.outlet,
-        callTime: moveDays(e.callTime, offset),
-        startsAt: moveDays(e.startsAt, offset),
-        endsAt: moveDays(e.endsAt, offset),
-        notes: e.notes,
-        groupId: e.groupId ? (newGroup.get(e.groupId) ?? null) : null,
-      })
-      .returning({ id: events.id });
-    if (e.groupId && !newGroup.has(e.groupId)) {
-      newGroup.set(e.groupId, copy.id);
-      await db.update(events).set({ groupId: copy.id }).where(eq(events.id, copy.id));
-    }
-
-    for (const s of e.shifts) {
-      const startsAt = moveDays(s.startsAt, offset);
-      const endsAt = moveDays(s.endsAt, offset);
-      let personId: number | null = null;
-      if (withCrew && s.personId && s.status !== "declined") {
-        if (activeIds.has(s.personId) && (await isFree(s.personId, startsAt, endsAt))) personId = s.personId;
-        else leftOpen++;
+  await db.transaction(async (tx) => {
+    // People put on a copy in this run, so nobody lands on two copies at the same time.
+    const placed: { personId: number; startsAt: string; endsAt: string }[] = [];
+    // Copied crews of one game stay one game.
+    const newGroup = new Map<number, number>();
+    for (const e of source) {
+      const [copy] = await tx
+        .insert(events)
+        .values({
+          title: e.title,
+          showTypeId: e.showTypeId,
+          sport: e.sport,
+          venue: e.venue,
+          outlet: e.outlet,
+          callTime: moveDays(e.callTime, offset),
+          startsAt: moveDays(e.startsAt, offset),
+          endsAt: moveDays(e.endsAt, offset),
+          notes: e.notes,
+          groupId: e.groupId ? (newGroup.get(e.groupId) ?? null) : null,
+        })
+        .returning({ id: events.id });
+      if (e.groupId && !newGroup.has(e.groupId)) {
+        newGroup.set(e.groupId, copy.id);
+        await tx.update(events).set({ groupId: copy.id }).where(eq(events.id, copy.id));
       }
-      if (personId) assigned++;
-      await db.insert(shifts).values({
-        eventId: copy.id,
-        positionId: s.positionId,
-        personId,
-        status: personId ? "confirmed" : "open",
-        pickup: s.pickup && !personId,
-        startsAt,
-        endsAt,
-      });
+
+      for (const s of e.shifts) {
+        const startsAt = moveDays(s.startsAt, offset);
+        const endsAt = moveDays(s.endsAt, offset);
+        let personId: number | null = null;
+        if (withCrew && s.personId && s.status !== "declined") {
+          const clash = placed.some((p) => p.personId === s.personId && p.startsAt < endsAt && p.endsAt > startsAt);
+          if (free.get(s.id) && !clash) personId = s.personId;
+          else leftOpen++;
+        }
+        if (personId) {
+          assigned++;
+          placed.push({ personId, startsAt, endsAt });
+        }
+        await tx.insert(shifts).values({
+          eventId: copy.id,
+          positionId: s.positionId,
+          personId,
+          status: personId ? "confirmed" : "open",
+          pickup: s.pickup && !personId,
+          startsAt,
+          endsAt,
+        });
+      }
     }
-  }
+  });
+  await audit(
+    "games.copied",
+    `Copied ${source.length} ${source.length === 1 ? "game" : "games"} from ${formatShortDay(`${sourceStart} 00:00:00`)} to ${formatShortDay(`${targetStart} 00:00:00`)}${withCrew ? `, with ${assigned} crew (${leftOpen} left open)` : ", without crew"}.`,
+  );
   revalidatePath("/", "layout");
   return { games: source.length, assigned, leftOpen };
 }
@@ -225,6 +250,7 @@ async function publishRows(rows: Awaited<ReturnType<typeof unpublished>>, addedS
   if (!rows.length) return { shifts: 0, people: 0, emailed: 0, openNotified: 0 };
   const db = await getDb();
   const now = nowLocal();
+  const games = new Set(rows.map((r) => r.eventId));
   await db
     .update(shifts)
     .set({ publishedAt: now, everPublished: true })
@@ -258,6 +284,10 @@ async function publishRows(rows: Awaited<ReturnType<typeof unpublished>>, addedS
     });
     if (sent.email) emailed++;
   }
+  const what = `${rows.length} ${rows.length === 1 ? "shift" : "shifts"} (${byPerson.size} ${byPerson.size === 1 ? "person" : "people"} told${offers.size ? `, ${offers.size} told about open shifts` : ""})`;
+  await audit("schedule.published", games.size === 1 ? `Published ${rows[0].title}: ${what}.` : `Published ${what} across ${games.size} games.`, {
+    eventId: games.size === 1 ? rows[0].eventId : null,
+  });
   revalidatePath("/", "layout");
   return { shifts: rows.length, people: byPerson.size, emailed, openNotified: offers.size };
 }

@@ -25,7 +25,7 @@ import {
   type ShowType,
 } from "@/db/schema";
 import { blocks, occursOn } from "@/lib/availability";
-import { addDays, dayKey, formatTime, hoursBetween, toDate, toLocal, weekStart } from "@/lib/time";
+import { addDays, addMinutes, dayKey, formatTime, hoursBetween, instantOf, weekStart } from "@/lib/time";
 import { weeklyLimits } from "@/lib/settings";
 import { worksAt } from "@/lib/people";
 
@@ -625,9 +625,7 @@ export async function openPunch(personId: number) {
  */
 export async function shiftToClockInto(personId: number, at: string) {
   const db = await getDb();
-  const later = new Date(`${at.replace(" ", "T")}Z`);
-  later.setUTCHours(later.getUTCHours() + 3);
-  const limit = later.toISOString().slice(0, 19).replace("T", " ");
+  const limit = addMinutes(at, 180);
   const [row] = await db
     .select({ id: shifts.id })
     .from(shifts)
@@ -907,14 +905,14 @@ export async function clockState(personId: number, now: string): Promise<ClockSt
     .orderBy(desc(timePunches.clockOut))
     .limit(1);
   const openPosition = open?.positionId ? (positionsRows.find((p) => p.id === open.positionId)?.name ?? null) : null;
-  const opensAt = next ? toLocal(new Date(toDate(next.startsAt).getTime() - CLOCK_IN_EARLY_MINUTES * 60_000)) : null;
+  const opensAt = next ? addMinutes(next.startsAt, -CLOCK_IN_EARLY_MINUTES) : null;
   return {
     now,
     open: open
       ? {
           clockIn: open.clockIn,
           positionName: openPosition,
-          elapsedSeconds: Math.max(0, Math.round((toDate(now).getTime() - toDate(open.clockIn).getTime()) / 1000)),
+          elapsedSeconds: Math.max(0, Math.round((instantOf(now) - instantOf(open.clockIn)) / 1000)),
         }
       : null,
     shift: next && opensAt ? { ...next, opensAt, canClockIn: opensAt <= now } : null,

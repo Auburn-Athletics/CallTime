@@ -1,0 +1,202 @@
+import { and, eq, isNull } from "drizzle-orm";
+import { beforeAll, describe, expect, it } from "vitest";
+import { form, redirectOf, seedDepartment, signInAs } from "./harness";
+
+// The scheduling flows end to end, through the same server actions the pages use.
+
+let d: Awaited<ReturnType<typeof seedDepartment>>;
+let actions: typeof import("@/app/actions");
+let tools: typeof import("@/app/schedule/tools-actions");
+let data: typeof import("@/lib/data");
+let time: typeof import("@/lib/time");
+let audit: typeof import("@/lib/audit");
+let day: string;
+let eventId: number;
+
+const shiftsOf = async (id: number) => (await data.getEvent(id))!.shifts;
+const notesFor = async (personId: number) => (await data.notificationsFor(personId, 20)).map((n) => n.message).join("\n---\n");
+
+async function newGame(title: string, on: string, cameras = 2) {
+  const to = await redirectOf(
+    actions.createEvent(
+      form({
+        title,
+        showTypeId: d.show.id,
+        day: on,
+        start: "17:00",
+        onAir: "18:00",
+        end: "21:00",
+        [`pos-${d.camera.id}`]: "on",
+        [`count-${d.camera.id}`]: cameras,
+        [`pos-${d.director.id}`]: "on",
+        [`count-${d.director.id}`]: 1,
+      }),
+    ),
+  );
+  return Number(to.split("/").pop());
+}
+
+beforeAll(async () => {
+  d = await seedDepartment();
+  actions = await import("@/app/actions");
+  tools = await import("@/app/schedule/tools-actions");
+  data = await import("@/lib/data");
+  time = await import("@/lib/time");
+  audit = await import("@/lib/audit");
+  day = time.addDays(time.today(), 3);
+  await signInAs(d.admin.id);
+});
+
+describe("scheduling", () => {
+  it("creates a game with the picked positions", async () => {
+    eventId = await newGame("Volleyball vs. LSU", day);
+    const shifts = await shiftsOf(eventId);
+    expect(shifts).toHaveLength(3);
+    expect(shifts.every((s) => s.startsAt === `${day} 17:00:00` && s.endsAt === `${day} 21:00:00`)).toBe(true);
+  });
+
+  it("puts crew on a position and publishes it, telling them", async () => {
+    const r = await actions.saveCrew(null, form({ eventId, positionId: d.camera.id, personIds: [d.ann.id, d.ben.id], intent: "publish" }));
+    expect(r.ok).toMatch(/Published/);
+    const cams = (await shiftsOf(eventId)).filter((s) => s.positionId === d.camera.id);
+    expect(cams.map((s) => s.personId).sort()).toEqual([d.ann.id, d.ben.id].sort());
+    expect(cams.every((s) => s.publishedAt && s.status === "confirmed")).toBe(true);
+    expect(await notesFor(d.ann.id)).toContain("You're on the schedule: Volleyball vs. LSU");
+  });
+
+  it("offers only qualified, free people", async () => {
+    const event = (await data.getEvent(eventId))!;
+    const eligible = await data.eligibleByPosition(event);
+    expect(eligible[d.camera.id].map((p) => p.id).sort()).toEqual([d.ann.id, d.ben.id, d.cal.id].sort());
+    expect(eligible[d.director.id]).toEqual([]);
+  });
+
+  it("moves the position's times from the picker", async () => {
+    const r = await actions.saveCrew(
+      null,
+      form({ eventId, positionId: d.camera.id, personIds: [d.ann.id, d.ben.id], callAt: "16:30", endAt: "21:30", intent: "update" }),
+    );
+    expect(r.ok).toMatch(/Updated/);
+    const cams = (await shiftsOf(eventId)).filter((s) => s.positionId === d.camera.id);
+    expect(cams.every((s) => s.startsAt === `${day} 16:30:00` && s.endsAt === `${day} 21:30:00` && !s.publishedAt)).toBe(true);
+    await actions.saveCrew(null, form({ eventId, positionId: d.camera.id, personIds: [d.ann.id, d.ben.id], intent: "publish" }));
+  });
+});
+
+describe("releasing and picking up shifts", () => {
+  it("lets crew release a shift, telling coworkers who could take it", async () => {
+    const shift = (await shiftsOf(eventId)).find((s) => s.personId === d.ann.id)!;
+    const r = await actions.releaseShift(null, form({ token: d.ann.scheduleToken, shiftId: shift.id, note: "Exam" }));
+    expect(r?.ok).toMatch(/released\. 1 person/);
+    expect(await notesFor(d.cal.id)).toContain("Shift available: Volleyball vs. LSU");
+    // Ben is already on the game, so he isn't offered it.
+    expect((await data.openShiftsFor(d.ben.id, time.nowLocal())).some((o) => o.shiftId === shift.id)).toBe(false);
+    expect((await data.openShiftsFor(d.cal.id, time.nowLocal())).some((o) => o.shiftId === shift.id && o.released)).toBe(true);
+  });
+
+  it("gives the shift to the first coworker to pick it up, and blocks the releaser's time", async () => {
+    const shift = (await shiftsOf(eventId)).find((s) => s.personId === d.ann.id)!;
+    const r = await actions.pickUpShift(null, form({ token: d.cal.scheduleToken, released: "1", shiftId: shift.id }));
+    expect(r?.ok).toMatch(/You picked up/);
+    const after = (await shiftsOf(eventId)).find((s) => s.id === shift.id)!;
+    expect(after.personId).toBe(d.cal.id);
+    expect(after.releasedAt).toBeNull();
+    const slots = await d.db.select().from(d.s.availabilitySlots).where(eq(d.s.availabilitySlots.personId, d.ann.id));
+    expect(slots).toHaveLength(1);
+    expect(slots[0]).toMatchObject({ startDay: day, startTime: "16:30", endTime: "21:30" });
+    expect(await notesFor(d.ann.id)).toContain("Your released shift was picked up");
+
+    const again = await actions.pickUpShift(null, form({ token: d.ben.scheduleToken, released: "1", shiftId: shift.id }));
+    expect(again?.error).toBeTruthy();
+  });
+
+  it("lets crew take back a released shift before anyone picks it up", async () => {
+    const shift = (await shiftsOf(eventId)).find((s) => s.personId === d.ben.id)!;
+    expect((await actions.releaseShift(null, form({ token: d.ben.scheduleToken, shiftId: shift.id })))?.ok).toMatch(/released/);
+    expect((await actions.takeBackShift(null, form({ token: d.ben.scheduleToken, shiftId: shift.id })))?.ok).toMatch(/took the shift back/);
+    const after = (await shiftsOf(eventId)).find((s) => s.id === shift.id)!;
+    expect(after.personId).toBe(d.ben.id);
+    expect(after.releasedAt).toBeNull();
+  });
+
+  it("posts open shifts that qualified crew pick up, one spot each", async () => {
+    const next = await newGame("Soccer vs. UGA", time.addDays(day, 1), 1);
+    const r = await actions.saveCrew(null, form({ eventId: next, positionId: d.camera.id, personIds: [d.ann.id], openShifts: 2, intent: "publish" }));
+    expect(r.ok).toMatch(/Published/);
+    expect(await notesFor(d.ben.id)).toContain("Open shifts you can pick up");
+    const [first, second] = await Promise.all([
+      actions.pickUpShift(null, form({ token: d.ben.scheduleToken, eventId: next, positionId: d.camera.id })),
+      actions.pickUpShift(null, form({ token: d.cal.scheduleToken, eventId: next, positionId: d.camera.id })),
+    ]);
+    expect(first?.ok).toMatch(/You picked up/);
+    expect(second?.ok).toMatch(/You picked up/);
+    const cams = (await shiftsOf(next)).filter((s) => s.positionId === d.camera.id);
+    expect(cams.map((s) => s.personId).sort()).toEqual([d.ann.id, d.ben.id, d.cal.id].sort());
+  });
+
+  it("tells someone taken off a published shift", async () => {
+    await actions.saveCrew(null, form({ eventId, positionId: d.camera.id, personIds: [d.cal.id], intent: "update" }));
+    expect(await notesFor(d.ben.id)).toContain("You're no longer on Volleyball vs. LSU, Camera");
+    const cams = (await shiftsOf(eventId)).filter((s) => s.positionId === d.camera.id);
+    expect(cams.map((s) => s.personId).filter(Boolean)).toEqual([d.cal.id]);
+  });
+});
+
+describe("schedule tools", () => {
+  it("copies a day with its crew, leaving spots open for anyone not free", async () => {
+    const r = await tools.copyGames({ mode: "day", from: day, to: time.addDays(day, 7), eventIds: [eventId], withCrew: true });
+    expect(r.games).toBe(1);
+    const [copy] = await data.listEvents(time.addDays(day, 7), time.addDays(day, 8));
+    expect(copy.title).toBe("Volleyball vs. LSU");
+    expect(copy.shifts.filter((s) => s.personId).map((s) => s.personId)).toEqual([d.cal.id]);
+    expect(copy.shifts.every((s) => !s.publishedAt)).toBe(true);
+  });
+});
+
+describe("activity log", () => {
+  it("records who changed the game", async () => {
+    const entries = await audit.listAudit({ eventIds: [eventId] });
+    const actions = entries.map((e) => e.action);
+    for (const a of ["game.created", "crew.saved", "schedule.published", "shift.released", "shift.picked_up", "shift.taken_back"])
+      expect(actions).toContain(a);
+    const pickup = entries.find((e) => e.action === "shift.picked_up")!;
+    expect(pickup.actorName).toBe("Cal Tester");
+    expect(pickup.summary).toContain("Ann Tester's released shift");
+  });
+});
+
+describe("time clock", () => {
+  it("keeps one open clock-in when two taps land at once", async () => {
+    await signInAs(d.sched.id);
+    const tap = () => actions.clockIn(null, form({ positionId: d.office.id, anytime: "1" }));
+    const results = await Promise.all([tap(), tap(), tap()]);
+    expect(results.filter((r) => r?.ok)).toHaveLength(1);
+    expect(results.filter((r) => r?.error === "You're already clocked in.")).toHaveLength(2);
+    const open = await d.db
+      .select()
+      .from(d.s.timePunches)
+      .where(and(eq(d.s.timePunches.personId, d.sched.id), isNull(d.s.timePunches.clockOut)));
+    expect(open).toHaveLength(1);
+    expect((await actions.clockOut(null, form({})))?.ok).toMatch(/clocked out/);
+    expect((await actions.clockOut(null, form({})))?.error).toBe("You're not clocked in.");
+    await signInAs(d.admin.id);
+  });
+});
+
+describe("sign-in", () => {
+  it("finds staff by email in any capitals and stops guessing at five tries", async () => {
+    process.env.SIGN_IN_TEST_CODES = "1";
+    const sent = await actions.requestSignInCode(null, form({ email: "ANN@Example.edu" }));
+    expect(sent?.testCode).toMatch(/^\d{6}$/);
+    const wrong = sent!.testCode === "000000" ? "111111" : "000000";
+    const tries = await Promise.all(Array.from({ length: 8 }, () => actions.verifySignInCode(null, form({ email: "ann@example.edu", code: wrong }))));
+    expect(tries.every((t) => t?.error)).toBe(true);
+    const late = await actions.verifySignInCode(null, form({ email: "ann@example.edu", code: sent!.testCode! }));
+    expect(late?.error).toMatch(/Too many tries|expired/);
+
+    const fresh = await actions.requestSignInCode(null, form({ email: "ben@example.edu" }));
+    expect(await redirectOf(actions.verifySignInCode(null, form({ email: "Ben@example.edu", code: fresh!.testCode! })))).toMatch(/^\/welcome/);
+    delete process.env.SIGN_IN_TEST_CODES;
+    await signInAs(d.admin.id);
+  });
+});

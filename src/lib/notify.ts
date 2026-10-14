@@ -21,9 +21,11 @@ export async function setChannelPrefs(personId: number, channel: keyof NotifyPre
   const db = await getDb();
   const all = await db.select().from(notificationOptOuts).where(eq(notificationOptOuts.personId, personId));
   const keep = all.filter((o) => o.channel !== channel);
-  await db.delete(notificationOptOuts).where(eq(notificationOptOuts.personId, personId));
   const offs = [...keep, ...EVENTS.filter((e) => !on.includes(e.id)).map((e) => ({ personId, channel, event: e.id }))];
-  if (offs.length) await db.insert(notificationOptOuts).values(offs);
+  await db.transaction(async (tx) => {
+    await tx.delete(notificationOptOuts).where(eq(notificationOptOuts.personId, personId));
+    if (offs.length) await tx.insert(notificationOptOuts).values(offs);
+  });
 }
 
 const link = (path?: string) => (process.env.APP_URL && path ? `${process.env.APP_URL.replace(/\/$/, "")}${path}` : null);
@@ -42,7 +44,10 @@ export async function notify(personId: number, event: NotifyEvent, message: { su
   const url = link(path);
   const wants = (c: keyof NotifyPrefs) => prefs[c].includes(event);
 
-  const [note] = await db.insert(notifications).values({ personId, message: `${message.subject}\n${message.text}`, createdAt: nowLocal() }).returning();
+  const [note] = await db
+    .insert(notifications)
+    .values({ personId, message: `${message.subject}\n${message.text}`, createdAt: nowLocal() })
+    .returning();
   const [email, push] = await Promise.all([
     wants("email") ? sendEmail(person.email, message.subject, url ? `${message.text}\n\nOpen the scheduler: ${url}` : message.text) : false,
     wants("push") ? sendPush(personId, { title: message.subject, body: message.text, url: path }).then((n) => n > 0) : false,

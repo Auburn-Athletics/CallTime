@@ -4,6 +4,7 @@ import {
   boolean,
   customType,
   date,
+  index,
   integer,
   pgEnum,
   pgTable,
@@ -38,41 +39,46 @@ export const showTypes = pgTable("show_types", {
   sortOrder: integer("sort_order").notNull().default(0),
 });
 
-export const people = pgTable("people", {
-  id: serial("id").primaryKey(),
-  firstName: text("first_name").notNull(),
-  lastName: text("last_name").notNull(),
-  name: text("name")
-    .notNull()
-    .generatedAlwaysAs(sql`first_name || ' ' || last_name`),
-  email: text("email"), // preferred email
-  phone: text("phone"),
-  bannerId: text("banner_id"), // Auburn student ID
-  employeeId: text("employee_id"),
-  birthday: date("birthday", { mode: "string" }),
-  // Students' expected graduation (stored as the first of that month).
-  graduationDate: date("graduation_date", { mode: "string" }),
-  // The day they signed up or were added; schedulers can correct it for people
-  // who worked here before the app existed.
-  joinedOn: date("joined_on", { mode: "string" }).notNull().defaultNow(),
-  type: personType("type").notNull().default("full_time"),
-  active: boolean("active").notNull().default(true),
-  // False for profiles new hires created themselves until a scheduler approves them.
-  approved: boolean("approved").notNull().default(true),
-  notes: text("notes"),
-  role: personRole("role").notNull().default("employee"),
-  // Most hours they can be scheduled in a week (0–29), set on their profile.
-  // Empty means the department default for their type (Admin settings).
-  weeklyHourLimit: integer("weekly_hour_limit"),
-  // When they first reviewed their notification settings (asked right after their first sign-in).
-  notificationsSetAt: localTime("notifications_set_at"),
-  // Secret part of the person's "My schedule" link. Opening that link is how
-  // the scheduler knows they have seen their shifts (until sign-in exists).
-  scheduleToken: text("schedule_token")
-    .notNull()
-    .unique()
-    .default(sql`replace(gen_random_uuid()::text, '-', '')`),
-});
+export const people = pgTable(
+  "people",
+  {
+    id: serial("id").primaryKey(),
+    firstName: text("first_name").notNull(),
+    lastName: text("last_name").notNull(),
+    name: text("name")
+      .notNull()
+      .generatedAlwaysAs(sql`first_name || ' ' || last_name`),
+    email: text("email"), // preferred email
+    phone: text("phone"),
+    bannerId: text("banner_id"), // Auburn student ID
+    employeeId: text("employee_id"),
+    birthday: date("birthday", { mode: "string" }),
+    // Students' expected graduation (stored as the first of that month).
+    graduationDate: date("graduation_date", { mode: "string" }),
+    // The day they signed up or were added; schedulers can correct it for people
+    // who worked here before the app existed.
+    joinedOn: date("joined_on", { mode: "string" }).notNull().defaultNow(),
+    type: personType("type").notNull().default("full_time"),
+    active: boolean("active").notNull().default(true),
+    // False for profiles new hires created themselves until a scheduler approves them.
+    approved: boolean("approved").notNull().default(true),
+    notes: text("notes"),
+    role: personRole("role").notNull().default("employee"),
+    // Most hours they can be scheduled in a week (0–29), set on their profile.
+    // Empty means the department default for their type (Admin settings).
+    weeklyHourLimit: integer("weekly_hour_limit"),
+    // When they first reviewed their notification settings (asked right after their first sign-in).
+    notificationsSetAt: localTime("notifications_set_at"),
+    // Secret part of the person's "My schedule" link. Opening that link is how
+    // the scheduler knows they have seen their shifts (until sign-in exists).
+    scheduleToken: text("schedule_token")
+      .notNull()
+      .unique()
+      .default(sql`replace(gen_random_uuid()::text, '-', '')`),
+  },
+  // Sign-in looks people up by email, ignoring capitals.
+  (t) => [index("people_email_lower").on(sql`lower(${t.email})`)],
+);
 
 export const personPhotos = pgTable("person_photos", {
   personId: integer("person_id")
@@ -159,18 +165,22 @@ export const personShowTypes = pgTable(
 export const leaveStatus = pgEnum("leave_status", ["pending", "approved", "denied"]);
 
 // Time off a crew member asks for. Approving it marks each day unavailable.
-export const leaveRequests = pgTable("leave_requests", {
-  id: serial("id").primaryKey(),
-  personId: integer("person_id")
-    .notNull()
-    .references(() => people.id, { onDelete: "cascade" }),
-  startDay: date("start_day", { mode: "string" }).notNull(),
-  endDay: date("end_day", { mode: "string" }).notNull(),
-  notes: text("notes"),
-  status: leaveStatus("status").notNull().default("pending"),
-  createdAt: localTime("created_at").notNull(),
-  decidedAt: localTime("decided_at"),
-});
+export const leaveRequests = pgTable(
+  "leave_requests",
+  {
+    id: serial("id").primaryKey(),
+    personId: integer("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    startDay: date("start_day", { mode: "string" }).notNull(),
+    endDay: date("end_day", { mode: "string" }).notNull(),
+    notes: text("notes"),
+    status: leaveStatus("status").notNull().default("pending"),
+    createdAt: localTime("created_at").notNull(),
+    decidedAt: localTime("decided_at"),
+  },
+  (t) => [index("leave_requests_person").on(t.personId)],
+);
 
 export const unavailability = pgTable(
   "unavailability",
@@ -184,28 +194,32 @@ export const unavailability = pgTable(
     // Set when the day came from approved leave, so undoing the leave frees it.
     leaveRequestId: integer("leave_request_id").references(() => leaveRequests.id, { onDelete: "cascade" }),
   },
-  (t) => [uniqueIndex("unavailability_person_day").on(t.personId, t.day)],
+  (t) => [uniqueIndex("unavailability_person_day").on(t.personId, t.day), index("unavailability_day").on(t.day)],
 );
 
 // Times someone isn't available, from the Availability tab. One row can repeat
 // on chosen weekdays (a class schedule) until an optional end date.
-export const availabilitySlots = pgTable("availability_slots", {
-  id: serial("id").primaryKey(),
-  personId: integer("person_id")
-    .notNull()
-    .references(() => people.id, { onDelete: "cascade" }),
-  startDay: date("start_day", { mode: "string" }).notNull(),
-  // "HH:MM", 24-hour. Both empty means all day.
-  startTime: text("start_time"),
-  endTime: text("end_time"),
-  // Weekdays it repeats on, 0 = Sunday, as "1,3,5". Empty means just startDay.
-  repeatDays: text("repeat_days").notNull().default(""),
-  untilDay: date("until_day", { mode: "string" }),
-  notes: text("notes"),
-  createdAt: localTime("created_at")
-    .notNull()
-    .default(sql`now()`),
-});
+export const availabilitySlots = pgTable(
+  "availability_slots",
+  {
+    id: serial("id").primaryKey(),
+    personId: integer("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    startDay: date("start_day", { mode: "string" }).notNull(),
+    // "HH:MM", 24-hour. Both empty means all day.
+    startTime: text("start_time"),
+    endTime: text("end_time"),
+    // Weekdays it repeats on, 0 = Sunday, as "1,3,5". Empty means just startDay.
+    repeatDays: text("repeat_days").notNull().default(""),
+    untilDay: date("until_day", { mode: "string" }),
+    notes: text("notes"),
+    createdAt: localTime("created_at")
+      .notNull()
+      .default(sql`now()`),
+  },
+  (t) => [index("availability_slots_person").on(t.personId)],
+);
 
 // The positions a show type normally needs, with how many of each. Creating
 // a game of that show type offers these positions.
@@ -223,86 +237,110 @@ export const showTypePositions = pgTable(
   (t) => [primaryKey({ columns: [t.showTypeId, t.positionId] })],
 );
 
-export const events = pgTable("events", {
-  id: serial("id").primaryKey(),
-  title: text("title").notNull(),
-  showTypeId: integer("show_type_id").references(() => showTypes.id, { onDelete: "set null" }),
-  sport: text("sport"),
-  venue: text("venue"),
-  outlet: text("outlet"), // network or stream, e.g. "SEC Network+"
-  callTime: localTime("call_time").notNull(),
-  startsAt: localTime("starts_at").notNull(),
-  endsAt: localTime("ends_at").notNull(),
-  notes: text("notes"),
-  // A game with two crews (e.g. broadcast and videoboard) is one event per
-  // show type, sharing groupId = the first event's id. Null for a single crew.
-  groupId: integer("group_id").references((): AnyPgColumn => events.id, { onDelete: "set null" }),
-});
+export const events = pgTable(
+  "events",
+  {
+    id: serial("id").primaryKey(),
+    title: text("title").notNull(),
+    showTypeId: integer("show_type_id").references(() => showTypes.id, { onDelete: "set null" }),
+    sport: text("sport"),
+    venue: text("venue"),
+    outlet: text("outlet"), // network or stream, e.g. "SEC Network+"
+    callTime: localTime("call_time").notNull(),
+    startsAt: localTime("starts_at").notNull(),
+    endsAt: localTime("ends_at").notNull(),
+    notes: text("notes"),
+    // A game with two crews (e.g. broadcast and videoboard) is one event per
+    // show type, sharing groupId = the first event's id. Null for a single crew.
+    groupId: integer("group_id").references((): AnyPgColumn => events.id, { onDelete: "set null" }),
+  },
+  (t) => [index("events_call_time").on(t.callTime), index("events_group").on(t.groupId)],
+);
 
 // One position to fill on one event. Shift times default to the event's
 // call time and end time; hours worked come from these.
-export const shifts = pgTable("shifts", {
-  id: serial("id").primaryKey(),
-  eventId: integer("event_id")
-    .notNull()
-    .references(() => events.id, { onDelete: "cascade" }),
-  positionId: integer("position_id")
-    .notNull()
-    .references(() => positions.id),
-  personId: integer("person_id").references(() => people.id, { onDelete: "set null" }),
-  status: shiftStatus("status").notNull().default("open"),
-  startsAt: localTime("starts_at").notNull(),
-  endsAt: localTime("ends_at").notNull(),
-  // When the person on the shift first saw it; cleared when the person or the times change.
-  seenAt: localTime("seen_at"),
-  // Set when the scheduler publishes it. Crew only see published shifts;
-  // changing the person or times puts the shift back to unpublished.
-  publishedAt: localTime("published_at"),
-  // An open shift: posted for qualified, available crew to pick up themselves
-  // (stays true after someone picks it up).
-  pickup: boolean("pickup").notNull().default(false),
-  // Published at least once, so publishing it again tells the person it changed.
-  everPublished: boolean("ever_published").notNull().default(false),
-  // Released by the person on it: it stays theirs until someone qualified and
-  // free picks it up. releasedAt is cleared on pickup; releasedById stays so
-  // the game shows who it was picked up from.
-  releasedById: integer("released_by_id").references(() => people.id, { onDelete: "set null" }),
-  releasedAt: localTime("released_at"),
-  releaseNote: text("release_note"),
-});
+export const shifts = pgTable(
+  "shifts",
+  {
+    id: serial("id").primaryKey(),
+    eventId: integer("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    positionId: integer("position_id")
+      .notNull()
+      .references(() => positions.id),
+    personId: integer("person_id").references(() => people.id, { onDelete: "set null" }),
+    status: shiftStatus("status").notNull().default("open"),
+    startsAt: localTime("starts_at").notNull(),
+    endsAt: localTime("ends_at").notNull(),
+    // When the person on the shift first saw it; cleared when the person or the times change.
+    seenAt: localTime("seen_at"),
+    // Set when the scheduler publishes it. Crew only see published shifts;
+    // changing the person or times puts the shift back to unpublished.
+    publishedAt: localTime("published_at"),
+    // An open shift: posted for qualified, available crew to pick up themselves
+    // (stays true after someone picks it up).
+    pickup: boolean("pickup").notNull().default(false),
+    // Published at least once, so publishing it again tells the person it changed.
+    everPublished: boolean("ever_published").notNull().default(false),
+    // Released by the person on it: it stays theirs until someone qualified and
+    // free picks it up. releasedAt is cleared on pickup; releasedById stays so
+    // the game shows who it was picked up from.
+    releasedById: integer("released_by_id").references(() => people.id, { onDelete: "set null" }),
+    releasedAt: localTime("released_at"),
+    releaseNote: text("release_note"),
+  },
+  (t) => [index("shifts_event").on(t.eventId), index("shifts_person_starts").on(t.personId, t.startsAt), index("shifts_starts").on(t.startsAt)],
+);
 
 // Clock-ins and clock-outs. A punch links to the shift it was for when there
 // is one; clockOut stays empty while the person is on the clock.
-export const timePunches = pgTable("time_punches", {
-  id: serial("id").primaryKey(),
-  personId: integer("person_id")
-    .notNull()
-    .references(() => people.id, { onDelete: "cascade" }),
-  shiftId: integer("shift_id").references(() => shifts.id, { onDelete: "set null" }),
-  clockIn: localTime("clock_in").notNull(),
-  clockOut: localTime("clock_out"),
-  // Who recorded it: the crew member from their phone, or a scheduler by hand.
-  source: text("source").notNull().default("self"),
-  // What they worked, when a scheduler adds the time by hand (or from the shift).
-  showTypeId: integer("show_type_id").references(() => showTypes.id, { onDelete: "set null" }),
-  positionId: integer("position_id").references(() => positions.id, { onDelete: "set null" }),
-  notes: text("notes"),
-  // Set when an admin approves the finished time for payroll. Editing the
-  // times clears it so the change gets approved again.
-  approvedAt: localTime("approved_at"),
-});
+export const timePunches = pgTable(
+  "time_punches",
+  {
+    id: serial("id").primaryKey(),
+    personId: integer("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    shiftId: integer("shift_id").references(() => shifts.id, { onDelete: "set null" }),
+    clockIn: localTime("clock_in").notNull(),
+    clockOut: localTime("clock_out"),
+    // Who recorded it: the crew member from their phone, or a scheduler by hand.
+    source: text("source").notNull().default("self"),
+    // What they worked, when a scheduler adds the time by hand (or from the shift).
+    showTypeId: integer("show_type_id").references(() => showTypes.id, { onDelete: "set null" }),
+    positionId: integer("position_id").references(() => positions.id, { onDelete: "set null" }),
+    notes: text("notes"),
+    // Set when an admin approves the finished time for payroll. Editing the
+    // times clears it so the change gets approved again.
+    approvedAt: localTime("approved_at"),
+  },
+  (t) => [
+    index("time_punches_person_clock_in").on(t.personId, t.clockIn),
+    index("time_punches_clock_in").on(t.clockIn),
+    index("time_punches_shift").on(t.shiftId),
+    // One open clock-in per person, so a double tap can't put someone on the clock twice.
+    uniqueIndex("time_punches_one_open")
+      .on(t.personId)
+      .where(sql`${t.clockOut} is null`),
+  ],
+);
 
 // Messages to crew members, such as "your schedule was published". Shown on
 // their My schedule page, and emailed when an email service is set up.
-export const notifications = pgTable("notifications", {
-  id: serial("id").primaryKey(),
-  personId: integer("person_id")
-    .notNull()
-    .references(() => people.id, { onDelete: "cascade" }),
-  message: text("message").notNull(),
-  createdAt: localTime("created_at").notNull(),
-  emailedAt: localTime("emailed_at"),
-});
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: serial("id").primaryKey(),
+    personId: integer("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    message: text("message").notNull(),
+    createdAt: localTime("created_at").notNull(),
+    emailedAt: localTime("emailed_at"),
+  },
+  (t) => [index("notifications_person_created").on(t.personId, t.createdAt)],
+);
 
 // Key documents admins share with the whole department (handbooks, call
 // sheets, parking maps), shown on the dashboard.
@@ -324,17 +362,21 @@ export type Shift = typeof shifts.$inferSelect;
 export type ShiftStatus = (typeof shiftStatus.enumValues)[number];
 export type PersonType = (typeof personType.enumValues)[number];
 // One-time sign-in codes sent by email. Only a hash of the code is stored.
-export const loginCodes = pgTable("login_codes", {
-  id: serial("id").primaryKey(),
-  personId: integer("person_id")
-    .notNull()
-    .references(() => people.id, { onDelete: "cascade" }),
-  codeHash: text("code_hash").notNull(),
-  expiresAt: localTime("expires_at").notNull(),
-  attempts: integer("attempts").notNull().default(0),
-  usedAt: localTime("used_at"),
-  createdAt: localTime("created_at").notNull(),
-});
+export const loginCodes = pgTable(
+  "login_codes",
+  {
+    id: serial("id").primaryKey(),
+    personId: integer("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    codeHash: text("code_hash").notNull(),
+    expiresAt: localTime("expires_at").notNull(),
+    attempts: integer("attempts").notNull().default(0),
+    usedAt: localTime("used_at"),
+    createdAt: localTime("created_at").notNull(),
+  },
+  (t) => [index("login_codes_person").on(t.personId)],
+);
 
 export type AvailabilitySlot = typeof availabilitySlots.$inferSelect;
 
@@ -420,3 +462,22 @@ export const shiftReminders = pgTable(
 
 export type NotifyChannel = (typeof notifyChannel.enumValues)[number];
 export type NotifyEvent = (typeof notifyEvent.enumValues)[number];
+
+// Who changed what: crew changes, publishing, releases and pickups, time
+// sheet edits and approvals, roles and accounts. Shown on Admin settings › Activity.
+export const auditLog = pgTable(
+  "audit_log",
+  {
+    id: serial("id").primaryKey(),
+    at: localTime("at").notNull(),
+    // Who did it; kept as a name too so the entry still reads after they're deleted.
+    actorId: integer("actor_id").references(() => people.id, { onDelete: "set null" }),
+    actorName: text("actor_name"),
+    // A short key such as "crew.saved" or "punch.approved", and a sentence for people.
+    action: text("action").notNull(),
+    summary: text("summary").notNull(),
+    eventId: integer("event_id"),
+    personId: integer("person_id"),
+  },
+  (t) => [index("audit_log_at").on(t.at), index("audit_log_event").on(t.eventId), index("audit_log_person").on(t.personId)],
+);

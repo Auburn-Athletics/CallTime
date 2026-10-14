@@ -3,9 +3,7 @@ import { and, eq, gt, inArray, isNotNull, lte } from "drizzle-orm";
 import { getDb } from "@/db";
 import { events, positions, shiftReminders, shifts } from "@/db/schema";
 import { notify } from "@/lib/notify";
-import { formatDay, formatTime, nowLocal, toDate, toLocal } from "@/lib/time";
-
-const later = (local: string, minutes: number) => toLocal(new Date(toDate(local).getTime() + minutes * 60_000));
+import { addMinutes as later, formatDay, formatTime, nowLocal } from "@/lib/time";
 
 /**
  * Sends "your shift starts in 24 hours" and "in 60 minutes" reminders that are

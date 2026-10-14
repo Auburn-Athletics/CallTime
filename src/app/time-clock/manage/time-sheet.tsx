@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { approvePunches, deletePunch, unapprovePunch, updatePunch } from "@/app/actions";
 import { ConfirmButton } from "@/components/confirm-button";
 import type { Punch } from "@/lib/data";
+import { hoursBetween } from "@/lib/time";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const toDate = (local: string) => new Date(`${local.replace(" ", "T")}Z`);
@@ -14,7 +15,7 @@ const clock = (local: string) => {
 };
 const dayLabel = (day: string) => toDate(`${day} 00:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 export const length = (from: string, to: string) => {
-  const mins = Math.round((toDate(to).getTime() - toDate(from).getTime()) / 60_000);
+  const mins = Math.round(hoursBetween(from, to) * 60);
   const h = Math.floor(mins / 60);
   return h ? `${h}h ${mins % 60}m` : `${mins}m`;
 };
