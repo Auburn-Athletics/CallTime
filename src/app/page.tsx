@@ -38,10 +38,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     birthdaysWithin(day, 1),
   ]);
   const banner = <BirthdayBanner today={birthdaysToday} meId={viewer.id} />;
-  if (viewer.role === "employee") return <EmployeeHome me={viewer} clock={clock} offers={offers} day={day} banner={banner} />;
   // The month the birthday calendar shows: this month unless its arrows picked another.
   const { bmonth } = await searchParams;
   const month = bmonth && /^\d{4}-(0[1-9]|1[0-2])$/.test(bmonth) ? bmonth : day.slice(0, 7);
+  if (viewer.role === "employee") return <EmployeeHome me={viewer} clock={clock} offers={offers} day={day} month={month} banner={banner} />;
   const prefs = parsePrefs((await cookies()).get(PREFS_COOKIE)?.value);
   const visible = prefs.order.filter((id) => !prefs.hidden.includes(id));
 
@@ -263,8 +263,8 @@ function when(on: string, day: string) {
   return on === day ? "Today" : formatDay(`${on} 00:00:00`);
 }
 
-async function Birthdays(day: string, month: string) {
-  return <BirthdayCalendar list={await birthdaysWithin(`${month}-01`, daysInMonth(month))} month={month} day={day} />;
+async function Birthdays(day: string, month: string, linkNames = true) {
+  return <BirthdayCalendar list={await birthdaysWithin(`${month}-01`, daysInMonth(month))} month={month} day={day} linkNames={linkNames} />;
 }
 
 async function Anniversaries(day: string) {
@@ -381,31 +381,49 @@ async function SharedFiles(admin: boolean) {
   );
 }
 
-/** An employee's dashboard: the time clock and their next few shifts. */
+/**
+ * An employee's dashboard: the time clock, their next few shifts, then Game Day
+ * Weather, Birthdays, Shared Files and Slack (Jake, 2026-10-14).
+ */
 async function EmployeeHome({
   me,
   clock,
   offers,
   day,
+  month,
   banner,
 }: {
   me: Viewer;
   clock: ClockState;
   offers: OpenShiftOffer[];
   day: string;
+  month: string;
   banner: React.ReactNode;
 }) {
-  const [all, slack, forecast] = await Promise.all([upcomingShiftsFor(me.id, day, { publishedOnly: true }), slackFeeds(), loadForecast()]);
+  const [all, slack, forecast, weather, birthdays, files] = await Promise.all([
+    upcomingShiftsFor(me.id, day, { publishedOnly: true }),
+    slackFeeds(),
+    loadForecast(),
+    GameDayWeather(day),
+    Birthdays(day, month, false),
+    SharedFiles(false),
+  ]);
   const shifts = all.slice(0, 5);
   const now = nowLocal();
+  const panel = (id: string, title: string, body: React.ReactNode) => (
+    <section id={id} className="mt-8 scroll-mt-4">
+      <h2 className="mb-3 text-sm font-semibold tracking-wide text-slate-500 uppercase">{title}</h2>
+      {body}
+    </section>
+  );
   return (
-    <div className="mx-auto max-w-xl">
+    <div className="mx-auto max-w-5xl">
       <PageHeader title={`Hi, ${me.firstName}`} subtitle={formatDay(`${day} 00:00:00`)} />
       {banner}
       <ClockCard state={clock} />
       <OpenShifts offers={offers} />
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="font-semibold">Upcoming shifts</h2>
+        <h2 className="text-sm font-semibold tracking-wide text-slate-500 uppercase">Upcoming shifts</h2>
         <Link href={`/my/${me.scheduleToken}`} className="text-sm font-medium text-brand hover:underline">
           My schedule ›
         </Link>
@@ -427,13 +445,10 @@ async function EmployeeHome({
       ) : (
         <Empty>You have no upcoming shifts.</Empty>
       )}
-      {/* Only once an administrator has connected Slack. */}
-      {slack && (
-        <section className="mt-8">
-          <h2 className="mb-3 font-semibold">Slack</h2>
-          <SlackPanel feeds={slack} admin={false} />
-        </section>
-      )}
+      {panel("weather", "Game Day Weather", weather)}
+      {panel("birthdays", "Birthdays", birthdays)}
+      {panel("files", "Shared Files", files)}
+      {panel("slack", "Slack", <SlackPanel feeds={slack} admin={false} />)}
     </div>
   );
 }

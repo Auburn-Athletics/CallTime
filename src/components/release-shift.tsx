@@ -75,7 +75,7 @@ export function ReleaseShift({ shiftId, released, token }: { shiftId: number; re
       ) : (
         <button
           type="button"
-          className="text-sm font-medium text-slate-500 hover:text-brand hover:underline"
+          className="rounded-lg bg-violet-100 px-3 py-1.5 text-sm font-medium text-violet-800 ring-1 ring-violet-200 hover:bg-violet-200"
           onClick={() => setOpen(true)}
           disabled={releasing}
         >

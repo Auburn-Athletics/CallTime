@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { Avatar, ShowTypeChip, StatusBadge } from "@/components/ui";
+import { Avatar, ShowTypeChip } from "@/components/ui";
 import { ClockCard } from "@/components/clock-card";
 import { OpenShifts } from "@/components/open-shifts";
 import { RequestLeave } from "@/components/leave-request";
@@ -95,7 +95,6 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
                 </div>
                 <div className="flex items-center gap-2">
                   <ShowTypeChip showType={typeById.get(s.showTypeId ?? -1)} />
-                  <StatusBadge status={s.status} />
                 </div>
               </div>
               {s.notes && <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-sm whitespace-pre-line text-slate-700">{s.notes}</p>}

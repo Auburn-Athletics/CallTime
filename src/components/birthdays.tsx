@@ -86,7 +86,7 @@ export const daysInMonth = (month: string) => {
  * with each person's name on their birthday, today's lit up. Arrows step
  * through the months.
  */
-export function BirthdayCalendar({ list, month, day }: { list: Birthday[]; month: string; day: string }) {
+export function BirthdayCalendar({ list, month, day, linkNames = true }: { list: Birthday[]; month: string; day: string; linkNames?: boolean }) {
   const first = `${month}-01`;
   const last = `${month}-${String(daysInMonth(month)).padStart(2, "0")}`;
   const cells: string[] = [];
@@ -137,22 +137,33 @@ export function BirthdayCalendar({ list, month, day }: { list: Birthday[]; month
                 {Number(d.slice(8))}
               </span>
               <ul className="mt-0.5 space-y-0.5">
-                {people.map((b) => (
-                  <li key={b.id} className="min-w-0">
-                    <Link
-                      href={`/staff/${b.id}`}
-                      title={b.name}
-                      className={`block truncate rounded px-1 text-[10px] leading-4 font-medium hover:underline sm:text-[11px] ${
-                        isToday ? "bg-accent text-white" : "bg-orange-100 text-orange-900"
-                      }`}
-                    >
+                {people.map((b) => {
+                  const name = (
+                    <>
                       <span className="sm:hidden">{b.firstName}</span>
                       <span className="hidden sm:inline">
                         {b.firstName} {b.lastName}
                       </span>
-                    </Link>
-                  </li>
-                ))}
+                    </>
+                  );
+                  const chip = `block truncate rounded px-1 text-[10px] leading-4 font-medium sm:text-[11px] ${
+                    isToday ? "bg-accent text-white" : "bg-orange-100 text-orange-900"
+                  }`;
+                  return (
+                    <li key={b.id} className="min-w-0">
+                      {/* Employees can't open staff profiles, so their names are plain. */}
+                      {linkNames ? (
+                        <Link href={`/staff/${b.id}`} title={b.name} className={`${chip} hover:underline`}>
+                          {name}
+                        </Link>
+                      ) : (
+                        <span title={b.name} className={chip}>
+                          {name}
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           );

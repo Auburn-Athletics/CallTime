@@ -65,9 +65,9 @@ export async function profileData(person: Person, day: string) {
 type Data = Awaited<ReturnType<typeof profileData>>;
 
 /** One shift as a date block, the time window, the game and position, and what it pays. */
-function ShiftItem({ s, rateOf, link, aside }: { s: ShiftLine; rateOf: Data["rateOf"]; link: boolean; aside?: React.ReactNode }) {
+function ShiftItem({ s, rateOf, link, aside }: { s: ShiftLine; rateOf: Data["rateOf"] | null; link: boolean; aside?: React.ReactNode }) {
   const d = toDate(s.startsAt);
-  const rate: Rate | null = rateOf(s.positionId, s.showTypeId);
+  const rate: Rate | null = rateOf ? rateOf(s.positionId, s.showTypeId) : null;
   return (
     <li className="flex items-center gap-3 px-4 py-2.5">
       <div className="w-10 shrink-0 border-r border-slate-200 pr-3 text-center leading-tight">
@@ -99,7 +99,10 @@ function ShiftItem({ s, rateOf, link, aside }: { s: ShiftLine; rateOf: Data["rat
   );
 }
 
-/** Upcoming and recent shifts. `own` is the person's own page: no links to the game pages (those are for schedulers). */
+/**
+ * Upcoming and recent shifts. `own` is the person's own page: no links to the
+ * game pages (those are for schedulers), and no pay or Confirmed (Jake, 2026-10-14).
+ */
 export function ShiftSections({ data, day, scheduleHref, own }: { data: Data; day: string; scheduleHref: string; own?: boolean }) {
   return (
     <>
@@ -116,7 +119,7 @@ export function ShiftSections({ data, day, scheduleHref, own }: { data: Data; da
               <ShiftItem
                 key={s.id}
                 s={s}
-                rateOf={data.rateOf}
+                rateOf={own ? null : data.rateOf}
                 link={!own}
                 aside={
                   <>
@@ -127,7 +130,7 @@ export function ShiftSections({ data, day, scheduleHref, own }: { data: Data; da
                         Released
                       </span>
                     ) : (
-                      <StatusBadge status={s.status} />
+                      !own && <StatusBadge status={s.status} />
                     )}
                   </>
                 }
@@ -144,7 +147,7 @@ export function ShiftSections({ data, day, scheduleHref, own }: { data: Data; da
         {data.recent.length ? (
           <ul className="divide-y divide-slate-100">
             {data.recent.map((s) => (
-              <ShiftItem key={s.id} s={s} rateOf={data.rateOf} link={!own} />
+              <ShiftItem key={s.id} s={s} rateOf={own ? null : data.rateOf} link={!own} />
             ))}
           </ul>
         ) : (

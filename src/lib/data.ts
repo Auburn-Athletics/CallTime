@@ -414,6 +414,37 @@ export async function hoursReport(fromDay: string, toDay: string) {
   return { detail: rows, totals: [...totals.values()] };
 }
 
+/**
+ * One person's shifts worked from `fromDay` up to (not including) `toDay`:
+ * confirmed shifts that have ended by `now`, oldest first. For the employee
+ * download on My profile (Jake, 2026-10-14).
+ */
+export async function shiftsWorked(personId: number, fromDay: string, toDay: string, now: string) {
+  const db = await getDb();
+  return db
+    .select({
+      title: events.title,
+      showType: showTypes.name,
+      positionName: positions.name,
+      startsAt: shifts.startsAt,
+      endsAt: shifts.endsAt,
+    })
+    .from(shifts)
+    .innerJoin(events, eq(events.id, shifts.eventId))
+    .innerJoin(positions, eq(positions.id, shifts.positionId))
+    .leftJoin(showTypes, eq(showTypes.id, events.showTypeId))
+    .where(
+      and(
+        eq(shifts.personId, personId),
+        eq(shifts.status, "confirmed"),
+        gte(shifts.startsAt, `${fromDay} 00:00:00`),
+        lt(shifts.startsAt, `${toDay} 00:00:00`),
+        lt(shifts.endsAt, now),
+      ),
+    )
+    .orderBy(asc(shifts.startsAt));
+}
+
 export function coverage(event: EventWithShifts) {
   const total = event.shifts.length;
   const confirmed = event.shifts.filter((s) => s.status === "confirmed").length;

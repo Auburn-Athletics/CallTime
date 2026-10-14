@@ -8,8 +8,8 @@ import { notifyPrefs } from "@/lib/notify";
 import { vapidKeys } from "@/lib/push";
 import { currentPerson } from "@/lib/session";
 import { getPerson } from "@/lib/data";
-import { today } from "@/lib/time";
-import { AssignmentsSection, HourLimitSection, profileData, ShiftSections } from "@/app/staff/[id]/profile-parts";
+import { addDays, today } from "@/lib/time";
+import { profileData, ShiftSections } from "@/app/staff/[id]/profile-parts";
 
 export const metadata = { title: "My profile" };
 
@@ -54,8 +54,6 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             <button className="btn-primary">Save</button>
           </form>
 
-          <AssignmentsSection person={person} data={data} editable={false} />
-
           <section id="notifications" className="card scroll-mt-4 p-5">
             <h2 className="font-semibold">Notifications</h2>
             <p className="mb-4 text-sm text-slate-500">How we let you know about your schedule. Tap one to choose what it tells you about.</p>
@@ -64,10 +62,48 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
         </div>
 
         <div className="min-w-0 space-y-6 lg:col-span-2">
-          <HourLimitSection personId={me.id} data={data} editable={false} />
+          <DownloadShifts day={day} joinedOn={me.joinedOn} />
           <ShiftSections data={data} day={day} scheduleHref={`/my/${me.scheduleToken}`} own />
         </div>
       </div>
     </>
+  );
+}
+
+/**
+ * Download Shifts Worked (Jake, 2026-10-14): a spreadsheet of the person's
+ * shifts worked, for dates they pick or a quick range.
+ */
+function DownloadShifts({ day, joinedOn }: { day: string; joinedOn: string }) {
+  const href = (from: string) => `/profile/shifts.csv?from=${from}&to=${day}`;
+  const quick = [
+    ["Last 30 days", addDays(day, -29)],
+    ["Last 90 days", addDays(day, -89)],
+    ["This year", `${day.slice(0, 4)}-01-01`],
+    ["All time", joinedOn],
+  ] as const;
+  return (
+    <section className="card p-4">
+      <h2 className="font-semibold">Download Shifts Worked</h2>
+      <p className="mt-1 text-sm text-slate-500">A spreadsheet of the shifts you&apos;ve worked, with dates, times and hours.</p>
+      <div className="mt-3 flex flex-wrap gap-1.5">
+        {quick.map(([label, from]) => (
+          <a key={label} href={href(from)} className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200">
+            {label}
+          </a>
+        ))}
+      </div>
+      <form action="/profile/shifts.csv" className="mt-3 grid grid-cols-2 items-end gap-2">
+        <label className="min-w-0">
+          <span className="label">From</span>
+          <input type="date" name="from" defaultValue={addDays(day, -29)} max={day} className="input" required />
+        </label>
+        <label className="min-w-0">
+          <span className="label">To</span>
+          <input type="date" name="to" defaultValue={day} max={day} className="input" required />
+        </label>
+        <button className="btn-primary col-span-2">Download</button>
+      </form>
+    </section>
   );
 }
