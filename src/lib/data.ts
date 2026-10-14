@@ -364,6 +364,8 @@ export async function upcomingShiftsFor(personId: number, fromDay: string, opts:
       notes: events.notes,
       publishedAt: shifts.publishedAt,
       releasedAt: shifts.releasedAt,
+      // When the game goes on air, for its weather (Jake, 2026-10-14).
+      gameStartsAt: events.startsAt,
     })
     .from(shifts)
     .innerJoin(events, eq(events.id, shifts.eventId))

@@ -684,11 +684,9 @@ const personInput = z
     message: "Students need an expected graduation date",
     path: ["graduationMonth"],
   })
-  // Banner IDs apply to students and full-time staff; graduation dates only to students.
+  // Banner IDs and graduation dates are for students only (Jake, 2026-10-14).
   .transform(({ graduationMonth, ...p }) =>
-    p.type === "student"
-      ? { ...p, graduationDate: `${graduationMonth}-01` }
-      : { ...p, bannerId: p.type === "full_time" ? p.bannerId : null, graduationDate: null },
+    p.type === "student" ? { ...p, graduationDate: `${graduationMonth}-01` } : { ...p, bannerId: null, graduationDate: null },
   );
 
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
@@ -871,6 +869,10 @@ async function applyHourlyOnly(db: Queryable, positionId: number, rates: { hourl
  */
 export async function submitProfile(form: FormData) {
   const data = personInput.parse(fields(form));
+  // On the join link every field is required, the picture and phone number too (Jake, 2026-10-14).
+  if ((data.phone ?? "").replace(/\D/g, "").length < 10) throw new Error("Enter your phone number");
+  const photo = form.get("photo");
+  if (!(photo instanceof File) || photo.size === 0) throw new Error("Add a profile picture");
   const db = await getDb();
   const [person] = await db
     .insert(people)

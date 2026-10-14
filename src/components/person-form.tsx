@@ -6,7 +6,11 @@ import { GRADUATION_TERMS, graduationTerm, PERSON_TYPE_LABEL, PERSON_TYPES } fro
 import { showColor } from "@/lib/show-colors";
 
 /** The profile a new hire fills in: name, contact, IDs, employment type, photo. */
-export function ProfileFields({ person, photoUrl }: { person?: Person; photoUrl?: string | null }) {
+/**
+ * `joining` is the new-hire link (Join): every field is required there, the
+ * picture and phone number too (Jake, 2026-10-14).
+ */
+export function ProfileFields({ person, photoUrl, joining = false }: { person?: Person; photoUrl?: string | null; joining?: boolean }) {
   const [type, setType] = useState<PersonType>(person?.type ?? "student");
   const [preview, setPreview] = useState<string | null>(photoUrl ?? null);
   const grad = person?.graduationDate?.slice(0, 7) ?? "";
@@ -25,6 +29,7 @@ export function ProfileFields({ person, photoUrl }: { person?: Person; photoUrl?
           <input
             type="file"
             name="photo"
+            required={joining}
             accept="image/jpeg,image/png,image/webp,image/gif"
             className="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-light file:px-3 file:py-2 file:text-sm file:font-medium file:text-brand"
             onChange={(e) => {
@@ -55,7 +60,16 @@ export function ProfileFields({ person, photoUrl }: { person?: Person; photoUrl?
       </label>
       <label>
         <span className="label">Phone number</span>
-        <input type="tel" name="phone" autoComplete="tel" defaultValue={person?.phone ?? ""} placeholder="(334) 555-0123" className="input" />
+        <input
+          type="tel"
+          name="phone"
+          required={joining}
+          minLength={10}
+          autoComplete="tel"
+          defaultValue={person?.phone ?? ""}
+          placeholder="(334) 555-0123"
+          className="input"
+        />
       </label>
       <fieldset className="sm:col-span-2">
         <legend className="label">Employee type</legend>
@@ -71,12 +85,13 @@ export function ProfileFields({ person, photoUrl }: { person?: Person; photoUrl?
           ))}
         </div>
       </fieldset>
-      {(type === "student" || type === "full_time") && (
+      {/* Banner ID is for students only (Jake, 2026-10-14). */}
+      {type === "student" && (
         <label>
           <span className="label">Banner ID</span>
           <input
             name="bannerId"
-            required={type === "student"}
+            required
             inputMode="numeric"
             pattern="\d{9}"
             title="9-digit Banner ID"

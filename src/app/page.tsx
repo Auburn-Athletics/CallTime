@@ -186,7 +186,7 @@ async function UpcomingEvents(day: string) {
 }
 
 /**
- * The next 7 days' forecast, with each game's weather at call time under its
+ * The next 7 days' forecast, with each game's weather at game time under its
  * day (Jake, 2026-10-14). Days with a game stand out.
  */
 async function GameDayWeather(day: string) {
@@ -219,14 +219,15 @@ async function GameDayWeather(day: string) {
             {games.length > 0 && (
               <ul className="mt-2 space-y-1.5 border-t border-slate-100 pt-2">
                 {games.map((e) => {
-                  const w = weatherAt(forecast.hours, e.callTime);
+                  // Weather at game time, when it goes on air (Jake, 2026-10-14).
+                  const w = weatherAt(forecast.hours, e.startsAt);
                   return (
                     <li key={e.id} className="text-xs">
                       <Link href={`/events/${e.id}`} className="block truncate font-medium hover:underline">
                         {e.title}
                       </Link>
                       <span className="text-slate-500">
-                        Call {formatTime(e.callTime)}
+                        Game {formatTime(e.startsAt)}
                         {w && (
                           <>
                             {" · "}
@@ -248,12 +249,12 @@ async function GameDayWeather(day: string) {
   );
 }
 
-/** The weather when a shift starts, on the employee home. */
+/** The weather at game time (on air), on the employee home (Jake, 2026-10-14). */
 function ShiftWeather({ w }: { w: ReturnType<typeof weatherAt> }) {
   if (!w) return null;
   return (
     <p className="text-slate-500" title={w.forecast}>
-      {w.icon} {w.temp}° at start{w.rain ? `, ${w.rain}% rain` : ""}
+      {w.icon} {w.temp}° at game time{w.rain ? `, ${w.rain}% rain` : ""}
     </p>
   );
 }
@@ -418,7 +419,7 @@ async function EmployeeHome({
               <p className="text-slate-600">
                 {s.positionName} · {formatTime(s.startsAt)} – {formatTime(s.endsAt)}
               </p>
-              <ShiftWeather w={forecast && weatherAt(forecast.hours, s.startsAt)} />
+              <ShiftWeather w={forecast && weatherAt(forecast.hours, s.gameStartsAt)} />
               {s.startsAt > now && <ReleaseShift shiftId={s.id} released={!!s.releasedAt} />}
             </li>
           ))}

@@ -94,24 +94,24 @@ export function BirthdayCalendar({ list, month, day }: { list: Birthday[]; month
   const title = new Date(`${first}T12:00:00`).toLocaleDateString("en-US", { month: "long", year: "numeric" });
   const link = (m: string) => (m === day.slice(0, 7) ? "/#birthdays" : `/?bmonth=${m}#birthdays`);
   return (
-    <div className="card overflow-hidden">
-      <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-2">
-        <Link href={link(addMonths(month, -1))} className="btn-secondary px-3 py-1" aria-label="Previous month">
+    <div className="card max-w-2xl overflow-hidden">
+      <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-1.5">
+        <Link href={link(addMonths(month, -1))} className="btn-secondary px-2.5 py-0.5" aria-label="Previous month">
           ‹
         </Link>
-        <p className="font-semibold">
+        <p className="text-sm font-semibold">
           🎈 {title}
-          <span className="ml-2 text-sm font-normal text-slate-500">
+          <span className="ml-2 text-xs font-normal text-slate-500">
             {list.length} {list.length === 1 ? "birthday" : "birthdays"}
           </span>
         </p>
-        <Link href={link(addMonths(month, 1))} className="btn-secondary px-3 py-1" aria-label="Next month">
+        <Link href={link(addMonths(month, 1))} className="btn-secondary px-2.5 py-0.5" aria-label="Next month">
           ›
         </Link>
       </div>
-      <div className="grid grid-cols-7 border-b border-slate-100 bg-slate-50 text-center text-[11px] font-semibold text-slate-500 uppercase">
+      <div className="grid grid-cols-7 border-b border-slate-100 bg-slate-50 text-center text-[10px] font-semibold text-slate-500 uppercase">
         {WEEKDAYS.map((w) => (
-          <div key={w} className="py-1.5">
+          <div key={w} className="py-1">
             <span className="sm:hidden">{w[0]}</span>
             <span className="hidden sm:inline">{w}</span>
           </div>
@@ -125,12 +125,12 @@ export function BirthdayCalendar({ list, month, day }: { list: Birthday[]; month
           return (
             <div
               key={d}
-              className={`relative min-h-16 min-w-0 border-slate-100 p-1 sm:min-h-24 sm:p-1.5 ${i % 7 ? "border-l" : ""} ${i >= 7 ? "border-t" : ""} ${
+              className={`relative min-h-11 min-w-0 border-slate-100 p-0.5 sm:min-h-14 sm:p-1 ${i % 7 ? "border-l" : ""} ${i >= 7 ? "border-t" : ""} ${
                 !inMonth ? "bg-slate-50/60" : people.length ? "bg-orange-50/70" : ""
               }`}
             >
               <span
-                className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs tabular-nums ${
+                className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] tabular-nums ${
                   isToday ? "bg-accent font-semibold text-white" : inMonth ? "text-slate-700" : "text-slate-300"
                 }`}
               >
@@ -142,7 +142,7 @@ export function BirthdayCalendar({ list, month, day }: { list: Birthday[]; month
                     <Link
                       href={`/staff/${b.id}`}
                       title={b.name}
-                      className={`block truncate rounded px-1 text-[10px] leading-4 font-medium hover:underline sm:text-xs sm:leading-5 ${
+                      className={`block truncate rounded px-1 text-[10px] leading-4 font-medium hover:underline sm:text-[11px] ${
                         isToday ? "bg-accent text-white" : "bg-orange-100 text-orange-900"
                       }`}
                     >

@@ -48,7 +48,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
       </a>,
     ],
     ...(person.type === "student" ? [["Expected graduation", graduationLabel(person.graduationDate) || "—"] as [string, string]] : []),
-    ...(person.bannerId ? [["Banner ID", person.bannerId] as [string, string]] : []),
+    ...(person.type === "student" && person.bannerId ? [["Banner ID", person.bannerId] as [string, string]] : []),
   ];
 
   return (
