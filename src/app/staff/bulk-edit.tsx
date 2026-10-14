@@ -39,8 +39,8 @@ export function SelectAvatar({ id, name, size, children }: { id: number; name: s
       type="button"
       onClick={() => toggle(id)}
       aria-pressed={on}
-      aria-label={`${on ? "Uncheck" : "Check"} ${name} for bulk edit`}
-      title={on ? "Checked for bulk edit" : "Tap to check for bulk edit"}
+      aria-label={`${on ? "Uncheck" : "Check"} ${name} for Bulk Edit`}
+      title={on ? "Checked for Bulk Edit" : "Tap to check for Bulk Edit"}
       className="relative z-10 shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
       style={{ width: size, height: size }}
     >
@@ -74,11 +74,11 @@ export function BulkEditButton({ positions, showTypes }: { positions: Position[]
           setTimeout(() => dialog.current?.showModal());
         }}
       >
-        Bulk edit{checked.size ? ` (${checked.size})` : ""}
+        Bulk Edit{checked.size ? ` (${checked.size})` : ""}
       </button>
       <dialog
         ref={dialog}
-        aria-label="Bulk edit"
+        aria-label="Bulk Edit"
         onClick={(e) => e.target === dialog.current && dialog.current?.close()}
         className="m-auto w-[min(34rem,calc(100vw-1.5rem))] rounded-2xl p-0 shadow-xl backdrop:bg-slate-900/40"
       >
@@ -136,7 +136,7 @@ function BulkEditForm({ positions, showTypes, close }: { positions: Position[]; 
   return (
     <form action={action} className="flex max-h-[90vh] flex-col">
       <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-        <h2 className="text-lg font-semibold">Bulk edit</h2>
+        <h2 className="text-lg font-semibold">Bulk Edit</h2>
         <button type="button" onClick={close} className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="Close">
           ✕
         </button>

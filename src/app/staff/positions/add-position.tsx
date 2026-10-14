@@ -112,7 +112,7 @@ function AddPositionForm({ showTypes, close }: { showTypes: { id: number; name: 
 
         {showTypes.length > 0 && (
           <fieldset>
-            <legend className="label">Show types that use {rows.length > 1 ? "them" : "it"}</legend>
+            <legend className="label">Show Types that use {rows.length > 1 ? "them" : "it"}</legend>
             <p className="mb-2 text-xs text-slate-500">Optional. Check each show type and how many a game needs.</p>
             <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
               {showTypes.map((t) => (

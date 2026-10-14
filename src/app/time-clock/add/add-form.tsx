@@ -148,7 +148,7 @@ export function AddClockTimeForm({ people, today }: { people: AddPerson[]; today
       )}
 
       <button className="btn-primary" disabled={pending || !positionId || outBeforeIn}>
-        {pending ? "Adding…" : "Add clock time"}
+        {pending ? "Adding…" : "Add Clock Time"}
       </button>
     </form>
   );

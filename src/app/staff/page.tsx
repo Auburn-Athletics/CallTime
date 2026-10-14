@@ -54,7 +54,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
         })}
       </div>
       <div>
-        <p className="mb-1 px-3 text-xs font-semibold tracking-wide text-slate-400 uppercase">Show types</p>
+        <p className="mb-1 px-3 text-xs font-semibold tracking-wide text-slate-400 uppercase">Show Types</p>
         <ul className="space-y-0.5">
           {showTypes.map((t) => {
             const open = show?.id === t.id;

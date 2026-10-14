@@ -4,7 +4,7 @@ import { addDays, today } from "@/lib/time";
 import { TimeSheet } from "./time-sheet";
 import { canSchedule, isAdmin, requirePage } from "@/lib/permissions";
 
-export const metadata = { title: "Manage time sheets" };
+export const metadata = { title: "Manage Time Sheets" };
 
 const isDay = (v?: string) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const STATUSES = { unapproved: "Unapproved", approved: "Approved", all: "All" } as const;
@@ -72,7 +72,7 @@ export default async function ManageTimeSheetsPage({ searchParams }: { searchPar
         <label className="text-sm">
           <span className="label">Show type</span>
           <select name="show" defaultValue={showId ?? ""} className="input">
-            <option value="">All show types</option>
+            <option value="">All Show Types</option>
             {showTypes.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.name}

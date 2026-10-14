@@ -77,7 +77,7 @@ export function PunchTable({ punches, day, now, showDate }: { punches: Punch[]; 
                     {formatTime(p.clockOut)}
                   </>
                 ) : (
-                  <span className="font-medium text-emerald-700">On the clock</span>
+                  <span className="font-medium text-emerald-700">On the Clock</span>
                 )}
               </td>
               <td className="px-4 py-2 text-right tabular-nums">{hours(hoursBetween(p.clockIn, p.clockOut ?? now))}</td>

@@ -59,7 +59,7 @@ export default async function TimeClockPage({ searchParams }: { searchParams: Pr
       </div>
 
       <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Tile label="On the clock now" value={onClock.length} tone="emerald" />
+        <Tile label="On the Clock Now" value={onClock.length} tone="emerald" />
         <Tile label="Clock-ins" value={punches.length} />
         <Tile label="Late" value={late} tone={late ? "amber" : undefined} />
         <Tile label="Hours so far" value={hours(total)} />
@@ -68,7 +68,7 @@ export default async function TimeClockPage({ searchParams }: { searchParams: Pr
       <div className="grid gap-6 lg:grid-cols-5">
         <div className="min-w-0 space-y-6 lg:col-span-3">
           <section className="card">
-            <h2 className="border-b border-slate-100 p-4 font-semibold">On the clock</h2>
+            <h2 className="border-b border-slate-100 p-4 font-semibold">On the Clock</h2>
             {onClock.length ? (
               <ul className="divide-y divide-slate-100">
                 {onClock.map((p) => (
@@ -144,7 +144,7 @@ export default async function TimeClockPage({ searchParams }: { searchParams: Pr
               <p className="mb-3 text-sm text-slate-500">
                 Clocks them in now. Crew clock themselves in and out from their My schedule link. For a time that already passed, use{" "}
                 <Link href="/time-clock/add" className="font-medium text-brand hover:underline">
-                  Add clock time
+                  Add Clock Time
                 </Link>
                 .
               </p>

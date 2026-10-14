@@ -61,7 +61,7 @@ export default async function DashboardPage() {
       <OpenShifts offers={offers} />
 
       <details className="group mb-6">
-        <summary className="btn-secondary cursor-pointer list-none">Customize dashboard</summary>
+        <summary className="btn-secondary cursor-pointer list-none">Customize Dashboard</summary>
         <div className="card mt-2 max-w-md p-2">
           <p className="px-2 pt-1 pb-2 text-xs text-slate-500">Choose what you see and the order. Saved on this device.</p>
           <form action={updateDashboard}>
@@ -124,7 +124,7 @@ export default async function DashboardPage() {
         </div>
       </details>
 
-      {visible.length === 0 && <Empty>Every panel is hidden. Use Customize dashboard to turn some back on.</Empty>}
+      {visible.length === 0 && <Empty>Every panel is hidden. Use Customize Dashboard to turn some back on.</Empty>}
       <div className="space-y-8">
         {visible.map((id, i) => (
           <section key={id}>

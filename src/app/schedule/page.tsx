@@ -209,7 +209,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
         <aside className={wide ? "mb-4 sm:max-w-xs" : "mb-4 lg:sticky lg:top-6 lg:mb-0 lg:w-72 lg:shrink-0"}>
           {/* Open beside the schedule on desktop; folded on phones, and for the wide grids, so the schedule gets the room. */}
           <details className={wide ? "" : "lg:hidden"}>
-            <summary className="btn-secondary w-full cursor-pointer list-none">Pick a date</summary>
+            <summary className="btn-secondary w-full cursor-pointer list-none">Pick a Date</summary>
             <div className="mt-2">
               <MiniCalendar
                 selected={date}

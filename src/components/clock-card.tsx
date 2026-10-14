@@ -58,7 +58,7 @@ function OnTheClock({ open, token }: { open: NonNullable<ClockState["open"]>; to
     <div className="text-center">
       <p className="flex items-center justify-center gap-2 text-sm font-semibold text-emerald-700">
         <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-emerald-500" aria-hidden />
-        You&rsquo;re on the clock
+        You&rsquo;re On the Clock
       </p>
       <p className="my-2 text-5xl font-semibold tabular-nums" aria-label="Time on the clock" role="timer">
         {clock(elapsed)}

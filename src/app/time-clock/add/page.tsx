@@ -4,7 +4,7 @@ import { today } from "@/lib/time";
 import { AddClockTimeForm, type AddPerson } from "./add-form";
 import { requirePage } from "@/lib/permissions";
 
-export const metadata = { title: "Add clock time" };
+export const metadata = { title: "Add Clock Time" };
 
 export default async function AddClockTimePage() {
   await requirePage("admin");

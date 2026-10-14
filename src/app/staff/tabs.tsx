@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 
 const TABS = [
   { href: "/staff", label: "Employees" },
-  { href: "/staff/show-types", label: "Show types" },
+  { href: "/staff/show-types", label: "Show Types" },
   { href: "/staff/positions", label: "Positions" },
 ];
 

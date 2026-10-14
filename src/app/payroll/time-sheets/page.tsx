@@ -7,7 +7,7 @@ import { formatDay, formatTime, hoursBetween } from "@/lib/time";
 import { PayrollHeader, payrollWindow, Tile, type WindowSearch } from "../window";
 import { requirePage } from "@/lib/permissions";
 
-export const metadata = { title: "Payroll · Confirmed time sheets" };
+export const metadata = { title: "Payroll · Confirmed Time Sheets" };
 
 const h = (n: number) => n.toFixed(2);
 

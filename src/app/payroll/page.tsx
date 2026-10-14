@@ -6,7 +6,7 @@ import { formatDay, formatTime } from "@/lib/time";
 import { PayrollHeader, payrollWindow, Tile, type WindowSearch } from "./window";
 import { requirePage } from "@/lib/permissions";
 
-export const metadata = { title: "Payroll · Scheduled hours" };
+export const metadata = { title: "Payroll · Scheduled Hours" };
 
 const h = (n: number) => n.toFixed(2);
 
@@ -60,7 +60,7 @@ export default async function ScheduledHoursPage({ searchParams }: { searchParam
       />
 
       <div className="mb-6 grid grid-cols-3 gap-3">
-        <Tile label="Scheduled hours" value={h(total)} />
+        <Tile label="Scheduled Hours" value={h(total)} />
         <Tile label="Shifts" value={rows.length} />
         <Tile label="Employees" value={people.length} />
       </div>

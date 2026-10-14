@@ -11,7 +11,7 @@ import { AddShowType } from "./add-show-type";
 import { CountField } from "./count-field";
 import { requirePage } from "@/lib/permissions";
 
-export const metadata = { title: "Show types" };
+export const metadata = { title: "Show Types" };
 
 /**
  * Show types, each opening to the positions it uses. Admins add and delete

@@ -106,7 +106,7 @@ function ImportForm({ close }: { close: () => void }) {
           <p>
             Upload an Excel (.xlsx) or CSV (.csv) file with one person per row. The first row names the columns. First name, Last name, Email, Status
             (Student, TES or Full-time) and Positions are needed, plus Expected graduation for students. New people missing positions or a graduation
-            come in waiting for approval. Phone, Banner ID, Birthday, Join date, Show types and Notes are optional. Separate several positions or show
+            come in waiting for approval. Phone, Banner ID, Birthday, Join date, Show Types and Notes are optional. Separate several positions or show
             types with a semicolon.
           </p>
           <p className="mt-2">

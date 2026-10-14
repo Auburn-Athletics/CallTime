@@ -128,7 +128,7 @@ export function ShowFilter({ types }: { types: ShowTypeOption[] }) {
           className="absolute z-30 mt-2 w-[min(22rem,calc(100vw-2rem))] rounded-xl border border-slate-200 bg-white shadow-xl"
         >
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2 text-sm">
-            <span className="font-semibold">Show types &amp; positions</span>
+            <span className="font-semibold">Show Types &amp; Positions</span>
             <span className="flex gap-3">
               <button type="button" className="text-brand hover:underline" onClick={() => setPicked(toPicked(types, null))}>
                 All

@@ -5,8 +5,8 @@ import { usePathname } from "next/navigation";
 
 const TABS = [
   { href: "/time-clock", label: "Overview" },
-  { href: "/time-clock/add", label: "Add clock time" },
-  { href: "/time-clock/manage", label: "Manage time sheets" },
+  { href: "/time-clock/add", label: "Add Clock Time" },
+  { href: "/time-clock/manage", label: "Manage Time Sheets" },
 ];
 
 export function TimeClockTabs() {

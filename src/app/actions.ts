@@ -905,7 +905,7 @@ export async function bulkAssign(_prev: { error?: string; ok?: string } | null, 
         }
       }
     });
-    await audit("person.bulk", `Bulk edit: took ${names} off ${many}${showTypeIds.length ? " for some show types" : ""}.`);
+    await audit("person.bulk", `Bulk Edit: took ${names} off ${many}${showTypeIds.length ? " for some show types" : ""}.`);
     revalidatePath("/", "layout");
     return { ok: `Updated ${many}.` };
   }
@@ -939,7 +939,7 @@ export async function bulkAssign(_prev: { error?: string; ok?: string } | null, 
       .onConflictDoNothing();
     if (levels.length) await tx.insert(personPositionShowTypes).values(levels).onConflictDoNothing();
   });
-  await audit("person.bulk", `Bulk edit: added ${names} to ${many}.`);
+  await audit("person.bulk", `Bulk Edit: added ${names} to ${many}.`);
   revalidatePath("/", "layout");
   return { ok: `Added ${names} to ${many}.` };
 }

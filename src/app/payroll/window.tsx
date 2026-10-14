@@ -35,8 +35,8 @@ function presets() {
 }
 
 const TABS = [
-  { href: "/payroll", label: "Scheduled hours" },
-  { href: "/payroll/time-sheets", label: "Confirmed time sheets" },
+  { href: "/payroll", label: "Scheduled Hours" },
+  { href: "/payroll/time-sheets", label: "Confirmed Time Sheets" },
   { href: "/payroll/time-card", label: "Time Card" },
   { href: "/payroll/kronos", label: "Kronos" },
 ];

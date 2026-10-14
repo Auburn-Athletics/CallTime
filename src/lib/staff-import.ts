@@ -17,7 +17,7 @@ export const IMPORT_COLUMNS = [
   { key: "graduation", header: "Expected graduation", aliases: ["graduation", "graduation date", "expected graduation date", "grad date"] },
   { key: "joinedOn", header: "Join date", aliases: ["start date", "hire date", "joined", "date joined", "joined on"] },
   { key: "positions", header: "Positions", aliases: ["position", "approved positions"] },
-  { key: "showTypes", header: "Show types", aliases: ["show type", "shows"] },
+  { key: "showTypes", header: "Show Types", aliases: ["show type", "shows"] },
   { key: "notes", header: "Notes", aliases: ["note", "comments"] },
 ] as const;
 export type ImportKey = (typeof IMPORT_COLUMNS)[number]["key"] | "name";
