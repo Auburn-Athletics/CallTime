@@ -4,7 +4,7 @@ import { PersonSearch } from "@/components/person-search";
 import { ScheduleTools } from "@/components/schedule-tools";
 import { ShowFilter } from "@/components/show-filter";
 import { allows, parseFilter, type ScheduleFilter } from "@/lib/schedule-filter";
-import { EmployeeView, ListView, PositionView } from "./crew-views";
+import { byShowType, EmployeeView, ListView, PositionView, ShowTypeHeading } from "./crew-views";
 import { AddShift } from "./add-shift";
 import { Empty, PageHeader, SeenEye, ShowTypeChip, StatusBadge } from "@/components/ui";
 import type { ShowType } from "@/db/schema";
@@ -137,11 +137,13 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   const chunks = span === "month" ? Array.from({ length: allDays.length / 7 }, (_, i) => allDays.slice(i * 7, i * 7 + 7)) : [allDays];
   const wide = view === "positions" || view === "employees" || view === "timeline";
   const typeById = new Map(showTypes.map((t) => [t.id, t]));
+  // Each day's games with each show type's together, in show type order (Jake, 2026-10-14).
   const byDay = new Map<string, EventWithShifts[]>();
-  for (const e of events) {
-    const k = dayKey(e.callTime);
-    byDay.set(k, [...(byDay.get(k) ?? []), e]);
-  }
+  for (const { items } of byShowType(events, (e) => e.showTypeId ?? null, typeById))
+    for (const e of items) {
+      const k = dayKey(e.callTime);
+      byDay.set(k, [...(byDay.get(k) ?? []), e]);
+    }
 
   // Builds a link that keeps the current view, date, and filter unless overridden.
   const href = (over: Partial<Record<keyof Search, string | undefined>>) => {
@@ -426,57 +428,65 @@ function AddGameArea({ day, showId, label }: { day: string; showId?: number; lab
 
 function DayView({ events, typeById, focused }: { events: EventWithShifts[]; typeById: TypeMap; focused?: boolean }) {
   if (!events.length) return <Empty>No games this day. Use + Add shift to add one.</Empty>;
+  // Each show type's games together under its name (Jake, 2026-10-14).
   return (
-    <div className="space-y-4">
-      {events.map((e) => {
-        const type = typeById.get(e.showTypeId ?? -1);
-        const c = coverage(e);
-        return (
-          <div key={e.id} className={`card border-l-4 p-4 ${showColor(type?.color).edge}`}>
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <Link href={`/events/${e.id}`} className="text-lg font-medium hover:underline">
-                  {e.title}
-                </Link>
-                <p className="text-sm text-slate-600">
-                  <span className="font-medium">Call Time:</span> {formatTime(e.callTime)}
-                  <span className="mx-2 text-slate-300">|</span>
-                  <span className="font-medium">On Air:</span> {formatTime(e.startsAt)} – {formatTime(e.endsAt)}
-                </p>
-                {(e.venue || e.outlet) && <p className="text-sm text-slate-500">{[e.venue, e.outlet].filter(Boolean).join(" · ")}</p>}
-              </div>
-              <div className="flex items-center gap-2">
-                <ShowTypeChip showType={type} />
-                {!focused && (
-                  <span className="text-xs text-slate-500">
-                    {c.confirmed}/{c.total} confirmed
-                  </span>
+    <div className="space-y-6">
+      {byShowType(events, (e) => e.showTypeId ?? null, typeById).map(({ showTypeId, type: groupType, items }) => (
+        <section key={showTypeId ?? "none"} className="space-y-3">
+          <h2 className="px-1 text-sm">
+            <ShowTypeHeading type={groupType} />
+          </h2>
+          {items.map((e) => {
+            const type = typeById.get(e.showTypeId ?? -1);
+            const c = coverage(e);
+            return (
+              <div key={e.id} className={`card border-l-4 p-4 ${showColor(type?.color).edge}`}>
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <Link href={`/events/${e.id}`} className="text-lg font-medium hover:underline">
+                      {e.title}
+                    </Link>
+                    <p className="text-sm text-slate-600">
+                      <span className="font-medium">Call Time:</span> {formatTime(e.callTime)}
+                      <span className="mx-2 text-slate-300">|</span>
+                      <span className="font-medium">On Air:</span> {formatTime(e.startsAt)} – {formatTime(e.endsAt)}
+                    </p>
+                    {(e.venue || e.outlet) && <p className="text-sm text-slate-500">{[e.venue, e.outlet].filter(Boolean).join(" · ")}</p>}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <ShowTypeChip showType={type} />
+                    {!focused && (
+                      <span className="text-xs text-slate-500">
+                        {c.confirmed}/{c.total} confirmed
+                      </span>
+                    )}
+                  </div>
+                </div>
+                {e.shifts.length > 0 && (
+                  <ul className="mt-3 divide-y divide-slate-100 border-t border-slate-100 text-sm">
+                    {e.shifts.map((s) => (
+                      <li key={s.id} className="flex items-center justify-between gap-2 py-1.5">
+                        <span className="text-slate-500">{s.positionName}</span>
+                        <span className="flex items-center gap-2">
+                          <span className={s.personName ? "" : "text-slate-400"}>{s.personName ?? "Unfilled"}</span>
+                          {/* Someone called at a different time than the game's call time. */}
+                          {s.startsAt !== e.callTime && (
+                            <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-amber-200 ring-inset">
+                              Call {formatTime(s.startsAt)}
+                            </span>
+                          )}
+                          {s.personId && <SeenEye seenAt={s.seenAt} className="text-slate-500" />}
+                          <StatusBadge status={s.status} />
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
                 )}
               </div>
-            </div>
-            {e.shifts.length > 0 && (
-              <ul className="mt-3 divide-y divide-slate-100 border-t border-slate-100 text-sm">
-                {e.shifts.map((s) => (
-                  <li key={s.id} className="flex items-center justify-between gap-2 py-1.5">
-                    <span className="text-slate-500">{s.positionName}</span>
-                    <span className="flex items-center gap-2">
-                      <span className={s.personName ? "" : "text-slate-400"}>{s.personName ?? "Unfilled"}</span>
-                      {/* Someone called at a different time than the game's call time. */}
-                      {s.startsAt !== e.callTime && (
-                        <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-amber-200 ring-inset">
-                          Call {formatTime(s.startsAt)}
-                        </span>
-                      )}
-                      {s.personId && <SeenEye seenAt={s.seenAt} className="text-slate-500" />}
-                      <StatusBadge status={s.status} />
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        );
-      })}
+            );
+          })}
+        </section>
+      ))}
     </div>
   );
 }

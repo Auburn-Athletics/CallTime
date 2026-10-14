@@ -28,6 +28,43 @@ function placeShifts(events: EventWithShifts[], typeById: TypeMap): Placed[] {
     .sort((a, b) => a.shift.startsAt.localeCompare(b.shift.startsAt) || a.event.title.localeCompare(b.event.title));
 }
 
+/**
+ * Items split by show type, in show type order, with no show type last: the
+ * schedule keeps each show type's shifts together (Jake, 2026-10-14).
+ */
+export function byShowType<T>(items: T[], typeOf: (item: T) => number | null, typeById: TypeMap) {
+  const order = [...typeById.keys()];
+  const rank = (id: number | null) => (id == null || !order.includes(id) ? order.length : order.indexOf(id));
+  const ids = [...new Set(items.map(typeOf))].sort((a, b) => rank(a) - rank(b));
+  return ids.map((showTypeId) => ({
+    showTypeId,
+    type: showTypeId == null ? undefined : typeById.get(showTypeId),
+    items: items.filter((i) => typeOf(i) === showTypeId),
+  }));
+}
+
+/** A show type's name with its color, heading its part of a schedule view. */
+export function ShowTypeHeading({ type, children }: { type?: ShowType; children?: React.ReactNode }) {
+  return (
+    <span className="flex w-max items-center gap-2">
+      <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${showColor(type?.color).dot}`} aria-hidden />
+      <span className="font-semibold">{type?.name ?? "No show type"}</span>
+      {children && <span className="text-xs text-slate-500 tabular-nums">{children}</span>}
+    </span>
+  );
+}
+
+/** A full-width band across a week grid, starting a show type's rows. */
+function GridSection({ type, children }: { type?: ShowType; children?: React.ReactNode }) {
+  return (
+    <div className="col-span-full border-b border-slate-200 bg-slate-100 py-1.5 text-sm">
+      <div className="sticky left-0 px-3">
+        <ShowTypeHeading type={type}>{children}</ShowTypeHeading>
+      </div>
+    </div>
+  );
+}
+
 function DayHeader({ day }: { day: string }) {
   const d = toDate(day);
   const isToday = day === today();
@@ -133,10 +170,6 @@ export function PositionView({
   };
   const weekBudget = placed.reduce((n, p) => n + (cost(p) ?? 0), 0);
   const weekHours = placed.reduce((n, p) => n + hoursBetween(p.shift.startsAt, p.shift.endsAt), 0);
-  // Each show type's shifts together, in show type order, with games of no show type last (Jake, 2026-10-14).
-  const order = [...typeById.keys()];
-  const rank = (id: number | null) => (id == null || !order.includes(id) ? order.length : order.indexOf(id));
-  const groups = [...new Set(placed.map((p) => p.event.showTypeId ?? null))].sort((a, b) => rank(a) - rank(b));
   const sum = (list: Placed[]) => ({
     hours: list.reduce((n, p) => n + hoursBetween(p.shift.startsAt, p.shift.endsAt), 0),
     budget: list.reduce((n, p) => n + (cost(p) ?? 0), 0),
@@ -144,21 +177,13 @@ export function PositionView({
   return (
     <>
       <WeekGrid days={days} corner="Position">
-        {groups.map((showTypeId) => {
-          const inGroup = placed.filter((p) => (p.event.showTypeId ?? null) === showTypeId);
-          const type = showTypeId == null ? undefined : typeById.get(showTypeId);
+        {byShowType(placed, (p) => p.event.showTypeId ?? null, typeById).map(({ showTypeId, type, items: inGroup }) => {
           const totals = sum(inGroup);
           return (
             <Fragment key={showTypeId ?? "none"}>
-              <div className="col-span-full border-b border-slate-200 bg-slate-100 py-1.5 text-sm">
-                <div className="sticky left-0 flex w-max items-center gap-2 px-3">
-                  <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${showColor(type?.color).dot}`} aria-hidden />
-                  <span className="font-semibold">{type?.name ?? "No show type"}</span>
-                  <span className="text-xs text-slate-500 tabular-nums">
-                    {totals.hours.toFixed(2)} hrs · {money(totals.budget)}
-                  </span>
-                </div>
-              </div>
+              <GridSection type={type}>
+                {totals.hours.toFixed(2)} hrs · {money(totals.budget)}
+              </GridSection>
               {positions
                 .filter((pos) => inGroup.some((p) => p.shift.positionId === pos.id))
                 .map((pos) => {
@@ -333,51 +358,81 @@ export function EmployeeView({
   canPick: CanPick;
 }) {
   const placed = placeShifts(events, typeById);
-  const open = placed.filter((p) => !p.shift.personId);
+  const row = (person: PersonWithPositions, mine: Placed[]) => {
+    const total = mine.reduce((sum, p) => sum + hoursBetween(p.shift.startsAt, p.shift.endsAt), 0);
+    return (
+      <EmployeeRow key={person.id} days={days} shifts={mine} unavailable={(d) => unavailable.get(`${person.id}:${d}`) ?? []} canPick={canPick}>
+        <Avatar person={person} size={28} />
+        <div className="min-w-0">
+          <Link href={`/staff/${person.id}`} className="block truncate font-medium hover:underline">
+            {lastFirst(person)}
+          </Link>
+          {mine.length > 0 && (
+            <p className="text-xs text-slate-500">
+              {hours(total)} · {mine.length} {mine.length === 1 ? "shift" : "shifts"}
+            </p>
+          )}
+        </div>
+      </EmployeeRow>
+    );
+  };
+  // Each show type's open shifts and crew together (Jake, 2026-10-14); someone working two show types shows in both.
+  // Everyone not working this week is listed last.
+  const working = new Set(placed.map((p) => p.shift.personId));
+  const idle = people.filter((p) => !working.has(p.id));
   return (
     <WeekGrid days={days} corner="Employee">
-      {!hideOpen && (
-        <>
-          <RowLabel>
-            <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-100 text-xs font-semibold text-amber-800">
-              {open.length}
-            </span>
-            <span className="font-medium">Open shifts</span>
-          </RowLabel>
-          {days.map((d) => (
-            <div key={d} className={`border-b border-slate-200 bg-amber-50/40 p-1 ${cell(days)}`}>
-              {groupOpen(open.filter((p) => dayKey(p.shift.startsAt) === d)).map(({ p, count }) => (
-                <ShiftBlock
-                  key={p.shift.id}
-                  p={p}
-                  detail={count > 1 ? `${p.shift.positionName} ×${count}` : p.shift.positionName}
-                  pick={canPick(p.event.showTypeId, p.shift.positionId)}
-                />
-              ))}
-            </div>
-          ))}
-        </>
-      )}
-
-      {people.map((person) => {
-        const mine = placed.filter((p) => p.shift.personId === person.id);
-        const total = mine.reduce((sum, p) => sum + hoursBetween(p.shift.startsAt, p.shift.endsAt), 0);
+      {byShowType(placed, (p) => p.event.showTypeId ?? null, typeById).map(({ showTypeId, type, items }) => {
+        const open = items.filter((p) => !p.shift.personId);
+        const crew = people.filter((person) => items.some((p) => p.shift.personId === person.id));
+        if (!crew.length && (hideOpen || !open.length)) return null;
         return (
-          <EmployeeRow key={person.id} days={days} shifts={mine} unavailable={(d) => unavailable.get(`${person.id}:${d}`) ?? []} canPick={canPick}>
-            <Avatar person={person} size={28} />
-            <div className="min-w-0">
-              <Link href={`/staff/${person.id}`} className="block truncate font-medium hover:underline">
-                {lastFirst(person)}
-              </Link>
-              {mine.length > 0 && (
-                <p className="text-xs text-slate-500">
-                  {hours(total)} · {mine.length} {mine.length === 1 ? "shift" : "shifts"}
-                </p>
-              )}
-            </div>
-          </EmployeeRow>
+          <Fragment key={showTypeId ?? "none"}>
+            <GridSection type={type}>
+              {crew.length} {crew.length === 1 ? "person" : "people"}
+              {!hideOpen && open.length > 0 ? ` · ${open.length} open` : ""}
+            </GridSection>
+            {!hideOpen && open.length > 0 && (
+              <>
+                <RowLabel>
+                  <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-100 text-xs font-semibold text-amber-800">
+                    {open.length}
+                  </span>
+                  <span className="font-medium">Open shifts</span>
+                </RowLabel>
+                {days.map((d) => (
+                  <div key={d} className={`border-b border-slate-200 bg-amber-50/40 p-1 ${cell(days)}`}>
+                    {groupOpen(open.filter((p) => dayKey(p.shift.startsAt) === d)).map(({ p, count }) => (
+                      <ShiftBlock
+                        key={p.shift.id}
+                        p={p}
+                        detail={count > 1 ? `${p.shift.positionName} ×${count}` : p.shift.positionName}
+                        pick={canPick(p.event.showTypeId, p.shift.positionId)}
+                      />
+                    ))}
+                  </div>
+                ))}
+              </>
+            )}
+            {crew.map((person) =>
+              row(
+                person,
+                items.filter((p) => p.shift.personId === person.id),
+              ),
+            )}
+          </Fragment>
         );
       })}
+      {idle.length > 0 && (
+        <>
+          <div className="col-span-full border-b border-slate-200 bg-slate-100 py-1.5 text-sm">
+            <div className="sticky left-0 w-max px-3 font-semibold text-slate-600">
+              Not scheduled <span className="text-xs font-normal text-slate-500">{idle.length}</span>
+            </div>
+          </div>
+          {idle.map((person) => row(person, []))}
+        </>
+      )}
     </WeekGrid>
   );
 }
@@ -460,60 +515,66 @@ export function ListView({ days, events, typeById, canPick }: { days: string[]; 
                 </span>
               </span>
             </h2>
-            <ul className="card divide-y divide-slate-100">
-              {[...groups.values()].map((group) => {
-                const first = group[0];
-                const names = group.filter((p) => p.shift.personId);
-                const openCount = group.length - names.length;
-                const colors = showColor(first.type?.color);
-                const label = (
-                  <>
-                    <span className="block text-xs font-medium text-slate-500">{first.type?.name ?? "No show type"}</span>
-                    <span className="block font-medium">
-                      {first.event.title} · {first.shift.positionName}
-                    </span>
-                    <span className="block text-sm text-slate-600">
-                      {timeRange(first.shift)} · {hours(hoursBetween(first.shift.startsAt, first.shift.endsAt))}
-                    </span>
-                  </>
-                );
-                return (
-                  <li
-                    key={first.shift.id}
-                    className={`flex flex-wrap items-start justify-between gap-x-4 gap-y-1 border-l-4 px-4 py-3 ${colors.edge}`}
-                  >
-                    {canPick(first.event.showTypeId, first.shift.positionId) ? (
-                      <PickBlock
-                        eventId={first.event.id}
-                        positionId={first.shift.positionId}
-                        className="min-w-0 hover:underline"
-                        title={`${first.event.title} · ${first.shift.positionName}. Select crew`}
+            {byShowType([...groups.values()], (g) => g[0].event.showTypeId ?? null, typeById).map(({ showTypeId, type, items }) => (
+              <div key={showTypeId ?? "none"} className="mb-3">
+                <p className="mb-1 px-1 text-sm">
+                  <ShowTypeHeading type={type} />
+                </p>
+                <ul className="card divide-y divide-slate-100">
+                  {items.map((group) => {
+                    const first = group[0];
+                    const names = group.filter((p) => p.shift.personId);
+                    const openCount = group.length - names.length;
+                    const colors = showColor(first.type?.color);
+                    const label = (
+                      <>
+                        <span className="block font-medium">
+                          {first.event.title} · {first.shift.positionName}
+                        </span>
+                        <span className="block text-sm text-slate-600">
+                          {timeRange(first.shift)} · {hours(hoursBetween(first.shift.startsAt, first.shift.endsAt))}
+                        </span>
+                      </>
+                    );
+                    return (
+                      <li
+                        key={first.shift.id}
+                        className={`flex flex-wrap items-start justify-between gap-x-4 gap-y-1 border-l-4 px-4 py-3 ${colors.edge}`}
                       >
-                        {label}
-                      </PickBlock>
-                    ) : (
-                      <Link href={`/events/${first.event.id}`} className="min-w-0 hover:underline">
-                        {label}
-                      </Link>
-                    )}
-                    <div className="text-sm sm:text-right">
-                      {names.map((p) => (
-                        <p key={p.shift.id}>
-                          {p.shift.personName}
-                          <SeenEye seenAt={p.shift.seenAt} className="ml-1 text-slate-500" />
-                        </p>
-                      ))}
-                      {openCount > 0 && (
-                        <p className="font-medium text-amber-700">
-                          {names.length === 0 ? "Empty shift · " : ""}
-                          {openCount} open {openCount === 1 ? "spot" : "spots"}
-                        </p>
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
+                        {canPick(first.event.showTypeId, first.shift.positionId) ? (
+                          <PickBlock
+                            eventId={first.event.id}
+                            positionId={first.shift.positionId}
+                            className="min-w-0 hover:underline"
+                            title={`${first.event.title} · ${first.shift.positionName}. Select crew`}
+                          >
+                            {label}
+                          </PickBlock>
+                        ) : (
+                          <Link href={`/events/${first.event.id}`} className="min-w-0 hover:underline">
+                            {label}
+                          </Link>
+                        )}
+                        <div className="text-sm sm:text-right">
+                          {names.map((p) => (
+                            <p key={p.shift.id}>
+                              {p.shift.personName}
+                              <SeenEye seenAt={p.shift.seenAt} className="ml-1 text-slate-500" />
+                            </p>
+                          ))}
+                          {openCount > 0 && (
+                            <p className="font-medium text-amber-700">
+                              {names.length === 0 ? "Empty shift · " : ""}
+                              {openCount} open {openCount === 1 ? "spot" : "spots"}
+                            </p>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
           </section>
         );
       })}
