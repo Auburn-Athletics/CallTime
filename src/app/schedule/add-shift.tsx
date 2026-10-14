@@ -9,7 +9,7 @@ import { today } from "@/lib/time";
 import { loadCrewPicker, type CrewPickerData } from "./picker-actions";
 
 /** A game this week, and the positions the viewer may add to it ("all" for administrators). */
-export type AddShiftGame = { id: number; title: string; day: string; label: string; positionIds: number[] | "all" };
+export type AddShiftGame = { id: number; title: string; day: string; label: string; showTypeId: number | null; positionIds: number[] | "all" };
 
 /** The Game choice that starts a new game on the day instead. */
 const NEW_GAME = 0;
@@ -30,6 +30,7 @@ export function AddShift({
   days = [],
   day,
   positionId,
+  showTypeId,
   compact,
 }: {
   games: AddShiftGame[];
@@ -39,6 +40,8 @@ export function AddShift({
   days?: string[];
   day?: string;
   positionId?: number;
+  /** The show type a new game starts on, as from a show type section of the Positions view. */
+  showTypeId?: number;
   /** The small + in a day cell, instead of the Add shift button. */
   compact?: boolean;
 }) {
@@ -154,7 +157,7 @@ export function AddShift({
             day={pickedDay}
             showTypes={showTypes}
             allPositions={positions}
-            initialShowTypeId={usedBy.length === 1 ? usedBy[0].id : undefined}
+            initialShowTypeId={showTypes.some((t) => t.id === showTypeId) ? showTypeId : usedBy.length === 1 ? usedBy[0].id : undefined}
             onDone={() => setOpen(false)}
             onCancel={() => setOpen(false)}
           />

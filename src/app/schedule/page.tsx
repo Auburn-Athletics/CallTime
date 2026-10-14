@@ -336,7 +336,16 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
                         day: "numeric",
                         timeZone: "UTC",
                       });
-                      return [{ id: e.id, title: e.title, day, label: `${weekday} · ${e.title}${type ? ` (${type})` : ""}`, positionIds: ids }];
+                      return [
+                        {
+                          id: e.id,
+                          title: e.title,
+                          day,
+                          label: `${weekday} · ${e.title}${type ? ` (${type})` : ""}`,
+                          showTypeId: e.showTypeId,
+                          positionIds: ids,
+                        },
+                      ];
                     })}
                   />
                 </ChunkHeading>

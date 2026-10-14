@@ -1,5 +1,6 @@
 import { payFor, type Rate } from "@/lib/pay";
 import Link from "next/link";
+import { Fragment } from "react";
 import { Avatar, Empty, SeenEye } from "@/components/ui";
 import type { Position, ShowType } from "@/db/schema";
 import type { EventWithShifts, PersonWithPositions, ShiftRow, ShowTypeWithPositions } from "@/lib/data";
@@ -138,37 +139,65 @@ export function PositionView({
   };
   const weekBudget = placed.reduce((n, p) => n + (cost(p) ?? 0), 0);
   const weekHours = placed.reduce((n, p) => n + hoursBetween(p.shift.startsAt, p.shift.endsAt), 0);
-  const rows = positions.filter((pos) => placed.some((p) => p.shift.positionId === pos.id));
+  // Each show type's shifts together, in show type order, with games of no show type last (Jake, 2026-10-14).
+  const order = [...typeById.keys()];
+  const rank = (id: number | null) => (id == null || !order.includes(id) ? order.length : order.indexOf(id));
+  const groups = [...new Set(placed.map((p) => p.event.showTypeId ?? null))].sort((a, b) => rank(a) - rank(b));
+  const sum = (list: Placed[]) => ({
+    hours: list.reduce((n, p) => n + hoursBetween(p.shift.startsAt, p.shift.endsAt), 0),
+    budget: list.reduce((n, p) => n + (cost(p) ?? 0), 0),
+  });
   return (
     <>
       {addBar}
       <WeekGrid days={days} corner="Position">
-        {rows.map((pos) => {
-          const mine = placed.filter((p) => p.shift.positionId === pos.id);
-          const total = mine.reduce((sum, p) => sum + hoursBetween(p.shift.startsAt, p.shift.endsAt), 0);
-          const people = new Set(mine.map((p) => p.shift.personId).filter(Boolean)).size;
-          const open = mine.filter((p) => !p.shift.personId).length;
-          const costs = mine.map(cost);
-          const budget = costs.reduce<number>((n, c) => n + (c ?? 0), 0);
-          const unpriced = costs.some((c) => c == null);
+        {groups.map((showTypeId) => {
+          const inGroup = placed.filter((p) => (p.event.showTypeId ?? null) === showTypeId);
+          const type = showTypeId == null ? undefined : typeById.get(showTypeId);
+          const totals = sum(inGroup);
           return (
-            <PositionRow
-              key={pos.id}
-              days={days}
-              shifts={mine}
-              canPick={canPick}
-              games={games}
-              newGameTypes={newGameTypes}
-              position={pos}
-              positions={positionList}
-            >
-              <div className="min-w-0">
-                <p className="font-medium">{pos.name}</p>
-                <PositionTotals hours={total} people={people} budget={unpriced && !budget ? null : budget} />
-                {open > 0 && <p className="text-xs font-semibold text-amber-700">{open} open</p>}
-                {unpriced && <p className="text-[11px] text-slate-400">{budget > 0 ? "Some shifts have no pay rate" : "No pay rate set"}</p>}
+            <Fragment key={showTypeId ?? "none"}>
+              <div className="col-span-full border-b border-slate-200 bg-slate-100 py-1.5 text-sm">
+                <div className="sticky left-0 flex w-max items-center gap-2 px-3">
+                  <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${showColor(type?.color).dot}`} aria-hidden />
+                  <span className="font-semibold">{type?.name ?? "No show type"}</span>
+                  <span className="text-xs text-slate-500 tabular-nums">
+                    {totals.hours.toFixed(2)} hrs · {money(totals.budget)}
+                  </span>
+                </div>
               </div>
-            </PositionRow>
+              {positions
+                .filter((pos) => inGroup.some((p) => p.shift.positionId === pos.id))
+                .map((pos) => {
+                  const mine = inGroup.filter((p) => p.shift.positionId === pos.id);
+                  const total = mine.reduce((n, p) => n + hoursBetween(p.shift.startsAt, p.shift.endsAt), 0);
+                  const people = new Set(mine.map((p) => p.shift.personId).filter(Boolean)).size;
+                  const open = mine.filter((p) => !p.shift.personId).length;
+                  const costs = mine.map(cost);
+                  const budget = costs.reduce<number>((n, c) => n + (c ?? 0), 0);
+                  const unpriced = costs.some((c) => c == null);
+                  return (
+                    <PositionRow
+                      key={pos.id}
+                      days={days}
+                      shifts={mine}
+                      canPick={canPick}
+                      games={games.filter((g) => g.showTypeId === showTypeId)}
+                      newGameTypes={newGameTypes}
+                      showTypeId={showTypeId ?? undefined}
+                      position={pos}
+                      positions={positionList}
+                    >
+                      <div className="min-w-0">
+                        <p className="font-medium">{pos.name}</p>
+                        <PositionTotals hours={total} people={people} budget={unpriced && !budget ? null : budget} />
+                        {open > 0 && <p className="text-xs font-semibold text-amber-700">{open} open</p>}
+                        {unpriced && <p className="text-[11px] text-slate-400">{budget > 0 ? "Some shifts have no pay rate" : "No pay rate set"}</p>}
+                      </div>
+                    </PositionRow>
+                  );
+                })}
+            </Fragment>
           );
         })}
         <RowLabel>
@@ -238,6 +267,7 @@ function PositionRow({
   canPick,
   games,
   newGameTypes,
+  showTypeId,
   position,
   positions,
   children,
@@ -247,6 +277,8 @@ function PositionRow({
   canPick: CanPick;
   games: AddShiftGame[];
   newGameTypes: ShowTypeWithPositions[];
+  /** The show type section the row is in; a new game from its + starts on it. */
+  showTypeId?: number;
   position: Position;
   positions: { id: number; name: string }[];
   children: React.ReactNode;
@@ -266,6 +298,7 @@ function PositionRow({
             games={games.filter((g) => g.day === d && (g.positionIds === "all" || g.positionIds.includes(position.id)))}
             positions={positions}
             showTypes={newGameTypes}
+            showTypeId={showTypeId}
             day={d}
             positionId={position.id}
             compact
