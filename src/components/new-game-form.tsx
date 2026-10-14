@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { createEvent } from "@/app/actions";
 import type { ShowTypeWithPositions } from "@/lib/data";
+import { addedOnSelectGames } from "@/lib/positions";
 import { showColor } from "@/lib/show-colors";
 import { addDays, toDate } from "@/lib/time";
 
@@ -378,7 +379,10 @@ function PositionPicker({ showType, allPositions, crew }: { showType: ShowTypeWi
   const [extra, setExtra] = useState<Position[]>([]);
   // Positions unchecked for this game.
   // A training show type starts with nothing checked: usually one training group at a time (Jake, 2026-10-14).
-  const [off, setOff] = useState<Set<number>>(() => (isTraining(showType.name) ? new Set(showType.positions.map((p) => p.positionId)) : new Set()));
+  // Observe and the like start unchecked too: they're added on select games.
+  const [off, setOff] = useState<Set<number>>(
+    () => new Set(showType.positions.filter((p) => isTraining(showType.name) || addedOnSelectGames(p.positionName)).map((p) => p.positionId)),
+  );
   const listed = [
     ...showType.positions.map((p) => ({ id: p.positionId, name: p.positionName, count: p.count })),
     ...extra.map((p) => ({ ...p, count: 1 })),

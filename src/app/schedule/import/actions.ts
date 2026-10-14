@@ -1,12 +1,13 @@
 "use server";
 
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/db";
-import { events, shifts, showTypePositions } from "@/db/schema";
+import { events, positions, shifts, showTypePositions } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import { listShowTypes } from "@/lib/data";
 import { planGames, type GameProblem } from "@/lib/game-import";
+import { addedOnSelectGames } from "@/lib/positions";
 import { canManageGames, requireRole } from "@/lib/permissions";
 import { readGrid } from "@/lib/staff-import";
 import { formatShortDay, formatTime } from "@/lib/time";
@@ -49,7 +50,15 @@ export async function importGames(_prev: GameImportResult, form: FormData): Prom
           .from(events)
           .where(inArray(events.callTime, [...new Set(plan.games.map((g) => g.callTime))]))
       : [],
-    db.select().from(showTypePositions),
+    db
+      .select({
+        showTypeId: showTypePositions.showTypeId,
+        positionId: showTypePositions.positionId,
+        count: showTypePositions.count,
+        name: positions.name,
+      })
+      .from(showTypePositions)
+      .innerJoin(positions, eq(positions.id, showTypePositions.positionId)),
   ]);
   const key = (title: string, callTime: string) => `${title.toLowerCase()}|${callTime}`;
   const already = new Set(existing.map((e) => key(e.title, e.callTime)));
@@ -64,7 +73,8 @@ export async function importGames(_prev: GameImportResult, form: FormData): Prom
     seen.add(k);
     return true;
   });
-  const spotsFor = (showTypeId: number) => needs.filter((n) => n.showTypeId === showTypeId);
+  // Observe and the like are added on select games, so imports leave them off (Jake, 2026-10-14).
+  const spotsFor = (showTypeId: number) => needs.filter((n) => n.showTypeId === showTypeId && !addedOnSelectGames(n.name));
   const summary = {
     file: file.name,
     adding: games.length,

@@ -7,3 +7,11 @@ export function defaultCount(positionName: string): number {
   if (/camera/i.test(positionName)) return 5;
   return 1;
 }
+
+/**
+ * Positions only some games use, like Observe (Jake, 2026-10-14): a new game
+ * starts with them unchecked, and imported games leave them off.
+ */
+export function addedOnSelectGames(positionName: string): boolean {
+  return /observ/i.test(positionName);
+}
