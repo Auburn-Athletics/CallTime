@@ -174,6 +174,8 @@ export function AddShift({
           gameTitle={picker.title}
           needed={picker.needed}
           eligible={picker.eligible}
+          late={picker.late}
+          onShow={picker.onShow}
           assignedIds={picker.assignedIds}
           openCount={picker.openCount}
           hours={picker.hours}

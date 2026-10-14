@@ -1,6 +1,6 @@
 "use server";
 
-import { eligibleByPosition, getEvent, listPeople, weekHours } from "@/lib/data";
+import { eligibleByPosition, getEvent, lateByPosition, listPeople, onShowByPosition, weekHours } from "@/lib/data";
 import { canSchedule, isAdmin, requireRole } from "@/lib/permissions";
 import { weeklyLimits } from "@/lib/settings";
 import { dayKey } from "@/lib/time";
@@ -20,9 +20,13 @@ export async function loadCrewPicker(eventId: number, positionId: number) {
   // Open shifts posted for pickup and not taken count separately, as on the game page.
   const posted = shifts.filter((s) => s.pickup && !s.personId);
   const rows = shifts.filter((s) => !(s.pickup && !s.personId));
-  const eligible = (await eligibleByPosition(event))[positionId] ?? [];
+  const [eligible, late, onShow] = await Promise.all([
+    eligibleByPosition(event).then((r) => r[positionId] ?? []),
+    lateByPosition(event).then((r) => r[positionId] ?? []),
+    onShowByPosition(event).then((r) => r[positionId] ?? []),
+  ]);
   const staff = await listPeople({ includeInactive: true });
-  const ids = [...new Set([...eligible.map((p) => p.id), ...shifts.flatMap((s) => (s.personId ? [s.personId] : []))])];
+  const ids = [...new Set([...[...eligible, ...late, ...onShow].map((p) => p.id), ...shifts.flatMap((s) => (s.personId ? [s.personId] : []))])];
   const [week, limits] = await Promise.all([weekHours(ids, dayKey(event.callTime)), weeklyLimits()]);
   const hours: CrewHours = Object.fromEntries(
     ids.map((id) => {
@@ -37,6 +41,8 @@ export async function loadCrewPicker(eventId: number, positionId: number) {
     title: event.title,
     needed: rows.length,
     eligible,
+    late,
+    onShow,
     assignedIds: shifts.filter((s) => s.personId).map((s) => s.personId!),
     openCount: posted.length,
     hours,

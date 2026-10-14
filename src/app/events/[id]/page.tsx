@@ -9,7 +9,11 @@ import { CoverageBar, PageHeader, SeenEye, ShowTypeChip, StatusBadge } from "@/c
 import {
   coverage,
   eligibleByPosition,
+  lateByPosition,
+  onShowByPosition,
   type Eligible,
+  type LateEligible,
+  type OnShowEligible,
   type EventWithShifts,
   getEvent,
   getEventGroup,
@@ -51,6 +55,8 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
       if (s.releasedAt && s.personId === s.releasedById && s.publishedAt && s.startsAt > now)
         takers.set(s.id, await pickupCandidates({ ...s, showTypeId: crew.showTypeId }));
   const eligibleOf = await Promise.all(crews.map((crew) => eligibleByPosition(crew)));
+  const lateOf = await Promise.all(crews.map((crew) => lateByPosition(crew)));
+  const onShowOf = await Promise.all(crews.map((crew) => onShowByPosition(crew)));
   // Who changed this game: crews, publishing, releases and pickups.
   const history = await listAudit({ eventIds: [...new Set([event.groupId ?? event.id, ...crews.map((c) => c.id)])], limit: 50 });
   const canGame = crews.every((crew) => canManageGames(viewer, crew.showTypeId));
@@ -61,7 +67,12 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
     `${c.callTime !== c.startsAt ? `Call ${formatTime(c.callTime)} · On air ` : ""}${formatTime(c.startsAt)} – ${formatTime(c.endsAt)}`;
 
   /** One crew's positions, with its picker, coverage and Add a spot. */
-  const crewBlock = (crew: EventWithShifts, eligible: Record<number, Eligible[]>) => {
+  const crewBlock = (
+    crew: EventWithShifts,
+    eligible: Record<number, Eligible[]>,
+    late: Record<number, LateEligible[]>,
+    onShow: Record<number, OnShowEligible[]>,
+  ) => {
     const c = coverage(crew);
     const can = (positionId: number) => canSchedule(viewer, crew.showTypeId, positionId);
     const addable = allPositions.filter((p) => can(p.id));
@@ -122,6 +133,8 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
                       positionName={g.positionName}
                       needed={rows.length}
                       eligible={eligible[g.positionId] ?? []}
+                      late={late[g.positionId] ?? []}
+                      onShow={onShow[g.positionId] ?? []}
                       assignedIds={assignedIds}
                       openCount={posted.length}
                       hours={hours}
@@ -268,7 +281,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
         </div>
       )}
 
-      {crews.map((crew, i) => crewBlock(crew, eligibleOf[i]))}
+      {crews.map((crew, i) => crewBlock(crew, eligibleOf[i], lateOf[i], onShowOf[i]))}
 
       <details className="card mt-8">
         <summary className="cursor-pointer p-4 font-semibold">History</summary>

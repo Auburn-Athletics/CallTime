@@ -54,6 +54,8 @@ export function PickBlock({
           gameTitle={data.title}
           needed={data.needed}
           eligible={data.eligible}
+          late={data.late}
+          onShow={data.onShow}
           assignedIds={data.assignedIds}
           openCount={data.openCount}
           hours={data.hours}

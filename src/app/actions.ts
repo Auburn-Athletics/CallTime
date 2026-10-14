@@ -31,6 +31,8 @@ import {
   pickupCandidates,
   releasedShifts,
   eligibleByPosition,
+  lateByPosition,
+  onShowByPosition,
   getEvent,
   openPunch,
   personByScheduleToken,
@@ -446,7 +448,11 @@ async function applyCrew(form: FormData) {
   await needSchedule(event.showTypeId, positionId);
   // Only people the picker would have offered can be put on the position.
   const offered = (await eligibleByPosition(event))[positionId] ?? [];
-  const allowed = new Set(offered.map((p) => p.id));
+  // People free within an hour after call time can be added too, called in when they're free (Jake, 2026-10-14).
+  const late = new Map(((await lateByPosition(event))[positionId] ?? []).map((p) => [p.id, p.freeAt]));
+  // People on another position on this game can be moved here; their other spot opens up (Jake, 2026-10-14).
+  const onShow = new Map(((await onShowByPosition(event))[positionId] ?? []).map((p) => [p.id, p]));
+  const allowed = new Set([...offered.map((p) => p.id), ...late.keys(), ...onShow.keys()]);
   const wanted = selected.filter((p) => allowed.has(p));
 
   const db = await getDb();
@@ -501,11 +507,21 @@ async function applyCrew(form: FormData) {
     const open = current.filter((s) => !s.personId && !s.pickup);
     for (const personId of wanted.filter((p) => !current.some((s) => s.personId === p))) {
       addedIds.push(personId);
+      const moving = onShow.get(personId);
+      if (moving) {
+        await tx
+          .update(shifts)
+          .set({ personId: null, status: "open", seenAt: null, publishedAt: null, ...NOT_RELEASED })
+          .where(eq(shifts.id, moving.shiftId));
+      }
       const slot = open.shift();
+      // Someone coming late gets their own call time, when they're free.
+      const freeAt = late.get(personId);
+      const lateStart = freeAt && freeAt > (slot?.startsAt ?? times.startsAt) && freeAt < (slot?.endsAt ?? times.endsAt) ? { startsAt: freeAt } : {};
       if (slot) {
         await tx
           .update(shifts)
-          .set({ personId, status: "confirmed", seenAt: null, publishedAt: null, ...NOT_RELEASED })
+          .set({ personId, status: "confirmed", seenAt: null, publishedAt: null, ...NOT_RELEASED, ...lateStart })
           .where(eq(shifts.id, slot.id));
       } else {
         await tx.insert(shifts).values({
@@ -515,6 +531,7 @@ async function applyCrew(form: FormData) {
           status: "confirmed",
           startsAt: times.startsAt,
           endsAt: times.endsAt,
+          ...lateStart,
         });
       }
     }

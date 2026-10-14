@@ -2,7 +2,8 @@
 
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { deletePositionShifts, saveCrew } from "@/app/actions";
-import type { Eligible } from "@/lib/data";
+import type { Eligible, LateEligible, OnShowEligible } from "@/lib/data";
+import { formatTime } from "@/lib/time";
 import { Avatar } from "./ui";
 
 const MAX_OPEN = 100;
@@ -25,6 +26,8 @@ export function CrewPicker({
   positionName,
   needed,
   eligible,
+  late = [],
+  onShow = [],
   assignedIds,
   openCount = 0,
   hours,
@@ -40,6 +43,10 @@ export function CrewPicker({
   positionName: string;
   needed: number;
   eligible: Eligible[];
+  /** Free within an hour after call time; added with their own call time when they're free (Jake, 2026-10-14). */
+  late?: LateEligible[];
+  /** Working another position on this game; adding one moves them here (Jake, 2026-10-14). */
+  onShow?: OnShowEligible[];
   assignedIds: number[];
   /** Open shifts posted for crew to pick up themselves. */
   openCount?: number;
@@ -89,8 +96,19 @@ export function CrewPicker({
   }, [state]);
   const openNumber = Math.min(MAX_OPEN, Math.max(0, Math.floor(Number(openShifts) || 0)));
   const match = (p: Eligible) => p.name.toLowerCase().includes(query.toLowerCase());
-  const working = picked.map((id) => eligible.find((p) => p.id === id)).filter((p): p is Eligible => !!p);
+  const everyone: Eligible[] = [...eligible, ...late, ...onShow];
+  const working = picked.map((id) => everyone.find((p) => p.id === id)).filter((p): p is Eligible => !!p);
   const available = eligible.filter((p) => !picked.includes(p.id) && match(p));
+  const lateList = late.filter((p) => !picked.includes(p.id) && match(p));
+  const onShowList = onShow.filter((p) => !picked.includes(p.id) && match(p));
+  // What to say under a name: when someone coming late is free, or the position someone would move from.
+  const note = (id: number) => {
+    const l = late.find((p) => p.id === id);
+    if (l) return `Free at ${formatTime(l.freeAt)}, called in then`;
+    const o = onShow.find((p) => p.id === id);
+    if (o) return `On ${o.onPosition}, moves here`;
+    return null;
+  };
   const changed =
     picked.length !== assignedIds.length ||
     picked.some((id) => !assignedIds.includes(id)) ||
@@ -140,6 +158,7 @@ export function CrewPicker({
             {hrs(h.week)}
             {h.limit != null && <span className="text-slate-400"> of {h.limit}h</span>}
           </span>
+          {!assignedIds.includes(p.id) && note(p.id) && <span className="block text-xs text-sky-700">{note(p.id)}</span>}
           {over && <span className="block text-xs text-amber-700">This shift puts them over their weekly limit</span>}
         </span>
         {on ? (
@@ -222,7 +241,7 @@ export function CrewPicker({
                 Suggest {suggestions.length === 1 ? "someone" : `${suggestions.length} people`} (fewest hours this week)
               </button>
             )}
-            {eligible.length > 8 && (
+            {everyone.length > 8 && (
               <input
                 type="search"
                 value={query}
@@ -243,6 +262,18 @@ export function CrewPicker({
               eligible.length === picked.length
                 ? `No one else is qualified for ${positionName} on this show type and free at this time.`
                 : "No one matches that search.",
+            )}
+            {section(
+              "Available an Hour After Call",
+              lateList,
+              false,
+              late.length ? "No one matches that search." : "No one else qualified is free within an hour after call time.",
+            )}
+            {section(
+              "Already Working on Show",
+              onShowList,
+              false,
+              onShow.length ? "No one matches that search." : `No one on another position on this game is qualified for ${positionName}.`,
             )}
           </div>
 
