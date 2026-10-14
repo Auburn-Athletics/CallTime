@@ -5,27 +5,37 @@ import { usePathname } from "next/navigation";
 import type { Role } from "@/db/schema";
 import type { Branding } from "@/lib/settings";
 
-type Item = { href: string; label: string; short?: string; icon: string; min: Role };
+/** `color` is the tab's own color: its icon tile and the bar beside it when it's open (Jake, 2026-10-14). */
+type Item = { href: string; label: string; short?: string; icon: string; color: string; min: Role };
 
 const ITEMS: Item[] = [
-  { href: "/", label: "Dashboard", short: "Home", icon: "M3 12l9-8 9 8M5 10v10h5v-6h4v6h5V10", min: "scheduler" },
-  { href: "/schedule", label: "Schedule", icon: "M4 6h16M4 6v14h16V6M8 3v6M16 3v6M4 11h16", min: "scheduler" },
-  { href: "/time-clock", label: "Time Clock", short: "Clock", icon: "M12 7v5l3 2M12 21a9 9 0 100-18 9 9 0 000 18", min: "admin" },
-  { href: "/leave", label: "Leave", icon: "M4 20h16M6 16l4-10 4 10M8.5 11h5M17 4l3 3-3 3", min: "scheduler" },
-  { href: "/availability", label: "Availability", short: "Avail.", icon: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4", min: "scheduler" },
+  { href: "/", label: "Dashboard", short: "Home", icon: "M3 12l9-8 9 8M5 10v10h5v-6h4v6h5V10", color: "#f97316", min: "scheduler" },
+  { href: "/schedule", label: "Schedule", icon: "M4 6h16M4 6v14h16V6M8 3v6M16 3v6M4 11h16", color: "#38bdf8", min: "scheduler" },
+  { href: "/time-clock", label: "Time Clock", short: "Clock", icon: "M12 7v5l3 2M12 21a9 9 0 100-18 9 9 0 000 18", color: "#facc15", min: "admin" },
+  { href: "/leave", label: "Leave", icon: "M4 20h16M6 16l4-10 4 10M8.5 11h5M17 4l3 3-3 3", color: "#fb7185", min: "scheduler" },
+  {
+    href: "/availability",
+    label: "Availability",
+    short: "Avail.",
+    icon: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4",
+    color: "#34d399",
+    min: "scheduler",
+  },
   {
     href: "/staff",
     label: "Staff",
     icon: "M16 19v-1a4 4 0 00-8 0v1M12 11a3 3 0 100-6 3 3 0 000 6M20 19v-1a3 3 0 00-2-2.8M4 19v-1a3 3 0 012-2.8",
+    color: "#a78bfa",
     min: "scheduler",
   },
   {
     href: "/payroll",
     label: "Payroll",
     icon: "M12 3v18M16.5 7.5c0-1.7-2-3-4.5-3s-4.5 1.3-4.5 3 2 2.6 4.5 3 4.5 1.3 4.5 3-2 3-4.5 3-4.5-1.3-4.5-3",
+    color: "#a3e635",
     min: "admin",
   },
-  { href: "/reports", label: "Reports", icon: "M5 20V10M12 20V4M19 20v-7", min: "admin" },
+  { href: "/reports", label: "Reports", icon: "M5 20V10M12 20V4M19 20v-7", color: "#e879f9", min: "admin" },
 ];
 
 const RANK: Record<Role, number> = { employee: 0, scheduler: 1, admin: 2 };
@@ -33,17 +43,17 @@ const RANK: Record<Role, number> = { employee: 0, scheduler: 1, admin: 2 };
 // Employees get their own schedule and availability (their My schedule link).
 const employeeItems = (token: string): Item[] => [
   { ...ITEMS[0], min: "employee" },
-  { href: `/my/${token}`, label: "My schedule", short: "Schedule", icon: ITEMS[1].icon, min: "employee" },
-  { href: `/my/${token}/availability`, label: "Availability", short: "Avail.", icon: ITEMS[4].icon, min: "employee" },
+  { href: `/my/${token}`, label: "My schedule", short: "Schedule", icon: ITEMS[1].icon, color: ITEMS[1].color, min: "employee" },
+  { href: `/my/${token}/availability`, label: "Availability", short: "Avail.", icon: ITEMS[4].icon, color: ITEMS[4].color, min: "employee" },
 ];
 
 export type NavViewer = { role: Role; scheduleToken: string } | null;
 
-function Icon({ d }: { d: string }) {
+function Icon({ d, className = "h-5 w-5" }: { d: string; className?: string }) {
   return (
     <svg
       viewBox="0 0 24 24"
-      className="h-5 w-5"
+      className={className}
       fill="none"
       stroke="currentColor"
       strokeWidth="1.8"
@@ -53,6 +63,18 @@ function Icon({ d }: { d: string }) {
     >
       <path d={d} />
     </svg>
+  );
+}
+
+/** The icon on a rounded tile in the tab's color, so each tab stands out. */
+function IconTile({ item, on }: { item: Item; on: boolean }) {
+  return (
+    <span
+      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-900 shadow-sm transition-opacity ${on ? "" : "opacity-85"}`}
+      style={{ background: item.color }}
+    >
+      <Icon d={item.icon} className="h-[18px] w-[18px]" />
+    </span>
   );
 }
 
@@ -77,17 +99,26 @@ export function Nav({ me, branding, badges = {} }: { me: NavViewer; branding: Br
           <Brand logoUrl={branding.logoUrl} />
         </Link>
         <nav className="flex flex-col gap-1">
-          {items.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`nav-item flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium ${active(item.href) ? "nav-item-active" : "opacity-75 hover:opacity-100"}`}
-            >
-              <Icon d={item.icon} />
-              {item.label}
-              <Badge n={badges[item.href]} className="ml-auto" />
-            </Link>
-          ))}
+          {items.map((item) => {
+            const on = active(item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`nav-item relative flex items-center gap-3 rounded-lg py-1.5 pr-3 pl-3 text-sm font-medium ${on ? "nav-item-active" : ""}`}
+              >
+                {/* The open tab's color bar. */}
+                <span
+                  className={`absolute top-1 bottom-1 left-0 w-1 rounded-full transition-opacity ${on ? "opacity-100" : "opacity-0"}`}
+                  style={{ background: item.color }}
+                  aria-hidden
+                />
+                <IconTile item={item} on={on} />
+                <span className={on ? "" : "opacity-80"}>{item.label}</span>
+                <Badge n={badges[item.href]} className="ml-auto" />
+              </Link>
+            );
+          })}
         </nav>
       </aside>
 
@@ -96,19 +127,26 @@ export function Nav({ me, branding, badges = {} }: { me: NavViewer; branding: Br
         style={colors}
         className="fixed inset-x-0 bottom-0 z-20 flex border-t border-black/10 pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
       >
-        {items.map((item) => (
-          <Link
-            key={item.href}
-            href={item.href}
-            className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 py-2 text-[10px] leading-tight font-medium ${active(item.href) ? "nav-item-active" : "opacity-70"}`}
-          >
-            <span className="relative">
-              <Icon d={item.icon} />
-              <Badge n={badges[item.href]} className="absolute -top-1.5 left-3" />
-            </span>
-            <span className="max-w-full truncate">{item.short ?? item.label}</span>
-          </Link>
-        ))}
+        {items.map((item) => {
+          const on = active(item.href);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`relative flex min-w-0 flex-1 flex-col items-center gap-0.5 pt-2 pb-1.5 text-[10px] leading-tight font-medium ${on ? "nav-item-active" : ""}`}
+            >
+              {/* The open tab's color bar, along the top. */}
+              {on && <span className="absolute inset-x-2 top-0 h-[3px] rounded-b-full" style={{ background: item.color }} aria-hidden />}
+              <span className="relative">
+                <span className={on ? "" : "opacity-90"} style={{ color: item.color }}>
+                  <Icon d={item.icon} />
+                </span>
+                <Badge n={badges[item.href]} className="absolute -top-1.5 left-3" />
+              </span>
+              <span className={`max-w-full truncate ${on ? "" : "opacity-75"}`}>{item.short ?? item.label}</span>
+            </Link>
+          );
+        })}
       </nav>
     </>
   );
