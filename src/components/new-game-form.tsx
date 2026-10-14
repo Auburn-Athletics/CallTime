@@ -43,10 +43,10 @@ export function NewGameForm({
   const [times, setTimes] = useState<Times>({ start: "17:00", onAir: "18:00", end: "21:00" });
   const [times2, setTimes2] = useState<Partial<Times>>({});
   const [gameDay, setGameDay] = useState(day);
-  // Repeat on weekdays through a last day, like Availability (Jake, 2026-10-14, for weekly trainings).
+  // Repeat on weekdays through a last day, like Availability (Jake, 2026-10-14). Trainings only: games don't repeat.
   const [repeat, setRepeat] = useState<number[]>([]);
   const [until, setUntil] = useState("");
-  const count = repeatCount(gameDay, repeat, until);
+  const count = training ? repeatCount(gameDay, repeat, until) : 1;
   const startRepeat = (days: number[]) => {
     setRepeat(days);
     if (days.length && !until) setUntil(addDays(gameDay, 28));
@@ -181,7 +181,7 @@ export function NewGameForm({
           {training ? "Shifts run from start to end." : "Crew shifts run from call time to end."}{" "}
           {showType2 ? "The second crew uses the first crew's times unless you change them. " : ""}You can change one person&apos;s times after.
         </p>
-        <Repeat day={gameDay} repeat={repeat} setRepeat={startRepeat} until={until} setUntil={setUntil} count={count} noun={noun} />
+        {training && <Repeat day={gameDay} repeat={repeat} setRepeat={startRepeat} until={until} setUntil={setUntil} count={count} noun={noun} />}
       </Step>
 
       <Step n={4} title="Notes for the crew">
@@ -200,7 +200,7 @@ export function NewGameForm({
       <div className="flex gap-2 p-5">
         <button
           className="btn-primary"
-          disabled={!showType || (second && !showType2) || saving || count > MAX_REPEATS || (repeat.length > 0 && !until)}
+          disabled={!showType || (second && !showType2) || saving || count > MAX_REPEATS || (training && repeat.length > 0 && !until)}
         >
           {saving ? "Creating…" : count > 1 ? `Create ${count} ${noun}s` : `Create ${noun}`}
         </button>

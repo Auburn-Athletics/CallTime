@@ -9,6 +9,7 @@ import { EventCard } from "@/components/event-card";
 import { BirthdayBanner, BirthdayList } from "@/components/birthdays";
 import { SlackPanel } from "@/components/slack-panel";
 import { slackFeeds } from "@/lib/slack";
+import { loadForecast, weatherAt } from "@/lib/weather";
 import { Avatar, Empty, PageHeader, StatusBadge } from "@/components/ui";
 import {
   anniversariesWithin,
@@ -44,6 +45,7 @@ export default async function DashboardPage() {
   const panels: Record<WidgetId, () => Promise<React.ReactNode>> = {
     working: () => WorkingToday(day),
     events: () => UpcomingEvents(day),
+    weather: () => GameDayWeather(day),
     birthdays: () => Birthdays(day),
     anniversaries: () => Anniversaries(day),
     open: () => OpenPositions(day),
@@ -177,6 +179,79 @@ async function UpcomingEvents(day: string) {
         <EventCard key={e.id} event={e} showType={typeById.get(e.showTypeId ?? -1)} />
       ))}
     </div>
+  );
+}
+
+/**
+ * The next 7 days' forecast, with each game's weather at call time under its
+ * day (Jake, 2026-10-14). Days with a game stand out.
+ */
+async function GameDayWeather(day: string) {
+  const [forecast, events] = await Promise.all([loadForecast(), listEvents(day, addDays(day, 7))]);
+  if (!forecast) return <Empty>The weather forecast isn&apos;t available right now. Try again in a few minutes.</Empty>;
+  const days = forecast.days.filter((d) => d.day >= day).slice(0, 7);
+  if (!days.length) return <Empty>No forecast yet.</Empty>;
+  return (
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+      {days.map((d) => {
+        const games = events.filter((e) => e.callTime.startsWith(d.day));
+        return (
+          <div key={d.day} className={`card flex min-w-0 flex-col p-3 ${games.length ? "border-accent ring-1 ring-accent/40" : ""}`}>
+            <p className="text-xs font-semibold text-slate-500 uppercase">
+              {d.day === day
+                ? "Today"
+                : `${new Date(`${d.day}T12:00:00`).toLocaleDateString("en-US", { weekday: "short" })} ${formatShortDay(`${d.day} 00:00:00`)}`}
+            </p>
+            <div className="mt-1 flex items-center gap-2">
+              <span className="text-2xl" aria-hidden>
+                {d.icon}
+              </span>
+              <p className="text-sm tabular-nums">
+                {d.high != null && <span className="text-lg font-semibold">{d.high}°</span>}
+                {d.low != null && <span className="text-slate-500"> {d.low}°</span>}
+              </p>
+            </div>
+            <p className="mt-0.5 line-clamp-2 text-xs text-slate-600">{d.forecast}</p>
+            {d.rain != null && d.rain > 0 && <p className="text-xs text-sky-700">{d.rain}% rain</p>}
+            {games.length > 0 && (
+              <ul className="mt-2 space-y-1.5 border-t border-slate-100 pt-2">
+                {games.map((e) => {
+                  const w = weatherAt(forecast.hours, e.callTime);
+                  return (
+                    <li key={e.id} className="text-xs">
+                      <Link href={`/events/${e.id}`} className="block truncate font-medium hover:underline">
+                        {e.title}
+                      </Link>
+                      <span className="text-slate-500">
+                        Call {formatTime(e.callTime)}
+                        {w && (
+                          <>
+                            {" · "}
+                            <span title={w.forecast}>
+                              {w.icon} {w.temp}°{w.rain ? `, ${w.rain}% rain` : ""}
+                            </span>
+                          </>
+                        )}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** The weather when a shift starts, on the employee home. */
+function ShiftWeather({ w }: { w: ReturnType<typeof weatherAt> }) {
+  if (!w) return null;
+  return (
+    <p className="text-slate-500" title={w.forecast}>
+      {w.icon} {w.temp}° at start{w.rain ? `, ${w.rain}% rain` : ""}
+    </p>
   );
 }
 
@@ -316,7 +391,7 @@ async function EmployeeHome({
   day: string;
   banner: React.ReactNode;
 }) {
-  const [all, slack] = await Promise.all([upcomingShiftsFor(me.id, day, { publishedOnly: true }), slackFeeds()]);
+  const [all, slack, forecast] = await Promise.all([upcomingShiftsFor(me.id, day, { publishedOnly: true }), slackFeeds(), loadForecast()]);
   const shifts = all.slice(0, 5);
   const now = nowLocal();
   return (
@@ -340,6 +415,7 @@ async function EmployeeHome({
               <p className="text-slate-600">
                 {s.positionName} · {formatTime(s.startsAt)} – {formatTime(s.endsAt)}
               </p>
+              <ShiftWeather w={forecast && weatherAt(forecast.hours, s.startsAt)} />
               {s.startsAt > now && <ReleaseShift shiftId={s.id} released={!!s.releasedAt} />}
             </li>
           ))}

@@ -5,6 +5,7 @@
 export const WIDGETS = [
   { id: "working", label: "Who's working today" },
   { id: "events", label: "Events in the next 7 days" },
+  { id: "weather", label: "Game Day Weather" },
   { id: "birthdays", label: "Birthdays in the next 7 days" },
   { id: "anniversaries", label: "Work anniversaries in the next 7 days" },
   { id: "open", label: "Open shifts" },
