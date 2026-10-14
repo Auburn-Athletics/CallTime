@@ -5,7 +5,7 @@ import { addPositionShifts } from "@/app/actions";
 import { CrewPicker } from "@/components/crew-picker";
 import { NewGameForm } from "@/components/new-game-form";
 import type { ShowTypeWithPositions } from "@/lib/data";
-import { formatDay, toDate, today } from "@/lib/time";
+import { today } from "@/lib/time";
 import { loadCrewPicker, type CrewPickerData } from "./picker-actions";
 
 /** A game this week, and the positions the viewer may add to it ("all" for administrators). */
@@ -19,8 +19,9 @@ const NEW_GAME = 0;
  * day's games, the position and how many, then the crew picker opens on it.
  * "New game on this day" (Jake, 2026-10-14) opens the full New Game form for
  * that day instead, and a day with no game goes straight to it. `day` and
- * `positionId` preset the choices, as from the + in a Positions view cell;
- * without `day`, `days` offers the week's days.
+ * `positionId` preset the choices, as from the + in a Positions view cell.
+ * The + Add shift button (no `day`) goes straight to New game (Jake,
+ * 2026-10-14), on today if it's in `days`, else the first of them.
  */
 export function AddShift({
   games,
@@ -41,8 +42,8 @@ export function AddShift({
   /** The small + in a day cell, instead of the Add shift button. */
   compact?: boolean;
 }) {
-  const dayChoices = day ? [day] : days;
-  const [pickedDay, setDay] = useState(day ?? games[0]?.day ?? (dayChoices.includes(today()) ? today() : dayChoices[0]));
+  // The + Add shift button starts a game on today, or the first day showing.
+  const [pickedDay] = useState(day ?? (days.includes(today()) ? today() : days[0]));
   const choices = games.filter((g) => g.day === pickedDay);
   const [open, setOpen] = useState<false | "shift" | "game">(false);
   const [gameId, setGameId] = useState(choices[0]?.id ?? NEW_GAME);
@@ -51,16 +52,13 @@ export function AddShift({
   const [error, setError] = useState("");
   const [picker, setPicker] = useState<CrewPickerData | null>(null);
   const [pending, startTransition] = useTransition();
-  if (!choices.length && !showTypes.length && (compact || !games.length)) return null;
+  if (!choices.length && !showTypes.length) return null;
+  if (!compact && !showTypes.length) return null;
   const game = choices.find((g) => g.id === gameId);
   const allowed = positions.filter((p) => !game || game.positionIds === "all" || game.positionIds.includes(p.id));
   // A new game starts with the show type that uses this row's position, when only one does.
   const usedBy = positionId ? showTypes.filter((t) => t.positions.some((p) => p.positionId === positionId)) : [];
 
-  const pickDay = (d: string) => {
-    setDay(d);
-    setGameId(games.find((g) => g.day === d)?.id ?? NEW_GAME);
-  };
   const begin = () => {
     setError("");
     // A day with no game to add to goes straight to New game.
@@ -88,25 +86,13 @@ export function AddShift({
           +
         </button>
       ) : (
-        <button type="button" onClick={() => setOpen("shift")} className="btn-secondary">
+        <button type="button" onClick={() => setOpen("game")} className="btn-secondary">
           + Add shift
         </button>
       )}
       {open === "shift" && (
         <Modal title="Add shift" close={() => setOpen(false)}>
           <div className="space-y-4 p-5">
-            {!day && dayChoices.length > 1 && (
-              <label className="block text-sm">
-                <span className="label">Day</span>
-                <select name="day" className="input" value={pickedDay} onChange={(e) => pickDay(e.target.value)}>
-                  {dayChoices.map((d) => (
-                    <option key={d} value={d}>
-                      {toDate(d).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" })}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
             <label className="block text-sm">
               <span className="label">Game</span>
               <select name="game" className="input" value={game ? gameId : NEW_GAME} onChange={(e) => setGameId(Number(e.target.value))}>
@@ -163,7 +149,7 @@ export function AddShift({
         </Modal>
       )}
       {open === "game" && (
-        <Modal title={`New game · ${formatDay(`${pickedDay} 00:00:00`)}`} close={() => setOpen(false)} wide>
+        <Modal title="New Game" close={() => setOpen(false)} wide>
           <NewGameForm
             day={pickedDay}
             showTypes={showTypes}

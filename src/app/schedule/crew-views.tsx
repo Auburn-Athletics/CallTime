@@ -119,7 +119,7 @@ export function PositionView({
 }) {
   const placed = placeShifts(events, typeById);
   const positionList = positions.map((p) => ({ id: p.id, name: p.name }));
-  const addBar = (games.length > 0 || newGameTypes.length > 0) && (
+  const addBar = newGameTypes.length > 0 && (
     <div className="mb-3 flex justify-end">
       <AddShift games={games} positions={positionList} showTypes={newGameTypes} days={days} />
     </div>
