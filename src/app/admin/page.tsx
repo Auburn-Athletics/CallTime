@@ -6,7 +6,8 @@ import { getDb } from "@/db";
 import { schedulerPositions, schedulerShowTypes } from "@/db/schema";
 import { listPeople, listPositions, listShowTypes } from "@/lib/data";
 import { requirePage, ROLE_LABEL } from "@/lib/permissions";
-import { getBranding, NAV_COLOR_CHOICES, weeklyLimits } from "@/lib/settings";
+import { CLOCK_IN_EARLY_CHOICES, clockInEarlyMinutes, getBranding, NAV_COLOR_CHOICES, weeklyLimits } from "@/lib/settings";
+import { saveClockInEarly } from "./actions";
 import { WeeklyLimitsForm } from "./weekly-limits";
 import { ColorForm, LogoForm } from "./branding";
 import { PermissionsList } from "./permissions";
@@ -19,7 +20,8 @@ export const metadata = { title: "Admin settings" };
 export default async function AdminSettingsPage() {
   const me = await requirePage("admin");
   const db = await getDb();
-  const [limits, slack, branding, staff, showTypes, positions, scopeShows, scopePositions, recent] = await Promise.all([
+  const [early, limits, slack, branding, staff, showTypes, positions, scopeShows, scopePositions, recent] = await Promise.all([
+    clockInEarlyMinutes(),
     weeklyLimits(),
     slackStatus(),
     getBranding(),
@@ -79,6 +81,24 @@ export default async function AdminSettingsPage() {
         <h2 className="text-lg font-semibold">Slack</h2>
         <p className="mb-4 text-sm text-slate-500">Shows the newest messages from your department channels on everyone&apos;s Dashboard.</p>
         <SlackForm hasToken={slack.hasToken} channels={slack.channels} />
+      </section>
+
+      <section id="clock-in" className="card mb-6 scroll-mt-4 p-5">
+        <h2 className="text-lg font-semibold">Clock-In Window</h2>
+        <p className="mb-4 text-sm text-slate-500">How soon before a shift starts employees can clock in.</p>
+        <form action={saveClockInEarly} className="inline-flex max-w-full flex-wrap rounded-lg border border-orange-200 bg-white p-0.5">
+          {CLOCK_IN_EARLY_CHOICES.map((m) => (
+            <button
+              key={m}
+              name="minutes"
+              value={m}
+              aria-pressed={m === early}
+              className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium ${m === early ? "bg-accent text-white" : "text-slate-600 hover:bg-slate-100"}`}
+            >
+              {m} minutes
+            </button>
+          ))}
+        </form>
       </section>
 
       <section id="hours" className="card mb-6 scroll-mt-4 p-5">

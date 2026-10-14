@@ -25,7 +25,6 @@ import {
   loginCodes,
 } from "@/db/schema";
 import {
-  CLOCK_IN_EARLY_MINUTES,
   clockState,
   openShiftsFor,
   pickupCandidates,
@@ -1437,7 +1436,7 @@ type ClockResult = { error?: string; ok?: string } | null;
 
 /**
  * Crew clocking themselves in from the dashboard or My schedule: only from
- * CLOCK_IN_EARLY_MINUTES before a shift starts, for a position they're approved for.
+ * the minutes Admin settings allows before a shift starts, for a position they're approved for.
  */
 export async function clockIn(_prev: ClockResult, form: FormData): Promise<ClockResult> {
   const person = await clockPerson(form);
@@ -1457,7 +1456,7 @@ export async function clockIn(_prev: ClockResult, form: FormData): Promise<Clock
   }
   if (!state.shift) return { error: "You don't have a shift to clock in for." };
   if (!state.shift.canClockIn)
-    return { error: `You can clock in from ${formatTime(state.shift.opensAt)}, ${CLOCK_IN_EARLY_MINUTES} minutes before your shift.` };
+    return { error: `You can clock in from ${formatTime(state.shift.opensAt)}, ${state.shift.earlyMinutes} minutes before your shift.` };
   if (!state.positions.some((p) => p.id === positionId)) return { error: "You aren't approved for that position." };
   const db = await getDb();
   const [shift] = await db

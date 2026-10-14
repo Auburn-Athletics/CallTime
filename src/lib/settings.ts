@@ -72,6 +72,21 @@ export async function weeklyLimits(): Promise<WeeklyLimits> {
   return out;
 }
 
+// How many minutes before a shift starts crew can clock in, picked on Admin
+// settings (Jake, 2026-10-14).
+export const CLOCK_IN_EARLY_CHOICES = [5, 10, 15] as const;
+export const DEFAULT_CLOCK_IN_EARLY = 5;
+
+export async function clockInEarlyMinutes(): Promise<number> {
+  const db = await getDb();
+  const [row] = await db
+    .select()
+    .from(appSettings)
+    .where(inArray(appSettings.key, ["clockInEarlyMinutes"]));
+  const n = Number(row?.value);
+  return (CLOCK_IN_EARLY_CHOICES as readonly number[]).includes(n) ? n : DEFAULT_CLOCK_IN_EARLY;
+}
+
 export async function setWeeklyLimits(limits: WeeklyLimits) {
   await setSettings(
     Object.fromEntries((Object.keys(LIMIT_KEYS) as PersonType[]).map((t) => [LIMIT_KEYS[t], limits[t] == null ? "" : String(limits[t])])),

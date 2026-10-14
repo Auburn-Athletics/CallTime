@@ -8,7 +8,7 @@ import { people, personRole, schedulerPositions, schedulerShowTypes } from "@/db
 import { audit } from "@/lib/audit";
 import { requireRole, ROLE_LABEL } from "@/lib/permissions";
 import { normalizeHex } from "@/lib/colors";
-import { setSettings, setWeeklyLimits, type WeeklyLimits } from "@/lib/settings";
+import { CLOCK_IN_EARLY_CHOICES, setSettings, setWeeklyLimits, type WeeklyLimits } from "@/lib/settings";
 import { checkSlack, clearSlackCache, savedSlackToken } from "@/lib/slack";
 
 type Result = { error?: string; ok?: string } | null;
@@ -157,6 +157,16 @@ export async function saveSlack(_prev: Result, form: FormData): Promise<Result> 
 }
 
 /** The most hours students, TES and full-time staff may be scheduled in a week. A blank box means no limit. */
+/** Admin settings › Clock-In Window: how many minutes before a shift crew can clock in. */
+export async function saveClockInEarly(form: FormData) {
+  await requireRole("admin");
+  const minutes = Number(form.get("minutes"));
+  if (!(CLOCK_IN_EARLY_CHOICES as readonly number[]).includes(minutes)) return;
+  await setSettings({ clockInEarlyMinutes: String(minutes) });
+  await audit("settings.clock_in_window", `Clock in now opens ${minutes} minutes before a shift.`);
+  revalidatePath("/", "layout");
+}
+
 export async function saveWeeklyLimits(_prev: Result, form: FormData): Promise<Result> {
   await requireRole("admin");
   const read = (name: string) => {

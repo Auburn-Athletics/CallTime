@@ -38,8 +38,8 @@ function Notice({ state }: { state: { error?: string; ok?: string } | null }) {
 }
 
 /**
- * Crew clock in and out here: pick the position, clock in (from 5 minutes
- * before the shift), watch the timer, then clock out with a confirmation.
+ * Crew clock in and out here: pick the position, clock in (from 5, 10 or 15 minutes
+ * before the shift, per Admin settings), watch the timer, then clock out with a confirmation.
  * `token` is set on a My schedule link page; otherwise it's the signed-in person.
  */
 export function ClockCard({ state, token }: { state: ClockState; token?: string }) {
@@ -143,7 +143,9 @@ function ClockInStep({ state, token }: { state: ClockState; token?: string }) {
           <button type="button" className="btn-primary w-full py-3 text-base" disabled>
             Clock in
           </button>
-          <p className="mt-2 text-center text-sm text-slate-500">Clock in opens at {formatTime(shift.opensAt)}, 5 minutes before your shift.</p>
+          <p className="mt-2 text-center text-sm text-slate-500">
+            Clock in opens at {formatTime(shift.opensAt)}, {shift.earlyMinutes} minutes before your shift.
+          </p>
         </>
       )}
 

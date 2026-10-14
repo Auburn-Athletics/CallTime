@@ -26,7 +26,7 @@ import {
 } from "@/db/schema";
 import { blocks, occursOn } from "@/lib/availability";
 import { addDays, addMinutes, dayKey, formatTime, hoursBetween, instantOf, weekStart } from "@/lib/time";
-import { weeklyLimits } from "@/lib/settings";
+import { clockInEarlyMinutes, weeklyLimits } from "@/lib/settings";
 import { worksAt } from "@/lib/people";
 
 export type ShiftRow = {
@@ -953,9 +953,6 @@ export async function recentShiftsFor(personId: number, beforeDay: string, limit
     .limit(limit);
 }
 
-/** Crew can clock in this many minutes before their shift starts, and not earlier. */
-export const CLOCK_IN_EARLY_MINUTES = 5;
-
 export type ClockState = {
   now: string;
   /** On the clock: when they clocked in and for which position. */
@@ -969,6 +966,8 @@ export type ClockState = {
     positionId: number;
     positionName: string;
     opensAt: string;
+    /** How many minutes before the shift clock in opens (Admin settings). */
+    earlyMinutes: number;
     canClockIn: boolean;
   } | null;
   /** The last finished clock-in, today. */
@@ -1027,7 +1026,8 @@ export async function clockState(personId: number, now: string): Promise<ClockSt
     .orderBy(desc(timePunches.clockOut))
     .limit(1);
   const openPosition = open?.positionId ? (positionsRows.find((p) => p.id === open.positionId)?.name ?? null) : null;
-  const opensAt = next ? addMinutes(next.startsAt, -CLOCK_IN_EARLY_MINUTES) : null;
+  const earlyMinutes = next ? await clockInEarlyMinutes() : 0;
+  const opensAt = next ? addMinutes(next.startsAt, -earlyMinutes) : null;
   return {
     now,
     open: open
@@ -1037,7 +1037,7 @@ export async function clockState(personId: number, now: string): Promise<ClockSt
           elapsedSeconds: Math.max(0, Math.round((instantOf(now) - instantOf(open.clockIn)) / 1000)),
         }
       : null,
-    shift: next && opensAt ? { ...next, opensAt, canClockIn: opensAt <= now } : null,
+    shift: next && opensAt ? { ...next, opensAt, earlyMinutes, canClockIn: opensAt <= now } : null,
     lastOut: last ? { clockIn: last.clockIn, clockOut: last.clockOut!, approved: !!last.approvedAt } : null,
     positions: positionsRows.map(({ id, name }) => ({ id, name })),
     anytime: me && me.role !== "employee" ? positionsRows.filter((p) => p.hourlyOnly).map(({ id, name }) => ({ id, name })) : [],
