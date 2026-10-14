@@ -12,7 +12,8 @@ const files = readdirSync(folder)
   .filter((f) => f.endsWith(".sql"))
   .sort();
 const run = async (db: PGlite, file: string) => {
-  for (const statement of readFileSync(path.join(folder, file), "utf8").split("--> statement-breakpoint")) if (statement.trim()) await db.exec(statement);
+  for (const statement of readFileSync(path.join(folder, file), "utf8").split("--> statement-breakpoint"))
+    if (statement.trim()) await db.exec(statement);
 };
 
 describe("0025 migration", () => {
@@ -39,6 +40,8 @@ describe("0025 migration", () => {
       [4, null],
     ]);
     expect(rows[0].notes).toContain("Closed automatically");
-    await expect(db.exec("insert into time_punches (person_id, clock_in) values (2, '2026-10-02 08:00:00')")).rejects.toThrow(/time_punches_one_open/);
+    await expect(db.exec("insert into time_punches (person_id, clock_in) values (2, '2026-10-02 08:00:00')")).rejects.toThrow(
+      /time_punches_one_open/,
+    );
   });
 });

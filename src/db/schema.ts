@@ -314,6 +314,8 @@ export const timePunches = pgTable(
     // Set when an admin approves the finished time for payroll. Editing the
     // times clears it so the change gets approved again.
     approvedAt: localTime("approved_at"),
+    // When the person was reminded they're still on the clock long after their shift (sent once).
+    remindedAt: localTime("reminded_at"),
   },
   (t) => [
     index("time_punches_person_clock_in").on(t.personId, t.clockIn),
@@ -418,7 +420,7 @@ export type Role = (typeof personRole.enumValues)[number];
 // How each person wants to hear about things. Everything is on by default; a
 // row here turns one alert off for one way of being notified.
 export const notifyChannel = pgEnum("notify_channel", ["sms", "email", "push"]);
-export const notifyEvent = pgEnum("notify_event", ["published", "changed", "pickup", "shift24h", "shift60m"]);
+export const notifyEvent = pgEnum("notify_event", ["published", "changed", "pickup", "shift24h", "shift60m", "clockout"]);
 
 export const notificationOptOuts = pgTable(
   "notification_opt_outs",

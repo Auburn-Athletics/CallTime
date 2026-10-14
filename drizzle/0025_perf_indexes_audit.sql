@@ -1,3 +1,4 @@
+ALTER TYPE "public"."notify_event" ADD VALUE 'clockout';--> statement-breakpoint
 CREATE TABLE "audit_log" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"at" timestamp NOT NULL,
@@ -9,6 +10,7 @@ CREATE TABLE "audit_log" (
 	"person_id" integer
 );
 --> statement-breakpoint
+ALTER TABLE "time_punches" ADD COLUMN "reminded_at" timestamp;--> statement-breakpoint
 ALTER TABLE "audit_log" ADD CONSTRAINT "audit_log_actor_id_people_id_fk" FOREIGN KEY ("actor_id") REFERENCES "public"."people"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "audit_log_at" ON "audit_log" USING btree ("at");--> statement-breakpoint
 CREATE INDEX "audit_log_event" ON "audit_log" USING btree ("event_id");--> statement-breakpoint

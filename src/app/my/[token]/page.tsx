@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { Avatar, ShowTypeChip, StatusBadge } from "@/components/ui";
 import { ClockCard } from "@/components/clock-card";
@@ -45,6 +46,7 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
   const myLeave = leave.filter((l) => l.endDay >= day);
   const typeById = new Map(showTypes.map((t) => [t.id, t]));
   const now = nowLocal();
+  const feed = `${(await headers()).get("host")}/my/${token}/calendar.ics`;
 
   return (
     <div className="mx-auto max-w-xl">
@@ -132,6 +134,26 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
         ) : (
           <p className="text-sm text-slate-500">No leave requested.</p>
         )}
+      </section>
+
+      <section className="card mt-8 p-4">
+        <h2 className="font-semibold">Add your shifts to your calendar</h2>
+        <p className="mt-1 text-sm text-slate-600">
+          Subscribe once and your published shifts show up in your phone&apos;s calendar, and stay up to date when they change.
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <a href={`webcal://${feed}`} className="btn-secondary">
+            Apple or Outlook Calendar
+          </a>
+          <a
+            href={`https://calendar.google.com/calendar/r?cid=${encodeURIComponent(`webcal://${feed}`)}`}
+            target="_blank"
+            rel="noreferrer"
+            className="btn-secondary"
+          >
+            Google Calendar
+          </a>
+        </div>
       </section>
 
       <p className="mt-6 text-center text-xs text-slate-400">Keep this link private. It shows your schedule without signing in.</p>

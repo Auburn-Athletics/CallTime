@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { copyGames, deleteGames, gamesInRange, publishPreview, publishSchedule, type ToolGame } from "@/app/schedule/tools-actions";
@@ -579,6 +580,9 @@ export function ScheduleTools({
             <button type="button" role="menuitem" className="block w-full px-4 py-2 text-left text-sm hover:bg-slate-50" onClick={() => show("copy")}>
               Copy and paste schedule
             </button>
+            <Link href="/schedule/import" role="menuitem" className="block w-full px-4 py-2 text-left text-sm hover:bg-slate-50">
+              Import games from a file
+            </Link>
             <button
               type="button"
               role="menuitem"

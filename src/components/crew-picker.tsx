@@ -110,6 +110,17 @@ export function CrewPicker({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => void (autoOpen && open()), []);
   const add = (id: number) => setPicked((p) => [...p, id]);
+  // Suggested crew for the spots still empty: qualified and free (everyone listed is), not pushed over their
+  // weekly limit by this shift, fewest hours scheduled that week first. They're only checked here; Update saves.
+  const emptySpots = Math.max(0, needed - picked.length);
+  const suggestions = eligible
+    .filter((p) => !picked.includes(p.id))
+    .map((p) => ({ p, h: hours[p.id] ?? { week: 0, limit: null } }))
+    .filter(({ h }) => h.limit == null || h.week + shiftHours <= h.limit + 1e-9)
+    .sort((a, b) => a.h.week - b.h.week || a.p.lastName.localeCompare(b.p.lastName) || a.p.firstName.localeCompare(b.p.firstName))
+    .slice(0, emptySpots)
+    .map(({ p }) => p.id);
+  const suggest = () => setPicked((p) => [...p, ...suggestions]);
   const remove = (id: number) => setPicked((p) => p.filter((x) => x !== id));
 
   const row = (p: Eligible, on: boolean) => {
@@ -201,6 +212,16 @@ export function CrewPicker({
               {picked.length} working · {needed} needed
               {picked.length > needed && <span className="text-sky-700"> · extra spots will be added</span>}
             </p>
+            {suggestions.length > 0 && (
+              <button
+                type="button"
+                onClick={suggest}
+                className="mt-2 text-sm font-medium text-brand hover:underline"
+                title="Fills the empty spots with the people who have the fewest hours this week and room under their limit"
+              >
+                Suggest {suggestions.length === 1 ? "someone" : `${suggestions.length} people`} (fewest hours this week)
+              </button>
+            )}
             {eligible.length > 8 && (
               <input
                 type="search"

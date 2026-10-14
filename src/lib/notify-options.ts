@@ -15,6 +15,7 @@ export const EVENTS: { id: NotifyEvent; label: string }[] = [
   { id: "pickup", label: "A position is available for pick up" },
   { id: "shift24h", label: "My shift starts in 24 hours" },
   { id: "shift60m", label: "My shift starts in 60 minutes" },
+  { id: "clockout", label: "I'm still clocked in after my shift ends" },
 ];
 
 /** For each channel, the alerts that are on. */

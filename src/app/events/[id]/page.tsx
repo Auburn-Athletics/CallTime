@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { addShift, removeShift, updateShiftTimes } from "@/app/actions";
+import { ActivityList } from "@/components/activity-list";
 import { CrewPicker, type CrewHours } from "@/components/crew-picker";
+import { listAudit } from "@/lib/audit";
 import { weeklyLimits } from "@/lib/settings";
 import { CoverageBar, PageHeader, SeenEye, ShowTypeChip, StatusBadge } from "@/components/ui";
 import {
@@ -49,6 +51,8 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
       if (s.releasedAt && s.personId === s.releasedById && s.publishedAt && s.startsAt > now)
         takers.set(s.id, await pickupCandidates({ ...s, showTypeId: crew.showTypeId }));
   const eligibleOf = await Promise.all(crews.map((crew) => eligibleByPosition(crew)));
+  // Who changed this game: crews, publishing, releases and pickups.
+  const history = await listAudit({ eventIds: [...new Set([event.groupId ?? event.id, ...crews.map((c) => c.id)])], limit: 50 });
   const canGame = crews.every((crew) => canManageGames(viewer, crew.showTypeId));
   const twoCrews = crews.length > 1;
   // Each crew can have its own call time and on air (Jake, 2026-10-13); then the times show by each crew.
@@ -237,11 +241,16 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
               }`
         }
         actions={
-          canGame && (
-            <Link href={`/events/${event.id}/edit`} className="btn-secondary">
-              Edit game
+          <>
+            <Link href={`/events/${event.id}/call-sheet`} className="btn-secondary">
+              Call sheet
             </Link>
-          )
+            {canGame && (
+              <Link href={`/events/${event.id}/edit`} className="btn-secondary">
+                Edit game
+              </Link>
+            )}
+          </>
         }
       />
 
@@ -260,6 +269,11 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
       )}
 
       {crews.map((crew, i) => crewBlock(crew, eligibleOf[i]))}
+
+      <details className="card mt-8">
+        <summary className="cursor-pointer p-4 font-semibold">History</summary>
+        <ActivityList entries={history} empty="No changes recorded yet." />
+      </details>
     </>
   );
 }

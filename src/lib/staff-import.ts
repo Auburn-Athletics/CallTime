@@ -31,7 +31,7 @@ const HEADER = new Map<string, ImportKey>([
   ["employeename", "name"],
 ]);
 
-type Cell = string | Date;
+export type Cell = string | Date;
 export type RawRow = { line: number; cells: Partial<Record<ImportKey, Cell>> };
 
 /**
@@ -87,8 +87,8 @@ function excelValue(v: ExcelJS.CellValue): Cell {
   return String(v);
 }
 
-/** The rows of the first sheet (or CSV), keyed by the columns the headers name. */
-export async function readStaffFile(file: File): Promise<{ rows: RawRow[]; columns: ImportKey[] } | { error: string }> {
+/** Every row of the first sheet that has something in it (or of a CSV), as cells. */
+export async function readGrid(file: File): Promise<Cell[][] | { error: string }> {
   const name = file.name.toLowerCase();
   let grid: Cell[][];
   if (name.endsWith(".csv")) {
@@ -109,6 +109,13 @@ export async function readStaffFile(file: File): Promise<{ rows: RawRow[]; colum
     });
     grid = Array.from(grid, (r) => r ?? []);
   } else return { error: "Choose a .xlsx or .csv file." };
+  return grid;
+}
+
+/** The rows of the first sheet (or CSV), keyed by the columns the headers name. */
+export async function readStaffFile(file: File): Promise<{ rows: RawRow[]; columns: ImportKey[] } | { error: string }> {
+  const grid = await readGrid(file);
+  if ("error" in grid) return grid;
 
   // The header row is the first one that names at least two known columns.
   const headerAt = grid.findIndex((r) => r.filter((c) => typeof c === "string" && HEADER.has(squash(c))).length >= 2);

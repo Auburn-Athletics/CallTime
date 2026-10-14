@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
-import { addUnavailable, approvePerson, deletePerson, rejectPerson, removeUnavailable, setPersonActive } from "@/app/actions";
+import { addUnavailable, approvePerson, deletePerson, rejectPerson, removeUnavailable, resetScheduleLink, setPersonActive } from "@/app/actions";
 import { deleteMessage, TrashIcon } from "@/components/delete-person";
+import { ActivityList } from "@/components/activity-list";
 import { ConfirmButton } from "@/components/confirm-button";
+import { listAudit } from "@/lib/audit";
 import { Avatar, Empty, PERSON_TYPE_LABEL } from "@/components/ui";
 import { getPerson, hoursWorked } from "@/lib/data";
 import { graduationLabel } from "@/lib/staff-list";
@@ -22,6 +24,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   const day = today();
   const [data, worked] = await Promise.all([profileData(person, day), hoursWorked(person.id, addDays(day, 1))]);
   const futureOff = person.unavailable.filter((u) => u.day >= day);
+  const history = admin ? await listAudit({ personId: person.id, limit: 25 }) : [];
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
 
@@ -188,6 +191,20 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                       Send this to {person.firstName}. When they open it, their shifts get an eye so you know they have seen them.
                     </p>
                     <code className="block rounded-lg bg-slate-100 px-3 py-2 text-xs break-all select-all">{`${origin}/my/${person.scheduleToken}`}</code>
+                    <p className="mt-3 mb-1 text-slate-600">
+                      Calendar feed: their published shifts in Apple, Google or Outlook Calendar (subscribe by URL). It updates on its own.
+                    </p>
+                    <code className="block rounded-lg bg-slate-100 px-3 py-2 text-xs break-all select-all">{`${origin}/my/${person.scheduleToken}/calendar.ics`}</code>
+                    <form action={resetScheduleLink} className="mt-3">
+                      <input type="hidden" name="id" value={person.id} />
+                      <ConfirmButton
+                        message={`Give ${person.firstName} a new link? The old My schedule link and calendar feed stop working right away, so send them the new one.`}
+                        className="font-medium text-red-700 hover:underline"
+                      >
+                        Reset link
+                      </ConfirmButton>
+                      <span className="ml-2 text-xs text-slate-500">If it was shared with someone else.</span>
+                    </form>
                   </details>
                 </dd>
               </dl>
@@ -246,6 +263,13 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
               )}
             </div>
           </section>
+
+          {admin && (
+            <section className="card">
+              <h2 className="border-b border-slate-100 p-4 font-semibold">History</h2>
+              <ActivityList entries={history} empty="No changes recorded yet." />
+            </section>
+          )}
         </div>
       </div>
     </>

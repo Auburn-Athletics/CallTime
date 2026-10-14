@@ -6,6 +6,7 @@ import { listEvents, listPeople, punchesFor } from "@/lib/data";
 import { hours, lateBy, punchLabel, PunchTable } from "./punch-table";
 import { addDays, formatDay, formatTime, hoursBetween, nowLocal, today } from "@/lib/time";
 import { requirePage } from "@/lib/permissions";
+import { forgotClockOut } from "@/lib/clock";
 
 export const metadata = { title: "Time Clock" };
 
@@ -81,6 +82,11 @@ export default async function TimeClockPage({ searchParams }: { searchParams: Pr
                         {punchLabel(p)} · in at {formatTime(p.clockIn)}
                         {lateBy(p) > 0 && <span className="font-medium text-amber-700"> · {lateBy(p)} min late</span>}
                       </p>
+                      {forgotClockOut(p, now) && (
+                        <p className="mt-0.5 text-xs font-medium text-red-700">
+                          {p.shiftEnd ? `Shift ended at ${formatTime(p.shiftEnd)}.` : "On the clock over 12 hours."} Forgot to clock out?
+                        </p>
+                      )}
                     </div>
                     <span className="font-semibold tabular-nums text-emerald-700">{hours(hoursBetween(p.clockIn, now))}</span>
                     <form action={clockForPerson}>

@@ -72,7 +72,7 @@ export function Nav({ me, branding, badges = {} }: { me: NavViewer; branding: Br
   return (
     <>
       {/* Desktop sidebar */}
-      <aside style={colors} className="hidden w-56 shrink-0 flex-col px-3 py-6 md:flex">
+      <aside style={colors} className="hidden w-56 shrink-0 flex-col px-3 py-6 md:flex print:hidden">
         <Link href={items[0].href} className="mb-8 flex justify-center px-3 text-center text-lg font-semibold tracking-tight">
           <Brand logoUrl={branding.logoUrl} />
         </Link>
@@ -92,7 +92,10 @@ export function Nav({ me, branding, badges = {} }: { me: NavViewer; branding: Br
       </aside>
 
       {/* Phone bottom tab bar */}
-      <nav style={colors} className="fixed inset-x-0 bottom-0 z-20 flex border-t border-black/10 pb-[env(safe-area-inset-bottom)] md:hidden">
+      <nav
+        style={colors}
+        className="fixed inset-x-0 bottom-0 z-20 flex border-t border-black/10 pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
+      >
         {items.map((item) => (
           <Link
             key={item.href}

@@ -1,4 +1,7 @@
+import Link from "next/link";
+import { ActivityList } from "@/components/activity-list";
 import { PageHeader } from "@/components/ui";
+import { listAudit } from "@/lib/audit";
 import { getDb } from "@/db";
 import { schedulerPositions, schedulerShowTypes } from "@/db/schema";
 import { listPeople, listPositions, listShowTypes } from "@/lib/data";
@@ -16,7 +19,7 @@ export const metadata = { title: "Admin settings" };
 export default async function AdminSettingsPage() {
   const me = await requirePage("admin");
   const db = await getDb();
-  const [limits, slack, branding, staff, showTypes, positions, scopeShows, scopePositions] = await Promise.all([
+  const [limits, slack, branding, staff, showTypes, positions, scopeShows, scopePositions, recent] = await Promise.all([
     weeklyLimits(),
     slackStatus(),
     getBranding(),
@@ -25,6 +28,7 @@ export default async function AdminSettingsPage() {
     listPositions(),
     db.select().from(schedulerShowTypes),
     db.select().from(schedulerPositions),
+    listAudit({ limit: 8 }),
   ]);
   const people = staff.map((p) => ({
     id: p.id,
@@ -84,6 +88,19 @@ export default async function AdminSettingsPage() {
           hours left that week. Leave a box blank for no limit.
         </p>
         <WeeklyLimitsForm limits={limits} />
+      </section>
+
+      <section id="activity" className="card mb-6 scroll-mt-4">
+        <div className="flex items-baseline justify-between gap-3 border-b border-slate-100 p-5 pb-3">
+          <div>
+            <h2 className="text-lg font-semibold">Activity</h2>
+            <p className="text-sm text-slate-500">The latest changes, and who made them.</p>
+          </div>
+          <Link href="/admin/activity" className="text-sm font-medium whitespace-nowrap text-brand hover:underline">
+            See all ›
+          </Link>
+        </div>
+        <ActivityList entries={recent} />
       </section>
 
       <section id="permissions" className="card scroll-mt-4 p-5">

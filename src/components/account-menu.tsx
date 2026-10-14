@@ -51,7 +51,10 @@ export function AccountMenu({
 
   // Without a secondary color the row sits on the page background, as before.
   const bar = (inner: React.ReactNode) => (
-    <header className={topColor ? "mb-4 py-2" : "pt-4 mb-2"} style={topColor ? { background: topColor, color: topText ?? undefined } : undefined}>
+    <header
+      className={`${topColor ? "mb-4 py-2" : "pt-4 mb-2"} print:hidden`}
+      style={topColor ? { background: topColor, color: topText ?? undefined } : undefined}
+    >
       {inner}
     </header>
   );

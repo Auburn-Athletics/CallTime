@@ -188,6 +188,9 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
                 New Game
               </Link>
             )}
+            <Link href="/coverage" className="btn-secondary">
+              Coverage
+            </Link>
             <ScheduleTools
               date={date}
               from={from}

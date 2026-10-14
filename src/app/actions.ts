@@ -49,7 +49,7 @@ import { notify } from "@/lib/notify";
 import { publishPosition } from "@/app/schedule/tools-actions";
 import { currentPerson } from "@/lib/session";
 import { makeSessionToken, SESSION_COOKIE, SESSION_DAYS } from "@/lib/session-token";
-import { createHash, randomInt, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { addDays, dayKey, formatDay, formatTime, fromInputValue, hoursBetween, nowLocal, toDate, toLocal, today } from "@/lib/time";
 
 const optional = z
@@ -544,6 +544,36 @@ async function positionName(positionId: number) {
   return row?.name ?? "position";
 }
 
+/**
+ * Coverage: turns a position's empty spots on a game into open shifts crew can
+ * pick up themselves. An administrator's also go out right away (publishing
+ * the position); a scheduler's wait for an administrator to publish.
+ */
+export async function postOpenShifts(form: FormData) {
+  const eventId = id.parse(form.get("eventId"));
+  const positionId = id.parse(form.get("positionId"));
+  const event = await getEvent(eventId);
+  if (!event) return;
+  await needSchedule(event.showTypeId, positionId);
+  const db = await getDb();
+  const posted = await db
+    .update(shifts)
+    .set({ pickup: true, publishedAt: null })
+    .where(and(eq(shifts.eventId, eventId), eq(shifts.positionId, positionId), isNull(shifts.personId), eq(shifts.pickup, false)))
+    .returning({ id: shifts.id });
+  if (!posted.length) return;
+  const name = event.shifts.find((s) => s.positionId === positionId)?.positionName ?? (await positionName(positionId));
+  await audit(
+    "coverage.posted",
+    `Posted ${posted.length} empty ${name} ${posted.length === 1 ? "spot" : "spots"} on ${event.title} as open shifts.`,
+    {
+      eventId,
+    },
+  );
+  if (isAdmin(await viewer())) await publishPosition(eventId, positionId);
+  revalidatePath("/", "layout");
+}
+
 /** Clears a shift's release when a scheduler changes who is on it. */
 const NOT_RELEASED = { releasedById: null, releasedAt: null, releaseNote: null };
 
@@ -946,6 +976,23 @@ export async function setPersonActive(form: FormData) {
     personId,
   });
   revalidatePath("/", "layout");
+}
+
+/**
+ * Gives someone a new My schedule link (and calendar feed), for when the old
+ * one was shared or forwarded. The old link stops working right away.
+ */
+export async function resetScheduleLink(form: FormData) {
+  await requireRole("admin");
+  const personId = id.parse(form.get("id"));
+  const db = await getDb();
+  const [person] = await db
+    .update(people)
+    .set({ scheduleToken: randomBytes(16).toString("hex") })
+    .where(eq(people.id, personId))
+    .returning({ firstName: people.firstName, lastName: people.lastName });
+  if (person) await audit("person.link_reset", `Reset ${person.firstName} ${person.lastName}'s My schedule link.`, { personId });
+  revalidatePath(`/staff/${personId}`);
 }
 
 export async function addUnavailable(form: FormData) {

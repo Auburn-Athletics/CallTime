@@ -1,5 +1,5 @@
 {
-  "id": "a3a21515-3691-4d03-9b1c-e7ca41e06aef",
+  "id": "a33c94df-0366-49d0-9fd1-d94f24975df0",
   "prevId": "b8fdef8b-d77c-4693-b11f-9822573260c2",
   "version": "7",
   "dialect": "postgresql",
@@ -1921,6 +1921,12 @@
           "type": "timestamp",
           "primaryKey": false,
           "notNull": false
+        },
+        "reminded_at": {
+          "name": "reminded_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -2187,7 +2193,8 @@
         "changed",
         "pickup",
         "shift24h",
-        "shift60m"
+        "shift60m",
+        "clockout"
       ]
     },
     "public.person_role": {
