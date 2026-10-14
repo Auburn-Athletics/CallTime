@@ -6,7 +6,7 @@ import { deleteMessage, TrashIcon } from "@/components/delete-person";
 import { ActivityList } from "@/components/activity-list";
 import { ConfirmButton } from "@/components/confirm-button";
 import { listAudit } from "@/lib/audit";
-import { Avatar, Empty, PERSON_TYPE_LABEL } from "@/components/ui";
+import { Avatar, Empty, PERSON_TYPE_LABEL, SegmentTabs } from "@/components/ui";
 import { getPerson, hoursWorked } from "@/lib/data";
 import { graduationLabel } from "@/lib/staff-list";
 import { addDays, formatDay, timeSince, today } from "@/lib/time";
@@ -73,19 +73,15 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
             </p>
           </div>
         </div>
-        <nav className="flex flex-wrap gap-1 bg-black/15 px-3 text-sm" aria-label="Profile">
-          <span className="border-b-2 border-white px-3 py-2 font-medium" aria-current="page">
-            Overview
-          </span>
-          {admin && (
-            <Link href={`/staff/${person.id}/edit`} className="border-b-2 border-transparent px-3 py-2 text-white/80 hover:text-white">
-              Edit details
-            </Link>
-          )}
-          <Link href={`/schedule?view=list&person=${person.id}`} className="border-b-2 border-transparent px-3 py-2 text-white/80 hover:text-white">
-            View schedule
-          </Link>
-        </nav>
+        <SegmentTabs
+          label="Profile"
+          className="px-5 pb-4"
+          items={[
+            { href: `/staff/${person.id}`, label: "Overview", on: true },
+            ...(admin ? [{ href: `/staff/${person.id}/edit`, label: "Edit details", on: false }] : []),
+            { href: `/schedule?view=list&person=${person.id}`, label: "View schedule", on: false },
+          ]}
+        />
       </header>
 
       {admin && !person.approved && (

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ShiftStatus } from "@/db/schema";
 import { showColor } from "@/lib/show-colors";
 
@@ -127,5 +128,46 @@ export function SeenEye({ seenAt, className = "" }: { seenAt: string | null; cla
         <path d="M10 4C5.5 4 2.2 7.1 1 10c1.2 2.9 4.5 6 9 6s7.8-3.1 9-6c-1.2-2.9-4.5-6-9-6zm0 10a4 4 0 110-8 4 4 0 010 8zm0-6a2 2 0 100 4 2 2 0 000-4z" />
       </svg>
     </span>
+  );
+}
+
+/** Selected colors for a segment box: orange like the Schedule's crew views, or navy like its calendar views. */
+const SEGMENT_TONE = {
+  accent: { on: "bg-accent text-white", border: "border-orange-200" },
+  brand: { on: "bg-brand text-white", border: "border-slate-300" },
+};
+
+/**
+ * The boxed switcher every tab uses for its sections (Jake, 2026-10-14), the
+ * same look as Positions / Employees / List on the Schedule tab.
+ */
+export function SegmentTabs({
+  label,
+  items,
+  tone = "accent",
+  className = "mb-6",
+}: {
+  label: string;
+  items: { href: string; label: React.ReactNode; on: boolean; title?: string }[];
+  tone?: keyof typeof SEGMENT_TONE;
+  className?: string;
+}) {
+  const t = SEGMENT_TONE[tone];
+  return (
+    <nav aria-label={label} className={className}>
+      <div className={`inline-flex max-w-full flex-wrap rounded-lg border bg-white p-0.5 ${t.border}`}>
+        {items.map((i) => (
+          <Link
+            key={i.href}
+            href={i.href}
+            title={i.title}
+            aria-current={i.on ? "page" : undefined}
+            className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium ${i.on ? t.on : "text-slate-600 hover:bg-slate-100"}`}
+          >
+            {i.label}
+          </Link>
+        ))}
+      </div>
+    </nav>
   );
 }

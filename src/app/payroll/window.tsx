@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SegmentTabs } from "@/components/ui";
 import { addDays, formatShortDay, today, weekStart } from "@/lib/time";
 
 export type WindowSearch = { from?: string; to?: string };
@@ -47,20 +48,11 @@ export function PayrollHeader({ path, from, to, actions }: { path: string; from?
   return (
     <>
       <h1 className="mb-4 text-2xl font-semibold tracking-tight">Payroll</h1>
-      <nav className="mb-5 flex flex-wrap gap-1 border-b border-slate-200" aria-label="Payroll sections">
-        {TABS.map((t) => (
-          <Link
-            key={t.href}
-            href={`${t.href}${qs}`}
-            aria-current={path === t.href ? "page" : undefined}
-            className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium ${
-              path === t.href ? "border-brand text-brand" : "border-transparent text-slate-500 hover:text-slate-800"
-            }`}
-          >
-            {t.label}
-          </Link>
-        ))}
-      </nav>
+      <SegmentTabs
+        label="Payroll sections"
+        className="mb-5"
+        items={TABS.map((t) => ({ href: `${t.href}${qs}`, label: t.label, on: path === t.href }))}
+      />
 
       {from && to && (
         <div className="card mb-6 p-4">

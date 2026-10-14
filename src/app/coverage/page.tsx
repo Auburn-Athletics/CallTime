@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { postOpenShifts } from "@/app/actions";
-import { PageHeader, ShowTypeChip } from "@/components/ui";
+import { PageHeader, SegmentTabs, ShowTypeChip } from "@/components/ui";
 import { type EventWithShifts, listEvents, listShowTypes } from "@/lib/data";
 import { canSchedule, isAdmin, requirePage } from "@/lib/permissions";
 import { addDays, formatDay, formatTime, nowLocal, today } from "@/lib/time";
@@ -52,17 +52,11 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
         title="Coverage"
         subtitle={`Games in the next ${days} days that still need people.`}
         actions={
-          <div className="flex rounded-lg border border-slate-300 bg-white p-0.5 text-sm">
-            {SPANS.map((n) => (
-              <Link
-                key={n}
-                href={`/coverage?days=${n}`}
-                className={`rounded-md px-3 py-1.5 ${n === days ? "bg-brand font-medium text-white" : "text-slate-600 hover:bg-slate-50"}`}
-              >
-                {n} days
-              </Link>
-            ))}
-          </div>
+          <SegmentTabs
+            label="How far ahead"
+            className=""
+            items={SPANS.map((n) => ({ href: `/coverage?days=${n}`, label: `${n} days`, on: n === days }))}
+          />
         }
       />
 
