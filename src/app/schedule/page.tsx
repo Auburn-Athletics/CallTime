@@ -5,6 +5,7 @@ import { ScheduleTools } from "@/components/schedule-tools";
 import { ShowFilter } from "@/components/show-filter";
 import { allows, parseFilter, type ScheduleFilter } from "@/lib/schedule-filter";
 import { EmployeeView, ListView, PositionView } from "./crew-views";
+import { AddShift } from "./add-shift";
 import { Empty, PageHeader, SeenEye, ShowTypeChip, StatusBadge } from "@/components/ui";
 import type { ShowType } from "@/db/schema";
 import {
@@ -176,7 +177,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
 
   // Show types the viewer can add games for, so Add shift and each cell's + can start a new game.
   const newGameTypes = showTypes.filter((t) => canManageGames(viewer, t.id));
-  const newEventHref = newGameHref(view === "day" ? date : today(), showId);
+  const allPositions = newGameTypes.length ? (crew?.[0] ?? (await listPositions())) : [];
 
   return (
     <>
@@ -185,11 +186,15 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
         subtitle={title(view, date, from, to, span)}
         actions={
           <>
-            {(isAdmin(viewer) || viewer.showTypeIds.size > 0) && (
-              <Link href={newEventHref} className="btn-primary">
-                New Game
-              </Link>
-            )}
+            {/* + Add shift opens the New Game form here; it replaced the New Game button (Jake, 2026-10-14). */}
+            <AddShift
+              games={[]}
+              positions={allPositions.map((p) => ({ id: p.id, name: p.name }))}
+              showTypes={newGameTypes}
+              days={view === "day" ? [date] : daysIn(from, to)}
+              showTypeId={showId}
+              primary
+            />
             <Link href="/coverage" className="btn-secondary">
               Coverage
             </Link>
@@ -420,7 +425,7 @@ function AddGameArea({ day, showId, label }: { day: string; showId?: number; lab
 }
 
 function DayView({ events, typeById, focused }: { events: EventWithShifts[]; typeById: TypeMap; focused?: boolean }) {
-  if (!events.length) return <Empty>No games this day. Use New Game to add one.</Empty>;
+  if (!events.length) return <Empty>No games this day. Use + Add shift to add one.</Empty>;
   return (
     <div className="space-y-4">
       {events.map((e) => {

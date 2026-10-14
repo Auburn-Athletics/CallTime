@@ -32,6 +32,7 @@ export function AddShift({
   positionId,
   showTypeId,
   compact,
+  primary,
 }: {
   games: AddShiftGame[];
   positions: { id: number; name: string }[];
@@ -44,6 +45,8 @@ export function AddShift({
   showTypeId?: number;
   /** The small + in a day cell, instead of the Add shift button. */
   compact?: boolean;
+  /** The Add shift button in the Schedule header, in the main button style. */
+  primary?: boolean;
 }) {
   // The + Add shift button starts a game on today, or the first day showing.
   const [pickedDay] = useState(day ?? (days.includes(today()) ? today() : days[0]));
@@ -89,7 +92,7 @@ export function AddShift({
           +
         </button>
       ) : (
-        <button type="button" onClick={() => setOpen("game")} className="btn-secondary">
+        <button type="button" onClick={() => setOpen("game")} className={primary ? "btn-primary" : "btn-secondary"}>
           + Add shift
         </button>
       )}

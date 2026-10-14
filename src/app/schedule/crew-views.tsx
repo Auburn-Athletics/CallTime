@@ -120,15 +120,9 @@ export function PositionView({
 }) {
   const placed = placeShifts(events, typeById);
   const positionList = positions.map((p) => ({ id: p.id, name: p.name }));
-  const addBar = newGameTypes.length > 0 && (
-    <div className="mb-3 flex justify-end">
-      <AddShift games={games} positions={positionList} showTypes={newGameTypes} days={days} />
-    </div>
-  );
   if (!placed.length)
     return (
       <>
-        {addBar}
         <Empty>No shifts this week.</Empty>
       </>
     );
@@ -149,7 +143,6 @@ export function PositionView({
   });
   return (
     <>
-      {addBar}
       <WeekGrid days={days} corner="Position">
         {groups.map((showTypeId) => {
           const inGroup = placed.filter((p) => (p.event.showTypeId ?? null) === showTypeId);
