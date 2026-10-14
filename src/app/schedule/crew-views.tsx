@@ -2,12 +2,12 @@ import { payFor, type Rate } from "@/lib/pay";
 import Link from "next/link";
 import { Avatar, Empty, SeenEye } from "@/components/ui";
 import type { Position, ShowType } from "@/db/schema";
-import type { EventWithShifts, PersonWithPositions, ShiftRow } from "@/lib/data";
+import type { EventWithShifts, PersonWithPositions, ShiftRow, ShowTypeWithPositions } from "@/lib/data";
 import { money } from "@/lib/money";
 import { showColor } from "@/lib/show-colors";
 import { dayKey, formatTime, hoursBetween, toDate, today } from "@/lib/time";
 import { PickBlock } from "./pick-block";
-import { AddShift, type AddShiftGame, type AddShiftShowType } from "./add-shift";
+import { AddShift, type AddShiftGame } from "./add-shift";
 
 // Week views that answer "who and what": one row per position or per person,
 // one column per day, plus a plain list grouped by day.
@@ -111,8 +111,8 @@ export function PositionView({
   typeById: TypeMap;
   /** The week's games the viewer can add shifts to, for Add shift and each cell's +. */
   games: AddShiftGame[];
-  /** Show types the viewer can add games for, so a day with no game can get a shift too. */
-  newGameTypes: AddShiftShowType[];
+  /** Show types the viewer can add games for, for New game from Add shift and each cell's +. */
+  newGameTypes: ShowTypeWithPositions[];
   canPick: CanPick;
   /** The rate for a person (or an open spot) in a position and show type: theirs, else the position's. */
   rateOf: (personId: number | null, positionId: number, showTypeName: string | null | undefined) => Rate | null;
@@ -246,7 +246,7 @@ function PositionRow({
   shifts: Placed[];
   canPick: CanPick;
   games: AddShiftGame[];
-  newGameTypes: AddShiftShowType[];
+  newGameTypes: ShowTypeWithPositions[];
   position: Position;
   positions: { id: number; name: string }[];
   children: React.ReactNode;

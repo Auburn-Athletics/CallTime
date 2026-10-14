@@ -174,10 +174,8 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
     return { link: href({ ...reset, view: v, span: undefined }), on: v === view };
   };
 
-  // Show types the viewer can add games for, so Add shift works on a day with no game yet.
-  const newGameTypes = showTypes
-    .filter((t) => canManageGames(viewer, t.id))
-    .map((t) => ({ id: t.id, name: t.name, positionIds: t.positions.map((p) => p.positionId) }));
+  // Show types the viewer can add games for, so Add shift and each cell's + can start a new game.
+  const newGameTypes = showTypes.filter((t) => canManageGames(viewer, t.id));
   const newEventHref = newGameHref(view === "day" ? date : today(), showId);
 
   return (

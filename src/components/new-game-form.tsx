@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { createEvent } from "@/app/actions";
 import type { ShowTypeWithPositions } from "@/lib/data";
 import { showColor } from "@/lib/show-colors";
@@ -17,12 +17,18 @@ export function NewGameForm({
   showTypes,
   allPositions,
   initialShowTypeId,
+  onDone,
+  onCancel,
 }: {
   day: string;
   showTypes: ShowTypeWithPositions[];
   allPositions: Position[];
   initialShowTypeId?: number;
+  /** In a pop-up on the schedule: stay there after creating instead of opening the game. */
+  onDone?: () => void;
+  onCancel?: () => void;
 }) {
+  const [saving, startSaving] = useTransition();
   const [showTypeId, setShowTypeId] = useState<number | null>(initialShowTypeId ?? null);
   const showType = showTypes.find((t) => t.id === showTypeId);
   // A second crew on the same game, e.g. videoboard alongside broadcast. Its crew is listed after the first.
@@ -34,7 +40,19 @@ export function NewGameForm({
   const [times2, setTimes2] = useState<Partial<Times>>({});
 
   return (
-    <form action={createEvent} className="card max-w-3xl divide-y divide-slate-100">
+    <form
+      action={
+        onDone
+          ? (form: FormData) =>
+              startSaving(async () => {
+                await createEvent(form);
+                onDone();
+              })
+          : createEvent
+      }
+      className={onDone ? "divide-y divide-slate-100" : "card max-w-3xl divide-y divide-slate-100"}
+    >
+      {onDone && <input type="hidden" name="stay" value="1" />}
       <Step n={1} title="Day and show type">
         <div className="grid gap-4 sm:grid-cols-2">
           <label>
@@ -153,12 +171,18 @@ export function NewGameForm({
       </Step>
 
       <div className="flex gap-2 p-5">
-        <button className="btn-primary" disabled={!showType || (second && !showType2)}>
-          Create game
+        <button className="btn-primary" disabled={!showType || (second && !showType2) || saving}>
+          {saving ? "Creating…" : "Create game"}
         </button>
-        <Link href={`/schedule?view=day&date=${day}`} className="btn-secondary">
-          Cancel
-        </Link>
+        {onCancel ? (
+          <button type="button" onClick={onCancel} className="btn-secondary">
+            Cancel
+          </button>
+        ) : (
+          <Link href={`/schedule?view=day&date=${day}`} className="btn-secondary">
+            Cancel
+          </Link>
+        )}
       </div>
     </form>
   );
