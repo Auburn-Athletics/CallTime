@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { Empty, PageHeader, PERSON_TYPE_LABEL, SegmentTabs, ShowTypeChip } from "@/components/ui";
-import { coverage, hoursReport, listEvents, listShowTypes } from "@/lib/data";
+import { coverage, hoursReport, listEvents, listPeople, listShowTypes } from "@/lib/data";
+import { graduationTerm } from "@/lib/people";
 import { showColor } from "@/lib/show-colors";
-import { addDays, formatShortDay, today } from "@/lib/time";
+import { addDays, formatDay, formatShortDay, today, toDate, weekStart } from "@/lib/time";
 import { requirePage } from "@/lib/permissions";
 
 export const metadata = { title: "Reports" };
@@ -13,30 +14,117 @@ const isDay = (v?: string) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const REPORTS = [
   { id: "hours", label: "Hours by Person" },
   { id: "coverage", label: "Event Coverage" },
+  { id: "graduation", label: "Shifts by Graduation" },
 ] as const;
 type Report = (typeof REPORTS)[number]["id"];
+
+/** Event Coverage covers a day, a week, a month or any dates, like the Schedule (Jake, 2026-10-14). */
+const SPANS = [
+  { id: "day", label: "Day" },
+  { id: "week", label: "Week" },
+  { id: "month", label: "Month" },
+  { id: "timeline", label: "Timeline" },
+] as const;
+type Span = (typeof SPANS)[number]["id"];
+
+/** Hours by Person sorts by any column (Jake, 2026-10-14); numbers start biggest first. */
+const SORTS = ["name", "type", "shifts", "hours"] as const;
+type Sort = (typeof SORTS)[number];
+const TYPE_ORDER = { student: 0, tes: 1, full_time: 2 } as const;
+
+/** The first day of the month `n` months from the one `day` is in. */
+function addMonths(day: string, n: number) {
+  const d = toDate(`${day.slice(0, 7)}-01`);
+  d.setUTCMonth(d.getUTCMonth() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Days [from, to) a coverage span covers, around `date`. */
+function spanRange(span: Exclude<Span, "timeline">, date: string) {
+  if (span === "day") return { from: date, to: addDays(date, 1) };
+  if (span === "week") return { from: weekStart(date), to: addDays(weekStart(date), 7) };
+  return { from: `${date.slice(0, 7)}-01`, to: addMonths(date, 1) };
+}
 
 export default async function ReportsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ from?: string; to?: string; report?: string; show?: string }>;
+  searchParams: Promise<{ from?: string; to?: string; report?: string; show?: string; span?: string; date?: string; sort?: string; dir?: string }>;
 }) {
   await requirePage("admin");
   const search = await searchParams;
-  const from = isDay(search.from) ? search.from! : addDays(today(), -13);
-  const to = isDay(search.to) ? search.to! : today();
-  const end = addDays(to, 1); // the range includes the end date
-
   const report: Report = REPORTS.some((r) => r.id === search.report) ? (search.report as Report) : "hours";
+  const span: Span = SPANS.some((x) => x.id === search.span) ? (search.span as Span) : "week";
+  const date = isDay(search.date) ? search.date! : today();
+  // Event Coverage's Day, Week and Month are around `date`; Timeline and the other reports use From and To.
+  const spanned = report === "coverage" && span !== "timeline" ? spanRange(span, date) : null;
+  const from = spanned?.from ?? (isDay(search.from) ? search.from! : addDays(today(), -13));
+  const to = spanned ? addDays(spanned.to, -1) : isDay(search.to) ? search.to! : today();
+  const end = addDays(to, 1); // the range includes the end date
+  const sort: Sort = SORTS.includes(search.sort as Sort) ? (search.sort as Sort) : "name";
+  const dir = search.dir === "asc" || search.dir === "desc" ? search.dir : sort === "shifts" || sort === "hours" ? "desc" : "asc";
+
   const showId = Number(search.show) || null;
-  const link = (over: { report?: Report; show?: number | null }) => {
-    const q = new URLSearchParams({ report: over.report ?? report, from, to });
+  const link = (over: { report?: Report; show?: number | null; span?: Span; date?: string; sort?: Sort; dir?: string }) => {
+    const r = over.report ?? report;
+    const q = new URLSearchParams({ report: r });
+    const sp = over.span ?? span;
+    if (r === "coverage" && sp !== "timeline") {
+      q.set("span", sp);
+      // From another report, the span starts around today when it's in that report's dates.
+      q.set("date", over.date ?? (spanned ? date : from <= today() && today() <= to ? today() : from));
+    } else {
+      if (r === "coverage") q.set("span", "timeline");
+      q.set("from", from);
+      q.set("to", to);
+    }
     const show = "show" in over ? over.show : showId;
-    if (show) q.set("show", String(show));
+    if (show && r === "coverage") q.set("show", String(show));
+    if (r === "hours" && (over.sort ?? (r === report ? sort : "name")) !== "name") q.set("sort", over.sort ?? sort);
+    if (r === "hours" && over.dir) q.set("dir", over.dir);
     return `/reports?${q}`;
   };
+  const step = (n: number) => (span === "day" ? addDays(date, n) : span === "week" ? addDays(date, 7 * n) : addMonths(date, n));
+  const rangeTitle =
+    spanned && span === "day"
+      ? formatDay(`${from} 00:00:00`)
+      : spanned && span === "month"
+        ? toDate(from).toLocaleString("en-US", { month: "long", year: "numeric", timeZone: "UTC" })
+        : `${formatShortDay(`${from} 00:00:00`)} – ${formatShortDay(`${to} 00:00:00`)}`;
 
-  const [{ totals }, allEvents, showTypes] = await Promise.all([hoursReport(from, end), listEvents(from, end), listShowTypes()]);
+  const [{ totals: unsorted }, allEvents, showTypes, roster] = await Promise.all([
+    hoursReport(from, end),
+    listEvents(from, end),
+    listShowTypes(),
+    report === "graduation" ? listPeople({ includeInactive: true }) : [],
+  ]);
+  const flip = dir === "asc" ? 1 : -1;
+  const totals = [...unsorted].sort(
+    (a, b) =>
+      flip *
+        (sort === "type"
+          ? TYPE_ORDER[a.type] - TYPE_ORDER[b.type]
+          : sort === "shifts"
+            ? a.shifts - b.shifts
+            : sort === "hours"
+              ? a.hours - b.hours
+              : a.name.localeCompare(b.name)) || a.name.localeCompare(b.name),
+  );
+  // Shifts by Graduation (Jake, 2026-10-14): confirmed shifts tallied by expected graduation term.
+  // No date: TES staff count as TES, anyone else as Blank.
+  const gradOf = new Map(roster.map((p) => [p.id, p.graduationDate]));
+  const groups = new Map<string, { key: string; label: string; people: string[]; shifts: number; hours: number }>();
+  for (const t of totals) {
+    const g = gradOf.get(t.personId);
+    const key = g ? g : t.type === "tes" ? "~tes" : "~~blank";
+    const row = groups.get(key) ?? { key, label: g ? graduationTerm(g) : t.type === "tes" ? "TES" : "Blank", people: [], shifts: 0, hours: 0 };
+    row.people.push(t.name);
+    row.shifts += t.shifts;
+    row.hours += t.hours;
+    groups.set(key, row);
+  }
+  // Terms in date order, then TES, then Blank ("~" sorts after digits).
+  const byGraduation = [...groups.values()].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   const totalHours = totals.reduce((n, t) => n + t.hours, 0);
   const typeById = new Map(showTypes.map((t) => [t.id, t]));
   // The running tally: how many events of each show type in the range, most first (Jake, 2026-10-14).
@@ -49,7 +137,7 @@ export default async function ReportsPage({
 
   return (
     <>
-      <PageHeader title="Reports" subtitle={`${formatShortDay(`${from} 00:00:00`)} – ${formatShortDay(`${to} 00:00:00`)}`} />
+      <PageHeader title="Reports" subtitle={rangeTitle} />
 
       <SegmentTabs
         label="Reports"
@@ -57,24 +145,54 @@ export default async function ReportsPage({
         items={REPORTS.map((r) => ({ href: link({ report: r.id }), label: r.label, on: r.id === report }))}
       />
 
-      <form className="mb-6 flex flex-wrap items-end gap-2">
-        <input type="hidden" name="report" value={report} />
-        {showId && <input type="hidden" name="show" value={showId} />}
-        <label>
-          <span className="label">From</span>
-          <input type="date" name="from" defaultValue={from} className="input" />
-        </label>
-        <label>
-          <span className="label">To</span>
-          <input type="date" name="to" defaultValue={to} className="input" />
-        </label>
-        <button className="btn-secondary">Update</button>
-        {report === "hours" && (
-          <a href={`/reports/hours.csv?from=${from}&to=${to}`} className="btn-primary">
-            Export hours (CSV)
-          </a>
-        )}
-      </form>
+      {report === "coverage" && (
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <SegmentTabs
+            label="Event Coverage span"
+            tone="brand"
+            className=""
+            items={SPANS.map((x) => ({ href: link({ span: x.id }), label: x.label, on: x.id === span }))}
+          />
+          {spanned && (
+            <div className="flex items-center gap-1">
+              <Link href={link({ date: step(-1) })} className="btn-secondary px-3" aria-label={`Previous ${span}`}>
+                ‹
+              </Link>
+              <Link href={link({ date: today() })} className="btn-secondary">
+                Today
+              </Link>
+              <Link href={link({ date: step(1) })} className="btn-secondary px-3" aria-label={`Next ${span}`}>
+                ›
+              </Link>
+            </div>
+          )}
+        </div>
+      )}
+
+      {!spanned && (
+        <form className="mb-6 flex flex-wrap items-end gap-2">
+          <input type="hidden" name="report" value={report} />
+          {report === "coverage" && <input type="hidden" name="span" value="timeline" />}
+          {report === "hours" && sort !== "name" && <input type="hidden" name="sort" value={sort} />}
+          {report === "hours" && search.dir && <input type="hidden" name="dir" value={dir} />}
+          {showId && <input type="hidden" name="show" value={showId} />}
+          <label>
+            <span className="label">From</span>
+            <input type="date" name="from" defaultValue={from} className="input" />
+          </label>
+          <label>
+            <span className="label">To</span>
+            <input type="date" name="to" defaultValue={to} className="input" />
+          </label>
+          <button className="btn-secondary">Update</button>
+          {report === "hours" && (
+            <a href={`/reports/hours.csv?from=${from}&to=${to}`} className="btn-primary">
+              Export hours (CSV)
+            </a>
+          )}
+        </form>
+      )}
+      {spanned && <div className="mb-2" />}
 
       {report === "hours" && (
         <section className="card">
@@ -86,10 +204,10 @@ export default async function ReportsPage({
             <table className="w-full text-sm">
               <thead className="bg-slate-50 text-left text-xs font-medium text-slate-500">
                 <tr>
-                  <th className="px-4 py-2">Name</th>
-                  <th className="hidden px-4 py-2 sm:table-cell">Type</th>
-                  <th className="px-4 py-2 text-right">Shifts</th>
-                  <th className="px-4 py-2 text-right">Hours</th>
+                  <SortHeader col="name" label="Name" sort={sort} dir={dir} link={link} />
+                  <SortHeader col="type" label="Type" sort={sort} dir={dir} link={link} className="hidden sm:table-cell" />
+                  <SortHeader col="shifts" label="Shifts" sort={sort} dir={dir} link={link} right />
+                  <SortHeader col="hours" label="Hours" sort={sort} dir={dir} link={link} right />
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -214,6 +332,82 @@ export default async function ReportsPage({
           </section>
         </>
       )}
+
+      {report === "graduation" && (
+        <section className="card">
+          <div className="flex items-baseline justify-between border-b border-slate-100 p-4">
+            <h2 className="font-semibold">Shifts by Graduation</h2>
+            <p className="text-sm text-slate-500">
+              {totals.reduce((n, t) => n + t.shifts, 0)} confirmed shifts · {totalHours.toFixed(1)} hours
+            </p>
+          </div>
+          {byGraduation.length ? (
+            <table className="w-full text-sm">
+              <thead className="bg-slate-50 text-left text-xs font-medium text-slate-500">
+                <tr>
+                  <th className="px-4 py-2">Graduation</th>
+                  <th className="px-4 py-2 text-right">People</th>
+                  <th className="px-4 py-2 text-right">Shifts</th>
+                  <th className="px-4 py-2 text-right">Hours</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {byGraduation.map((g) => (
+                  <tr key={g.key} className="align-top">
+                    <td className="px-4 py-2">
+                      <span className={`font-medium ${g.key.startsWith("~") ? "text-slate-500" : ""}`}>{g.label}</span>
+                      <span className="block text-xs text-slate-500">{g.people.join(", ")}</span>
+                    </td>
+                    <td className="px-4 py-2 text-right tabular-nums">{g.people.length}</td>
+                    <td className="px-4 py-2 text-right font-medium tabular-nums">{g.shifts}</td>
+                    <td className="px-4 py-2 text-right tabular-nums">{g.hours.toFixed(1)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <div className="p-4">
+              <Empty>No confirmed shifts in this range.</Empty>
+            </div>
+          )}
+          <p className="border-t border-slate-100 p-4 text-xs text-slate-500">
+            Confirmed shifts in the range, by each person&apos;s expected graduation. TES staff without a date count as TES; anyone else without one
+            counts as Blank.
+          </p>
+        </section>
+      )}
     </>
+  );
+}
+
+/** A Hours by Person column heading that sorts by it; clicking the sorted one flips the order. */
+function SortHeader({
+  col,
+  label,
+  sort,
+  dir,
+  link,
+  right,
+  className = "",
+}: {
+  col: Sort;
+  label: string;
+  sort: Sort;
+  dir: string;
+  link: (over: { sort: Sort; dir: string }) => string;
+  right?: boolean;
+  className?: string;
+}) {
+  const on = sort === col;
+  const next = on ? (dir === "asc" ? "desc" : "asc") : col === "shifts" || col === "hours" ? "desc" : "asc";
+  return (
+    <th className={`px-4 py-2 ${right ? "text-right" : ""} ${className}`} aria-sort={on ? (dir === "asc" ? "ascending" : "descending") : undefined}>
+      <Link href={link({ sort: col, dir: next })} className={`inline-flex items-center gap-1 hover:text-slate-800 ${on ? "text-slate-800" : ""}`}>
+        {label}
+        <span aria-hidden className={on ? "" : "opacity-30"}>
+          {on && dir === "asc" ? "▲" : "▼"}
+        </span>
+      </Link>
+    </th>
   );
 }
