@@ -1452,12 +1452,7 @@ export async function pickUpShift(_prev: ClockResult, form: FormData): Promise<C
       .where(and(eq(shifts.id, spot.id), isNull(shifts.personId)))
       .returning({ id: shifts.id });
     if (taken) {
-      await audit(
-        "shift.picked_up",
-        `${person.name} picked up an open shift: ${shiftLine(offer)}.`,
-        { eventId: offer.eventId, personId: person.id },
-        person,
-      );
+      await audit("shift.picked_up", `picked up an open shift: ${shiftLine(offer)}.`, { eventId: offer.eventId, personId: person.id }, person);
       revalidatePath("/", "layout");
       return { ok: `You picked up ${offer.title}, ${offer.positionName}. It's on your schedule.` };
     }
@@ -1501,7 +1496,7 @@ async function pickUpReleased(person: { id: number; name: string; firstName: str
   if (!taken) return { error: "Someone else just picked up that shift." };
   await audit(
     "shift.picked_up",
-    `${person.name} picked up ${shift.releasedByName}'s released shift: ${shiftLine(shift)}.`,
+    `picked up ${shift.releasedByName}'s released shift: ${shiftLine(shift)}.`,
     { eventId: shift.eventId, personId: person.id },
     person,
   );
@@ -1541,15 +1536,15 @@ export async function releaseShift(_prev: ClockResult, form: FormData): Promise<
   const open = await openPunch(person.id);
   if (open?.shiftId === shift.id) return { error: "You're clocked in for that shift, so it can't be released." };
   await db.update(shifts).set({ releasedById: person.id, releasedAt: now, releaseNote: note }).where(eq(shifts.id, shift.id));
-  await audit(
-    "shift.released",
-    `${person.firstName} ${person.lastName} released a shift on ${formatDay(shift.startsAt)}${note ? ` (note: ${note})` : ""}.`,
-    { eventId: shift.eventId, personId: person.id },
-    person,
-  );
 
   const [released] = await releasedShifts(now, { shiftId: shift.id });
   const candidates = released ? await pickupCandidates(released) : [];
+  await audit(
+    "shift.released",
+    `released ${released ? shiftLine(released) : `a shift on ${formatDay(shift.startsAt)}`}${note ? ` (note: ${note})` : ""}; ${candidates.length} ${candidates.length === 1 ? "person" : "people"} told.`,
+    { eventId: shift.eventId, personId: person.id },
+    person,
+  );
   // A few at a time, so a long list doesn't send dozens of emails at once.
   for (let i = 0; i < candidates.length; i += 5) {
     await Promise.all(
@@ -1590,7 +1585,7 @@ export async function takeBackShift(_prev: ClockResult, form: FormData): Promise
   if (back)
     await audit(
       "shift.taken_back",
-      `${person.firstName} ${person.lastName} took back their released shift on ${formatDay(back.startsAt)}.`,
+      `took back their released shift on ${formatDay(back.startsAt)}.`,
       { eventId: back.eventId, personId: person.id },
       person,
     );

@@ -82,11 +82,21 @@ string (for example Supabase) to use a real database; migrations run on start.
 - **Staff › Show types**: collapsible show types; add or delete show types, add or remove the positions in each (and how many a new game starts with). A removed position no show type or shift uses is deleted. /setup redirects here. An **Add show type** button opens a pop-up: name, color, a checklist of positions with how many each game needs, and a box to add new positions.
 - **Staff › Positions**: every position, the show types that use it, staff approved and its rate. **Add position** opens a pop-up: one or more rows of name and optional hourly rate (+ Add another position, or Enter), and the show types that use them (with how many per game). All are saved together, or none if a name is taken. **Edit** changes a position's name and hourly rate (optionally giving the new rate to staff already approved); positions can be deleted while no shift uses them.
 
+- **Coverage** (Schedule › Coverage): every game in the next 7, 14 or 28 days that still needs people, with counts of empty spots, open shifts not picked up, and released shifts waiting for a taker. Each position links to its game, and **Post as open shifts** turns its empty spots into open shifts (an administrator's go out to qualified, free crew right away; a scheduler's wait for an administrator to publish).
+- **Suggest** in the crew picker: fills the empty spots with qualified, free people who have the fewest hours scheduled that week and room under their limit. It only checks them; Update or Publish saves.
+- **Import games** (Schedule › Tools): a season of games from Excel or CSV (Date, Game, Show type, Call time, End; optional On air, Venue, Sport, Network, Notes), checked first, then added together, each with its show type's usual positions. Games already on the schedule with the same name and call time are left out. A template is on the page.
+- **Call sheet** (on each game): a printable page with when and where, notes, and every position with who's on it, their phone and times.
+- **Calendar feed**: each person's published shifts at `/my/<link>/calendar.ics`, with Apple/Outlook and Google Calendar buttons on My schedule. Reading the feed doesn't mark shifts seen.
+- **Reset link** (staff profile › My schedule link): gives someone a new My schedule link and feed; the old ones stop working. Use it when a link was forwarded, since the link can clock in, release and pick up shifts.
+- **Activity** (Admin settings › Activity, a History on each game and staff profile): who changed what. Crew changes, publishing, releases, pickups and take-backs, time sheet edits and approvals, clock time added by hand, staff, pay rates, leave, permissions, link resets, copy/delete/import schedule.
+- **Still on the clock**: someone on the clock 30 minutes past their shift's end (12 hours with no shift) is flagged on Time Clock and gets one reminder (Notifications: "I'm still clocked in after my shift ends"), sent with the shift reminders.
+- **Safety**: multi-step saves (games, crew, pickups, staff, rates, leave, permissions, copy schedule, imports) save all or nothing. A person can only have one open clock-in, even if they tap twice. Hours count the hour clocks gain or lose when daylight saving time starts or ends. Each sign-in code takes at most five guesses.
+
 ## Not yet
 
 - Scheduler scope is checked when crewing and approving; the Time Clock › Add clock time form still lists every show type (out-of-scope picks get an error).
 - Crew confirming shifts themselves, push and email notifications.
-- Calendar feed, Kronos payroll integration, native app builds.
+- Kronos payroll integration, native app builds.
 
 ## Scripts
 
@@ -97,6 +107,9 @@ string (for example Supabase) to use a real database; migrations run on start.
 | `npm run seed` | Load sample data into an empty database |
 | `npm run db:generate` | Create a migration after editing `src/db/schema.ts` |
 | `npm run typecheck` / `npm run lint` | Checks |
+| `npm test` | Tests: time math, imports, calendar feed, the database migration, and the scheduling, publishing, release and pickup flows run through the real server actions on an in-memory database |
+
+GitHub Actions runs typecheck, lint, tests and a build on every push to main and every pull request (`.github/workflows/ci.yml`).
 
 ## Going live (Vercel + Supabase)
 

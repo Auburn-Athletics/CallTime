@@ -111,7 +111,7 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
                             {g.released > 0 && <span className="text-violet-700">{g.released} released</span>}
                           </span>
                           {g.empty > 0 && (
-                            <span className="flex gap-3">
+                            <span className="flex items-center gap-3">
                               <Link href={`/events/${event.id}`} className="text-xs font-medium text-brand hover:underline">
                                 Select crew
                               </Link>
