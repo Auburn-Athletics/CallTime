@@ -854,20 +854,26 @@ export async function approvePeople(form: FormData) {
 }
 
 /**
- * Staff › Bulk edit (admins): adds the checked people to the picked positions
- * on the picked show types, or takes them off. Each position gets the picked
- * show types that use it. New positions start at the position's rates, as on
- * Add person. Taking off with no show types picked removes the positions.
+ * Staff › Bulk edit (admins): adds the checked people to the picked positions,
+ * each on its own picked show types (Jake, 2026-10-14: someone can be linear
+ * ready for A2 but not A1), or takes them off. Form values: positionIds, and
+ * levels as "positionId:showTypeId". New positions start at the position's
+ * rates, as on Add person. Taking off a position with no show types picked
+ * removes the position.
  */
 export async function bulkAssign(_prev: { error?: string; ok?: string } | null, form: FormData) {
   await requireRole("admin");
   const ids = (key: string) => [...new Set(form.getAll(key).map((v) => id.parse(v)))];
   const personIds = ids("personIds");
   const positionIds = ids("positionIds");
-  const showTypeIds = ids("showTypeIds");
   const remove = form.get("mode") === "remove";
   if (!personIds.length) return { error: "Check at least one person first." };
   if (!positionIds.length) return { error: "Pick at least one position." };
+  const picks = form
+    .getAll("levels")
+    .map((v) => String(v).split(":").map(Number))
+    .filter(([p, t]) => positionIds.includes(p) && Number.isInteger(t) && t > 0);
+  const showTypeIds = [...new Set(picks.map(([, t]) => t))];
   const db = await getDb();
   const [picked, who, uses] = await Promise.all([
     db.select().from(positions).where(inArray(positions.id, positionIds)),
@@ -878,26 +884,32 @@ export async function bulkAssign(_prev: { error?: string; ok?: string } | null, 
   const n = who.length;
   const many = `${n} ${n === 1 ? "person" : "people"}`;
   const names = picked.length === 1 ? picked[0].name : `${picked.length} positions`;
-
-  if (remove) {
-    const levels = and(inArray(personPositionShowTypes.personId, personIds), inArray(personPositionShowTypes.positionId, positionIds));
-    await db.transaction(async (tx) => {
-      if (showTypeIds.length) {
-        await tx.delete(personPositionShowTypes).where(and(levels, inArray(personPositionShowTypes.showTypeId, showTypeIds)));
-      } else {
-        await tx.delete(personPositionShowTypes).where(levels);
-        await tx.delete(personPositions).where(and(inArray(personPositions.personId, personIds), inArray(personPositions.positionId, positionIds)));
-      }
-    });
-    await audit("person.bulk", `Bulk edit: took ${names} off ${many}${showTypeIds.length ? ` for ${showTypeIds.length} show types` : ""}.`);
-    revalidatePath("/", "layout");
-    return { ok: showTypeIds.length ? `Updated ${many}.` : `Took ${names} off ${many}.` };
-  }
-
-  // The picked show types each position works on: ones that use it, or that have no positions set.
+  // A position's picked show types, kept to ones that use it (or have no positions set).
   const setUp = new Set(uses.map((u) => u.showTypeId));
   const showsFor = (positionId: number) =>
-    showTypeIds.filter((t) => !setUp.has(t) || uses.some((u) => u.showTypeId === t && u.positionId === positionId));
+    picks
+      .filter(([p, t]) => p === positionId && (!setUp.has(t) || uses.some((u) => u.showTypeId === t && u.positionId === positionId)))
+      .map(([, t]) => t);
+
+  if (remove) {
+    const mine = inArray(personPositionShowTypes.personId, personIds);
+    await db.transaction(async (tx) => {
+      for (const position of picked) {
+        const shows = showsFor(position.id);
+        const levels = and(mine, eq(personPositionShowTypes.positionId, position.id));
+        if (shows.length) {
+          await tx.delete(personPositionShowTypes).where(and(levels, inArray(personPositionShowTypes.showTypeId, shows)));
+        } else {
+          await tx.delete(personPositionShowTypes).where(levels);
+          await tx.delete(personPositions).where(and(inArray(personPositions.personId, personIds), eq(personPositions.positionId, position.id)));
+        }
+      }
+    });
+    await audit("person.bulk", `Bulk edit: took ${names} off ${many}${showTypeIds.length ? " for some show types" : ""}.`);
+    revalidatePath("/", "layout");
+    return { ok: `Updated ${many}.` };
+  }
+
   const missing = picked.filter((p) => !p.hourlyOnly && !showsFor(p.id).length);
   if (missing.length) return { error: `Check a show type for ${missing.map((p) => p.name).join(", ")}.` };
 
