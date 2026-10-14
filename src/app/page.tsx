@@ -6,7 +6,7 @@ import { ConfirmButton } from "@/components/confirm-button";
 import { OpenShifts } from "@/components/open-shifts";
 import { ReleaseShift } from "@/components/release-shift";
 import { EventCard } from "@/components/event-card";
-import { BirthdayBanner, BirthdayList } from "@/components/birthdays";
+import { BirthdayBanner, BirthdayCalendar, daysInMonth } from "@/components/birthdays";
 import { SlackPanel } from "@/components/slack-panel";
 import { slackFeeds } from "@/lib/slack";
 import { loadForecast, weatherAt } from "@/lib/weather";
@@ -29,7 +29,7 @@ import { parsePrefs, PREFS_COOKIE, WIDGETS, type WidgetId } from "@/lib/dashboar
 import { addDays, formatDay, formatShortDay, formatTime, nowLocal, today } from "@/lib/time";
 import { isAdmin, requirePage, type Viewer } from "@/lib/permissions";
 
-export default async function DashboardPage() {
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ bmonth?: string }> }) {
   const viewer = await requirePage("employee");
   const day = today();
   const [clock, offers, birthdaysToday] = await Promise.all([
@@ -39,6 +39,9 @@ export default async function DashboardPage() {
   ]);
   const banner = <BirthdayBanner today={birthdaysToday} meId={viewer.id} />;
   if (viewer.role === "employee") return <EmployeeHome me={viewer} clock={clock} offers={offers} day={day} banner={banner} />;
+  // The month the birthday calendar shows: this month unless its arrows picked another.
+  const { bmonth } = await searchParams;
+  const month = bmonth && /^\d{4}-(0[1-9]|1[0-2])$/.test(bmonth) ? bmonth : day.slice(0, 7);
   const prefs = parsePrefs((await cookies()).get(PREFS_COOKIE)?.value);
   const visible = prefs.order.filter((id) => !prefs.hidden.includes(id));
 
@@ -46,7 +49,7 @@ export default async function DashboardPage() {
     working: () => WorkingToday(day),
     events: () => UpcomingEvents(day),
     weather: () => GameDayWeather(day),
-    birthdays: () => Birthdays(day),
+    birthdays: () => Birthdays(day, month),
     anniversaries: () => Anniversaries(day),
     open: () => OpenPositions(day),
     files: () => SharedFiles(isAdmin(viewer)),
@@ -129,7 +132,7 @@ export default async function DashboardPage() {
       {visible.length === 0 && <Empty>Every panel is hidden. Use Customize Dashboard to turn some back on.</Empty>}
       <div className="space-y-8">
         {visible.map((id, i) => (
-          <section key={id}>
+          <section key={id} id={id} className="scroll-mt-4">
             <h2 className="mb-3 text-sm font-semibold tracking-wide text-slate-500 uppercase">{WIDGETS.find((w) => w.id === id)!.label}</h2>
             {rendered[i]}
           </section>
@@ -259,8 +262,8 @@ function when(on: string, day: string) {
   return on === day ? "Today" : formatDay(`${on} 00:00:00`);
 }
 
-async function Birthdays(day: string) {
-  return <BirthdayList list={await birthdaysWithin(day, 7)} day={day} />;
+async function Birthdays(day: string, month: string) {
+  return <BirthdayCalendar list={await birthdaysWithin(`${month}-01`, daysInMonth(month))} month={month} day={day} />;
 }
 
 async function Anniversaries(day: string) {

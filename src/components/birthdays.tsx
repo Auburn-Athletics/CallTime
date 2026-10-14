@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { Avatar, Empty } from "@/components/ui";
-import { addDays, formatShortDay } from "@/lib/time";
+import { Avatar } from "@/components/ui";
+import { addDays, weekStart } from "@/lib/time";
 
 type Birthday = { id: number; name: string; firstName: string; lastName: string; photoVersion: string | null; on: string };
 
@@ -66,50 +66,98 @@ export function BirthdayBanner({ today, meId }: { today: Birthday[]; meId: numbe
   );
 }
 
-function countdown(on: string, day: string) {
-  if (on === day) return "Today!";
-  if (on === addDays(day, 1)) return "Tomorrow";
-  const n = Math.round((Date.parse(on) - Date.parse(day)) / 86_400_000);
-  return `In ${n} days`;
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/** "2026-10" moved by n months. */
+export function addMonths(month: string, n: number) {
+  const [y, m] = month.split("-").map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + n, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
-/** The Dashboard's birthdays panel: a balloon each, today's ones lit up. */
-export function BirthdayList({ list, day }: { list: Birthday[]; day: string }) {
-  if (!list.length) return <Empty>No birthdays in the next 7 days.</Empty>;
+/** Days in a month like "2026-10". */
+export const daysInMonth = (month: string) => {
+  const [y, m] = month.split("-").map(Number);
+  return new Date(Date.UTC(y, m, 0)).getUTCDate();
+};
+
+/**
+ * The Dashboard's birthdays panel (Jake, 2026-10-14): the month as a calendar
+ * with each person's name on their birthday, today's lit up. Arrows step
+ * through the months.
+ */
+export function BirthdayCalendar({ list, month, day }: { list: Birthday[]; month: string; day: string }) {
+  const first = `${month}-01`;
+  const last = `${month}-${String(daysInMonth(month)).padStart(2, "0")}`;
+  const cells: string[] = [];
+  for (let d = weekStart(first); d <= last || cells.length % 7; d = addDays(d, 1)) cells.push(d);
+  const title = new Date(`${first}T12:00:00`).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  const link = (m: string) => (m === day.slice(0, 7) ? "/#birthdays" : `/?bmonth=${m}#birthdays`);
   return (
-    <ul className="grid gap-3 sm:grid-cols-2">
-      {list.map((b, i) => {
-        const isToday = b.on === day;
-        return (
-          <li
-            key={b.id}
-            className={`relative flex items-center gap-3 overflow-hidden rounded-xl border p-3 ${
-              isToday ? "border-orange-200 bg-gradient-to-r from-orange-50 to-pink-50" : "border-slate-200 bg-white"
-            }`}
-          >
-            {isToday && <Confetti />}
-            <span className="relative">
-              <Avatar person={b} size={44} />
-              <span className="balloon absolute -top-2 -right-2 text-lg" style={{ animationDelay: `${i * 0.3}s` }} aria-hidden>
-                🎈
-              </span>
-            </span>
-            <div className="relative min-w-0 flex-1">
-              <Link href={`/staff/${b.id}`} className="block truncate font-semibold hover:underline">
-                {b.name}
-              </Link>
-              <p className="text-xs text-slate-500">{formatShortDay(`${b.on} 00:00:00`)}</p>
-            </div>
-            <span
-              className={`relative shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${
-                isToday ? "bg-accent text-white" : "bg-slate-100 text-slate-600"
+    <div className="card overflow-hidden">
+      <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-2">
+        <Link href={link(addMonths(month, -1))} className="btn-secondary px-3 py-1" aria-label="Previous month">
+          ‹
+        </Link>
+        <p className="font-semibold">
+          🎈 {title}
+          <span className="ml-2 text-sm font-normal text-slate-500">
+            {list.length} {list.length === 1 ? "birthday" : "birthdays"}
+          </span>
+        </p>
+        <Link href={link(addMonths(month, 1))} className="btn-secondary px-3 py-1" aria-label="Next month">
+          ›
+        </Link>
+      </div>
+      <div className="grid grid-cols-7 border-b border-slate-100 bg-slate-50 text-center text-[11px] font-semibold text-slate-500 uppercase">
+        {WEEKDAYS.map((w) => (
+          <div key={w} className="py-1.5">
+            <span className="sm:hidden">{w[0]}</span>
+            <span className="hidden sm:inline">{w}</span>
+          </div>
+        ))}
+      </div>
+      <div className="grid grid-cols-7">
+        {cells.map((d, i) => {
+          const inMonth = d.startsWith(month);
+          const people = inMonth ? list.filter((b) => b.on === d) : [];
+          const isToday = d === day;
+          return (
+            <div
+              key={d}
+              className={`relative min-h-16 min-w-0 border-slate-100 p-1 sm:min-h-24 sm:p-1.5 ${i % 7 ? "border-l" : ""} ${i >= 7 ? "border-t" : ""} ${
+                !inMonth ? "bg-slate-50/60" : people.length ? "bg-orange-50/70" : ""
               }`}
             >
-              {countdown(b.on, day)}
-            </span>
-          </li>
-        );
-      })}
-    </ul>
+              <span
+                className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs tabular-nums ${
+                  isToday ? "bg-accent font-semibold text-white" : inMonth ? "text-slate-700" : "text-slate-300"
+                }`}
+              >
+                {Number(d.slice(8))}
+              </span>
+              <ul className="mt-0.5 space-y-0.5">
+                {people.map((b) => (
+                  <li key={b.id} className="min-w-0">
+                    <Link
+                      href={`/staff/${b.id}`}
+                      title={b.name}
+                      className={`block truncate rounded px-1 text-[10px] leading-4 font-medium hover:underline sm:text-xs sm:leading-5 ${
+                        isToday ? "bg-accent text-white" : "bg-orange-100 text-orange-900"
+                      }`}
+                    >
+                      <span className="sm:hidden">{b.firstName}</span>
+                      <span className="hidden sm:inline">
+                        {b.firstName} {b.lastName}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 }
