@@ -7,7 +7,7 @@ import { money } from "@/lib/money";
 import { showColor } from "@/lib/show-colors";
 import { dayKey, formatTime, hoursBetween, toDate, today } from "@/lib/time";
 import { PickBlock } from "./pick-block";
-import { AddShift, type AddShiftGame } from "./add-shift";
+import { AddShift, type AddShiftGame, type AddShiftShowType } from "./add-shift";
 
 // Week views that answer "who and what": one row per position or per person,
 // one column per day, plus a plain list grouped by day.
@@ -103,6 +103,7 @@ export function PositionView({
   rateOf,
   canPick,
   games,
+  newGameTypes,
 }: {
   days: string[];
   events: EventWithShifts[];
@@ -110,15 +111,17 @@ export function PositionView({
   typeById: TypeMap;
   /** The week's games the viewer can add shifts to, for Add shift and each cell's +. */
   games: AddShiftGame[];
+  /** Show types the viewer can add games for, so a day with no game can get a shift too. */
+  newGameTypes: AddShiftShowType[];
   canPick: CanPick;
   /** The rate for a person (or an open spot) in a position and show type: theirs, else the position's. */
   rateOf: (personId: number | null, positionId: number, showTypeName: string | null | undefined) => Rate | null;
 }) {
   const placed = placeShifts(events, typeById);
   const positionList = positions.map((p) => ({ id: p.id, name: p.name }));
-  const addBar = games.length > 0 && (
+  const addBar = (games.length > 0 || newGameTypes.length > 0) && (
     <div className="mb-3 flex justify-end">
-      <AddShift games={games} positions={positionList} />
+      <AddShift games={games} positions={positionList} showTypes={newGameTypes} days={days} />
     </div>
   );
   if (!placed.length)
@@ -149,7 +152,16 @@ export function PositionView({
           const budget = costs.reduce<number>((n, c) => n + (c ?? 0), 0);
           const unpriced = costs.some((c) => c == null);
           return (
-            <PositionRow key={pos.id} days={days} shifts={mine} canPick={canPick} games={games} position={pos} positions={positionList}>
+            <PositionRow
+              key={pos.id}
+              days={days}
+              shifts={mine}
+              canPick={canPick}
+              games={games}
+              newGameTypes={newGameTypes}
+              position={pos}
+              positions={positionList}
+            >
               <div className="min-w-0">
                 <p className="font-medium">{pos.name}</p>
                 <PositionTotals hours={total} people={people} budget={unpriced && !budget ? null : budget} />
@@ -225,6 +237,7 @@ function PositionRow({
   shifts,
   canPick,
   games,
+  newGameTypes,
   position,
   positions,
   children,
@@ -233,6 +246,7 @@ function PositionRow({
   shifts: Placed[];
   canPick: CanPick;
   games: AddShiftGame[];
+  newGameTypes: AddShiftShowType[];
   position: Position;
   positions: { id: number; name: string }[];
   children: React.ReactNode;
@@ -247,10 +261,11 @@ function PositionRow({
             .map((p) => (
               <ShiftBlock key={p.shift.id} p={p} detail={p.shift.personName ?? "Open"} pick={canPick(p.event.showTypeId, p.shift.positionId)} />
             ))}
-          {/* Add a forgotten shift for this position on one of the day's games. */}
+          {/* Add a forgotten shift for this position on one of the day's games, or a new game that day. */}
           <AddShift
             games={games.filter((g) => g.day === d && (g.positionIds === "all" || g.positionIds.includes(position.id)))}
             positions={positions}
+            showTypes={newGameTypes}
             day={d}
             positionId={position.id}
             compact

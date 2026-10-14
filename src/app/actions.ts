@@ -330,6 +330,49 @@ export async function addPositionShifts(eventId: number, positionId: number, cou
   return { ok: true };
 }
 
+const newGameShiftInput = z.object({
+  day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  title: z.string().trim().min(1, "Give the game a name"),
+  showTypeId: z.coerce.number().int().positive(),
+  positionId: z.coerce.number().int().positive(),
+  count: z.coerce.number().int().min(1).max(30).catch(1),
+  start: z.string().regex(/^\d{2}:\d{2}$/, "Pick a call time"),
+  end: z.string().regex(/^\d{2}:\d{2}$/, "Pick an end time"),
+});
+
+/**
+ * Add shift on a day with no game yet (Jake, 2026-10-14): makes a game that
+ * day with just this position on it, so the crew picker can open on it. More
+ * positions can be added to it like any other game.
+ */
+export async function addGameWithShift(input: z.input<typeof newGameShiftInput>) {
+  const parsed = newGameShiftInput.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the details and try again." };
+  const g = parsed.data;
+  await needGames(g.showTypeId);
+  const callTime = `${g.day} ${g.start}:00`;
+  // An end at or before the call time is after midnight.
+  const endsAt = `${g.end <= g.start ? addDays(g.day, 1) : g.day} ${g.end}:00`;
+  const db = await getDb();
+  const eventId = await db.transaction(async (tx) => {
+    const [{ id: eventId }] = await tx
+      .insert(events)
+      .values({ title: g.title, showTypeId: g.showTypeId, callTime, startsAt: callTime, endsAt })
+      .returning({ id: events.id });
+    await tx.insert(shifts).values(Array.from({ length: g.count }, () => ({ eventId, positionId: g.positionId, startsAt: callTime, endsAt })));
+    return eventId;
+  });
+  await audit(
+    "game.created",
+    `Added ${g.title}, ${formatDay(callTime)} ${formatTime(callTime)}, with ${g.count} ${await positionName(g.positionId)} ${g.count === 1 ? "spot" : "spots"}.`,
+    {
+      eventId,
+    },
+  );
+  revalidatePath("/", "layout");
+  return { ok: true as const, eventId };
+}
+
 /**
  * The crew picker's Delete shift (Jake, 2026-10-13): takes the position off the
  * game, every spot for it. People who could already see their shift are told.

@@ -19,7 +19,7 @@ import {
 } from "@/lib/data";
 import { showColor } from "@/lib/show-colors";
 import { addDays, dayKey, formatDay, formatShortDay, formatTime, toDate, today, weekStart } from "@/lib/time";
-import { canSchedule, isAdmin, requirePage } from "@/lib/permissions";
+import { canManageGames, canSchedule, isAdmin, requirePage } from "@/lib/permissions";
 
 export const metadata = { title: "Schedule" };
 
@@ -174,6 +174,10 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
     return { link: href({ ...reset, view: v, span: undefined }), on: v === view };
   };
 
+  // Show types the viewer can add games for, so Add shift works on a day with no game yet.
+  const newGameTypes = showTypes
+    .filter((t) => canManageGames(viewer, t.id))
+    .map((t) => ({ id: t.id, name: t.name, positionIds: t.positions.map((p) => p.positionId) }));
   const newEventHref = newGameHref(view === "day" ? date : today(), showId);
 
   return (
@@ -334,6 +338,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
                     typeById={typeById}
                     rateOf={crew[2]}
                     canPick={canPick}
+                    newGameTypes={newGameTypes}
                     games={inWeek.flatMap((e) => {
                       const ids = isAdmin(viewer) ? ("all" as const) : crew[0].filter((p) => canPick(e.showTypeId, p.id)).map((p) => p.id);
                       if (ids !== "all" && !ids.length) return [];
