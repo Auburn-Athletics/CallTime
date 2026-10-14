@@ -12,7 +12,14 @@ const ITEMS: Item[] = [
   { href: "/", label: "Dashboard", short: "Home", icon: "M3 12l9-8 9 8M5 10v10h5v-6h4v6h5V10", color: "#f97316", min: "scheduler" },
   { href: "/schedule", label: "Schedule", icon: "M4 6h16M4 6v14h16V6M8 3v6M16 3v6M4 11h16", color: "#38bdf8", min: "scheduler" },
   { href: "/time-clock", label: "Time Clock", short: "Clock", icon: "M12 7v5l3 2M12 21a9 9 0 100-18 9 9 0 000 18", color: "#facc15", min: "admin" },
-  { href: "/leave", label: "Leave", icon: "M4 20h16M6 16l4-10 4 10M8.5 11h5M17 4l3 3-3 3", color: "#fb7185", min: "scheduler" },
+  // An airplane, for vacation (Jake, 2026-10-14).
+  {
+    href: "/leave",
+    label: "Leave",
+    icon: "M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z",
+    color: "#fb7185",
+    min: "scheduler",
+  },
   {
     href: "/availability",
     label: "Availability",
