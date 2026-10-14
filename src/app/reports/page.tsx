@@ -111,19 +111,21 @@ export default async function ReportsPage({
               : a.name.localeCompare(b.name)) || a.name.localeCompare(b.name),
   );
   // Shifts by Graduation (Jake, 2026-10-14): confirmed shifts tallied by expected graduation term.
-  // No date: TES staff count as TES, anyone else as Blank.
+  // No date: TES and full-time staff count as their type, anyone else as Blank.
   const gradOf = new Map(roster.map((p) => [p.id, p.graduationDate]));
   const groups = new Map<string, { key: string; label: string; people: string[]; shifts: number; hours: number }>();
   for (const t of totals) {
     const g = gradOf.get(t.personId);
-    const key = g ? g : t.type === "tes" ? "~tes" : "~~blank";
-    const row = groups.get(key) ?? { key, label: g ? graduationTerm(g) : t.type === "tes" ? "TES" : "Blank", people: [], shifts: 0, hours: 0 };
+    // Full-time staff get their own row (Jake, 2026-10-14).
+    const key = g ? g : t.type === "tes" ? "~tes" : t.type === "full_time" ? "~~full" : "~~~blank";
+    const label = g ? graduationTerm(g) : t.type === "tes" ? "TES" : t.type === "full_time" ? "Full-time" : "Blank";
+    const row = groups.get(key) ?? { key, label, people: [], shifts: 0, hours: 0 };
     row.people.push(t.name);
     row.shifts += t.shifts;
     row.hours += t.hours;
     groups.set(key, row);
   }
-  // Terms in date order, then TES, then Blank ("~" sorts after digits).
+  // Terms in date order, then TES, Full-time and Blank ("~" sorts after digits).
   const byGraduation = [...groups.values()].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   const totalHours = totals.reduce((n, t) => n + t.hours, 0);
   const typeById = new Map(showTypes.map((t) => [t.id, t]));
@@ -371,8 +373,8 @@ export default async function ReportsPage({
             </div>
           )}
           <p className="border-t border-slate-100 p-4 text-xs text-slate-500">
-            Confirmed shifts in the range, by each person&apos;s expected graduation. TES staff without a date count as TES; anyone else without one
-            counts as Blank.
+            Confirmed shifts in the range, by each person&apos;s expected graduation. TES and full-time staff without a date count as TES and
+            Full-time; anyone else without one counts as Blank.
           </p>
         </section>
       )}
