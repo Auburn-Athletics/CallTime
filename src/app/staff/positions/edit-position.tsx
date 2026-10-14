@@ -4,8 +4,9 @@ import { startTransition, useActionState, useState } from "react";
 import { editPosition } from "@/app/actions";
 import type { RateSet } from "@/lib/pay";
 import { HourlyOnlyBoxes, RateBoxes } from "./rate-boxes";
+import { ShowTypePicks } from "./show-type-picks";
 
-/** A position's name with an Edit button that opens its name and its per hour, linear and football rates for changes. */
+/** A position's name with an Edit button that opens its name, its rates and the show types that use it for changes. */
 export function EditPosition({
   id,
   name,
@@ -13,6 +14,8 @@ export function EditPosition({
   staff,
   hourlyOnly = false,
   tesCents = null,
+  showTypes = [],
+  uses = [],
 }: {
   id: number;
   name: string;
@@ -20,6 +23,10 @@ export function EditPosition({
   staff: number;
   hourlyOnly?: boolean;
   tesCents?: number | null;
+  /** Every show type, to check the ones that use this position (Jake, 2026-10-14). */
+  showTypes?: { id: number; name: string }[];
+  /** The show types that use it now, and how many a game needs. */
+  uses?: { showTypeId: number; count: number }[];
 }) {
   const [editing, setEditing] = useState(false);
   const [single, setSingle] = useState(hourlyOnly);
@@ -63,6 +70,17 @@ export function EditPosition({
         Hourly only: one hourly rate for every show type (like Office Hours)
       </label>
       {single ? <HourlyOnlyBoxes label={name} student={rates.hourly} tes={tesCents} dense /> : <RateBoxes label={name} rates={rates} dense />}
+      {showTypes.length > 0 && (
+        <>
+          <input type="hidden" name="showTypesSent" value="1" />
+          <ShowTypePicks
+            showTypes={showTypes}
+            initial={uses}
+            legend="Show Types that use it"
+            hint="Check each show type and how many a game needs. Unchecking one doesn't change games already scheduled."
+          />
+        </>
+      )}
       {staff > 0 && (
         <label className="flex items-center gap-2 text-xs text-slate-600">
           <input type="checkbox" name="applyToStaff" className="h-4 w-4 accent-brand" />

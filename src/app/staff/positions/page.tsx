@@ -43,7 +43,16 @@ export default async function PositionsPage() {
               return (
                 <li key={p.id} className="flex flex-wrap items-start gap-x-3 gap-y-2 px-4 py-3 sm:flex-nowrap">
                   <div className="min-w-0 flex-1">
-                    <EditPosition id={p.id} name={p.name} rates={ratesOf(p)} staff={staff} hourlyOnly={p.hourlyOnly} tesCents={p.tesRateCents} />
+                    <EditPosition
+                      id={p.id}
+                      name={p.name}
+                      rates={ratesOf(p)}
+                      staff={staff}
+                      hourlyOnly={p.hourlyOnly}
+                      tesCents={p.tesRateCents}
+                      showTypes={showTypes.map((t) => ({ id: t.id, name: t.name }))}
+                      uses={usedIn.map((t) => ({ showTypeId: t.id, count: t.positions.find((tp) => tp.positionId === p.id)?.count ?? 1 }))}
+                    />
                     <p className="mt-0.5 text-xs text-slate-600 tabular-nums">{positionRatesLabel(p)}</p>
                     <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
                       {usedIn.length ? (

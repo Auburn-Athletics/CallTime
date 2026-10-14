@@ -3,6 +3,7 @@
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { addPosition } from "@/app/actions";
 import { RateBoxes } from "./rate-boxes";
+import { ShowTypePicks } from "./show-type-picks";
 
 /** The Add position button and its pop-up: one or more positions (name and per hour, linear and football rates) and the show types that use them. */
 export function AddPosition({ showTypes }: { showTypes: { id: number; name: string }[] }) {
@@ -34,19 +35,11 @@ export function AddPosition({ showTypes }: { showTypes: { id: number; name: stri
 
 function AddPositionForm({ showTypes, close }: { showTypes: { id: number; name: string }[]; close: () => void }) {
   const [state, action, pending] = useActionState(addPosition, null);
-  const [checked, setChecked] = useState<Set<number>>(new Set());
   const [rows, setRows] = useState([0]);
   const addRow = () => setRows((r) => [...r, Math.max(...r) + 1]);
   useEffect(() => {
     if (state?.ok) setTimeout(close, 1200);
   }, [state, close]);
-  const toggle = (id: number) =>
-    setChecked((c) => {
-      const next = new Set(c);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
 
   return (
     <form
@@ -110,40 +103,7 @@ function AddPositionForm({ showTypes, close }: { showTypes: { id: number; name: 
           </button>
         </fieldset>
 
-        {showTypes.length > 0 && (
-          <fieldset>
-            <legend className="label">Show Types that use {rows.length > 1 ? "them" : "it"}</legend>
-            <p className="mb-2 text-xs text-slate-500">Optional. Check each show type and how many a game needs.</p>
-            <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
-              {showTypes.map((t) => (
-                <li key={t.id} className={`flex items-center gap-3 px-3 py-2 ${checked.has(t.id) ? "bg-brand-light/40" : ""}`}>
-                  <label className="flex min-w-0 flex-1 items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      name="showTypeIds"
-                      value={t.id}
-                      checked={checked.has(t.id)}
-                      onChange={() => toggle(t.id)}
-                      className="h-4 w-4 accent-brand"
-                    />
-                    <span className="truncate">{t.name}</span>
-                  </label>
-                  {checked.has(t.id) && (
-                    <input
-                      type="number"
-                      name={`count-${t.id}`}
-                      min={1}
-                      max={30}
-                      defaultValue={1}
-                      className="w-14 rounded border border-slate-300 px-1 py-0.5 text-right text-sm"
-                      aria-label={`Number per ${t.name} game`}
-                    />
-                  )}
-                </li>
-              ))}
-            </ul>
-          </fieldset>
-        )}
+        <ShowTypePicks showTypes={showTypes} legend={`Show Types that use ${rows.length > 1 ? "them" : "it"}`} />
 
         {state?.error && (
           <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">

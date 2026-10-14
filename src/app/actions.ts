@@ -1219,6 +1219,14 @@ export async function addShowType(_prev: { error?: string; ok?: string } | null,
   return { ok: `${name} added with ${picked.length} ${picked.length === 1 ? "position" : "positions"}.` };
 }
 
+/** The show types checked on Add position or a position's Edit, each with how many a game needs. */
+function pickedShowTypes(form: FormData) {
+  const count = (key: string) => z.coerce.number().int().min(1).max(30).catch(1).parse(form.get(key));
+  return [...new Set(form.getAll("showTypeIds").map((v) => Number(v)))]
+    .filter((n) => Number.isInteger(n) && n > 0)
+    .map((showTypeId) => ({ showTypeId, count: count(`count-${showTypeId}`) }));
+}
+
 /**
  * The Add position pop-up: one or more positions, each with a name and
  * optional digital, VB, linear and football rates, and the show types that use them (with how many a
@@ -1244,12 +1252,7 @@ export async function addPosition(_prev: { error?: string; ok?: string } | null,
     taken.add(r.name.toLowerCase());
     values.push({ name: r.name, sortOrder: 100, ...rates });
   }
-  const count = (key: string) => z.coerce.number().int().min(1).max(30).catch(1).parse(form.get(key));
-  const picked = form
-    .getAll("showTypeIds")
-    .map((v) => Number(v))
-    .filter((n) => Number.isInteger(n) && n > 0)
-    .map((showTypeId) => ({ showTypeId, count: count(`count-${showTypeId}`) }));
+  const picked = pickedShowTypes(form);
 
   const added = await db.transaction(async (tx) => {
     const added = await tx.insert(positions).values(values).returning();
@@ -1266,7 +1269,7 @@ export async function addPosition(_prev: { error?: string; ok?: string } | null,
 }
 
 /**
- * The Edit form on Staff › Positions: a position's name and its digital, VB,
+ * The Edit form on Staff › Positions: a position's name, the show types that use it, and its digital, VB,
  * linear and football rates. With "applyToStaff", everyone already approved for it gets them too.
  */
 export async function editPosition(_prev: { error?: string; ok?: string } | null, form: FormData) {
@@ -1287,6 +1290,19 @@ export async function editPosition(_prev: { error?: string; ok?: string } | null
       .update(positions)
       .set({ name, hourlyOnly, tesRateCents: null, ...rates })
       .where(eq(positions.id, positionId));
+    // The show types that use it, from the same Edit (Jake, 2026-10-14). Games already scheduled keep their spots.
+    if (form.get("showTypesSent")) {
+      const picked = pickedShowTypes(form);
+      const pickedIds = picked.map((t) => t.showTypeId);
+      await tx
+        .delete(showTypePositions)
+        .where(and(eq(showTypePositions.positionId, positionId), pickedIds.length ? notInArray(showTypePositions.showTypeId, pickedIds) : undefined));
+      for (const t of picked)
+        await tx
+          .insert(showTypePositions)
+          .values({ ...t, positionId })
+          .onConflictDoUpdate({ target: [showTypePositions.showTypeId, showTypePositions.positionId], set: { count: t.count } });
+    }
     if (form.get("applyToStaff") === "on") {
       if (hourlyOnly) await applyHourlyOnly(tx, positionId, rates);
       else await tx.update(personPositions).set(rates).where(eq(personPositions.positionId, positionId));
