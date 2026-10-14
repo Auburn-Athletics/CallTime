@@ -3,7 +3,7 @@ import { Empty, PageHeader, PERSON_TYPE_LABEL, SegmentTabs, ShowTypeChip } from 
 import { coverage, hoursReport, listEvents, listPeople, listShowTypes } from "@/lib/data";
 import { graduationTerm } from "@/lib/people";
 import { showColor } from "@/lib/show-colors";
-import { addDays, formatDay, formatShortDay, today, toDate, weekStart } from "@/lib/time";
+import { addDays, formatDay, formatShortDay, hoursBetween, today, toDate, weekStart } from "@/lib/time";
 import { requirePage } from "@/lib/permissions";
 
 export const metadata = { title: "Reports" };
@@ -15,6 +15,7 @@ const REPORTS = [
   { id: "hours", label: "Hours by Person" },
   { id: "coverage", label: "Event Coverage" },
   { id: "graduation", label: "Shifts by Graduation" },
+  { id: "trainings", label: "Trainings" },
 ] as const;
 type Report = (typeof REPORTS)[number]["id"];
 
@@ -126,6 +127,29 @@ export default async function ReportsPage({
     groups.set(key, row);
   }
   // Terms in date order, then TES, Full-time and Blank ("~" sorts after digits).
+  // Trainings (Jake, 2026-10-14): shifts on training show types only, by training position.
+  const trainingTypes = new Set(showTypes.filter((t) => /train/i.test(t.name)).map((t) => t.id));
+  const trainingRows = new Map<
+    number,
+    { name: string; sessions: Set<number>; filled: number; open: number; hours: number; people: Map<string, number> }
+  >();
+  for (const e of allEvents.filter((e) => e.showTypeId && trainingTypes.has(e.showTypeId)))
+    for (const sh of e.shifts) {
+      const row = trainingRows.get(sh.positionId) ?? { name: sh.positionName, sessions: new Set(), filled: 0, open: 0, hours: 0, people: new Map() };
+      row.sessions.add(e.id);
+      if (sh.personId && sh.status !== "declined") {
+        row.filled++;
+        row.hours += hoursBetween(sh.startsAt, sh.endsAt);
+        row.people.set(sh.personName ?? "Someone", (row.people.get(sh.personName ?? "Someone") ?? 0) + 1);
+      } else row.open++;
+      trainingRows.set(sh.positionId, row);
+    }
+  const trainings = [...trainingRows.values()].sort((a, b) => a.name.localeCompare(b.name));
+  const trainingTotal = trainings.reduce((n, t) => ({ filled: n.filled + t.filled, open: n.open + t.open, hours: n.hours + t.hours }), {
+    filled: 0,
+    open: 0,
+    hours: 0,
+  });
   const byGraduation = [...groups.values()].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   const totalHours = totals.reduce((n, t) => n + t.hours, 0);
   const typeById = new Map(showTypes.map((t) => [t.id, t]));
@@ -375,6 +399,66 @@ export default async function ReportsPage({
           <p className="border-t border-slate-100 p-4 text-xs text-slate-500">
             Confirmed shifts in the range, by each person&apos;s expected graduation. TES and full-time staff without a date count as TES and
             Full-time; anyone else without one counts as Blank.
+          </p>
+        </section>
+      )}
+
+      {report === "trainings" && (
+        <section className="card">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-100 p-4">
+            <h2 className="font-semibold">Trainings</h2>
+            <p className="text-sm text-slate-500">
+              {trainingTotal.filled} training shifts · {trainingTotal.hours.toFixed(1)} hours
+              {trainingTotal.open > 0 && ` · ${trainingTotal.open} open`}
+            </p>
+          </div>
+          {trainings.length ? (
+            <table className="w-full text-sm">
+              <thead className="bg-slate-50 text-left text-xs font-medium text-slate-500">
+                <tr>
+                  <th className="px-4 py-2">Training position</th>
+                  <th className="hidden px-4 py-2 text-right sm:table-cell">Sessions</th>
+                  <th className="px-4 py-2 text-right">People</th>
+                  <th className="px-4 py-2 text-right">Shifts</th>
+                  <th className="hidden px-4 py-2 text-right sm:table-cell">Open</th>
+                  <th className="px-4 py-2 text-right">Hours</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {trainings.map((t) => (
+                  <tr key={t.name} className="align-top">
+                    <td className="px-4 py-2">
+                      <span className="font-medium">{t.name}</span>
+                      <span className="block text-xs text-slate-500">
+                        {[...t.people]
+                          .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+                          .map(([name, n]) => (n > 1 ? `${name} (${n})` : name))
+                          .join(", ") || "No one scheduled yet"}
+                      </span>
+                    </td>
+                    <td className="hidden px-4 py-2 text-right tabular-nums sm:table-cell">{t.sessions.size}</td>
+                    <td className="px-4 py-2 text-right tabular-nums">{t.people.size}</td>
+                    <td className="px-4 py-2 text-right font-medium tabular-nums">{t.filled}</td>
+                    <td className={`hidden px-4 py-2 text-right tabular-nums sm:table-cell ${t.open ? "font-medium text-amber-700" : ""}`}>
+                      {t.open}
+                    </td>
+                    <td className="px-4 py-2 text-right tabular-nums">{t.hours.toFixed(1)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <div className="p-4">
+              <Empty>
+                {trainingTypes.size
+                  ? "No trainings in this range."
+                  : 'No training show type yet. Name a show type with "Training" in it to use this report.'}
+              </Empty>
+            </div>
+          )}
+          <p className="border-t border-slate-100 p-4 text-xs text-slate-500">
+            Shifts on training show types in the range, by training position. Sessions counts the trainings that position was on; the number after a
+            name is how many of its shifts that person had.
           </p>
         </section>
       )}
