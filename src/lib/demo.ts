@@ -33,7 +33,7 @@ async function reset(db: Db, day: string, force: boolean) {
           "DEMO_MODE is on, but DATABASE_URL points at a database with real data, so the demo will not wipe it. Use the demo database.",
         );
     }
-    // postgres-js returns the rows themselves; PGlite (local) wraps them in { rows }.
+    // Both drivers (node-postgres live, PGlite local) wrap the rows in { rows }; a bare array is allowed too.
     const result = (await tx.execute(sql`select tablename from pg_tables where schemaname = 'public'`)) as unknown as
       | { tablename: string }[]
       | { rows: { tablename: string }[] };

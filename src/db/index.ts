@@ -18,18 +18,33 @@ async function connect(): Promise<Db> {
   const url = process.env.DATABASE_URL;
 
   if (url) {
-    const { default: postgres } = await import("postgres");
-    const { drizzle } = await import("drizzle-orm/postgres-js");
-    const { migrate } = await import("drizzle-orm/postgres-js/migrator");
-    // On Vercel a server copy can sit idle for a long time, and a connection the network quietly dropped meanwhile
-    // would leave the next page waiting until Vercel gives up (5 minutes). So idle connections are closed after
-    // 20 seconds, none lives longer than 30 minutes, and connecting gives up after 10 seconds.
-    const client = postgres(url, { prepare: false, idle_timeout: 20, max_lifetime: 60 * 30, connect_timeout: 10 });
-    const db = drizzle(client, { schema });
+    // node-postgres sends each query in one go (parse, bind, run). The postgres
+    // package asked the database for parameter types first and waited for the
+    // answer, and through Supabase's pooler that wait could hang a page for good.
+    const { Pool } = await import("pg");
+    const { drizzle } = await import("drizzle-orm/node-postgres");
+    const { migrate } = await import("drizzle-orm/node-postgres/migrator");
+    // Idle connections close after 20 seconds (a server copy can sit idle a long time and the network may drop
+    // them quietly), connecting gives up after 10 seconds, and no single query may take more than 30.
+    // Like the postgres package, sslmode=require encrypts without checking the certificate (Supabase's isn't public).
+    const parsed = new URL(url);
+    const sslmode = parsed.searchParams.get("sslmode");
+    parsed.searchParams.delete("sslmode");
+    const ssl = sslmode && sslmode !== "disable" ? { rejectUnauthorized: false } : undefined;
+    const pool = new Pool({
+      connectionString: parsed.toString(),
+      ssl,
+      max: 5,
+      idleTimeoutMillis: 20_000,
+      connectionTimeoutMillis: 10_000,
+      query_timeout: 30_000,
+    });
+    pool.on("error", (error) => console.error("Database connection dropped:", error.message));
+    const db = drizzle(pool, { schema });
     try {
       await migrate(db, { migrationsFolder });
     } catch (error) {
-      await client.end({ timeout: 5 }).catch(() => {});
+      await pool.end().catch(() => {});
       // The query wrapper hides the reason (wrong password, unknown host…) in error.cause; put it up front for the logs.
       const reason = error instanceof Error && error.cause instanceof Error ? error.cause.message : null;
       throw reason ? new Error(`Can't use the database (DATABASE_URL): ${reason}`, { cause: error }) : error;
@@ -105,7 +120,9 @@ async function refreshTimePrefs(db: Db) {
       prefsState.timePrefsLoading = undefined;
     }
   })();
-  await prefsState.timePrefsLoading;
+  // Every page shares this one read, so a stuck read must not hold them all: after 3 seconds they go on with the
+  // settings they already have (the read itself gives up after 30, and the next page tries again).
+  await Promise.race([prefsState.timePrefsLoading, new Promise((r) => setTimeout(r, 3000))]);
 }
 
 export { schema };
