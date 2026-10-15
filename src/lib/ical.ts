@@ -48,7 +48,7 @@ export function buildCalendar(name: string, shifts: CalendarShift[], opts: { hos
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//Crew Scheduler//Shifts//EN",
+    "PRODID:-//CallTime//Shifts//EN",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
     `X-WR-CALNAME:${text(name)}`,

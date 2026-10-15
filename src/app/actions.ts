@@ -2216,7 +2216,7 @@ export async function requestSignInCode(_prev: SignInState, form: FormData): Pro
     .values({ personId: person.id, codeHash: hashCode(code), expiresAt: minutesFromNow(CODE_MINUTES), createdAt: nowLocal() });
   const emailed = await sendEmail(
     person.email,
-    `Your Crew Scheduler code: ${code}`,
+    `Your CallTime code: ${code}`,
     `Your sign-in code is ${code}. It works for ${CODE_MINUTES} minutes.\n\nIf you didn't ask for it, you can ignore this email.`,
   );
   if (!emailed && !emailConfigured() && process.env.SIGN_IN_TEST_CODES === "1") return { ...sent, testCode: code };

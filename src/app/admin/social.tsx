@@ -47,7 +47,7 @@ export function SlackForm({ hasToken, channels }: { hasToken: boolean; channels:
             <a href="https://api.slack.com/apps" target="_blank" rel="noreferrer" className="text-brand underline">
               api.slack.com/apps
             </a>
-            , choose Create New App, then From scratch. Name it (for example Crew Scheduler) and pick your workspace.
+            , choose Create New App, then From scratch. Name it (for example CallTime) and pick your workspace.
           </li>
           <li>
             Open OAuth &amp; Permissions. Under Bot Token Scopes add <code>channels:history</code>, <code>channels:read</code>,{" "}
@@ -55,7 +55,7 @@ export function SlackForm({ hasToken, channels }: { hasToken: boolean; channels:
           </li>
           <li>Choose Install to Workspace (a workspace admin may need to approve it), then copy the Bot User OAuth Token.</li>
           <li>
-            In each channel you want to show, type <code>/invite @Crew Scheduler</code> (your app&apos;s name).
+            In each channel you want to show, type <code>/invite @CallTime</code> (your app&apos;s name).
           </li>
           <li>Open each channel&apos;s name and copy the Channel ID at the bottom of the About tab.</li>
         </ol>

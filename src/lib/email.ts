@@ -24,7 +24,7 @@ async function sendSmtp(to: string, subject: string, text: string, replyTo?: str
       auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
     });
   }
-  const from = process.env.EMAIL_FROM ?? `Crew Scheduler <${process.env.SMTP_USER}>`;
+  const from = process.env.EMAIL_FROM ?? `CallTime <${process.env.SMTP_USER}>`;
   await transport.sendMail({ from, to, subject, text, ...(replyTo ? { replyTo } : {}) });
   return true;
 }

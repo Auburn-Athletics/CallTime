@@ -7,8 +7,8 @@ export const dynamic = "force-dynamic";
 export default async function manifest(): Promise<MetadataRoute.Manifest> {
   const { navColor } = await getBranding();
   return {
-    name: "Crew Scheduler",
-    short_name: "Crew",
+    name: "CallTime",
+    short_name: "CallTime",
     description: "Scheduling for sports production crews",
     start_url: "/",
     display: "standalone",

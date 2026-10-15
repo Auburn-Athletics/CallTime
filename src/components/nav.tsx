@@ -175,5 +175,5 @@ function Badge({ n, className = "" }: { n?: number; className?: string }) {
 /** The department logo when one is set, else the app name. */
 export function Brand({ logoUrl, className = "max-h-12" }: { logoUrl: string | null; className?: string }) {
   // eslint-disable-next-line @next/next/no-img-element
-  return logoUrl ? <img src={logoUrl} alt="Crew Scheduler" className={`w-auto max-w-full object-contain ${className}`} /> : <>Crew Scheduler</>;
+  return logoUrl ? <img src={logoUrl} alt="CallTime" className={`w-auto max-w-full object-contain ${className}`} /> : <>CallTime</>;
 }

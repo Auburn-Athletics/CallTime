@@ -13,7 +13,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
   if (!person?.active) return new Response("Not found", { status: 404 });
   const shifts = await upcomingShiftsFor(person.id, addDays(today(), -30), { publishedOnly: true });
   const ics = buildCalendar(
-    `Crew schedule · ${person.firstName} ${person.lastName}`,
+    `CallTime · ${person.firstName} ${person.lastName}`,
     shifts.map((s) => ({ ...s, released: !!s.releasedAt })),
     { host: new URL(req.url).host },
   );

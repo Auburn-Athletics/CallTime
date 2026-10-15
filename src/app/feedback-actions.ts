@@ -37,7 +37,7 @@ export async function sendFeedback(_prev: FeedbackResult, form: FormData): Promi
     kind === "feature" ? "Feature request:" : "Feedback:",
     message,
   ].join("\n");
-  const sent = await sendEmail(FEEDBACK_TO, `Crew Scheduler ${label.toLowerCase()} from ${name}`, text, {
+  const sent = await sendEmail(FEEDBACK_TO, `CallTime ${label.toLowerCase()} from ${name}`, text, {
     replyTo: me.email ?? undefined,
     evenInDemo: true,
   });

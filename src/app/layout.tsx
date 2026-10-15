@@ -15,9 +15,9 @@ import "./globals.css";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: { default: "Crew Scheduler", template: "%s · Crew Scheduler" },
+  title: { default: "CallTime", template: "%s · CallTime" },
   description: "Scheduling for sports production crews",
-  appleWebApp: { capable: true, title: "Crew", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "CallTime", statusBarStyle: "default" },
 };
 
 // The phone status bar takes the department's color from Admin settings: the

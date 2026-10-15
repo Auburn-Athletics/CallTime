@@ -1,13 +1,13 @@
-// Service worker for push notifications from the crew scheduler.
+// Service worker for push notifications from the CallTime app.
 self.addEventListener("push", (event) => {
   let data = {};
   try {
     data = event.data ? event.data.json() : {};
   } catch {
-    data = { title: "Crew Scheduler", body: event.data ? event.data.text() : "" };
+    data = { title: "CallTime", body: event.data ? event.data.text() : "" };
   }
   event.waitUntil(
-    self.registration.showNotification(data.title || "Crew Scheduler", {
+    self.registration.showNotification(data.title || "CallTime", {
       body: data.body || "",
       icon: "/icon.svg",
       badge: "/icon.svg",
