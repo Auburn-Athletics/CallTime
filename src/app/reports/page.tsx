@@ -9,6 +9,7 @@ import { availabilityDueDates } from "@/lib/settings";
 import { defaultDueMonth, LateAvailability } from "./late-availability";
 import { ReleasedShifts } from "./released-shifts";
 import { LateClockIns } from "./late-clock-ins";
+import { LinkSelect } from "@/components/link-select";
 
 export const metadata = { title: "Reports" };
 
@@ -102,6 +103,11 @@ export default async function ReportsPage({
     if (r === "hours" && over.dir) q.set("dir", over.dir);
     return `/reports?${q}`;
   };
+  const reportLinks = REPORTS.map((r) => ({
+    href: r.id === "releases" ? "/reports?report=releases" : link({ report: r.id }),
+    label: r.label,
+    on: r.id === report,
+  }));
   const step = (n: number) => (span === "day" ? addDays(date, n) : span === "week" ? addDays(date, 7 * n) : addMonths(date, n));
   const rangeTitle =
     spanned && span === "day"
@@ -199,15 +205,9 @@ export default async function ReportsPage({
         }
       />
 
-      <SegmentTabs
-        label="Reports"
-        className="mb-4"
-        items={REPORTS.map((r) => ({
-          href: r.id === "releases" ? "/reports?report=releases" : link({ report: r.id }),
-          label: r.label,
-          on: r.id === report,
-        }))}
-      />
+      {/* Buttons on computers; on phones a dropdown, to save room (Jake, 2026-10-15). */}
+      <SegmentTabs label="Reports" className="mb-4 hidden md:block" items={reportLinks} />
+      <LinkSelect label="Report" className="mb-4 md:hidden" items={reportLinks} />
 
       {report === "coverage" && (
         <div className="mb-4 flex flex-wrap items-center gap-2">
