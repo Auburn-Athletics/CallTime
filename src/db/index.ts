@@ -27,7 +27,9 @@ async function connect(): Promise<Db> {
       await migrate(db, { migrationsFolder });
     } catch (error) {
       await client.end({ timeout: 5 }).catch(() => {});
-      throw error;
+      // The query wrapper hides the reason (wrong password, unknown host…) in error.cause; put it up front for the logs.
+      const reason = error instanceof Error && error.cause instanceof Error ? error.cause.message : null;
+      throw reason ? new Error(`Can't use the database (DATABASE_URL): ${reason}`, { cause: error }) : error;
     }
     return db as unknown as Db;
   }
@@ -57,7 +59,7 @@ async function connectWithRetry(): Promise<Db> {
       return await connect();
     } catch (error) {
       if (attempt >= 4) throw error;
-      console.error(`Database connect failed (attempt ${attempt}), retrying`, error);
+      console.error(`Database connect failed (attempt ${attempt}), retrying. ${error instanceof Error ? error.message : error}`);
       await new Promise((r) => setTimeout(r, 1000 * attempt));
     }
   }
