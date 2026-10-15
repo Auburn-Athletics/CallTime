@@ -21,7 +21,10 @@ async function connect(): Promise<Db> {
     const { default: postgres } = await import("postgres");
     const { drizzle } = await import("drizzle-orm/postgres-js");
     const { migrate } = await import("drizzle-orm/postgres-js/migrator");
-    const client = postgres(url, { prepare: false });
+    // On Vercel a server copy can sit idle for a long time, and a connection the network quietly dropped meanwhile
+    // would leave the next page waiting until Vercel gives up (5 minutes). So idle connections are closed after
+    // 20 seconds, none lives longer than 30 minutes, and connecting gives up after 10 seconds.
+    const client = postgres(url, { prepare: false, idle_timeout: 20, max_lifetime: 60 * 30, connect_timeout: 10 });
     const db = drizzle(client, { schema });
     try {
       await migrate(db, { migrationsFolder });
