@@ -197,6 +197,13 @@
       "when": 1792038474881,
       "tag": "0027_pickup_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1792039530613,
+      "tag": "0028_availability_updated_at",
+      "breakpoints": true
     }
   ]
 }

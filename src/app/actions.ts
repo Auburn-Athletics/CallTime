@@ -1532,15 +1532,13 @@ export async function pickUpShift(_prev: ClockResult, form: FormData): Promise<C
     };
   if (offer.requested) return { ok: "You already asked for that shift. An administrator will approve it." };
   const db = await getDb();
-  await db
-    .insert(pickupRequests)
-    .values({
-      personId: person.id,
-      eventId: offer.eventId,
-      positionId: offer.positionId,
-      shiftId: released ? offer.shiftId : null,
-      createdAt: nowLocal(),
-    });
+  await db.insert(pickupRequests).values({
+    personId: person.id,
+    eventId: offer.eventId,
+    positionId: offer.positionId,
+    shiftId: released ? offer.shiftId : null,
+    createdAt: nowLocal(),
+  });
   await audit(
     "shift.pickup_requested",
     `asked to pick up ${offer.released ? `${offer.released.byName}'s released shift` : "an open shift"}: ${shiftLine(offer)}.`,
@@ -2139,7 +2137,7 @@ export async function saveAvailability(_prev: { error?: string; ok?: string } | 
   if (slotId) {
     const [row] = await db
       .update(availabilitySlots)
-      .set(values)
+      .set({ ...values, updatedAt: nowLocal() })
       .where(and(eq(availabilitySlots.id, slotId), eq(availabilitySlots.personId, personId)))
       .returning();
     if (!row) return { error: "That time was already removed." };

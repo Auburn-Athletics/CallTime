@@ -1,0 +1,1 @@
+ALTER TABLE "availability_slots" ADD COLUMN "updated_at" timestamp;

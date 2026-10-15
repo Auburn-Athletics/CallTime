@@ -30,7 +30,10 @@ const BADGE: Record<Role, string> = {
   admin: "bg-amber-100 text-amber-900",
 };
 
-/** Everyone on staff with their role; tap a person to change it. */
+/** How many people Permissions lists at a time (Jake, 2026-10-15). */
+const PAGE_SIZE = 20;
+
+/** Everyone on staff with their role, 20 at a time; tap a person to change it. */
 export function PermissionsList({
   meId,
   people,
@@ -45,19 +48,43 @@ export function PermissionsList({
   const [query, setQuery] = useState("");
   const [role, setRole] = useState<Role | "">("");
   const [openId, setOpenId] = useState<number | null>(null);
+  const [page, setPage] = useState(0);
   const q = query.trim().toLowerCase();
-  const shown = people.filter((p) => (!role || p.role === role) && (!q || `${p.firstName} ${p.lastName}`.toLowerCase().includes(q)));
+  const matching = people.filter((p) => (!role || p.role === role) && (!q || `${p.firstName} ${p.lastName}`.toLowerCase().includes(q)));
+  const pages = Math.max(1, Math.ceil(matching.length / PAGE_SIZE));
+  const at = Math.min(page, pages - 1);
+  const shown = matching.slice(at * PAGE_SIZE, (at + 1) * PAGE_SIZE);
+  const pager = matching.length > PAGE_SIZE && (
+    <Pager
+      first={at * PAGE_SIZE + 1}
+      last={at * PAGE_SIZE + shown.length}
+      total={matching.length}
+      onPrev={at > 0 ? () => setPage(at - 1) : undefined}
+      onNext={at < pages - 1 ? () => setPage(at + 1) : undefined}
+    />
+  );
   return (
     <div>
       <div className="mb-3 flex flex-wrap gap-2">
         <input
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setPage(0);
+          }}
           placeholder="Search staff"
           aria-label="Search staff"
           className="input max-w-xs flex-1"
         />
-        <select value={role} onChange={(e) => setRole(e.target.value as Role | "")} aria-label="Filter by role" className="input w-auto">
+        <select
+          value={role}
+          onChange={(e) => {
+            setRole(e.target.value as Role | "");
+            setPage(0);
+          }}
+          aria-label="Filter by role"
+          className="input w-auto"
+        >
           <option value="">All roles</option>
           {ROLES.map((r) => (
             <option key={r.value} value={r.value}>
@@ -105,6 +132,42 @@ export function PermissionsList({
         ))}
         {!shown.length && <li className="p-4 text-center text-sm text-slate-500">No one matches.</li>}
       </ul>
+      {pager}
+    </div>
+  );
+}
+
+/** "21–40 of 87" with arrows to the previous and next 20. */
+function Pager({ first, last, total, onPrev, onNext }: { first: number; last: number; total: number; onPrev?: () => void; onNext?: () => void }) {
+  const arrow = (dir: "prev" | "next", onClick?: () => void) => (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={!onClick}
+      aria-label={dir === "prev" ? "Previous 20" : "Next 20"}
+      className="btn-secondary px-2.5 disabled:opacity-40"
+    >
+      <svg
+        viewBox="0 0 20 20"
+        className="h-5 w-5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden
+      >
+        <path d={dir === "prev" ? "M12 5l-5 5 5 5" : "M8 5l5 5-5 5"} />
+      </svg>
+    </button>
+  );
+  return (
+    <div className="mt-3 flex items-center justify-end gap-2 text-sm text-slate-600">
+      <span aria-live="polite">
+        {first}–{last} of {total}
+      </span>
+      {arrow("prev", onPrev)}
+      {arrow("next", onNext)}
     </div>
   );
 }

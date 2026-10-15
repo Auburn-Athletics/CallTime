@@ -217,6 +217,8 @@ export const availabilitySlots = pgTable(
     createdAt: localTime("created_at")
       .notNull()
       .default(sql`now()`),
+    // Last edit, for the Late Availability report (empty when never edited).
+    updatedAt: localTime("updated_at"),
   },
   (t) => [index("availability_slots_person").on(t.personId)],
 );

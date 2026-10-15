@@ -1395,3 +1395,65 @@ export async function adminRequests(now: string): Promise<AdminRequests> {
     })),
   };
 }
+
+export type LateAvailabilityRow = {
+  personId: number;
+  firstName: string;
+  lastName: string;
+  type: Person["type"];
+  photoVersion: string | null;
+  /** When they first put in availability after the due date. */
+  first: string;
+  entries: {
+    id: number;
+    startDay: string;
+    startTime: string | null;
+    endTime: string | null;
+    repeatDays: string;
+    untilDay: string | null;
+    notes: string | null;
+    /** Added after the due date, or added before it and changed after. */
+    kind: "added" | "changed";
+    at: string;
+  }[];
+};
+
+/**
+ * Employees who added or changed availability after the due date (the whole
+ * day counts as on time), for the Late Availability report (Jake, 2026-10-15).
+ * Time the app blocks off itself when someone's released shift is picked up
+ * isn't counted.
+ */
+export async function lateAvailability(due: string): Promise<LateAvailabilityRow[]> {
+  const db = await getDb();
+  const after = `${addDays(due, 1)} 00:00:00`;
+  const rows = await db
+    .select({
+      slot: availabilitySlots,
+      firstName: people.firstName,
+      lastName: people.lastName,
+      type: people.type,
+      photoVersion: personPhotos.updatedAt,
+    })
+    .from(availabilitySlots)
+    .innerJoin(people, eq(people.id, availabilitySlots.personId))
+    .leftJoin(personPhotos, eq(personPhotos.personId, people.id))
+    .where(
+      and(
+        or(gte(availabilitySlots.createdAt, after), gte(availabilitySlots.updatedAt, after)),
+        or(isNotNull(availabilitySlots.updatedAt), isNull(availabilitySlots.notes), sql`${availabilitySlots.notes} not like 'Released shift:%'`),
+      ),
+    );
+  const byPerson = new Map<number, LateAvailabilityRow>();
+  for (const { slot, ...p } of rows) {
+    const kind = slot.createdAt >= after ? "added" : "changed";
+    const at = kind === "added" ? slot.createdAt : slot.updatedAt!;
+    const row = byPerson.get(slot.personId) ?? { personId: slot.personId, ...p, first: at, entries: [] };
+    if (at < row.first) row.first = at;
+    const { id, startDay, startTime, endTime, repeatDays, untilDay, notes } = slot;
+    row.entries.push({ id, startDay, startTime, endTime, repeatDays, untilDay, notes, kind, at });
+    byPerson.set(slot.personId, row);
+  }
+  for (const row of byPerson.values()) row.entries.sort((a, b) => a.at.localeCompare(b.at));
+  return [...byPerson.values()].sort((a, b) => a.lastName.localeCompare(b.lastName) || a.firstName.localeCompare(b.firstName));
+}

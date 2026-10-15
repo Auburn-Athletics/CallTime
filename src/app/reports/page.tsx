@@ -5,6 +5,8 @@ import { graduationTerm } from "@/lib/people";
 import { showColor } from "@/lib/show-colors";
 import { addDays, dateLocale, formatDay, formatShortDay, hoursBetween, toDate, today, weekStart } from "@/lib/time";
 import { requirePage } from "@/lib/permissions";
+import { availabilityDueDate } from "@/lib/settings";
+import { LateAvailability } from "./late-availability";
 
 export const metadata = { title: "Reports" };
 
@@ -16,6 +18,7 @@ const REPORTS = [
   { id: "coverage", label: "Event Coverage" },
   { id: "graduation", label: "Shifts by Graduation" },
   { id: "trainings", label: "Trainings" },
+  { id: "late", label: "Late Availability" },
 ] as const;
 type Report = (typeof REPORTS)[number]["id"];
 
@@ -50,7 +53,17 @@ function spanRange(span: Exclude<Span, "timeline">, date: string) {
 export default async function ReportsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ from?: string; to?: string; report?: string; show?: string; span?: string; date?: string; sort?: string; dir?: string }>;
+  searchParams: Promise<{
+    from?: string;
+    to?: string;
+    report?: string;
+    show?: string;
+    span?: string;
+    date?: string;
+    sort?: string;
+    dir?: string;
+    due?: string;
+  }>;
 }) {
   await requirePage("admin");
   const search = await searchParams;
@@ -99,6 +112,9 @@ export default async function ReportsPage({
     listShowTypes(),
     report === "graduation" ? listPeople({ includeInactive: true }) : [],
   ]);
+  // Late Availability uses the due date from Admin settings unless another is picked on the report.
+  const dueSetting = await availabilityDueDate();
+  const due = isDay(search.due) ? search.due! : dueSetting;
   const flip = dir === "asc" ? 1 : -1;
   const totals = [...unsorted].sort(
     (a, b) =>
@@ -163,7 +179,10 @@ export default async function ReportsPage({
 
   return (
     <>
-      <PageHeader title="Reports" subtitle={rangeTitle} />
+      <PageHeader
+        title="Reports"
+        subtitle={report === "late" ? (due ? `Availability due ${formatDay(`${due} 00:00:00`)}` : undefined) : rangeTitle}
+      />
 
       <SegmentTabs
         label="Reports"
@@ -195,7 +214,7 @@ export default async function ReportsPage({
         </div>
       )}
 
-      {!spanned && (
+      {!spanned && report !== "late" && (
         <form className="mb-6 flex flex-wrap items-end gap-2">
           <input type="hidden" name="report" value={report} />
           {report === "coverage" && <input type="hidden" name="span" value="timeline" />}
@@ -402,6 +421,8 @@ export default async function ReportsPage({
           </p>
         </section>
       )}
+
+      {report === "late" && <LateAvailability due={due} setting={dueSetting} />}
 
       {report === "trainings" && (
         <section className="card">

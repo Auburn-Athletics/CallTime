@@ -226,3 +226,20 @@ describe("sign-in", () => {
     await signInAs(d.admin.id);
   });
 });
+
+describe("late availability", () => {
+  it("lists people who added or changed availability after the due date", async () => {
+    const t = d.s.availabilitySlots;
+    await d.db.insert(t).values([
+      { personId: d.ann.id, startDay: "2026-11-02", notes: "on time", createdAt: "2026-10-10 23:59:00" },
+      { personId: d.ben.id, startDay: "2026-11-03", notes: "late", createdAt: "2026-10-12 08:00:00" },
+      { personId: d.cal.id, startDay: "2026-11-04", notes: "edited", createdAt: "2026-10-09 08:00:00", updatedAt: "2026-10-13 09:30:00" },
+      { personId: d.ann.id, startDay: "2026-11-05", notes: "Released shift: Game, Camera", createdAt: "2026-10-14 08:00:00" },
+    ]);
+    const rows = await data.lateAvailability("2026-10-10");
+    expect(rows.map((r) => r.personId).sort()).toEqual([d.ben.id, d.cal.id].sort());
+    const cal = rows.find((r) => r.personId === d.cal.id)!;
+    expect(cal.entries[0]).toMatchObject({ kind: "changed", at: "2026-10-13 09:30:00" });
+    expect(rows.find((r) => r.personId === d.ben.id)!.first).toBe("2026-10-12 08:00:00");
+  });
+});

@@ -6,9 +6,10 @@ import { getDb } from "@/db";
 import { schedulerPositions, schedulerShowTypes } from "@/db/schema";
 import { listPeople, listPositions, listShowTypes } from "@/lib/data";
 import { requirePage, ROLE_LABEL } from "@/lib/permissions";
-import { CLOCK_IN_EARLY_CHOICES, clockInEarlyMinutes, getBranding, NAV_COLOR_CHOICES, weeklyLimits } from "@/lib/settings";
+import { availabilityDueDate, CLOCK_IN_EARLY_CHOICES, clockInEarlyMinutes, getBranding, NAV_COLOR_CHOICES, weeklyLimits } from "@/lib/settings";
 import { saveClockInEarly } from "./actions";
 import { WeeklyLimitsForm } from "./weekly-limits";
+import { AvailabilityDueForm } from "./availability-due";
 import { TimeLanguageForm } from "./time-language";
 import { timePrefs } from "@/lib/time";
 import { ColorForm, LogoForm } from "./branding";
@@ -91,8 +92,9 @@ async function Customization({ me }: { me: { firstName: string; lastName: string
 
 async function Scheduling({ meId }: { meId: number }) {
   const db = await getDb();
-  const [early, limits, staff, showTypes, positions, scopeShows, scopePositions] = await Promise.all([
+  const [early, due, limits, staff, showTypes, positions, scopeShows, scopePositions] = await Promise.all([
     clockInEarlyMinutes(),
+    availabilityDueDate(),
     weeklyLimits(),
     listPeople({ includeInactive: true }),
     listShowTypes(),
@@ -128,6 +130,15 @@ async function Scheduling({ meId }: { meId: number }) {
             </button>
           ))}
         </form>
+      </section>
+
+      <section id="availability-due" className="card mb-6 scroll-mt-4 p-5">
+        <h2 className="text-lg font-semibold">Availability Due Date</h2>
+        <p className="mb-4 text-sm text-slate-500">
+          The last day employees can put in their availability. Anyone who adds or changes availability after it shows up on the Late Availability
+          report in the Reports tab.
+        </p>
+        <AvailabilityDueForm day={due} />
       </section>
 
       <section id="hours" className="card mb-6 scroll-mt-4 p-5">

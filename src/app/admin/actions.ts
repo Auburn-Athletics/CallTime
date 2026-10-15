@@ -169,6 +169,17 @@ export async function saveClockInEarly(form: FormData) {
   revalidatePath("/", "layout");
 }
 
+/** Admin settings › Scheduling › Availability Due Date; empty clears it. */
+export async function saveAvailabilityDue(_prev: Result, form: FormData): Promise<Result> {
+  await requireRole("admin");
+  const day = form.get("clear") ? "" : String(form.get("day") ?? "");
+  if (day && !/^\d{4}-\d{2}-\d{2}$/.test(day)) return { error: "Pick a date." };
+  await setSettings({ availabilityDue: day || null });
+  await audit("settings.availability_due", day ? `Availability is now due ${day}.` : "Cleared the availability due date.");
+  revalidatePath("/", "layout");
+  return { ok: day ? "Saved." : "Cleared." };
+}
+
 /** Admin settings › Time and Language: country, time zone, date and time format. */
 export async function saveTimeLanguage(_prev: Result, form: FormData): Promise<Result> {
   await requireRole("admin");

@@ -21,7 +21,15 @@ export async function GET(req: Request) {
 
   const rows = [
     ["Name", "Type", "Event", "Position", "Start", "End", "Hours"],
-    ...detail.map((d) => [d.name, d.type, d.title, d.positionName, d.startsAt.slice(0, 16), d.endsAt.slice(0, 16), hoursBetween(d.startsAt, d.endsAt).toFixed(2)]),
+    ...detail.map((d) => [
+      d.name,
+      d.type,
+      d.title,
+      d.positionName,
+      d.startsAt.slice(0, 16),
+      d.endsAt.slice(0, 16),
+      hoursBetween(d.startsAt, d.endsAt).toFixed(2),
+    ]),
   ];
   const body = rows.map((r) => r.map(cell).join(",")).join("\n") + "\n";
   return new Response(body, {

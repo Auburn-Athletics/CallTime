@@ -87,6 +87,16 @@ export async function clockInEarlyMinutes(): Promise<number> {
   return (CLOCK_IN_EARLY_CHOICES as readonly number[]).includes(n) ? n : DEFAULT_CLOCK_IN_EARLY;
 }
 
+/** When employees' availability is due (Admin settings › Scheduling, Jake 2026-10-15), "YYYY-MM-DD", or null when none is set. */
+export async function availabilityDueDate(): Promise<string | null> {
+  const db = await getDb();
+  const [row] = await db
+    .select()
+    .from(appSettings)
+    .where(inArray(appSettings.key, ["availabilityDue"]));
+  return row?.value && /^\d{4}-\d{2}-\d{2}$/.test(row.value) ? row.value : null;
+}
+
 export async function setWeeklyLimits(limits: WeeklyLimits) {
   await setSettings(
     Object.fromEntries((Object.keys(LIMIT_KEYS) as PersonType[]).map((t) => [LIMIT_KEYS[t], limits[t] == null ? "" : String(limits[t])])),
