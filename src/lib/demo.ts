@@ -1,7 +1,7 @@
 import "server-only";
 import { eq, sql } from "drizzle-orm";
 import { forgetTimePrefs, getDb, type Db } from "@/db";
-import { appSettings } from "@/db/schema";
+import { appSettings, people } from "@/db/schema";
 import { seedSampleDepartment } from "@/lib/sample-data";
 import { isDemo } from "@/lib/demo-mode";
 import { today } from "@/lib/time";
@@ -25,6 +25,14 @@ async function reset(db: Db, day: string, force: boolean) {
     await tx.execute(sql`select pg_advisory_xact_lock(727274)`);
     const [seeded] = await tx.select().from(appSettings).where(eq(appSettings.key, RESET_KEY));
     if (!force && seeded?.value === day) return;
+    // A database the demo never filled is someone's real one (DATABASE_URL pointed at the wrong project): never wipe it.
+    if (!seeded) {
+      const [anyone] = await tx.select({ id: people.id }).from(people).limit(1);
+      if (anyone)
+        throw new Error(
+          "DEMO_MODE is on, but DATABASE_URL points at a database with real data, so the demo will not wipe it. Use the demo database.",
+        );
+    }
     // postgres-js returns the rows themselves; PGlite (local) wraps them in { rows }.
     const result = (await tx.execute(sql`select tablename from pg_tables where schemaname = 'public'`)) as unknown as
       | { tablename: string }[]
