@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { copyGames, deleteGames, gamesInRange, publishPreview, publishSchedule, type ToolGame } from "@/app/schedule/tools-actions";
 import { showColor } from "@/lib/show-colors";
 import { MONTHS, monthWeeks } from "./mini-calendar";
+import { dateLocale, formatTime } from "@/lib/time";
 
 type TypeInfo = { id: number; name: string; color: string };
 type Mode = "day" | "week";
@@ -17,11 +18,8 @@ const sundayOf = (d: string) => {
   return date.toISOString().slice(0, 10);
 };
 const short = (d: string) =>
-  new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
-const clock = (local: string) => {
-  const [h, m] = local.slice(11, 16).split(":").map(Number);
-  return `${h % 12 || 12}${m ? `:${pad(m)}` : ""}${h < 12 ? "a" : "p"}`;
-};
+  new Date(`${d}T00:00:00Z`).toLocaleDateString(dateLocale(), { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+const clock = (local: string) => formatTime(local);
 const rangeLabel = (mode: Mode, d: string) =>
   mode === "day"
     ? short(d)

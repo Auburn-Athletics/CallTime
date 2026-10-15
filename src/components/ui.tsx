@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ShiftStatus } from "@/db/schema";
 import { showColor } from "@/lib/show-colors";
+import { dateLocale, hourOpts } from "@/lib/time";
 
 const STATUS_STYLE: Record<ShiftStatus, string> = {
   open: "bg-amber-50 text-amber-800 ring-amber-200",
@@ -115,7 +116,8 @@ export function ShowTypeChip({ showType }: { showType?: { name: string; color: s
 /** The eye that shows a crew member has seen a shift they are on. */
 export function SeenEye({ seenAt, className = "" }: { seenAt: string | null; className?: string }) {
   if (!seenAt) return null;
-  const when = new Date(`${seenAt.replace(" ", "T")}Z`).toLocaleString("en-US", {
+  const when = new Date(`${seenAt.replace(" ", "T")}Z`).toLocaleString(dateLocale(), {
+    ...hourOpts(),
     month: "short",
     day: "numeric",
     hour: "numeric",

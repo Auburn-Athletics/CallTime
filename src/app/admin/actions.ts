@@ -8,6 +8,8 @@ import { people, personRole, schedulerPositions, schedulerShowTypes } from "@/db
 import { audit } from "@/lib/audit";
 import { requireRole, ROLE_LABEL } from "@/lib/permissions";
 import { normalizeHex } from "@/lib/colors";
+import { forgetTimePrefs } from "@/db";
+import { DATE_FORMATS, isZone, TIME_FORMATS } from "@/lib/regions";
 import { CLOCK_IN_EARLY_CHOICES, setSettings, setWeeklyLimits, type WeeklyLimits } from "@/lib/settings";
 import { checkSlack, clearSlackCache, savedSlackToken } from "@/lib/slack";
 
@@ -165,6 +167,21 @@ export async function saveClockInEarly(form: FormData) {
   await setSettings({ clockInEarlyMinutes: String(minutes) });
   await audit("settings.clock_in_window", `Clock in now opens ${minutes} minutes before a shift.`);
   revalidatePath("/", "layout");
+}
+
+/** Admin settings › Time and Language: country, time zone, date and time format. */
+export async function saveTimeLanguage(_prev: Result, form: FormData): Promise<Result> {
+  await requireRole("admin");
+  const value = (k: string) => String(form.get(k) ?? "");
+  const [country, timeZone, dateFormat, timeFormat] = ["country", "timeZone", "dateFormat", "timeFormat"].map(value);
+  if (!isZone(country, timeZone)) return { error: "Pick a time zone in that country." };
+  if (!DATE_FORMATS.some((f) => f.id === dateFormat) || !TIME_FORMATS.some((f) => f.id === timeFormat))
+    return { error: "Pick a date and time format." };
+  await setSettings({ country, timeZone, dateFormat, timeFormat });
+  forgetTimePrefs();
+  await audit("settings.time_language", `Time and Language set to ${country}, ${timeZone}, ${dateFormat.toUpperCase()}, ${timeFormat}-hour.`);
+  revalidatePath("/", "layout");
+  return { ok: "Saved." };
 }
 
 export async function saveWeeklyLimits(_prev: Result, form: FormData): Promise<Result> {

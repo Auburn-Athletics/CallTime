@@ -26,7 +26,7 @@ import {
   workingOn,
 } from "@/lib/data";
 import { parsePrefs, PREFS_COOKIE, WIDGETS, type WidgetId } from "@/lib/dashboard-prefs";
-import { addDays, formatDay, formatShortDay, formatTime, nowLocal, today } from "@/lib/time";
+import { addDays, dateLocale, formatDay, formatShortDay, formatTime, nowLocal, today } from "@/lib/time";
 import { isAdmin, requirePage, type Viewer } from "@/lib/permissions";
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ bmonth?: string }> }) {
@@ -203,7 +203,7 @@ async function GameDayWeather(day: string) {
             <p className="text-xs font-semibold text-slate-500 uppercase">
               {d.day === day
                 ? "Today"
-                : `${new Date(`${d.day}T12:00:00`).toLocaleDateString("en-US", { weekday: "short" })} ${formatShortDay(`${d.day} 00:00:00`)}`}
+                : `${new Date(`${d.day}T12:00:00`).toLocaleDateString(dateLocale(), { weekday: "short" })} ${formatShortDay(`${d.day} 00:00:00`)}`}
             </p>
             <div className="mt-1 flex items-center gap-2">
               <span className="text-2xl" aria-hidden>

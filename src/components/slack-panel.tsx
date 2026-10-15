@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useState } from "react";
 import { Empty } from "@/components/ui";
 import type { SlackChannelFeed } from "@/lib/slack";
+import { dateLocale, hourOpts } from "@/lib/time";
 
-const stamp = (d: Date) => new Date(d).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const stamp = (d: Date) =>
+  new Date(d).toLocaleString(dateLocale(), { ...hourOpts(), month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
 /** Slack's four-color mark, beside the channel names. */
 function SlackLogo({ className = "h-5 w-5" }: { className?: string }) {
@@ -42,7 +44,7 @@ export function SlackPanel({ feeds, admin }: { feeds: SlackChannelFeed[] | null;
         {admin && (
           <>
             {" "}
-            <Link href="/admin#slack" className="font-medium text-brand hover:underline">
+            <Link href="/admin?section=slack" className="font-medium text-brand hover:underline">
               Connect it in Admin settings
             </Link>
           </>

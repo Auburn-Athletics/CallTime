@@ -19,7 +19,7 @@ import {
   type EventWithShifts,
 } from "@/lib/data";
 import { showColor } from "@/lib/show-colors";
-import { addDays, dayKey, formatDay, formatShortDay, formatTime, toDate, today, weekStart } from "@/lib/time";
+import { addDays, dateLocale, dayKey, formatDay, formatShortDay, formatTime, toDate, today, weekStart } from "@/lib/time";
 import { canManageGames, canSchedule, isAdmin, requirePage } from "@/lib/permissions";
 
 export const metadata = { title: "Schedule" };
@@ -90,7 +90,7 @@ function shiftDate(view: View, date: string, dir: 1 | -1, span: Span | null = sp
 function title(view: View, date: string, from: string, to: string, span: Span | null) {
   if (span === "day") return formatDay(`${date} 00:00:00`);
   if (span === "month") {
-    return toDate(date).toLocaleString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+    return toDate(date).toLocaleString(dateLocale(), { month: "long", year: "numeric", timeZone: "UTC" });
   }
   return `${formatShortDay(`${from} 00:00:00`)} – ${formatShortDay(`${addDays(to, -1)} 00:00:00`)}`;
 }
@@ -337,7 +337,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
                       if (ids !== "all" && !ids.length) return [];
                       const type = typeById.get(e.showTypeId ?? -1)?.name;
                       const day = dayKey(e.callTime);
-                      const weekday = toDate(day).toLocaleDateString("en-US", {
+                      const weekday = toDate(day).toLocaleDateString(dateLocale(), {
                         weekday: "short",
                         month: "numeric",
                         day: "numeric",

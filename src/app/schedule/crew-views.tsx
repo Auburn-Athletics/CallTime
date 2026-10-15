@@ -6,7 +6,7 @@ import type { Position, ShowType } from "@/db/schema";
 import type { EventWithShifts, PersonWithPositions, ShiftRow, ShowTypeWithPositions } from "@/lib/data";
 import { money } from "@/lib/money";
 import { showColor } from "@/lib/show-colors";
-import { dayKey, formatTime, hoursBetween, toDate, today } from "@/lib/time";
+import { dateLocale, dayKey, formatNumericDate, formatTime, hoursBetween, toDate, today } from "@/lib/time";
 import { PickBlock } from "./pick-block";
 import { AddShift, type AddShiftGame } from "./add-shift";
 
@@ -70,7 +70,7 @@ function DayHeader({ day }: { day: string }) {
   const isToday = day === today();
   return (
     <div className={`border-b border-slate-200 bg-slate-50 px-2 py-2 text-xs font-medium ${isToday ? "text-accent" : "text-slate-500"}`}>
-      {d.toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" })} {d.getUTCMonth() + 1}/{d.getUTCDate()}
+      {d.toLocaleDateString(dateLocale(), { weekday: "short", timeZone: "UTC" })} {formatNumericDate(day, false)}
     </div>
   );
 }
@@ -508,10 +508,10 @@ export function ListView({ days, events, typeById, canPick }: { days: string[]; 
               </span>
               <span>
                 <span className={`block font-semibold ${d === now ? "text-brand" : ""}`}>
-                  {date.toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" })}
+                  {date.toLocaleDateString(dateLocale(), { weekday: "long", timeZone: "UTC" })}
                 </span>
                 <span className="block text-xs text-slate-500">
-                  {date.toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" })}
+                  {date.toLocaleDateString(dateLocale(), { month: "short", year: "numeric", timeZone: "UTC" })}
                 </span>
               </span>
             </h2>

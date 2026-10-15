@@ -2,6 +2,31 @@
 // These helpers work on them without letting the server's time zone shift
 // anything: each string is read as UTC and formatted as UTC.
 
+/**
+ * Admin settings › Time and Language (Jake, 2026-10-15): the department's time
+ * zone and how dates and times are written. The server keeps the current
+ * choice on globalThis (refreshed from the database by getDb) and hands it to
+ * browsers in the page, so every helper here reads the same thing on both.
+ */
+export type DateFormat = "mdy" | "dmy" | "ymd";
+export type TimeFormat = "12" | "24";
+export type TimePrefs = { country: string; timeZone: string; dateFormat: DateFormat; timeFormat: TimeFormat };
+export const DEFAULT_TIME_PREFS: TimePrefs = {
+  country: "US",
+  timeZone: (typeof process !== "undefined" && process.env.APP_TIME_ZONE) || "America/Chicago",
+  dateFormat: "mdy",
+  timeFormat: "12",
+};
+const holder = globalThis as unknown as { __TIME_PREFS?: TimePrefs };
+export const timePrefs = (): TimePrefs => holder.__TIME_PREFS ?? DEFAULT_TIME_PREFS;
+export function setTimePrefs(prefs: TimePrefs) {
+  holder.__TIME_PREFS = prefs;
+}
+/** The locale for toLocaleDateString: day before month outside month-first places. */
+export const dateLocale = () => (timePrefs().dateFormat === "dmy" ? "en-GB" : "en-US");
+/** Options for toLocaleTimeString and friends that follow the 12/24-hour choice. */
+export const hourOpts = (): Intl.DateTimeFormatOptions => ({ hourCycle: timePrefs().timeFormat === "24" ? "h23" : "h12" });
+
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -31,14 +56,12 @@ export function weekStart(day: string): string {
   return addDays(day, -toDate(day).getUTCDay());
 }
 
-export function today(timeZone = process.env.APP_TIME_ZONE ?? "America/Chicago"): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(
-    new Date(),
-  );
+export function today(timeZone = timePrefs().timeZone): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 }
 
 /** The current wall-clock time in the department's time zone, as a stored string. */
-export function nowLocal(timeZone = process.env.APP_TIME_ZONE ?? "America/Chicago"): string {
+export function nowLocal(timeZone = timePrefs().timeZone): string {
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat("en-CA", {
       timeZone,
@@ -60,22 +83,38 @@ export function formatTime(local: string): string {
   const d = toDate(local);
   const h = d.getUTCHours();
   const m = d.getUTCMinutes();
+  if (timePrefs().timeFormat === "24") return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
   const suffix = h < 12 ? "a" : "p";
   const h12 = h % 12 === 0 ? 12 : h % 12;
   return m === 0 ? `${h12}${suffix}` : `${h12}:${String(m).padStart(2, "0")}${suffix}`;
 }
 
 export function formatDay(local: string): string {
-  const d = toDate(local);
-  return `${WEEKDAYS[d.getUTCDay()]}, ${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
+  return `${WEEKDAYS[toDate(local).getUTCDay()]}, ${formatShortDay(local)}`;
 }
 
+/** "Oct 14", or "14 Oct" where the day comes first. */
 export function formatShortDay(local: string): string {
   const d = toDate(local);
-  return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
+  return timePrefs().dateFormat === "dmy" ? `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}` : `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
 }
 
-const zone = () => process.env.APP_TIME_ZONE ?? "America/Chicago";
+/** A date in figures in the chosen format: 10/14/2026, 14/10/2026 or 2026-10-14. */
+export function formatNumericDate(local: string, withYear = true): string {
+  const [y, m, d] = local.slice(0, 10).split("-");
+  const mm = String(Number(m));
+  const dd = String(Number(d));
+  switch (timePrefs().dateFormat) {
+    case "dmy":
+      return withYear ? `${dd}/${mm}/${y}` : `${dd}/${mm}`;
+    case "ymd":
+      return withYear ? `${y}-${m}-${d}` : `${m}-${d}`;
+    default:
+      return withYear ? `${mm}/${dd}/${y}` : `${mm}/${dd}`;
+  }
+}
+
+const zone = () => timePrefs().timeZone;
 
 const zoneFormats = new Map<string, Intl.DateTimeFormat>();
 const offsetCache = new Map<string, number>();

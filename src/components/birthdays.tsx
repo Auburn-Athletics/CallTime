@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Avatar } from "@/components/ui";
-import { addDays, weekStart } from "@/lib/time";
+import { addDays, dateLocale, weekStart } from "@/lib/time";
 
 type Birthday = { id: number; name: string; firstName: string; lastName: string; photoVersion: string | null; on: string };
 
@@ -91,7 +91,7 @@ export function BirthdayCalendar({ list, month, day, linkNames = true }: { list:
   const last = `${month}-${String(daysInMonth(month)).padStart(2, "0")}`;
   const cells: string[] = [];
   for (let d = weekStart(first); d <= last || cells.length % 7; d = addDays(d, 1)) cells.push(d);
-  const title = new Date(`${first}T12:00:00`).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  const title = new Date(`${first}T12:00:00`).toLocaleDateString(dateLocale(), { month: "long", year: "numeric" });
   const link = (m: string) => (m === day.slice(0, 7) ? "/#birthdays" : `/?bmonth=${m}#birthdays`);
   return (
     <div className="card max-w-2xl overflow-hidden">

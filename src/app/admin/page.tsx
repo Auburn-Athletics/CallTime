@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ActivityList } from "@/components/activity-list";
-import { PageHeader } from "@/components/ui";
+import { PageHeader, SegmentTabs } from "@/components/ui";
 import { listAudit } from "@/lib/audit";
 import { getDb } from "@/db";
 import { schedulerPositions, schedulerShowTypes } from "@/db/schema";
@@ -9,6 +9,8 @@ import { requirePage, ROLE_LABEL } from "@/lib/permissions";
 import { CLOCK_IN_EARLY_CHOICES, clockInEarlyMinutes, getBranding, NAV_COLOR_CHOICES, weeklyLimits } from "@/lib/settings";
 import { saveClockInEarly } from "./actions";
 import { WeeklyLimitsForm } from "./weekly-limits";
+import { TimeLanguageForm } from "./time-language";
+import { timePrefs } from "@/lib/time";
 import { ColorForm, LogoForm } from "./branding";
 import { PermissionsList } from "./permissions";
 import { SlackForm } from "./social";
@@ -16,37 +18,44 @@ import { slackStatus } from "@/lib/slack";
 
 export const metadata = { title: "Admin settings" };
 
-/** Administrators only: the department's colors and logo, and who can do what. */
-export default async function AdminSettingsPage() {
-  const me = await requirePage("admin");
-  const db = await getDb();
-  const [early, limits, slack, branding, staff, showTypes, positions, scopeShows, scopePositions, recent] = await Promise.all([
-    clockInEarlyMinutes(),
-    weeklyLimits(),
-    slackStatus(),
-    getBranding(),
-    listPeople({ includeInactive: true }),
-    listShowTypes(),
-    listPositions(),
-    db.select().from(schedulerShowTypes),
-    db.select().from(schedulerPositions),
-    listAudit({ limit: 8 }),
-  ]);
-  const people = staff.map((p) => ({
-    id: p.id,
-    firstName: p.firstName,
-    lastName: p.lastName,
-    photoVersion: p.photoVersion,
-    role: p.role,
-    active: p.active,
-    showTypeIds: scopeShows.filter((s) => s.personId === p.id).map((s) => s.showTypeId),
-    positionIds: scopePositions.filter((s) => s.personId === p.id).map((s) => s.positionId),
-  }));
+const SECTIONS = [
+  { id: "customization", label: "Customization" },
+  { id: "scheduling", label: "Scheduling" },
+  { id: "time", label: "Time and Language" },
+  { id: "slack", label: "Slack" },
+  { id: "activity", label: "Activity" },
+] as const;
+type Section = (typeof SECTIONS)[number]["id"];
 
+/**
+ * Administrators only. Buttons like the Schedule tab's split the page (Jake,
+ * 2026-10-14): Customization (colors and logo), Scheduling (clock-in window,
+ * hour limits, permissions), Time and Language (2026-10-15), Slack and Activity.
+ */
+export default async function AdminSettingsPage({ searchParams }: { searchParams: Promise<{ section?: string }> }) {
+  const me = await requirePage("admin");
+  const { section: asked } = await searchParams;
+  const section: Section = SECTIONS.find((s) => s.id === asked)?.id ?? "customization";
   return (
     <>
-      <PageHeader title="Admin settings" subtitle="Your department's colors and logo, and what each person can do." />
+      <PageHeader title="Admin settings" subtitle="Your department's look, scheduling rules, time and language, and Slack." />
+      <SegmentTabs
+        label="Admin settings sections"
+        items={SECTIONS.map((s) => ({ href: s.id === "customization" ? "/admin" : `/admin?section=${s.id}`, label: s.label, on: s.id === section }))}
+      />
+      {section === "customization" && <Customization me={me} />}
+      {section === "scheduling" && <Scheduling meId={me.id} />}
+      {section === "time" && <TimeSection />}
+      {section === "slack" && <SlackSection />}
+      {section === "activity" && <ActivitySection />}
+    </>
+  );
+}
 
+async function Customization({ me }: { me: { firstName: string; lastName: string } }) {
+  const branding = await getBranding();
+  return (
+    <>
       <section className="card mb-6 p-5">
         <h2 className="text-lg font-semibold">Header color</h2>
         <p className="mb-4 text-sm text-slate-500">
@@ -76,13 +85,33 @@ export default async function AdminSettingsPage() {
         </p>
         <LogoForm logoUrl={branding.logoUrl} navColor={branding.navColor} navText={branding.navText} />
       </section>
+    </>
+  );
+}
 
-      <section id="slack" className="card mb-6 scroll-mt-4 p-5">
-        <h2 className="text-lg font-semibold">Slack</h2>
-        <p className="mb-4 text-sm text-slate-500">Shows the newest messages from your department channels on everyone&apos;s Dashboard.</p>
-        <SlackForm hasToken={slack.hasToken} channels={slack.channels} />
-      </section>
-
+async function Scheduling({ meId }: { meId: number }) {
+  const db = await getDb();
+  const [early, limits, staff, showTypes, positions, scopeShows, scopePositions] = await Promise.all([
+    clockInEarlyMinutes(),
+    weeklyLimits(),
+    listPeople({ includeInactive: true }),
+    listShowTypes(),
+    listPositions(),
+    db.select().from(schedulerShowTypes),
+    db.select().from(schedulerPositions),
+  ]);
+  const people = staff.map((p) => ({
+    id: p.id,
+    firstName: p.firstName,
+    lastName: p.lastName,
+    photoVersion: p.photoVersion,
+    role: p.role,
+    active: p.active,
+    showTypeIds: scopeShows.filter((s) => s.personId === p.id).map((s) => s.showTypeId),
+    positionIds: scopePositions.filter((s) => s.personId === p.id).map((s) => s.positionId),
+  }));
+  return (
+    <>
       <section id="clock-in" className="card mb-6 scroll-mt-4 p-5">
         <h2 className="text-lg font-semibold">Clock-In Window</h2>
         <p className="mb-4 text-sm text-slate-500">How soon before a shift starts employees can clock in.</p>
@@ -102,7 +131,7 @@ export default async function AdminSettingsPage() {
       </section>
 
       <section id="hours" className="card mb-6 scroll-mt-4 p-5">
-        <h2 className="text-lg font-semibold">Weekly hour limits</h2>
+        <h2 className="text-lg font-semibold">Weekly Hour Limits</h2>
         <p className="mb-4 text-sm text-slate-500">
           The most hours each kind of employee can be scheduled Sunday to Saturday. Released and open shifts are only offered to people with enough
           hours left that week. Leave a box blank for no limit.
@@ -110,20 +139,7 @@ export default async function AdminSettingsPage() {
         <WeeklyLimitsForm limits={limits} />
       </section>
 
-      <section id="activity" className="card mb-6 scroll-mt-4">
-        <div className="flex items-baseline justify-between gap-3 border-b border-slate-100 p-5 pb-3">
-          <div>
-            <h2 className="text-lg font-semibold">Activity</h2>
-            <p className="text-sm text-slate-500">The latest changes, and who made them.</p>
-          </div>
-          <Link href="/admin/activity" className="text-sm font-medium whitespace-nowrap text-brand hover:underline">
-            See all ›
-          </Link>
-        </div>
-        <ActivityList entries={recent} />
-      </section>
-
-      <section id="permissions" className="card scroll-mt-4 p-5">
+      <section id="permissions" className="card mb-6 scroll-mt-4 p-5">
         <h2 className="text-lg font-semibold">Permissions</h2>
         <dl className="mt-2 mb-4 grid gap-2 text-sm sm:grid-cols-3">
           <div className="rounded-lg bg-slate-50 p-3">
@@ -146,12 +162,55 @@ export default async function AdminSettingsPage() {
           </div>
         </dl>
         <PermissionsList
-          meId={me.id}
+          meId={meId}
           people={people}
           showTypes={showTypes.map((t) => ({ id: t.id, name: t.name, color: t.color }))}
           positions={positions.map((p) => ({ id: p.id, name: p.name }))}
         />
       </section>
     </>
+  );
+}
+
+async function TimeSection() {
+  await getDb(); // fresh Time and Language settings
+  return (
+    <section className="card mb-6 p-5">
+      <h2 className="text-lg font-semibold">Time and Language</h2>
+      <p className="mb-4 text-sm text-slate-500">
+        The time zone the schedule, time clock and reminders run on, and how dates and times are written everywhere. Picking a country suggests its
+        usual formats.
+      </p>
+      <TimeLanguageForm prefs={timePrefs()} />
+    </section>
+  );
+}
+
+async function SlackSection() {
+  const slack = await slackStatus();
+  return (
+    <section id="slack" className="card mb-6 scroll-mt-4 p-5">
+      <h2 className="text-lg font-semibold">Slack</h2>
+      <p className="mb-4 text-sm text-slate-500">Shows the newest messages from your department channels on everyone&apos;s Dashboard.</p>
+      <SlackForm hasToken={slack.hasToken} channels={slack.channels} />
+    </section>
+  );
+}
+
+async function ActivitySection() {
+  const recent = await listAudit({ limit: 8 });
+  return (
+    <section id="activity" className="card mb-6 scroll-mt-4">
+      <div className="flex items-baseline justify-between gap-3 border-b border-slate-100 p-5 pb-3">
+        <div>
+          <h2 className="text-lg font-semibold">Activity</h2>
+          <p className="text-sm text-slate-500">The latest changes, and who made them.</p>
+        </div>
+        <Link href="/admin/activity" className="text-sm font-medium whitespace-nowrap text-brand hover:underline">
+          See all ›
+        </Link>
+      </div>
+      <ActivityList entries={recent} />
+    </section>
   );
 }

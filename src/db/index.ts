@@ -1,6 +1,8 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
+import { inArray } from "drizzle-orm";
+import { DEFAULT_TIME_PREFS, setTimePrefs } from "@/lib/time";
 import * as schema from "./schema";
 
 export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
@@ -61,12 +63,44 @@ async function connectWithRetry(): Promise<Db> {
   }
 }
 
-export function getDb(): Promise<Db> {
+export async function getDb(): Promise<Db> {
   globalForDb.dbPromise ??= connectWithRetry().catch((error) => {
     globalForDb.dbPromise = undefined;
     throw error;
   });
-  return globalForDb.dbPromise;
+  const db = await globalForDb.dbPromise;
+  await refreshTimePrefs(db);
+  return db;
+}
+
+// The department's time zone and date and time formats (Admin settings ›
+// Time and Language) are read here, at most every 30 seconds, so the time
+// helpers in src/lib/time.ts have them before any page, action or job uses them.
+const TIME_KEYS = ["country", "timeZone", "dateFormat", "timeFormat"];
+const prefsState = globalThis as unknown as { timePrefsAt?: number; timePrefsLoading?: Promise<void> };
+export function forgetTimePrefs() {
+  prefsState.timePrefsAt = 0;
+}
+async function refreshTimePrefs(db: Db) {
+  if (Date.now() - (prefsState.timePrefsAt ?? 0) < 30_000) return;
+  prefsState.timePrefsLoading ??= (async () => {
+    try {
+      const rows = await db.select().from(schema.appSettings).where(inArray(schema.appSettings.key, TIME_KEYS));
+      const v = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+      setTimePrefs({
+        country: v.country || DEFAULT_TIME_PREFS.country,
+        timeZone: v.timeZone || DEFAULT_TIME_PREFS.timeZone,
+        dateFormat: v.dateFormat === "dmy" || v.dateFormat === "ymd" ? v.dateFormat : "mdy",
+        timeFormat: v.timeFormat === "24" ? "24" : "12",
+      });
+      prefsState.timePrefsAt = Date.now();
+    } catch (error) {
+      console.error("Time settings:", error);
+    } finally {
+      prefsState.timePrefsLoading = undefined;
+    }
+  })();
+  await prefsState.timePrefsLoading;
 }
 
 export { schema };

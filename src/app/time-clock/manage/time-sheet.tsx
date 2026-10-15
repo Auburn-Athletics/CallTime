@@ -4,16 +4,12 @@ import { useState, useTransition } from "react";
 import { approvePunches, deletePunch, unapprovePunch, updatePunch } from "@/app/actions";
 import { ConfirmButton } from "@/components/confirm-button";
 import type { Punch } from "@/lib/data";
-import { hoursBetween } from "@/lib/time";
+import { dateLocale, formatTime, hoursBetween } from "@/lib/time";
 
-const pad = (n: number) => String(n).padStart(2, "0");
 const toDate = (local: string) => new Date(`${local.replace(" ", "T")}Z`);
-const clock = (local: string) => {
-  const d = toDate(local);
-  const h = d.getUTCHours();
-  return `${h % 12 || 12}:${pad(d.getUTCMinutes())}${h < 12 ? "am" : "pm"}`;
-};
-const dayLabel = (day: string) => toDate(`${day} 00:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+const clock = (local: string) => formatTime(local);
+const dayLabel = (day: string) =>
+  toDate(`${day} 00:00:00`).toLocaleDateString(dateLocale(), { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 export const length = (from: string, to: string) => {
   const mins = Math.round(hoursBetween(from, to) * 60);
   const h = Math.floor(mins / 60);
@@ -113,7 +109,9 @@ export function TimeSheet({ punches }: { punches: Punch[] }) {
                     </td>
                     <td className="px-2 py-2 whitespace-nowrap tabular-nums">
                       {p.clockOut && clock(p.clockOut)}
-                      {p.clockOut && p.clockOut.slice(0, 10) !== day && <span className="block text-xs text-slate-400">{dayLabel(p.clockOut.slice(0, 10))}</span>}
+                      {p.clockOut && p.clockOut.slice(0, 10) !== day && (
+                        <span className="block text-xs text-slate-400">{dayLabel(p.clockOut.slice(0, 10))}</span>
+                      )}
                       {p.shiftEnd && <span className="block text-xs text-slate-400">{clock(p.shiftEnd)} sched.</span>}
                     </td>
                     <td className="px-2 py-2 whitespace-nowrap tabular-nums">{p.clockOut && length(p.clockIn, p.clockOut)}</td>

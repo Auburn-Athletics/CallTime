@@ -1,4 +1,5 @@
 import type { PersonType } from "@/db/schema";
+import { dateLocale } from "@/lib/time";
 
 export const PERSON_TYPE_LABEL: Record<PersonType, string> = {
   full_time: "Full-time",
@@ -25,7 +26,7 @@ export function graduationTerm(d: string | null | undefined) {
   const [year, month] = d.split("-").map(Number);
   const term = (Object.keys(TERM_MONTH) as (keyof typeof TERM_MONTH)[]).find((t) => TERM_MONTH[t] === month);
   if (term) return `${term} ${year}`;
-  return new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+  return new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString(dateLocale(), { month: "short", year: "numeric", timeZone: "UTC" });
 }
 
 /**

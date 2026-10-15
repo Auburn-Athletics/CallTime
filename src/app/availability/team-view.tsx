@@ -1,12 +1,12 @@
 import Link from "next/link";
-import { formatShortDay } from "@/lib/time";
+import { dateLocale, formatShortDay } from "@/lib/time";
 import { TEAM_HOURS, type teamAvailabilityWeek } from "./week-data";
 
 type Team = Awaited<ReturnType<typeof teamAvailabilityWeek>>;
 
 const hourLabel = (h: number) => (h % 24 === 0 ? "12 AM" : h === 12 ? "12 PM" : h < 12 ? `${h} AM` : `${h - 12} PM`);
 const dayLabel = (d: string) =>
-  new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+  new Date(`${d}T00:00:00Z`).toLocaleDateString(dateLocale(), { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 
 /** Administrators' All employees view: when the most people are free this week, and who is unavailable each day. */
 export function TeamAvailability({ team, today }: { team: Team; today: string }) {

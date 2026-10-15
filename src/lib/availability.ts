@@ -1,5 +1,5 @@
 import type { AvailabilitySlot } from "@/db/schema";
-import { addDays } from "@/lib/time";
+import { addDays, dateLocale } from "@/lib/time";
 
 export const WEEKDAY_SHORT = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 export const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -36,6 +36,11 @@ export function repeatLabel(slot: Slot) {
   if (!days.length) return "Does not repeat";
   const names = days.length === 7 ? "Every day" : `Every ${days.map((d) => WEEKDAY_NAMES[d].slice(0, 3)).join(", ")}`;
   if (!slot.untilDay) return names;
-  const until = new Date(`${slot.untilDay}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  const until = new Date(`${slot.untilDay}T00:00:00Z`).toLocaleDateString(dateLocale(), {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
   return `${names} until ${until}`;
 }

@@ -3,7 +3,7 @@ import { Empty, PageHeader, PERSON_TYPE_LABEL, SegmentTabs, ShowTypeChip } from 
 import { coverage, hoursReport, listEvents, listPeople, listShowTypes } from "@/lib/data";
 import { graduationTerm } from "@/lib/people";
 import { showColor } from "@/lib/show-colors";
-import { addDays, formatDay, formatShortDay, hoursBetween, today, toDate, weekStart } from "@/lib/time";
+import { addDays, dateLocale, formatDay, formatShortDay, hoursBetween, toDate, today, weekStart } from "@/lib/time";
 import { requirePage } from "@/lib/permissions";
 
 export const metadata = { title: "Reports" };
@@ -90,7 +90,7 @@ export default async function ReportsPage({
     spanned && span === "day"
       ? formatDay(`${from} 00:00:00`)
       : spanned && span === "month"
-        ? toDate(from).toLocaleString("en-US", { month: "long", year: "numeric", timeZone: "UTC" })
+        ? toDate(from).toLocaleString(dateLocale(), { month: "long", year: "numeric", timeZone: "UTC" })
         : `${formatShortDay(`${from} 00:00:00`)} – ${formatShortDay(`${to} 00:00:00`)}`;
 
   const [{ totals: unsorted }, allEvents, showTypes, roster] = await Promise.all([

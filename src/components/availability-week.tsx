@@ -4,6 +4,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { deleteAvailability, saveAvailability } from "@/app/actions";
 import { TimePicker } from "@/components/time-picker";
 import { WEEKDAY_NAMES, WEEKDAY_SHORT } from "@/lib/availability";
+import { dateLocale } from "@/lib/time";
 
 export type SlotData = {
   id: number;
@@ -15,11 +16,10 @@ export type SlotData = {
   notes: string | null;
 };
 
-export type DayEntry =
-  | { kind: "slot"; key: string; label: string; repeat: string; slot: SlotData }
-  | { kind: "day"; key: string; label: string };
+export type DayEntry = { kind: "slot"; key: string; label: string; repeat: string; slot: SlotData } | { kind: "day"; key: string; label: string };
 
-const dayLabel = (d: string, opts: Intl.DateTimeFormatOptions) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { ...opts, timeZone: "UTC" });
+const dayLabel = (d: string, opts: Intl.DateTimeFormatOptions) =>
+  new Date(`${d}T00:00:00Z`).toLocaleDateString(dateLocale(), { ...opts, timeZone: "UTC" });
 const weekday = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay();
 
 /**
@@ -52,12 +52,17 @@ export function AvailabilityWeek({
         {days.map((d) => {
           const list = entries[d] ?? [];
           return (
-            <div key={d} className={`flex min-w-0 flex-col border-b border-slate-100 md:min-h-72 md:border-b-0 ${d === today ? "bg-brand-light/40" : ""}`}>
+            <div
+              key={d}
+              className={`flex min-w-0 flex-col border-b border-slate-100 md:min-h-72 md:border-b-0 ${d === today ? "bg-brand-light/40" : ""}`}
+            >
               <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-2">
                 <p className="flex min-w-0 items-baseline gap-1.5 text-sm md:flex-col md:gap-0">
                   <span className="font-semibold">
                     {dayLabel(d, { weekday: "short" })}
-                    {d === today && <span className="ml-1.5 rounded-full bg-brand px-1.5 py-0.5 align-middle text-[10px] font-medium text-white">Today</span>}
+                    {d === today && (
+                      <span className="ml-1.5 rounded-full bg-brand px-1.5 py-0.5 align-middle text-[10px] font-medium text-white">Today</span>
+                    )}
                   </span>
                   <span className="text-slate-500">{dayLabel(d, { month: "numeric", day: "numeric" })}</span>
                 </p>
@@ -81,13 +86,27 @@ export function AvailabilityWeek({
                       title={e.slot.notes ?? undefined}
                     >
                       <span className="flex items-center gap-1 font-semibold">
-                        <svg viewBox="0 0 20 20" className="h-3.5 w-3.5 shrink-0 text-red-500" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                        <svg
+                          viewBox="0 0 20 20"
+                          className="h-3.5 w-3.5 shrink-0 text-red-500"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          aria-hidden
+                        >
                           <circle cx="10" cy="10" r="7" />
                           <path d="M6.5 10h7" />
                         </svg>
                         {e.label}
                         {e.slot.repeatDays.length > 0 && (
-                          <svg viewBox="0 0 20 20" className="ml-auto h-3.5 w-3.5 shrink-0 text-red-400" fill="none" stroke="currentColor" strokeWidth="1.8" aria-label="Repeats">
+                          <svg
+                            viewBox="0 0 20 20"
+                            className="ml-auto h-3.5 w-3.5 shrink-0 text-red-400"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.8"
+                            aria-label="Repeats"
+                          >
                             <path d="M4 8a6 6 0 0110.5-3M16 12a6 6 0 01-10.5 3M14 2v3h-3M6 18v-3h3" />
                           </svg>
                         )}
@@ -215,7 +234,15 @@ function SlotForm({
                 key={w}
                 className="flex h-9 w-10 cursor-pointer items-center justify-center rounded-lg border border-slate-300 text-sm font-medium has-[:checked]:border-brand has-[:checked]:bg-brand has-[:checked]:text-white"
               >
-                <input type="checkbox" name="repeatDays" value={i} checked={repeat.includes(i)} onChange={() => toggleDay(i)} className="sr-only" aria-label={WEEKDAY_NAMES[i]} />
+                <input
+                  type="checkbox"
+                  name="repeatDays"
+                  value={i}
+                  checked={repeat.includes(i)}
+                  onChange={() => toggleDay(i)}
+                  className="sr-only"
+                  aria-label={WEEKDAY_NAMES[i]}
+                />
                 {w}
               </label>
             ))}

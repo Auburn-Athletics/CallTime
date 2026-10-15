@@ -3,10 +3,11 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import { requestLeave } from "@/app/actions";
 import { MONTHS, monthWeeks } from "./mini-calendar";
+import { dateLocale } from "@/lib/time";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const label = (d: string) =>
-  new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  new Date(`${d}T00:00:00Z`).toLocaleDateString(dateLocale(), { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000) + 1;
 
 /**
@@ -46,24 +47,44 @@ function LeaveCalendar({
   return (
     <div>
       <div className="mb-2 flex items-center gap-1">
-        <button type="button" onClick={() => step(-1)} className="rounded-md px-2 py-1 text-slate-600 hover:bg-slate-100" aria-label={`${name} previous month`}>
+        <button
+          type="button"
+          onClick={() => step(-1)}
+          className="rounded-md px-2 py-1 text-slate-600 hover:bg-slate-100"
+          aria-label={`${name} previous month`}
+        >
           ‹
         </button>
-        <select value={month} onChange={(e) => setMonth(Number(e.target.value))} aria-label={`${name} month`} className="min-w-0 flex-1 rounded-md border-0 bg-transparent py-1 pl-1 text-sm font-semibold">
+        <select
+          value={month}
+          onChange={(e) => setMonth(Number(e.target.value))}
+          aria-label={`${name} month`}
+          className="min-w-0 flex-1 rounded-md border-0 bg-transparent py-1 pl-1 text-sm font-semibold"
+        >
           {MONTHS.map((m, i) => (
             <option key={m} value={i}>
               {m}
             </option>
           ))}
         </select>
-        <select value={year} onChange={(e) => setYear(Number(e.target.value))} aria-label={`${name} year`} className="rounded-md border-0 bg-transparent py-1 pl-1 text-sm font-semibold">
+        <select
+          value={year}
+          onChange={(e) => setYear(Number(e.target.value))}
+          aria-label={`${name} year`}
+          className="rounded-md border-0 bg-transparent py-1 pl-1 text-sm font-semibold"
+        >
           {[thisYear, thisYear + 1, thisYear + 2].map((y) => (
             <option key={y} value={y}>
               {y}
             </option>
           ))}
         </select>
-        <button type="button" onClick={() => step(1)} className="rounded-md px-2 py-1 text-slate-600 hover:bg-slate-100" aria-label={`${name} next month`}>
+        <button
+          type="button"
+          onClick={() => step(1)}
+          className="rounded-md px-2 py-1 text-slate-600 hover:bg-slate-100"
+          aria-label={`${name} next month`}
+        >
           ›
         </button>
       </div>

@@ -4,6 +4,8 @@ import { Nav } from "@/components/nav";
 import { clockOutsWaiting } from "@/lib/data";
 import { isAdmin, viewer } from "@/lib/permissions";
 import { getBranding } from "@/lib/settings";
+import { getDb } from "@/db";
+import { timePrefs } from "@/lib/time";
 import "./globals.css";
 
 // Every page reads live schedule data.
@@ -23,11 +25,16 @@ export async function generateViewport(): Promise<Viewport> {
 }
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  await getDb(); // loads the Time and Language settings
   const [me, branding] = await Promise.all([viewer(), getBranding()]);
   // Clock-outs waiting for approval show as a count on the Time Clock tab (administrators only).
   const waiting = isAdmin(me) ? (await clockOutsWaiting()).length : 0;
   return (
     <html lang="en">
+      <head>
+        {/* The browser formats dates and times the same way the server did (Admin settings › Time and Language). */}
+        <script dangerouslySetInnerHTML={{ __html: `globalThis.__TIME_PREFS=${JSON.stringify(timePrefs())}` }} />
+      </head>
       <body>
         <div className="md:flex md:min-h-screen">
           <Nav me={me && { role: me.role, scheduleToken: me.scheduleToken }} branding={branding} badges={{ "/time-clock": waiting }} />
