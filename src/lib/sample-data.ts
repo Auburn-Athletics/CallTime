@@ -72,12 +72,12 @@ const ROSTER: { name: string; type: "full_time" | "tes" | "student"; positions: 
   { name: "Morgan Hayes", type: "tes", positions: ["Audio (A1)", "Utility"] },
   { name: "Taylor Nguyen", type: "student", positions: ["Graphics", "Replay"] },
   { name: "Riley Carter", type: "student", positions: ["Camera", "Utility"] },
-  { name: "Drew Martin", type: "student", positions: ["Camera"] },
+  { name: "Drew Martin", type: "student", positions: ["Camera", "Replay"] },
   { name: "Avery Johnson", type: "student", positions: ["Camera", "Graphics"] },
-  { name: "Quinn Walker", type: "student", positions: ["Camera", "Utility"] },
+  { name: "Quinn Walker", type: "student", positions: ["Camera", "Utility", "Graphics"] },
   { name: "Jamie Scott", type: "tes", positions: ["Camera", "Replay"] },
-  { name: "Parker Hill", type: "student", positions: ["Camera"] },
-  { name: "Reese Adams", type: "student", positions: ["Utility", "Camera"] },
+  { name: "Parker Hill", type: "student", positions: ["Camera", "Graphics"] },
+  { name: "Reese Adams", type: "student", positions: ["Utility", "Camera", "Graphics", "Replay"] },
   { name: "Cameron Price", type: "tes", positions: ["Producer", "Graphics"] },
 ];
 

@@ -21,6 +21,7 @@ import {
   listPositions,
   listShowTypes,
   pickupCandidates,
+  sentTo,
   type PickupCandidate,
   type ShiftRow,
   weekHours,
@@ -53,7 +54,10 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   for (const crew of crews)
     for (const s of crew.shifts)
       if (s.releasedAt && s.personId === s.releasedById && s.publishedAt && s.startsAt > now)
-        takers.set(s.id, await pickupCandidates({ ...s, showTypeId: crew.showTypeId }));
+        takers.set(
+          s.id,
+          (await pickupCandidates({ ...s, showTypeId: crew.showTypeId })).filter((c) => sentTo(s, c.id)),
+        );
   const eligibleOf = await Promise.all(crews.map((crew) => eligibleByPosition(crew)));
   const lateOf = await Promise.all(crews.map((crew) => lateByPosition(crew)));
   const onShowOf = await Promise.all(crews.map((crew) => onShowByPosition(crew)));

@@ -1,0 +1,1 @@
+ALTER TABLE "shifts" ADD COLUMN "released_to" integer[];

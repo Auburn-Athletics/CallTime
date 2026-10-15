@@ -30,6 +30,7 @@ import {
   clockState,
   openShiftsFor,
   pickupCandidates,
+  sentTo,
   releasedShifts,
   eligibleByPosition,
   lateByPosition,
@@ -632,7 +633,7 @@ export async function postOpenShifts(form: FormData) {
 }
 
 /** Clears a shift's release when a scheduler changes who is on it. */
-const NOT_RELEASED = { releasedById: null, releasedAt: null, releaseNote: null };
+const NOT_RELEASED = { releasedById: null, releasedAt: null, releaseNote: null, releasedTo: null };
 
 /** The most open shifts one position on a game can have. */
 const MAX_OPEN_SHIFTS = 100;
@@ -1686,7 +1687,7 @@ export async function approvePickup(_prev: ClockResult, form: FormData): Promise
   if (req.shiftId) {
     const [shift] = await releasedShifts(now, { shiftId: req.shiftId });
     if (!shift) return { error: "That shift was taken back or already filled." };
-    if (!(await pickupCandidates(shift)).some((c) => c.id === person.id)) return { error: cantWork };
+    if (!sentTo(shift, person.id) || !(await pickupCandidates(shift)).some((c) => c.id === person.id)) return { error: cantWork };
     // The shift's window becomes unavailable time for the person who released it,
     // split at midnight when the shift runs past it.
     const startDay = shift.startsAt.slice(0, 10);
@@ -1699,7 +1700,7 @@ export async function approvePickup(_prev: ClockResult, form: FormData): Promise
     const taken = await db.transaction(async (tx) => {
       const [taken] = await tx
         .update(shifts)
-        .set({ personId: person.id, status: "confirmed", seenAt: null, releasedAt: null, releaseNote: null })
+        .set({ personId: person.id, status: "confirmed", seenAt: null, releasedAt: null, releaseNote: null, releasedTo: null })
         .where(and(eq(shifts.id, shift.id), eq(shifts.personId, shift.personId!), isNotNull(shifts.releasedAt)))
         .returning({ id: shifts.id });
       if (taken) await tx.insert(availabilitySlots).values(slots.map((x) => ({ ...x, personId: shift.personId!, notes, createdAt: now })));
@@ -1782,15 +1783,50 @@ export async function declinePickup(_prev: ClockResult, form: FormData): Promise
   return { ok: "Request declined." };
 }
 
+/** One of the person's published shifts they can still release, or why they can't. */
+async function releasable(person: { id: number }, shiftId: number | undefined) {
+  const db = await getDb();
+  const [shift] = await db
+    .select()
+    .from(shifts)
+    .where(eq(shifts.id, shiftId ?? 0));
+  if (!shift || shift.personId !== person.id || !shift.publishedAt) return { error: "That shift isn't on your schedule anymore." };
+  if (shift.startsAt <= nowLocal()) return { error: "That shift has already started, so it can't be released. Talk to your scheduler." };
+  const open = await openPunch(person.id);
+  if (open?.shiftId === shift.id) return { error: "You're clocked in for that shift, so it can't be released." };
+  return { shift };
+}
+
+export type ReleaseCandidate = { id: number; firstName: string; lastName: string; photoVersion: string | null; hoursLeft: number | null };
+
 /**
- * Crew releasing one of their published, upcoming shifts. It stays theirs
- * until someone picks it up; everyone who could pick it up (qualified, free
- * for the whole shift, with hours left that week) is notified.
+ * Coworkers the person can send a shift release to: qualified for the
+ * position and show type, free for the whole shift, and under their weekly hours.
+ */
+export async function releaseCandidates(shiftId: number, token?: string): Promise<{ error?: string; people?: ReleaseCandidate[] }> {
+  const form = new FormData();
+  if (token) form.set("token", token);
+  const person = await clockPerson(form);
+  if (!person) return { error: "Sign in again, then release the shift." };
+  const found = await releasable(person, shiftId);
+  if (!found.shift) return { error: found.error };
+  const [event] = await (await getDb()).select({ showTypeId: events.showTypeId }).from(events).where(eq(events.id, found.shift.eventId));
+  const list = await pickupCandidates({ ...found.shift, showTypeId: event?.showTypeId ?? null });
+  return {
+    people: list
+      .map(({ id, firstName, lastName, photoVersion, hoursLeft }) => ({ id, firstName, lastName, photoVersion, hoursLeft }))
+      .sort((a, b) => a.firstName.localeCompare(b.firstName) || a.lastName.localeCompare(b.lastName)),
+  };
+}
+
+/**
+ * Crew releasing one of their published, upcoming shifts to the coworkers
+ * they pick (sendTo) from those who can work it. It stays theirs until one of
+ * them picks it up and an administrator approves.
  */
 export async function releaseShift(_prev: ClockResult, form: FormData): Promise<ClockResult> {
   const person = await clockPerson(form);
   if (!person) return { error: "Sign in again, then release the shift." };
-  const shiftId = id.safeParse(form.get("shiftId")).data;
   // A reason is required (Jake, 2026-10-15); it shows on the Released Shifts report.
   const note = z
     .string()
@@ -1798,18 +1834,22 @@ export async function releaseShift(_prev: ClockResult, form: FormData): Promise<
     .max(500)
     .safeParse(form.get("note") ?? "").data;
   if (!note) return { error: "Give a reason for releasing the shift." };
+  const found = await releasable(person, id.safeParse(form.get("shiftId")).data);
+  if (!found.shift) return { error: found.error };
+  const shift = found.shift;
+  if (shift.releasedAt) return { ok: "That shift is already released." };
   const db = await getDb();
   const now = nowLocal();
-  const [shift] = await db
-    .select()
-    .from(shifts)
-    .where(eq(shifts.id, shiftId ?? 0));
-  if (!shift || shift.personId !== person.id || !shift.publishedAt) return { error: "That shift isn't on your schedule anymore." };
-  if (shift.startsAt <= now) return { error: "That shift has already started, so it can't be released. Talk to your scheduler." };
-  if (shift.releasedAt) return { ok: "That shift is already released." };
-  const open = await openPunch(person.id);
-  if (open?.shiftId === shift.id) return { error: "You're clocked in for that shift, so it can't be released." };
-  await db.update(shifts).set({ releasedById: person.id, releasedAt: now, releaseNote: note }).where(eq(shifts.id, shift.id));
+  const [event] = await db.select({ showTypeId: events.showTypeId }).from(events).where(eq(events.id, shift.eventId));
+  const eligible = await pickupCandidates({ ...shift, showTypeId: event?.showTypeId ?? null });
+  // Only the people they checked (Jake, 2026-10-15), and only while they can still work it.
+  const chosen = new Set(form.getAll("sendTo").map(Number));
+  const candidates = eligible.filter((c) => chosen.has(c.id));
+  if (eligible.length && !candidates.length) return { error: "Check at least one person to send the shift to." };
+  await db
+    .update(shifts)
+    .set({ releasedById: person.id, releasedAt: now, releaseNote: note, releasedTo: eligible.length ? candidates.map((c) => c.id) : null })
+    .where(eq(shifts.id, shift.id));
 
   const [released] = await releasedShifts(now, { shiftId: shift.id });
   await db.insert(shiftReleases).values({
@@ -1820,21 +1860,20 @@ export async function releaseShift(_prev: ClockResult, form: FormData): Promise<
     note,
     releasedAt: now,
   });
-  const candidates = released ? await pickupCandidates(released) : [];
   await audit(
     "shift.released",
-    `released ${released ? shiftLine(released) : `a shift on ${formatDay(shift.startsAt)}`}${note ? ` (note: ${note})` : ""}; ${candidates.length} ${candidates.length === 1 ? "person" : "people"} told.`,
+    `released ${released ? shiftLine(released) : `a shift on ${formatDay(shift.startsAt)}`}${note ? ` (note: ${note})` : ""}; sent to ${candidates.length ? candidates.map((c) => c.name).join(", ") : "no one (no one could work it)"}.`,
     { eventId: shift.eventId, personId: person.id },
     person,
   );
   // A few at a time, so a long list doesn't send dozens of emails at once.
-  for (let i = 0; i < candidates.length; i += 5) {
+  for (let i = 0; released && i < candidates.length; i += 5) {
     await Promise.all(
       candidates.slice(i, i + 5).map((c) =>
         notify(c.id, "pickup", {
           subject: `Shift available: ${released.title}`,
           text: [
-            `${person.firstName} ${person.lastName} released ${shiftLine(released)} (${hoursText(hoursBetween(released.startsAt, released.endsAt))}).`,
+            `${person.firstName} ${person.lastName} released ${shiftLine(released)} (${hoursText(hoursBetween(released.startsAt, released.endsAt))}) and sent it to you.`,
             note && `Note: ${note}`,
             c.hoursLeft != null && `You have ${hoursText(c.hoursLeft)} left that week.`,
             "Pick it up from your dashboard or My schedule.",
@@ -1848,7 +1887,7 @@ export async function releaseShift(_prev: ClockResult, form: FormData): Promise<
   revalidatePath("/", "layout");
   return {
     ok: candidates.length
-      ? `Your shift is released. ${candidates.length} ${candidates.length === 1 ? "person who can work it was" : "people who can work it were"} notified. It stays yours until someone picks it up and an administrator approves.`
+      ? `Your shift is released and was sent to ${candidates.length === 1 ? candidates[0].name : `${candidates.length} people`}. It stays yours until someone picks it up and an administrator approves.`
       : "Your shift is released, but no one qualified is free then right now. It stays yours until someone picks it up, so let your scheduler know.",
   };
 }

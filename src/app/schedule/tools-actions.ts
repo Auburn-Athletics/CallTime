@@ -79,7 +79,16 @@ export async function deleteGames(input: { eventIds: number[]; what: string }): 
   } else {
     await db
       .update(shifts)
-      .set({ personId: null, status: "open", seenAt: null, publishedAt: null, releasedById: null, releasedAt: null, releaseNote: null })
+      .set({
+        personId: null,
+        status: "open",
+        seenAt: null,
+        publishedAt: null,
+        releasedById: null,
+        releasedAt: null,
+        releaseNote: null,
+        releasedTo: null,
+      })
       .where(inArray(shifts.eventId, eventIds));
     await audit("games.crew_cleared", `Took the crew off ${eventIds.length} ${eventIds.length === 1 ? "game" : "games"}: ${list}.`);
   }

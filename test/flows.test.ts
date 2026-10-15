@@ -86,8 +86,15 @@ describe("scheduling", () => {
 describe("releasing and picking up shifts", () => {
   it("lets crew release a shift, telling coworkers who could take it", async () => {
     const shift = (await shiftsOf(eventId)).find((s) => s.personId === d.ann.id)!;
-    const r = await actions.releaseShift(null, form({ token: d.ann.scheduleToken, shiftId: shift.id, note: "Exam" }));
-    expect(r?.ok).toMatch(/released\. 1 person/);
+    // The release box lists who can work it; Ben is already on the game, so he isn't one of them.
+    const listed = await actions.releaseCandidates(shift.id, d.ann.scheduleToken);
+    expect(listed.people?.map((p) => p.id)).toEqual([d.cal.id]);
+    const unpicked = await actions.releaseShift(null, form({ token: d.ann.scheduleToken, shiftId: shift.id, note: "Exam" }));
+    expect(unpicked?.error).toMatch(/at least one person/);
+    // Only checked people who can still work it are sent the shift.
+    const r = await actions.releaseShift(null, form({ token: d.ann.scheduleToken, shiftId: shift.id, note: "Exam", sendTo: [d.cal.id, d.ben.id] }));
+    expect(r?.ok).toMatch(/released and was sent to Cal/);
+    expect((await shiftsOf(eventId)).find((s) => s.id === shift.id)!.releasedTo).toEqual([d.cal.id]);
     expect(await notesFor(d.cal.id)).toContain("Shift available: Volleyball vs. LSU");
     // Ben is already on the game, so he isn't offered it.
     expect((await data.openShiftsFor(d.ben.id, time.nowLocal())).some((o) => o.shiftId === shift.id)).toBe(false);

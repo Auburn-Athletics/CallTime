@@ -296,6 +296,9 @@ export const shifts = pgTable(
     releasedById: integer("released_by_id").references(() => people.id, { onDelete: "set null" }),
     releasedAt: localTime("released_at"),
     releaseNote: text("release_note"),
+    // The coworkers the person chose to send the release to; only they can pick
+    // it up. Null for releases made before choosing existed (anyone eligible).
+    releasedTo: integer("released_to").array(),
   },
   (t) => [index("shifts_event").on(t.eventId), index("shifts_person_starts").on(t.personId, t.startsAt), index("shifts_starts").on(t.startsAt)],
 );

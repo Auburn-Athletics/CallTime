@@ -49,6 +49,7 @@ export type ShiftRow = {
   releasedById: number | null;
   releasedAt: string | null;
   releaseNote: string | null;
+  releasedTo: number[] | null;
 };
 
 export type EventWithShifts = Event & { shifts: ShiftRow[] };
@@ -176,6 +177,7 @@ async function shiftsFor(eventIds: number[]): Promise<ShiftRow[]> {
       releasedById: shifts.releasedById,
       releasedAt: shifts.releasedAt,
       releaseNote: shifts.releaseNote,
+      releasedTo: shifts.releasedTo,
     })
     .from(shifts)
     .innerJoin(positions, eq(positions.id, shifts.positionId))
@@ -1252,7 +1254,7 @@ export async function openShiftsFor(personId: number, now: string): Promise<Open
     });
   }
   for (const r of releasedRows) {
-    if (r.personId === personId) continue;
+    if (r.personId === personId || !sentTo(r, personId)) continue;
     const me = (await pickupCandidates(r)).find((c) => c.id === personId);
     if (!me) continue;
     offers.push({
@@ -1274,6 +1276,9 @@ export async function openShiftsFor(personId: number, now: string): Promise<Open
   return offers.sort((a, b) => a.startsAt.localeCompare(b.startsAt));
 }
 
+/** Whether a released shift was sent to this person (older releases went to everyone eligible). */
+export const sentTo = (shift: { releasedTo: number[] | null }, personId: number) => !shift.releasedTo || shift.releasedTo.includes(personId);
+
 /** Published shifts that haven't started, released by the person on them and not picked up yet. */
 export async function releasedShifts(now: string, opts: { eventId?: number; shiftId?: number } = {}) {
   const db = await getDb();
@@ -1288,6 +1293,7 @@ export async function releasedShifts(now: string, opts: { eventId?: number; shif
       releasedByFirst: people.firstName,
       releasedByLast: people.lastName,
       releaseNote: shifts.releaseNote,
+      releasedTo: shifts.releasedTo,
       releasedAt: shifts.releasedAt,
       startsAt: shifts.startsAt,
       endsAt: shifts.endsAt,

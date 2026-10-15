@@ -496,7 +496,7 @@ async function EmployeeHome({
                 {s.positionName} · {formatTime(s.startsAt)} – {formatTime(s.endsAt)}
               </p>
               <ShiftWeather w={forecast && weatherAt(forecast.hours, s.gameStartsAt)} />
-              {s.startsAt > now && <ReleaseShift shiftId={s.id} released={!!s.releasedAt} />}
+              {s.startsAt > now && <ReleaseShift shiftId={s.id} released={!!s.releasedAt} label={`${s.title} · ${s.positionName}`} />}
             </li>
           ))}
         </ul>
