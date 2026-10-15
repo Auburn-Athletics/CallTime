@@ -7,6 +7,7 @@ import { addDays, dateLocale, formatDay, formatShortDay, hoursBetween, toDate, t
 import { requirePage } from "@/lib/permissions";
 import { availabilityDueDate } from "@/lib/settings";
 import { LateAvailability } from "./late-availability";
+import { ReleasedShifts } from "./released-shifts";
 
 export const metadata = { title: "Reports" };
 
@@ -19,6 +20,7 @@ const REPORTS = [
   { id: "graduation", label: "Shifts by Graduation" },
   { id: "trainings", label: "Trainings" },
   { id: "late", label: "Late Availability" },
+  { id: "releases", label: "Released Shifts" },
 ] as const;
 type Report = (typeof REPORTS)[number]["id"];
 
@@ -181,13 +183,27 @@ export default async function ReportsPage({
     <>
       <PageHeader
         title="Reports"
-        subtitle={report === "late" ? (due ? `Availability due ${formatDay(`${due} 00:00:00`)}` : undefined) : rangeTitle}
+        subtitle={
+          report === "late"
+            ? due
+              ? `Availability due ${formatDay(`${due} 00:00:00`)}`
+              : undefined
+            : report === "releases"
+              ? isDay(search.from) || isDay(search.to)
+                ? rangeTitle
+                : "All time"
+              : rangeTitle
+        }
       />
 
       <SegmentTabs
         label="Reports"
         className="mb-4"
-        items={REPORTS.map((r) => ({ href: link({ report: r.id }), label: r.label, on: r.id === report }))}
+        items={REPORTS.map((r) => ({
+          href: r.id === "releases" ? "/reports?report=releases" : link({ report: r.id }),
+          label: r.label,
+          on: r.id === report,
+        }))}
       />
 
       {report === "coverage" && (
@@ -214,7 +230,7 @@ export default async function ReportsPage({
         </div>
       )}
 
-      {!spanned && report !== "late" && (
+      {!spanned && report !== "late" && report !== "releases" && (
         <form className="mb-6 flex flex-wrap items-end gap-2">
           <input type="hidden" name="report" value={report} />
           {report === "coverage" && <input type="hidden" name="span" value="timeline" />}
@@ -423,6 +439,8 @@ export default async function ReportsPage({
       )}
 
       {report === "late" && <LateAvailability due={due} setting={dueSetting} />}
+
+      {report === "releases" && <ReleasedShifts from={isDay(search.from) ? search.from : undefined} to={isDay(search.to) ? search.to : undefined} />}
 
       {report === "trainings" && (
         <section className="card">

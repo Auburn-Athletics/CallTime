@@ -59,11 +59,11 @@ export function ReleaseShift({ shiftId, released, token }: { shiftId: number; re
           {hidden}
           <p className="text-slate-600">
             Can&apos;t work it? Coworkers who are qualified, free for the whole shift, and under their weekly hours are notified. It stays yours until
-            one of them picks it up.
+            one of them picks it up and an administrator approves.
           </p>
           <label className="mt-2 block">
-            <span className="label">Note (optional)</span>
-            <input name="note" maxLength={500} className="input" placeholder="Like: class exam that night" />
+            <span className="label">Reason for releasing</span>
+            <input name="note" required maxLength={500} className="input" placeholder="Like: class exam that night" />
           </label>
           <div className="mt-3 flex justify-end gap-2">
             <button type="button" className="btn-secondary" onClick={() => setOpen(false)}>

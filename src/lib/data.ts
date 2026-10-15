@@ -1,5 +1,6 @@
 import "server-only";
 import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, notInArray, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
 import { personRate, ratesOf } from "@/lib/pay";
 import {
@@ -19,6 +20,7 @@ import {
   timePunches,
   leaveRequests,
   pickupRequests,
+  shiftReleases,
   type Event,
   type Person,
   type Position,
@@ -1456,4 +1458,77 @@ export async function lateAvailability(due: string): Promise<LateAvailabilityRow
   }
   for (const row of byPerson.values()) row.entries.sort((a, b) => a.at.localeCompare(b.at));
   return [...byPerson.values()].sort((a, b) => a.lastName.localeCompare(b.lastName) || a.firstName.localeCompare(b.firstName));
+}
+
+export type ReleaseHistoryRow = {
+  personId: number;
+  firstName: string;
+  lastName: string;
+  type: Person["type"];
+  photoVersion: string | null;
+  pickedUp: number;
+  takenBack: number;
+  releases: {
+    id: number;
+    eventId: number | null;
+    label: string;
+    note: string | null;
+    releasedAt: string;
+    /** "released" while it's still up for pickup; "lapsed" when it ended some other way (crew changed, or it started). */
+    outcome: "released" | "picked_up" | "taken_back" | "lapsed";
+    pickedUpBy: string | null;
+  }[];
+};
+
+/**
+ * How many times each employee released a shift, newest first, with their
+ * reason and how each ended, for the Released Shifts report (Jake,
+ * 2026-10-15). From and To (days) are optional.
+ */
+export async function releaseHistory(fromDay?: string, toDay?: string): Promise<ReleaseHistoryRow[]> {
+  const db = await getDb();
+  const picker = alias(people, "picker");
+  const rows = await db
+    .select({
+      r: shiftReleases,
+      firstName: people.firstName,
+      lastName: people.lastName,
+      type: people.type,
+      photoVersion: personPhotos.updatedAt,
+      pickerFirst: picker.firstName,
+      pickerLast: picker.lastName,
+      stillReleased: sql<boolean>`${shifts.releasedAt} is not null and ${shifts.personId} = ${shiftReleases.personId}`,
+    })
+    .from(shiftReleases)
+    .innerJoin(people, eq(people.id, shiftReleases.personId))
+    .leftJoin(personPhotos, eq(personPhotos.personId, people.id))
+    .leftJoin(picker, eq(picker.id, shiftReleases.pickedUpById))
+    .leftJoin(shifts, eq(shifts.id, shiftReleases.shiftId))
+    .where(
+      and(
+        fromDay ? gte(shiftReleases.releasedAt, `${fromDay} 00:00:00`) : undefined,
+        toDay ? lt(shiftReleases.releasedAt, `${addDays(toDay, 1)} 00:00:00`) : undefined,
+      ),
+    )
+    .orderBy(desc(shiftReleases.releasedAt));
+  const byPerson = new Map<number, ReleaseHistoryRow>();
+  for (const { r, pickerFirst, pickerLast, stillReleased, ...p } of rows) {
+    const row = byPerson.get(r.personId) ?? { personId: r.personId, ...p, pickedUp: 0, takenBack: 0, releases: [] };
+    const outcome = r.outcome === "picked_up" || r.outcome === "taken_back" ? r.outcome : stillReleased ? "released" : "lapsed";
+    if (outcome === "picked_up") row.pickedUp++;
+    if (outcome === "taken_back") row.takenBack++;
+    row.releases.push({
+      id: r.id,
+      eventId: r.eventId,
+      label: r.label,
+      note: r.note,
+      releasedAt: r.releasedAt,
+      outcome,
+      pickedUpBy: pickerFirst ? `${pickerFirst} ${pickerLast}` : null,
+    });
+    byPerson.set(r.personId, row);
+  }
+  return [...byPerson.values()].sort(
+    (a, b) => b.releases.length - a.releases.length || a.lastName.localeCompare(b.lastName) || a.firstName.localeCompare(b.firstName),
+  );
 }

@@ -21,6 +21,7 @@ import {
   timePunches,
   leaveRequests,
   pickupRequests,
+  shiftReleases,
   unavailability,
   availabilitySlots,
   loginCodes,
@@ -1659,6 +1660,10 @@ export async function approvePickup(_prev: ClockResult, form: FormData): Promise
       return taken;
     });
     if (!taken) return { error: "That shift was taken back or already filled." };
+    await db
+      .update(shiftReleases)
+      .set({ outcome: "picked_up", pickedUpById: person.id, endedAt: now })
+      .where(and(eq(shiftReleases.shiftId, shift.id), isNull(shiftReleases.outcome)));
     line = shiftLine(shift);
     await audit("shift.picked_up", `Approved ${person.name} picking up ${shift.releasedByName}'s released shift: ${line}.`, {
       eventId: shift.eventId,
@@ -1740,12 +1745,13 @@ export async function releaseShift(_prev: ClockResult, form: FormData): Promise<
   const person = await clockPerson(form);
   if (!person) return { error: "Sign in again, then release the shift." };
   const shiftId = id.safeParse(form.get("shiftId")).data;
-  const note =
-    z
-      .string()
-      .trim()
-      .max(500)
-      .safeParse(form.get("note") ?? "").data || null;
+  // A reason is required (Jake, 2026-10-15); it shows on the Released Shifts report.
+  const note = z
+    .string()
+    .trim()
+    .max(500)
+    .safeParse(form.get("note") ?? "").data;
+  if (!note) return { error: "Give a reason for releasing the shift." };
   const db = await getDb();
   const now = nowLocal();
   const [shift] = await db
@@ -1760,6 +1766,14 @@ export async function releaseShift(_prev: ClockResult, form: FormData): Promise<
   await db.update(shifts).set({ releasedById: person.id, releasedAt: now, releaseNote: note }).where(eq(shifts.id, shift.id));
 
   const [released] = await releasedShifts(now, { shiftId: shift.id });
+  await db.insert(shiftReleases).values({
+    personId: person.id,
+    shiftId: shift.id,
+    eventId: shift.eventId,
+    label: released ? shiftLine(released) : formatDay(shift.startsAt),
+    note,
+    releasedAt: now,
+  });
   const candidates = released ? await pickupCandidates(released) : [];
   await audit(
     "shift.released",
@@ -1788,7 +1802,7 @@ export async function releaseShift(_prev: ClockResult, form: FormData): Promise<
   revalidatePath("/", "layout");
   return {
     ok: candidates.length
-      ? `Your shift is released. ${candidates.length} ${candidates.length === 1 ? "person who can work it was" : "people who can work it were"} notified. It stays yours until someone picks it up.`
+      ? `Your shift is released. ${candidates.length} ${candidates.length === 1 ? "person who can work it was" : "people who can work it were"} notified. It stays yours until someone picks it up and an administrator approves.`
       : "Your shift is released, but no one qualified is free then right now. It stays yours until someone picks it up, so let your scheduler know.",
   };
 }
@@ -1805,6 +1819,10 @@ export async function takeBackShift(_prev: ClockResult, form: FormData): Promise
     .where(and(eq(shifts.id, shiftId), eq(shifts.personId, person.id), isNotNull(shifts.releasedAt)))
     .returning({ id: shifts.id, eventId: shifts.eventId, startsAt: shifts.startsAt });
   if (back) {
+    await db
+      .update(shiftReleases)
+      .set({ outcome: "taken_back", endedAt: nowLocal() })
+      .where(and(eq(shiftReleases.shiftId, back.id), isNull(shiftReleases.outcome)));
     await declineRequests(
       await db
         .select()

@@ -295,6 +295,29 @@ export const shifts = pgTable(
   (t) => [index("shifts_event").on(t.eventId), index("shifts_person_starts").on(t.personId, t.startsAt), index("shifts_starts").on(t.startsAt)],
 );
 
+// Every time someone releases a shift, with their reason and how it ended, for
+// the Released Shifts report (Jake, 2026-10-15). `label` keeps the game,
+// position and time readable after the shift or game is deleted.
+export const shiftReleases = pgTable(
+  "shift_releases",
+  {
+    id: serial("id").primaryKey(),
+    personId: integer("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    shiftId: integer("shift_id").references(() => shifts.id, { onDelete: "set null" }),
+    eventId: integer("event_id").references(() => events.id, { onDelete: "set null" }),
+    label: text("label").notNull(),
+    note: text("note"),
+    releasedAt: localTime("released_at").notNull(),
+    // Empty while it's still released; "picked_up" or "taken_back" once that happens.
+    outcome: text("outcome"),
+    pickedUpById: integer("picked_up_by_id").references(() => people.id, { onDelete: "set null" }),
+    endedAt: localTime("ended_at"),
+  },
+  (t) => [index("shift_releases_person").on(t.personId), index("shift_releases_at").on(t.releasedAt)],
+);
+
 // An employee asking to work a released or open shift (Jake, 2026-10-15). It
 // waits for an administrator to approve it from the dashboard's header buttons.
 export const pickupRequests = pgTable(

@@ -123,7 +123,8 @@ describe("releasing and picking up shifts", () => {
 
   it("lets crew take back a released shift before anyone picks it up", async () => {
     const shift = (await shiftsOf(eventId)).find((s) => s.personId === d.ben.id)!;
-    expect((await actions.releaseShift(null, form({ token: d.ben.scheduleToken, shiftId: shift.id })))?.ok).toMatch(/released/);
+    expect((await actions.releaseShift(null, form({ token: d.ben.scheduleToken, shiftId: shift.id })))?.error).toMatch(/reason/);
+    expect((await actions.releaseShift(null, form({ token: d.ben.scheduleToken, shiftId: shift.id, note: "Sick" })))?.ok).toMatch(/released/);
     expect((await actions.takeBackShift(null, form({ token: d.ben.scheduleToken, shiftId: shift.id })))?.ok).toMatch(/took the shift back/);
     const after = (await shiftsOf(eventId)).find((s) => s.id === shift.id)!;
     expect(after.personId).toBe(d.ben.id);
@@ -165,6 +166,19 @@ describe("releasing and picking up shifts", () => {
     expect(await notesFor(d.ben.id)).toContain("You're no longer on Volleyball vs. LSU, Camera");
     const cams = (await shiftsOf(eventId)).filter((s) => s.positionId === d.camera.id);
     expect(cams.map((s) => s.personId).filter(Boolean)).toEqual([d.cal.id]);
+  });
+});
+
+describe("released shifts report", () => {
+  it("counts each person's releases with their reason and how each ended", async () => {
+    const rows = await data.releaseHistory();
+    const ann = rows.find((r) => r.personId === d.ann.id)!;
+    expect(ann.releases).toHaveLength(1);
+    expect(ann.releases[0]).toMatchObject({ note: "Exam", outcome: "picked_up", pickedUpBy: "Cal Tester" });
+    expect(ann.pickedUp).toBe(1);
+    const ben = rows.find((r) => r.personId === d.ben.id)!;
+    expect(ben.releases[0]).toMatchObject({ note: "Sick", outcome: "taken_back" });
+    expect(ben.takenBack).toBe(1);
   });
 });
 
