@@ -181,8 +181,20 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   const newGameTypes = showTypes.filter((t) => canManageGames(viewer, t.id));
   const allPositions = newGameTypes.length ? (crew?.[0] ?? (await listPositions())) : [];
 
+  // Printed schedules say what they're narrowed to, since the filters don't print.
+  const printNote = [
+    filter &&
+      `Show types: ${showTypes
+        .filter((t) => filter.has(t.id))
+        .map((t) => t.name)
+        .join(", ")}`,
+    focus && `Only ${focus.firstName} ${focus.lastName}'s shifts`,
+  ].filter(Boolean);
+
   return (
     <>
+      {/* The schedule prints sideways so a week fits across the page (Tools › Print Schedule). */}
+      <style>{"@media print { @page { size: landscape; margin: 0.4in } }"}</style>
       <PageHeader
         title="Schedule"
         subtitle={title(view, date, from, to, span)}
@@ -207,6 +219,9 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
               showTypes={showTypes.map(({ id, name, color }) => ({ id, name, color }))}
               unpublished={allEvents.reduce((n, e) => n + e.shifts.filter((s) => !s.publishedAt).length, 0)}
               canPublish={isAdmin(viewer)}
+              exportQuery={new URLSearchParams(
+                Object.entries({ from, to, f: search.f, person: focus ? String(focus.id) : undefined }).filter((e): e is [string, string] => !!e[1]),
+              ).toString()}
             />
           </>
         }
@@ -214,8 +229,8 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
 
       {/* The month calendar is always showing (Jake, 2026-10-14): beside the schedule on desktop, or beside its
           controls with the grid full width below for the wide views; at the top on phones. */}
-      <div className="lg:grid lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start lg:gap-x-6">
-        <aside className={`mb-4 sm:max-w-xs lg:max-w-none ${wide ? "" : "lg:sticky lg:top-6 lg:row-span-2"}`}>
+      <div className="lg:grid lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start lg:gap-x-6 print:block">
+        <aside className={`mb-4 sm:max-w-xs lg:max-w-none print:hidden ${wide ? "" : "lg:sticky lg:top-6 lg:row-span-2"}`}>
           <MiniCalendar
             selected={date}
             today={today()}
@@ -226,7 +241,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
           />
         </aside>
 
-        <div className="min-w-0">
+        <div className="min-w-0 print:hidden">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             {/* Two kinds of view, kept apart: who's working (orange) and the calendar (navy). */}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -306,7 +321,10 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
         </div>
 
         <div className={`min-w-0 ${wide ? "lg:col-span-2" : "lg:col-start-2"}`}>
-          {(view === "week" || view === "month" || view === "timeline") && <p className="mb-3 text-xs text-slate-500">Click a day to add a game.</p>}
+          {printNote.length > 0 && <p className="mb-3 hidden text-sm text-slate-600 print:block">{printNote.join(" · ")}</p>}
+          {(view === "week" || view === "month" || view === "timeline") && (
+            <p className="mb-3 text-xs text-slate-500 print:hidden">Click a day to add a game.</p>
+          )}
           {noShifts && view !== "day" && (
             <Empty>
               {focus.firstName} {focus.lastName} has no shifts in these dates.
@@ -506,11 +524,11 @@ function WeekView({
 }) {
   const now = today();
   return (
-    <div className="grid gap-3 lg:grid-cols-7">
+    <div className="grid gap-3 lg:grid-cols-7 print:grid-cols-7 print:gap-1.5">
       {days.map((d) => {
         const list = byDay.get(d) ?? [];
         return (
-          <div key={d} className="relative min-h-24 rounded-xl border border-slate-200 bg-white/60 p-2 lg:min-h-64">
+          <div key={d} className="relative min-h-24 rounded-xl border border-slate-200 bg-white/60 p-2 lg:min-h-64 print:min-h-40">
             <AddGameArea day={d} showId={showId} label={`Add a game on ${formatDay(`${d} 00:00:00`)}`} />
             <div className="pointer-events-none relative space-y-2 pb-6 [&_a]:pointer-events-auto">
               <p className={`text-sm font-semibold ${d === now ? "text-accent" : "text-slate-600"}`}>{formatDay(`${d} 00:00:00`)}</p>

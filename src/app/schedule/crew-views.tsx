@@ -81,13 +81,13 @@ const cell = (days: string[]) => (days.length === 1 ? "grid content-start gap-1 
 /** A sticky grid with a label column and one column per day; scrolls sideways on phones. */
 function WeekGrid({ days, corner, children }: { days: string[]; corner: string; children: React.ReactNode }) {
   return (
-    <div className="card overflow-x-auto">
+    <div className="card overflow-x-auto print:overflow-visible">
       {/* A week: a narrow name column on phones so a day or two fits beside it. One day gets the full width. */}
       <div
         className={
           days.length === 1
             ? "grid grid-cols-[8rem_1fr] sm:grid-cols-[11rem_1fr]"
-            : "grid min-w-max grid-cols-[8rem_repeat(7,7.5rem)] sm:grid-cols-[11rem_repeat(7,minmax(8rem,1fr))] lg:min-w-0"
+            : "grid min-w-max grid-cols-[8rem_repeat(7,7.5rem)] sm:grid-cols-[11rem_repeat(7,minmax(8rem,1fr))] lg:min-w-0 print:min-w-0 print:grid-cols-[9rem_repeat(7,minmax(0,1fr))]"
         }
       >
         <div className="sticky left-0 z-10 border-r border-b border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-500">{corner}</div>

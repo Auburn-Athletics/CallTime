@@ -511,7 +511,8 @@ type ToolProps = {
 
 /**
  * The schedule's Publish button and Tools menu (Delete schedule, Copy and
- * paste schedule). Each opens its own pop-up.
+ * paste schedule, each in its own pop-up; Print Schedule, Save as PDF and
+ * Export Schedule for what's in view, Jake 2026-10-15).
  */
 export function ScheduleTools({
   date,
@@ -520,7 +521,10 @@ export function ScheduleTools({
   showTypes,
   unpublished,
   canPublish,
+  exportQuery,
 }: {
+  /** The dates, filter and employee in view, for Save as PDF and Export Schedule. */
+  exportQuery: string;
   date: string;
   from: string;
   to: string;
@@ -575,6 +579,37 @@ export function ScheduleTools({
         </button>
         {menu && (
           <div role="menu" className="absolute right-0 z-30 mt-1 w-56 rounded-xl border border-slate-200 bg-white py-1 shadow-lg">
+            <button
+              type="button"
+              role="menuitem"
+              className="block w-full px-4 py-2 text-left text-sm hover:bg-slate-50"
+              onClick={() => {
+                setMenu(false);
+                // After the menu closes, so it isn't in the printout.
+                setTimeout(() => window.print(), 50);
+              }}
+            >
+              Print Schedule
+            </button>
+            <a
+              href={`/schedule/schedule.pdf?${exportQuery}`}
+              download
+              role="menuitem"
+              className="block w-full px-4 py-2 text-left text-sm hover:bg-slate-50"
+              onClick={() => setMenu(false)}
+            >
+              Save as PDF
+            </a>
+            <a
+              href={`/schedule/export.csv?${exportQuery}`}
+              download
+              role="menuitem"
+              className="block w-full px-4 py-2 text-left text-sm hover:bg-slate-50"
+              onClick={() => setMenu(false)}
+            >
+              Export Schedule
+            </a>
+            <div className="my-1 border-t border-slate-100" />
             <button type="button" role="menuitem" className="block w-full px-4 py-2 text-left text-sm hover:bg-slate-50" onClick={() => show("copy")}>
               Copy and paste schedule
             </button>
