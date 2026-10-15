@@ -11,6 +11,7 @@ import { SlackPanel } from "@/components/slack-panel";
 import { slackFeeds } from "@/lib/slack";
 import { loadForecast, weatherAt } from "@/lib/weather";
 import { Avatar, Empty, PageHeader, StatusBadge } from "@/components/ui";
+import { showColor } from "@/lib/show-colors";
 import {
   anniversariesWithin,
   birthdaysWithin,
@@ -146,47 +147,82 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   );
 }
 
-/** Today's crew grouped by position, in the Schedule's position order (Jake, 2026-10-15). */
+/**
+ * Today's crew grouped by show type, then by position, in the Schedule's
+ * orders (Jake, 2026-10-15): show types alphabetical, positions alphabetical
+ * with EIC - Field before E2.
+ */
 async function WorkingToday(day: string) {
-  const rows = await workingOn(day);
+  const [rows, showTypes] = await Promise.all([workingOn(day), listShowTypes()]);
   if (!rows.length) return <Empty>No one is scheduled today.</Empty>;
-  const groups: { positionId: number; positionName: string; rows: typeof rows }[] = [];
-  for (const r of rows) {
-    const last = groups.at(-1);
+  const rank = new Map(showTypes.map((t, i) => [t.id, i]));
+  const rankOf = (id: number | null) => (id == null ? showTypes.length : (rank.get(id) ?? showTypes.length));
+  // Stable sort keeps the position order (and start times) from workingOn within each show type.
+  const sorted = [...rows].sort((a, b) => rankOf(a.showTypeId) - rankOf(b.showTypeId));
+  const sections: {
+    type?: (typeof showTypes)[number];
+    key: string;
+    count: number;
+    groups: { positionId: number; positionName: string; rows: typeof rows }[];
+  }[] = [];
+  for (const r of sorted) {
+    const key = String(r.showTypeId ?? "none");
+    let section = sections.at(-1);
+    if (section?.key !== key) {
+      section = { type: showTypes.find((t) => t.id === r.showTypeId), key, count: 0, groups: [] };
+      sections.push(section);
+    }
+    section.count++;
+    const last = section.groups.at(-1);
     if (last?.positionId === r.positionId) last.rows.push(r);
-    else groups.push({ positionId: r.positionId, positionName: r.positionName, rows: [r] });
+    else section.groups.push({ positionId: r.positionId, positionName: r.positionName, rows: [r] });
   }
   return (
-    <div className="card overflow-hidden">
-      {groups.map((g) => (
-        <section key={g.positionId} aria-label={g.positionName} className="border-b border-slate-100 last:border-b-0">
-          <h3 className="flex items-baseline justify-between bg-slate-50 px-4 py-2 text-sm font-semibold text-slate-700">
-            {g.positionName}
-            <span className="text-xs font-normal text-slate-500">{g.rows.length}</span>
+    <div className="space-y-4">
+      {sections.map((sec) => (
+        <div key={sec.key} className="card overflow-hidden">
+          <h3 className="flex items-center gap-2 border-b border-slate-200 bg-slate-100 px-4 py-2 text-sm">
+            <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${showColor(sec.type?.color).dot}`} aria-hidden />
+            <span className="font-semibold">{sec.type?.name ?? "No show type"}</span>
+            <span className="text-xs text-slate-500 tabular-nums">
+              {sec.count} {sec.count === 1 ? "person" : "people"}
+            </span>
           </h3>
-          <ul className="divide-y divide-slate-100">
-            {g.rows.map((r) => (
-              <li key={r.shiftId} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
-                <div>
-                  <Link href={`/staff/${r.personId}`} className="font-medium hover:underline">
-                    {r.name}
-                  </Link>
-                  <p className="text-slate-500">
-                    <Link href={`/events/${r.eventId}`} className="hover:underline">
-                      {r.title}
-                    </Link>
-                  </p>
-                </div>
-                <div className="flex items-center gap-2 text-slate-600">
-                  <span className="tabular-nums">
-                    {formatTime(r.startsAt)} – {formatTime(r.endsAt)}
-                  </span>
-                  <StatusBadge status={r.status} />
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
+          {sec.groups.map((g) => (
+            <section
+              key={g.positionId}
+              aria-label={`${sec.type?.name ?? "No show type"}: ${g.positionName}`}
+              className="border-b border-slate-100 last:border-b-0"
+            >
+              <h4 className="flex items-baseline justify-between bg-slate-50 px-4 py-2 text-sm font-semibold text-slate-700">
+                {g.positionName}
+                <span className="text-xs font-normal text-slate-500">{g.rows.length}</span>
+              </h4>
+              <ul className="divide-y divide-slate-100">
+                {g.rows.map((r) => (
+                  <li key={r.shiftId} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
+                    <div>
+                      <Link href={`/staff/${r.personId}`} className="font-medium hover:underline">
+                        {r.name}
+                      </Link>
+                      <p className="text-slate-500">
+                        <Link href={`/events/${r.eventId}`} className="hover:underline">
+                          {r.title}
+                        </Link>
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 text-slate-600">
+                      <span className="tabular-nums">
+                        {formatTime(r.startsAt)} – {formatTime(r.endsAt)}
+                      </span>
+                      <StatusBadge status={r.status} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
       ))}
     </div>
   );

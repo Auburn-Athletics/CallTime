@@ -467,6 +467,7 @@ export async function workingOn(day: string) {
         name: people.name,
         eventId: events.id,
         title: events.title,
+        showTypeId: events.showTypeId,
         positionId: positions.id,
         positionName: positions.name,
         status: shifts.status,
