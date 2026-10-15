@@ -9,8 +9,9 @@ import { audit } from "@/lib/audit";
 import { requireRole, ROLE_LABEL } from "@/lib/permissions";
 import { normalizeHex } from "@/lib/colors";
 import { forgetTimePrefs } from "@/db";
+import { FEATURE_KEYS, type Features } from "@/lib/features";
 import { DATE_FORMATS, isZone, TIME_FORMATS } from "@/lib/regions";
-import { CLOCK_IN_EARLY_CHOICES, setSettings, setWeeklyLimits, type WeeklyLimits } from "@/lib/settings";
+import { availabilityDueDates, CLOCK_IN_EARLY_CHOICES, setSettings, setWeeklyLimits, type WeeklyLimits } from "@/lib/settings";
 import { checkSlack, clearSlackCache, savedSlackToken } from "@/lib/slack";
 
 type Result = { error?: string; ok?: string } | null;
@@ -69,6 +70,38 @@ export async function saveLogo(_prev: Result, form: FormData): Promise<Result> {
 export async function removeLogo(): Promise<void> {
   await requireRole("admin");
   await setSettings({ logo: null, logoType: null, logoVersion: null });
+  revalidatePath("/", "layout");
+}
+
+const BACKGROUND_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml"];
+const MAX_BACKGROUND_BYTES = 5 * 1024 * 1024;
+
+/** The picture or logo behind every signed-in page (Customization › Background Image). */
+export async function saveBackground(_prev: Result, form: FormData): Promise<Result> {
+  await requireRole("admin");
+  const file = form.get("background");
+  if (!(file instanceof File) || file.size === 0) return { error: "Choose a picture." };
+  if (!BACKGROUND_TYPES.includes(file.type)) return { error: "Pictures must be JPEG, PNG, WebP, GIF, or SVG." };
+  if (file.size > MAX_BACKGROUND_BYTES) return { error: "Pictures must be under 5 MB." };
+  const data = Buffer.from(await file.arrayBuffer()).toString("base64");
+  await setSettings({ bg: data, bgType: file.type, bgVersion: String(Date.now()) });
+  await audit("settings.background", "Changed the background image.");
+  revalidatePath("/", "layout");
+  return { ok: "Background saved." };
+}
+
+/** Fading on or off, and whether the picture fills the page or sits in the middle. */
+export async function saveBackgroundLook(form: FormData) {
+  await requireRole("admin");
+  if (form.get("look") === "fade") await setSettings({ bgFade: form.get("on") === "1" ? null : "off" });
+  if (form.has("fit")) await setSettings({ bgFit: form.get("fit") === "center" ? "center" : null });
+  revalidatePath("/", "layout");
+}
+
+export async function removeBackground(): Promise<void> {
+  await requireRole("admin");
+  await setSettings({ bg: null, bgType: null, bgVersion: null });
+  await audit("settings.background", "Removed the background image.");
   revalidatePath("/", "layout");
 }
 
@@ -180,11 +213,16 @@ export async function saveClockInEarly(form: FormData) {
 /** Admin settings › Scheduling › Availability Due Dates: one date per month (fields due-YYYY-MM); a blank box clears that month. */
 export async function saveAvailabilityDueDates(_prev: Result, form: FormData): Promise<Result> {
   await requireRole("admin");
-  const map: Record<string, string> = {};
+  // Only the months on the form change; the form shows 3 at a time, and past months' dates stay for the Late Availability report.
+  const map: Record<string, string> = await availabilityDueDates();
   for (const [name, value] of form.entries()) {
     const month = /^due-(\d{4}-\d{2})$/.exec(name)?.[1];
     const day = String(value).trim();
-    if (!month || !day) continue;
+    if (!month) continue;
+    if (!day) {
+      delete map[month];
+      continue;
+    }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return { error: "Pick a date for each month, or leave it blank." };
     map[month] = day;
   }
@@ -238,4 +276,23 @@ export async function savePayPeriodStart(_prev: Result, form: FormData): Promise
   await audit("settings.pay_period", `Pay periods now start every 2 weeks from ${day}.`);
   revalidatePath("/payroll", "layout");
   return { ok: "Saved." };
+}
+
+const FEATURE_NAMES: Record<keyof Features, string> = {
+  clockIn: "Employees Clock In",
+  slack: "Slack on the Dashboard",
+  hourLimits: "Weekly Hour Limits",
+  availabilityDue: "Availability Due Dates",
+};
+
+/** Admin settings: turning a part of the app on or off (src/lib/features.ts). */
+export async function saveFeature(form: FormData) {
+  await requireRole("admin");
+  const key = String(form.get("feature")) as keyof Features;
+  if (!(key in FEATURE_KEYS)) return;
+  const on = form.get("on") === "1";
+  await setSettings({ [FEATURE_KEYS[key]]: on ? null : "off" });
+  forgetTimePrefs();
+  await audit("settings.feature", `Turned ${FEATURE_NAMES[key]} ${on ? "on" : "off"}.`);
+  revalidatePath("/", "layout");
 }

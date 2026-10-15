@@ -1,3 +1,4 @@
+import { features } from "@/lib/features";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
@@ -233,7 +234,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
 
         <div className="min-w-0 space-y-6 lg:col-span-2">
           <PscRateSection person={person} editable={admin} />
-          <HourLimitSection personId={person.id} data={data} editable={admin} />
+          {features().hourLimits && <HourLimitSection personId={person.id} data={data} editable={admin} />}
           <ShiftSections data={data} day={day} scheduleHref={`/schedule?view=list&person=${person.id}`} />
 
           <section className="card">

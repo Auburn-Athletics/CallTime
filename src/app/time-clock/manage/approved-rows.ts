@@ -1,6 +1,6 @@
 import { breakSecondsOf, workedHours } from "@/lib/clock";
 import { payRateLookup, punchesBetween } from "@/lib/data";
-import { payFor, RATE_KIND_LABEL } from "@/lib/pay";
+import { payFor, rateKindLabel } from "@/lib/pay";
 import { addDays, today } from "@/lib/time";
 
 const isDay = (v: string | null) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -29,7 +29,7 @@ export async function approvedRows(q: URLSearchParams) {
       breakMinutes: Math.round(breakSecondsOf(p, p.clockOut!) / 60),
       hours,
       rate: rate == null ? null : rate.cents / 100,
-      rateType: rate ? RATE_KIND_LABEL[rate.basis] : "",
+      rateType: rate ? rateKindLabel(rate.basis) : "",
       pay: rate == null ? null : payFor(rate, hours) / 100,
       showType: p.showTypeName ?? "",
       position: p.positionName ?? "",

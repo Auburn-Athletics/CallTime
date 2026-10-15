@@ -1,3 +1,4 @@
+import { features } from "@/lib/features";
 import Link from "next/link";
 import { Empty, PageHeader, PERSON_TYPE_LABEL, SegmentTabs, ShowTypeChip } from "@/components/ui";
 import { coverage, hoursReport, listEvents, listPeople, listShowTypes } from "@/lib/data";
@@ -72,7 +73,9 @@ export default async function ReportsPage({
 }) {
   await requirePage("admin");
   const search = await searchParams;
-  const report: Report = REPORTS.some((r) => r.id === search.report) ? (search.report as Report) : "hours";
+  // Late Clock-Ins and Late Availability go when the department turns off clocking in or due dates (Admin settings).
+  const reports = REPORTS.filter((r) => (r.id !== "lateclock" || features().clockIn) && (r.id !== "late" || features().availabilityDue));
+  const report: Report = reports.some((r) => r.id === search.report) ? (search.report as Report) : "hours";
   const span: Span = SPANS.some((x) => x.id === search.span) ? (search.span as Span) : "week";
   const date = isDay(search.date) ? search.date! : today();
   // Event Coverage's Day, Week and Month are around `date`; Timeline and the other reports use From and To.
@@ -103,7 +106,7 @@ export default async function ReportsPage({
     if (r === "hours" && over.dir) q.set("dir", over.dir);
     return `/reports?${q}`;
   };
-  const reportLinks = REPORTS.map((r) => ({
+  const reportLinks = reports.map((r) => ({
     href: r.id === "releases" ? "/reports?report=releases" : link({ report: r.id }),
     label: r.label,
     on: r.id === report,

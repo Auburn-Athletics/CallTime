@@ -1,5 +1,5 @@
 import { rateInput } from "@/lib/money";
-import { RATE_FIELD, RATE_KIND_LABEL, RATE_KINDS, type RateSet } from "@/lib/pay";
+import { plainKind, RATE_FIELD, rateKindLabel, RATE_KINDS, type RateSet } from "@/lib/pay";
 
 /** The Digital, VB, Linear and Football rate boxes for a position. */
 export function RateBoxes({ label, rates, dense = false }: { label: string; rates?: RateSet; dense?: boolean }) {
@@ -7,14 +7,14 @@ export function RateBoxes({ label, rates, dense = false }: { label: string; rate
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
       {RATE_KINDS.map((k) => (
         <label key={k} className="block min-w-0 text-sm">
-          <span className="label">{RATE_KIND_LABEL[k]}</span>
+          <span className="label">{rateKindLabel(k)}</span>
           <input
             name={RATE_FIELD[k]}
             inputMode="decimal"
             defaultValue={rateInput(rates?.[k])}
             placeholder="$0.00"
             className={`input ${dense ? "py-1" : ""}`}
-            aria-label={`${label} ${RATE_KIND_LABEL[k].toLowerCase()} rate`}
+            aria-label={`${label} ${rateKindLabel(k).toLowerCase()} rate`}
           />
         </label>
       ))}
@@ -38,8 +38,8 @@ export function HourlyOnlyBoxes({
     <div className="grid grid-cols-2 gap-2">
       {(
         [
-          ["rate", "Hourly rate · Students", student, "student"],
-          ["tes", "Hourly rate · TES", tes, "TES"],
+          ["rate", `${plainKind()} rate · Students`, student, "student"],
+          ["tes", `${plainKind()} rate · TES`, tes, "TES"],
         ] as const
       ).map(([name, heading, cents, who]) => (
         <label key={name} className="block min-w-0 text-sm">

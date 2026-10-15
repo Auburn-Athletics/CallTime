@@ -4,6 +4,13 @@ import { listPeople, payRateLookup, punchesBetween, scheduledHours } from "@/lib
 import { payBasis, payFor, paysNothing } from "@/lib/pay";
 import type { PersonType } from "@/db/schema";
 import { DOLLARS_PER_UNIT } from "../kronos/lines";
+import { features } from "@/lib/features";
+
+/**
+ * What the third pay group is called: confirmed time sheets, or, when employees
+ * don't clock in (Admin settings › Scheduling), every other published shift at its flat rate.
+ */
+export const otherLabel = () => (features().clockIn ? { one: "Time sheet", many: "Time sheets" } : { one: "Shift", many: "Other shifts" });
 
 export { DEFAULT_PERIOD_START, PERIOD_DAYS, periodStartFor, pickPeriod } from "@/lib/pay-period";
 
@@ -46,9 +53,10 @@ export type PeriodPerson = {
  * are paid $0, so they're left off.
  */
 export async function periodTotals(from: string, end: string) {
+  const clockIn = features().clockIn;
   const [scheduled, punches, rateOf, staff] = await Promise.all([
     scheduledHours(from, end),
-    punchesBetween(from, end, { finishedOnly: true, approved: true }),
+    clockIn ? punchesBetween(from, end, { finishedOnly: true, approved: true }) : [],
     payRateLookup(),
     listPeople({ includeInactive: true }),
   ]);
@@ -60,12 +68,14 @@ export async function periodTotals(from: string, end: string) {
   };
   for (const s of scheduled) {
     const basis = payBasis(s.showTypeName);
-    if ((basis !== "linear" && basis !== "football") || !s.published || paysNothing(s.type)) continue;
+    const flat = basis === "linear" || basis === "football";
+    // With no clocking in, every published shift pays its flat rate.
+    if ((!flat && clockIn) || !s.published || paysNothing(s.type)) continue;
     const rate = rateOf(s.personId, s.positionId, s.showTypeName);
     lines.push({
       ...who(s.personId, s.firstName, s.lastName),
       day: s.startsAt.slice(0, 10),
-      source: basis,
+      source: flat ? basis : "timesheet",
       title: s.title,
       showTypeName: s.showTypeName,
       positionName: s.positionName,

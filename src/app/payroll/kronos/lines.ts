@@ -1,7 +1,8 @@
 import "server-only";
-import { listPeople, payRateLookup, punchesBetween } from "@/lib/data";
+import { listPeople, payRateLookup, punchesBetween, scheduledHours } from "@/lib/data";
 import { payFor, paysNothing, type RateKind } from "@/lib/pay";
 import { workedHours } from "@/lib/clock";
+import { features } from "@/lib/features";
 import type { PersonType } from "@/db/schema";
 
 /**
@@ -39,6 +40,7 @@ export type KronosLine = {
  * are paid $0, so they're left off.
  */
 export async function kronosLines(from: string, end: string): Promise<KronosLine[]> {
+  if (!features().clockIn) return shiftLines(from, end);
   const [punches, rateOf, staff] = await Promise.all([
     punchesBetween(from, end, { finishedOnly: true, approved: true }),
     payRateLookup(),
@@ -72,4 +74,35 @@ export async function kronosLines(from: string, end: string): Promise<KronosLine
     });
   }
   return lines;
+}
+
+/** With no clocking in (Admin settings › Scheduling): every published shift, each at its flat rate. */
+async function shiftLines(from: string, end: string): Promise<KronosLine[]> {
+  const [scheduled, rateOf, staff] = await Promise.all([scheduledHours(from, end), payRateLookup(), listPeople({ includeInactive: true })]);
+  const byId = new Map(staff.map((p) => [p.id, p]));
+  return scheduled
+    .filter((s) => s.published && !paysNothing(s.type))
+    .map((s) => {
+      const person = byId.get(s.personId);
+      const rate = rateOf(s.personId, s.positionId, s.showTypeName);
+      const pay = rate ? payFor(rate, s.hours) : null;
+      return {
+        punchId: s.shiftId,
+        personId: s.personId,
+        firstName: s.firstName,
+        lastName: s.lastName,
+        type: person?.type ?? null,
+        bannerId: person?.bannerId ?? null,
+        employeeId: person?.employeeId ?? null,
+        day: s.startsAt.slice(0, 10),
+        title: s.title,
+        showTypeName: s.showTypeName,
+        positionName: s.positionName,
+        payCode: rate ? (rate.plain ? s.positionName : PAY_CODE[rate.basis].replace(" hourly", "")) : "No rate set",
+        units: pay == null ? null : Math.round((pay / 100 / DOLLARS_PER_UNIT) * 100) / 100,
+        hours: Math.round(s.hours * 100) / 100,
+        rateCents: rate?.cents ?? null,
+        payCents: pay,
+      };
+    });
 }

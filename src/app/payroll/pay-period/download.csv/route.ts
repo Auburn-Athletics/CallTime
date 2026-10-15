@@ -1,6 +1,7 @@
 import { isAdmin, viewer } from "@/lib/permissions";
 import { csvResponse } from "../../csv";
 import { periodFromUrl } from "../period-from-url";
+import { otherLabel } from "../totals";
 
 const dollars = (cents: number) => (cents / 100).toFixed(2);
 
@@ -19,8 +20,8 @@ export async function GET(req: Request) {
         "Linear",
         "Football games",
         "Football",
-        "Time sheet hours",
-        "Time sheets",
+        `${otherLabel().one} hours`,
+        otherLabel().many,
         "Total",
         "Units",
       ],

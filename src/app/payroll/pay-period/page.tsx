@@ -7,12 +7,12 @@ import { addDays, formatDay, today } from "@/lib/time";
 import { DOLLARS_PER_UNIT } from "../kronos/lines";
 import { PayrollHeader, Tile, windowLabel } from "../window";
 import { PayPeriodStartForm } from "./start-form";
-import { DEFAULT_PERIOD_START, PERIOD_DAYS, periodStartFor, periodTotals, pickPeriod } from "./totals";
+import { DEFAULT_PERIOD_START, otherLabel, PERIOD_DAYS, periodStartFor, periodTotals, pickPeriod } from "./totals";
+import { features } from "@/lib/features";
 
 export const metadata = { title: "Payroll · Pay Period" };
 
 const n2 = (n: number) => n.toFixed(2);
-const SOURCE_LABEL = { linear: "Linear", football: "Football", timesheet: "Time sheet" } as const;
 
 /**
  * Payroll › Pay Period (Jake, 2026-10-15): linear games, football games and
@@ -25,6 +25,8 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
   const { lines, rows, totals } = await periodTotals(from, end);
   const current = periodStartFor(today(), anchor);
   const qs = `start=${from}`;
+  const other = otherLabel();
+  const sourceLabel = { linear: "Linear", football: "Football", timesheet: other.one };
 
   return (
     <>
@@ -57,14 +59,16 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
       </div>
 
       <p className="mb-4 text-sm text-slate-600">
-        Linear and football games on the published schedule pay their per-game rate. Confirmed time sheets for everything else pay hours × the hourly
-        rate. Each employee&rsquo;s total ÷ {DOLLARS_PER_UNIT} is their units. Full-time staff aren&rsquo;t listed because they&rsquo;re paid $0.
+        {features().clockIn
+          ? "Linear and football games on the published schedule pay their per-game rate. Confirmed time sheets for everything else pay hours × the hourly rate."
+          : "Every shift on the published schedule pays its flat rate."}{" "}
+        Each employee&rsquo;s total ÷ {DOLLARS_PER_UNIT} is their units. Full-time staff aren&rsquo;t listed because they&rsquo;re paid $0.
       </p>
 
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-5">
         <Tile label="Linear" value={money(totals.linear)} />
         <Tile label="Football" value={money(totals.football)} />
-        <Tile label="Time sheets" value={money(totals.timesheets)} />
+        <Tile label={other.many} value={money(totals.timesheets)} />
         <Tile label="Total" value={money(totals.total)} />
         <Tile label={`Units (÷ ${DOLLARS_PER_UNIT})`} value={n2(totals.units)} />
       </div>
@@ -76,7 +80,11 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
       )}
 
       {rows.length === 0 ? (
-        <Empty>No linear or football games and no confirmed time sheets in this pay period.</Empty>
+        <Empty>
+          {features().clockIn
+            ? "No linear or football games and no confirmed time sheets in this pay period."
+            : "No published shifts in this pay period."}
+        </Empty>
       ) : (
         <div className="space-y-6">
           <section className="card overflow-hidden">
@@ -88,7 +96,7 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
                     <th className="px-4 py-2 font-medium">Employee</th>
                     <th className="px-2 py-2 text-right font-medium">Linear</th>
                     <th className="px-2 py-2 text-right font-medium">Football</th>
-                    <th className="px-2 py-2 text-right font-medium">Time sheets</th>
+                    <th className="px-2 py-2 text-right font-medium">{other.many}</th>
                     <th className="px-2 py-2 text-right font-medium">Total</th>
                     <th className="px-4 py-2 text-right font-medium">Units</th>
                   </tr>
@@ -163,7 +171,7 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
                       <td className="px-2 py-2 whitespace-nowrap">
                         {l.lastName}, {l.firstName}
                       </td>
-                      <td className="px-2 py-2 text-slate-600">{SOURCE_LABEL[l.source]}</td>
+                      <td className="px-2 py-2 text-slate-600">{sourceLabel[l.source]}</td>
                       <td className="px-2 py-2 text-slate-600">{[l.title ?? l.showTypeName, l.positionName].filter(Boolean).join(" · ") || "—"}</td>
                       <td className="px-2 py-2 text-right text-slate-600 tabular-nums">{n2(l.hours)}</td>
                       <td className="px-4 py-2 text-right tabular-nums">{l.payCents == null ? "No rate" : money(l.payCents)}</td>

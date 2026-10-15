@@ -1,3 +1,4 @@
+import { features } from "@/lib/features";
 import Link from "next/link";
 import { positionRates } from "@/lib/data";
 import { positionRatesLabel, RATE_KINDS, rateLabel, ratesLabel, ratesOf, startingHourly } from "@/lib/pay";
@@ -32,10 +33,11 @@ export default async function TimeCardPage() {
     <>
       <PayrollHeader path="/payroll/time-card" />
       <p className="mb-4 max-w-3xl text-sm text-slate-600">
-        Set the pay for each position. Linear show types pay the Linear rate per game and football show types the Football rate per game; videoboard
-        show types pay the VB rate per hour, and the rest the Digital rate per hour. Hourly-only positions, like Office Hours, pay one hourly rate for
-        students and one for TES on every show type. When an employee is approved for a position on their staff profile, they get that
-        position&rsquo;s rate. You can change one person&rsquo;s rate on their profile.
+        {features().clockIn
+          ? "Set the pay for each position. Linear show types pay the Linear rate per game and football show types the Football rate per game; videoboard show types pay the VB rate per hour, and the rest the Digital rate per hour. Hourly-only positions, like Office Hours, pay one hourly rate for students and one for TES on every show type."
+          : "Set the pay for each position. Employees don't clock in, so every rate is a flat amount per shift: Linear, Football, VB and Digital each by show type. Positions like Office Hours pay one flat rate for students and one for TES on every show type."}{" "}
+        When an employee is approved for a position on their staff profile, they get that position&rsquo;s rate. You can change one person&rsquo;s
+        rate on their profile.
       </p>
       {missing > 0 && (
         <p className="mb-4 max-w-3xl rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">

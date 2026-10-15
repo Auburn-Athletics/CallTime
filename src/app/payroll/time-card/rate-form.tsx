@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { setPositionRate } from "@/app/actions";
 import { rateInput } from "@/lib/money";
-import { perHour, RATE_FIELD, RATE_KIND_LABEL, RATE_KINDS, type RateSet } from "@/lib/pay";
+import { perHour, plainKind, plainUnit, RATE_FIELD, rateKindLabel, RATE_KINDS, type RateSet } from "@/lib/pay";
 
 function Feedback({ state }: { state: { error?: string; ok?: string } | null }) {
   if (state?.error)
@@ -79,18 +79,30 @@ export function PositionRateForm({
       <div className="grid grid-cols-2 gap-2">
         {hourlyOnly ? (
           <>
-            <RateInput name="rate" heading="Hourly rate · Students" cents={rates.hourly} unit="/hr" ariaLabel={`${name} student hourly rate`} />
-            <RateInput name="tes" heading="Hourly rate · TES" cents={tesCents} unit="/hr" ariaLabel={`${name} TES hourly rate`} />
+            <RateInput
+              name="rate"
+              heading={`${plainKind()} rate · Students`}
+              cents={rates.hourly}
+              unit={plainUnit()}
+              ariaLabel={`${name} student ${plainKind().toLowerCase()} rate`}
+            />
+            <RateInput
+              name="tes"
+              heading={`${plainKind()} rate · TES`}
+              cents={tesCents}
+              unit={plainUnit()}
+              ariaLabel={`${name} TES ${plainKind().toLowerCase()} rate`}
+            />
           </>
         ) : (
           RATE_KINDS.map((k) => (
             <RateInput
               key={k}
               name={RATE_FIELD[k]}
-              heading={RATE_KIND_LABEL[k]}
+              heading={rateKindLabel(k)}
               cents={rates[k]}
               unit={perHour(k) ? "/hr" : "/game"}
-              ariaLabel={`${name} ${RATE_KIND_LABEL[k].toLowerCase()} rate`}
+              ariaLabel={`${name} ${rateKindLabel(k).toLowerCase()} rate`}
             />
           ))
         )}

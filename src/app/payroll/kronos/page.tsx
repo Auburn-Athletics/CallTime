@@ -1,3 +1,4 @@
+import { features } from "@/lib/features";
 import Link from "next/link";
 import { Empty, PERSON_TYPE_LABEL } from "@/components/ui";
 import { money } from "@/lib/money";
@@ -32,6 +33,7 @@ export default async function KronosPage({ searchParams }: { searchParams: Promi
   }
   const people = [...byPerson.values()].sort((a, b) => `${a.l.lastName}${a.l.firstName}`.localeCompare(`${b.l.lastName}${b.l.firstName}`));
 
+  const clockIn = features().clockIn;
   return (
     <>
       <PayrollHeader
@@ -46,13 +48,16 @@ export default async function KronosPage({ searchParams }: { searchParams: Promi
       />
 
       <p className="mb-4 text-sm text-slate-600">
-        From approved time sheets. Every shift is units: what it pays ÷ {DOLLARS_PER_UNIT}. Linear and football games pay their per-game rate, and
-        hourly work pays hours × the hourly rate. Full-time staff aren&rsquo;t listed because they&rsquo;re paid $0.
+        {clockIn ? "From approved time sheets." : "From the published schedule."} Every shift is units: what it pays ÷ {DOLLARS_PER_UNIT}.{" "}
+        {clockIn
+          ? "Linear and football games pay their per-game rate, and hourly work pays hours × the hourly rate."
+          : "Every shift pays its flat rate."}{" "}
+        Full-time staff aren&rsquo;t listed because they&rsquo;re paid $0.
       </p>
 
       <div className="mb-6 grid grid-cols-3 gap-3">
         <Tile label="Units" value={n2(units)} />
-        <Tile label="Hours worked" value={n2(hours)} />
+        <Tile label={clockIn ? "Hours worked" : "Hours scheduled"} value={n2(hours)} />
         <Tile label="Employees" value={people.length} />
       </div>
       {unpriced > 0 && (
@@ -63,7 +68,7 @@ export default async function KronosPage({ searchParams }: { searchParams: Promi
       )}
 
       {lines.length === 0 ? (
-        <Empty>No approved time sheets in these dates.</Empty>
+        <Empty>{clockIn ? "No approved time sheets in these dates." : "No published shifts in these dates."}</Empty>
       ) : (
         <div className="space-y-6">
           <section className="card overflow-hidden">

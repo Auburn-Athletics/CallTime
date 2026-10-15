@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { Brand } from "@/components/nav";
 import { normalizeHex, textOn } from "@/lib/colors";
-import { removeLogo, saveLogo, saveNavColor, saveTopColor } from "./actions";
+import { removeBackground, removeLogo, saveBackground, saveLogo, saveNavColor, saveTopColor } from "./actions";
 
 function Message({ state }: { state: { error?: string; ok?: string } | null }) {
   if (state?.error)
@@ -168,6 +168,34 @@ export function LogoForm({ logoUrl, navColor, navText }: { logoUrl: string | nul
         )}
         <Message state={state} />
       </div>
+    </div>
+  );
+}
+
+/** Customization › Background Image: upload or replace the picture behind every page, or remove it. */
+export function BackgroundForm({ url }: { url: string | null }) {
+  const [state, action, saving] = useActionState(saveBackground, null);
+  return (
+    <div className="min-w-0 flex-1 space-y-3">
+      <form action={action} className="flex flex-wrap items-center gap-3">
+        <input
+          type="file"
+          name="background"
+          accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml"
+          required
+          className="max-w-full text-sm"
+          aria-label="Background image"
+        />
+        <button className="btn-primary" disabled={saving}>
+          {saving ? "Uploading…" : url ? "Replace Image" : "Upload Image"}
+        </button>
+      </form>
+      {url && (
+        <form action={removeBackground}>
+          <button className="text-sm font-medium text-red-700 hover:underline">Remove Image</button>
+        </form>
+      )}
+      <Message state={state} />
     </div>
   );
 }

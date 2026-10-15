@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { SegmentTabs } from "@/components/ui";
+import { features } from "@/lib/features";
 import { addDays, formatShortDay, today, weekStart } from "@/lib/time";
 
 export type WindowSearch = { from?: string; to?: string };
@@ -52,7 +53,11 @@ export function PayrollHeader({ path, from, to, actions }: { path: string; from?
       <SegmentTabs
         label="Payroll sections"
         className="mb-5"
-        items={TABS.map((t) => ({ href: `${t.href}${qs}`, label: t.label, on: path === t.href }))}
+        items={TABS.filter((t) => features().clockIn || t.href !== "/payroll/time-sheets").map((t) => ({
+          href: `${t.href}${qs}`,
+          label: t.label,
+          on: path === t.href,
+        }))}
       />
 
       {from && to && (

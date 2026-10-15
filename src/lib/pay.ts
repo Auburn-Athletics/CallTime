@@ -1,4 +1,5 @@
 import { money } from "@/lib/money";
+import { features } from "@/lib/features";
 
 /**
  * How a show type pays, by its name: "linear" pays the position's Linear rate
@@ -8,14 +9,25 @@ import { money } from "@/lib/money";
 export const RATE_KINDS = ["hourly", "vb", "linear", "football"] as const;
 export type RateKind = (typeof RATE_KINDS)[number];
 
-/** Box headings for the four rates. "hourly" is the Digital rate (the default for any other show type). */
-export const RATE_KIND_LABEL: Record<RateKind, string> = { hourly: "Digital per hour", vb: "VB per hour", linear: "Linear", football: "Football" };
+/**
+ * Box headings for the four rates. "hourly" is the Digital rate (the default for any other show type).
+ * When employees don't clock in (Admin settings › Scheduling, Jake 2026-10-15) Digital and VB are flat rates per game too.
+ */
+export const rateKindLabel = (kind: RateKind) =>
+  ({ hourly: "Digital", vb: "VB", linear: "Linear", football: "Football" })[kind] +
+  (kind === "hourly" || kind === "vb" ? (features().clockIn ? " per hour" : " per game") : "");
 
 /** Form field names for the four rates (the Digital box predates the others and is "rate"). */
 export const RATE_FIELD: Record<RateKind, string> = { hourly: "rate", vb: "vb", linear: "linear", football: "football" };
 
-/** Rates paid by the hour; the rest are paid once per game. */
-export const perHour = (kind: RateKind) => kind === "hourly" || kind === "vb";
+/** Rates paid by the hour; the rest are paid once per game. With no clocking in, every rate is paid once per shift. */
+export const perHour = (kind: RateKind) => features().clockIn && (kind === "hourly" || kind === "vb");
+
+/** "Hourly", or "Flat" when employees don't clock in: the heading for an hourly-only position's rates. */
+export const plainKind = () => (features().clockIn ? "Hourly" : "Flat");
+
+/** "/hr" for an hourly rate, "/shift" when employees don't clock in and it's a flat rate. */
+export const plainUnit = () => (features().clockIn ? "/hr" : "/shift");
 
 export const payBasis = (showTypeName: string | null | undefined): RateKind => {
   const name = showTypeName ?? "";
@@ -34,10 +46,11 @@ export type Rate = { basis: RateKind; cents: number; plain?: boolean };
 /** What a shift pays: hours times an hourly rate, or the per-game amount. */
 export const payFor = (rate: Rate, hours: number) => (perHour(rate.basis) ? Math.round(hours * rate.cents) : rate.cents);
 
-const SHORT: Record<RateKind, string> = { hourly: "/hr digital", vb: "/hr VB", linear: " linear", football: " football" };
+const SHORT: Record<RateKind, string> = { hourly: " digital", vb: " VB", linear: " linear", football: " football" };
 
-/** "$15.50/hr digital", "$14.00/hr VB", "$75.00 linear" or "$90.00 football". */
-export const rateLabel = (rate: Rate) => `${money(rate.cents)}${rate.plain ? "/hr" : SHORT[rate.basis]}`;
+/** "$15.50/hr digital", "$14.00/hr VB", "$75.00 linear" or "$90.00 football" (no "/hr" when employees don't clock in). */
+export const rateLabel = (rate: Rate) =>
+  `${money(rate.cents)}${rate.plain ? plainUnit() : `${perHour(rate.basis) ? "/hr" : ""}${SHORT[rate.basis]}`}`;
 
 /** Every rate that's set, joined with dots, or "No rate set". */
 export const ratesLabel = (rates: RateSet) =>
@@ -58,7 +71,10 @@ export type HourlyOnly = { hourlyOnly?: boolean | null; hourlyRateCents?: number
 
 /** "$9.00/hr students · $11.00/hr TES" for an hourly-only position. */
 export const hourlyOnlyLabel = (p: HourlyOnly) =>
-  [p.hourlyRateCents != null && `${money(p.hourlyRateCents)}/hr students`, p.tesRateCents != null && `${money(p.tesRateCents)}/hr TES`]
+  [
+    p.hourlyRateCents != null && `${money(p.hourlyRateCents)}${plainUnit()} students`,
+    p.tesRateCents != null && `${money(p.tesRateCents)}${plainUnit()} TES`,
+  ]
     .filter(Boolean)
     .join(" · ") || "No rate set";
 

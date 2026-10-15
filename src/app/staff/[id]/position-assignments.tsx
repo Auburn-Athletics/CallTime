@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { savePositionAssignments } from "@/app/actions";
-import { perHour, RATE_FIELD, RATE_KIND_LABEL, RATE_KINDS, type RateKind, type RateSet } from "@/lib/pay";
+import { perHour, RATE_FIELD, rateKindLabel, RATE_KINDS, type RateKind, type RateSet } from "@/lib/pay";
 import { showColor } from "@/lib/show-colors";
 
 type ShowLevel = {
@@ -270,7 +270,7 @@ export function PositionAssignments({
                             <span className="truncate">{t.name}</span>
                             {!p.usedBy.includes(t.id) && <span className="shrink-0 text-[11px] text-slate-400">not on its games yet</span>}
                           </label>
-                          {checked && !p.hourlyOnly && rateBox(p, t.basis, `${p.name} ${RATE_KIND_LABEL[t.basis].toLowerCase()} rate (${t.name})`)}
+                          {checked && !p.hourlyOnly && rateBox(p, t.basis, `${p.name} ${rateKindLabel(t.basis).toLowerCase()} rate (${t.name})`)}
                         </li>
                       );
                     })}

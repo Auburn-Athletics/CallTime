@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { Avatar, ShowTypeChip } from "@/components/ui";
 import { ClockCard } from "@/components/clock-card";
+import { features } from "@/lib/features";
 import { OpenShifts } from "@/components/open-shifts";
 import { RequestLeave } from "@/components/leave-request";
 import { ReleaseShift } from "@/components/release-shift";
@@ -61,7 +62,7 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
         </Link>
       </div>
 
-      <ClockCard state={clock} token={token} />
+      {features().clockIn && <ClockCard state={clock} token={token} />}
       <OpenShifts offers={offers} token={token} />
 
       {notes[0] && (

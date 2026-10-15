@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { renameShowType } from "@/app/actions";
-import { payBasis, RATE_KIND_LABEL } from "@/lib/pay";
+import { payBasis, rateKindLabel } from "@/lib/pay";
 
 /** Renames a show type. Pay follows the name (linear, football, videoboard), so a change of pay is called out before saving. */
 export function RenameShowType({ id, name }: { id: number; name: string }) {
@@ -36,7 +36,7 @@ export function RenameShowType({ id, name }: { id: number; name: string }) {
       ) : null}
       {before !== after && (
         <span className="basis-full text-xs text-amber-700">
-          Heads up: this name pays the {RATE_KIND_LABEL[after]} rate instead of the {RATE_KIND_LABEL[before]} rate.
+          Heads up: this name pays the {rateKindLabel(after)} rate instead of the {rateKindLabel(before)} rate.
         </span>
       )}
     </form>

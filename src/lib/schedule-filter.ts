@@ -11,16 +11,17 @@ export function parseFilter(raw?: string): ScheduleFilter | null {
     const [type, positions] = part.split(":");
     const id = Number(type);
     if (!Number.isInteger(id) || id <= 0) continue;
-    const ids = (positions ?? "").split(".").map(Number).filter((n) => Number.isInteger(n) && n > 0);
+    const ids = (positions ?? "")
+      .split(".")
+      .map(Number)
+      .filter((n) => Number.isInteger(n) && n > 0);
     filter.set(id, positions === undefined ? "all" : ids);
   }
   return filter;
 }
 
 export function formatFilter(filter: ScheduleFilter): string {
-  return [...filter]
-    .map(([id, positions]) => (positions === "all" ? String(id) : `${id}:${positions.join(".")}`))
-    .join(",");
+  return [...filter].map(([id, positions]) => (positions === "all" ? String(id) : `${id}:${positions.join(".")}`)).join(",");
 }
 
 /** Whether a shift on a game of this show type, for this position, passes the filter. */

@@ -11,6 +11,7 @@ import { SlackPanel } from "@/components/slack-panel";
 import { slackFeeds } from "@/lib/slack";
 import { loadForecast, weatherAt } from "@/lib/weather";
 import { weatherEnabled } from "@/lib/settings";
+import { features } from "@/lib/features";
 import { Avatar, Empty, PageHeader } from "@/components/ui";
 import { showColor } from "@/lib/show-colors";
 import { NO_POSITION_COLOR, positionColors } from "@/lib/position-colors";
@@ -48,8 +49,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   if (viewer.role === "employee") return <EmployeeHome me={viewer} clock={clock} offers={offers} day={day} month={month} banner={banner} />;
   const [cookieJar, weatherOn] = await Promise.all([cookies(), weatherEnabled()]);
   const saved = parsePrefs(cookieJar.get(PREFS_COOKIE)?.value);
-  // Weather can be turned off for everyone in Admin settings › Integration (Jake, 2026-10-15).
-  const prefs = weatherOn ? saved : { ...saved, order: saved.order.filter((id) => id !== "weather") };
+  // Weather and Slack can be turned off for everyone in Admin settings › Integration (Jake, 2026-10-15).
+  const off = new Set<WidgetId>([...(weatherOn ? [] : ["weather" as const]), ...(features().slack ? [] : ["slack" as const])]);
+  const prefs = { ...saved, order: saved.order.filter((id) => !off.has(id)) };
   const visible = prefs.order.filter((id) => !prefs.hidden.includes(id));
 
   const panels: Record<WidgetId, () => Promise<React.ReactNode>> = {
@@ -69,7 +71,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       <PageHeader title="Dashboard" subtitle={formatDay(`${day} 00:00:00`)} />
       {banner}
 
-      {(clock.open || clock.shift || clock.anytime.length > 0) && <ClockCard state={clock} />}
+      {features().clockIn && (clock.open || clock.shift || clock.anytime.length > 0) && <ClockCard state={clock} />}
       <OpenShifts offers={offers} />
 
       <details className="group mb-6">
@@ -459,7 +461,7 @@ async function EmployeeHome({
   const weatherOn = await weatherEnabled();
   const [all, slack, forecast, weather, birthdays, files] = await Promise.all([
     upcomingShiftsFor(me.id, day, { publishedOnly: true }),
-    slackFeeds(),
+    features().slack ? slackFeeds() : null,
     weatherOn ? loadForecast() : null,
     weatherOn ? GameDayWeather(day) : null,
     Birthdays(day, month, false),
@@ -478,7 +480,7 @@ async function EmployeeHome({
     <div className="mx-auto max-w-5xl">
       <PageHeader title={`Hi, ${me.firstName}`} subtitle={formatDay(`${day} 00:00:00`)} />
       {banner}
-      <ClockCard state={clock} />
+      {features().clockIn && <ClockCard state={clock} />}
       <OpenShifts offers={offers} />
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-sm font-semibold tracking-wide text-slate-500 uppercase">Upcoming shifts</h2>
@@ -506,7 +508,7 @@ async function EmployeeHome({
       {panel("weather", "Game Day Weather", weather)}
       {panel("birthdays", "Birthdays", birthdays)}
       {panel("files", "Shared Files", files)}
-      {panel("slack", "Slack", <SlackPanel feeds={slack} admin={false} />)}
+      {slack && panel("slack", "Slack", <SlackPanel feeds={slack} admin={false} />)}
     </div>
   );
 }

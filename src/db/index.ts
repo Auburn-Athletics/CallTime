@@ -3,6 +3,7 @@ import path from "node:path";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { inArray } from "drizzle-orm";
 import { DEFAULT_TIME_PREFS, setTimePrefs } from "@/lib/time";
+import { FEATURE_KEYS, setFeatures } from "@/lib/features";
 import * as schema from "./schema";
 
 export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
@@ -96,7 +97,8 @@ export async function getDb(): Promise<Db> {
 // The department's time zone and date and time formats (Admin settings ›
 // Time and Language) are read here, at most every 30 seconds, so the time
 // helpers in src/lib/time.ts have them before any page, action or job uses them.
-const TIME_KEYS = ["country", "timeZone", "dateFormat", "timeFormat"];
+// The on/off parts of the app (src/lib/features.ts) come along with them.
+const TIME_KEYS = ["country", "timeZone", "dateFormat", "timeFormat", ...Object.values(FEATURE_KEYS)];
 const prefsState = globalThis as unknown as { timePrefsAt?: number; timePrefsLoading?: Promise<void> };
 export function forgetTimePrefs() {
   prefsState.timePrefsAt = 0;
@@ -112,6 +114,12 @@ async function refreshTimePrefs(db: Db) {
         timeZone: v.timeZone || DEFAULT_TIME_PREFS.timeZone,
         dateFormat: v.dateFormat === "dmy" || v.dateFormat === "ymd" ? v.dateFormat : "mdy",
         timeFormat: v.timeFormat === "24" ? "24" : "12",
+      });
+      setFeatures({
+        clockIn: v[FEATURE_KEYS.clockIn] !== "off",
+        slack: v[FEATURE_KEYS.slack] !== "off",
+        hourLimits: v[FEATURE_KEYS.hourLimits] !== "off",
+        availabilityDue: v[FEATURE_KEYS.availabilityDue] !== "off",
       });
       prefsState.timePrefsAt = Date.now();
     } catch (error) {

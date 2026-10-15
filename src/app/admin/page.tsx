@@ -11,16 +11,20 @@ import {
   CLOCK_IN_EARLY_CHOICES,
   clockInEarlyMinutes,
   getBranding,
+  type Background,
   NAV_COLOR_CHOICES,
   weatherEnabled,
   weeklyLimits,
 } from "@/lib/settings";
-import { saveClockInEarly, saveWeather } from "./actions";
+import { saveBackgroundLook, saveClockInEarly, saveWeather } from "./actions";
 import { WeeklyLimitsForm } from "./weekly-limits";
 import { AvailabilityDueForm } from "./availability-due";
 import { TimeLanguageForm } from "./time-language";
-import { timePrefs, today } from "@/lib/time";
-import { ColorForm, LogoForm } from "./branding";
+import { timePrefs } from "@/lib/time";
+import { BackgroundForm, ColorForm, LogoForm } from "./branding";
+import { FeatureHeader, Toggle } from "./toggle";
+import { features } from "@/lib/features";
+import { dueMonths } from "@/lib/due-months";
 import { PermissionsList } from "./permissions";
 import { SlackForm } from "./social";
 import { slackStatus } from "@/lib/slack";
@@ -94,19 +98,72 @@ async function Customization({ me }: { me: { firstName: string; lastName: string
         </p>
         <LogoForm logoUrl={branding.logoUrl} navColor={branding.navColor} navText={branding.navText} />
       </section>
+
+      <section id="background" className="card mb-6 scroll-mt-4 p-5">
+        <h2 className="text-lg font-semibold">Background Image</h2>
+        <p className="mb-4 text-sm text-slate-500">
+          Optional. A picture or logo that sits behind everything on the main pages. It&apos;s faded so it doesn&apos;t stand out; turn Fade off to
+          show it at full strength.
+        </p>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+          <BackgroundPreview background={branding.background} />
+          <BackgroundForm url={branding.background?.url ?? null} />
+        </div>
+        {branding.background && (
+          <div className="mt-4 flex flex-wrap items-center gap-x-8 gap-y-3 border-t border-slate-100 pt-4 text-sm">
+            <div className="flex items-center gap-3">
+              <span className="font-medium">Fade</span>
+              <Toggle on={branding.background.faded} label="Fade the background image" action={saveBackgroundLook} fields={{ look: "fade" }} />
+            </div>
+            <form action={saveBackgroundLook} className="flex items-center gap-3">
+              <span className="font-medium">Size</span>
+              <span className="inline-flex rounded-lg border border-orange-200 bg-white p-0.5">
+                {(
+                  [
+                    ["fill", "Fill the Page"],
+                    ["center", "Centered"],
+                  ] as const
+                ).map(([fit, label]) => (
+                  <button
+                    key={fit}
+                    name="fit"
+                    value={fit}
+                    aria-pressed={branding.background!.fit === fit}
+                    className={`rounded-md px-3 py-1.5 font-medium ${branding.background!.fit === fit ? "bg-accent text-white" : "text-slate-600 hover:bg-slate-100"}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </span>
+            </form>
+          </div>
+        )}
+      </section>
     </>
   );
 }
 
-/** The months Availability Due Dates lists: this month and the next 11, plus the 3 before it when they have a date. */
-function dueMonths(dates: Record<string, string>) {
-  const start = new Date(`${today().slice(0, 7)}-01T00:00:00Z`);
-  const month = (i: number) => {
-    const d = new Date(start);
-    d.setUTCMonth(d.getUTCMonth() + i);
-    return d.toISOString().slice(0, 7);
-  };
-  return [...[-3, -2, -1].map(month).filter((m) => dates[m]), ...Array.from({ length: 12 }, (_, i) => month(i))];
+/** A small page with the background behind it, faded and sized as saved. */
+function BackgroundPreview({ background }: { background: Background | null }) {
+  return (
+    <div className="relative h-32 w-56 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-50" aria-label="Preview">
+      {background && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={background.url}
+          alt=""
+          className={`absolute inset-0 m-auto ${background.fit === "fill" ? "h-full w-full object-cover" : "h-3/4 w-3/4 object-contain"}`}
+          style={{ opacity: background.faded ? 0.12 : 1 }}
+        />
+      )}
+      <div className="relative space-y-2 p-3">
+        <div className="h-2.5 w-20 rounded bg-slate-300" />
+        <div className="h-10 rounded-md bg-white shadow-sm" />
+        <div className="h-10 rounded-md bg-white shadow-sm" />
+      </div>
+      {!background && <span className="absolute inset-x-0 bottom-2 text-center text-xs text-slate-400">No image</span>}
+    </div>
+  );
 }
 
 async function Scheduling({ meId }: { meId: number }) {
@@ -133,44 +190,86 @@ async function Scheduling({ meId }: { meId: number }) {
       showTypeIds: scopeShows.filter((s) => s.personId === p.id).map((s) => s.showTypeId),
       positionIds: scopePositions.filter((s) => s.personId === p.id).map((s) => s.positionId),
     }));
+  const on = features();
   return (
     <>
       <section id="clock-in" className="card mb-6 scroll-mt-4 p-5">
-        <h2 className="text-lg font-semibold">Clock-In Window</h2>
-        <p className="mb-4 text-sm text-slate-500">How soon before a shift starts employees can clock in.</p>
-        <form action={saveClockInEarly} className="inline-flex max-w-full flex-wrap rounded-lg border border-orange-200 bg-white p-0.5">
-          {CLOCK_IN_EARLY_CHOICES.map((m) => (
-            <button
-              key={m}
-              name="minutes"
-              value={m}
-              aria-pressed={m === early}
-              className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium ${m === early ? "bg-accent text-white" : "text-slate-600 hover:bg-slate-100"}`}
-            >
-              {m} minutes
-            </button>
-          ))}
-        </form>
+        <FeatureHeader feature="clockIn" on={on.clockIn} title="Employees Clock In">
+          {on.clockIn
+            ? "Employees clock in and out for their shifts, and hourly rates are paid on the hours they work."
+            : "Off: no Time Clock tab or Confirmed Time Sheets, and every rate is a flat rate per shift, paid on published shifts."}
+        </FeatureHeader>
+        {on.clockIn && (
+          <>
+            <h3 className="mt-5 font-semibold">Clock-In Window</h3>
+            <p className="mb-3 text-sm text-slate-500">How soon before a shift starts employees can clock in.</p>
+            <ClockInWindow early={early} />
+          </>
+        )}
       </section>
 
       <section id="availability-due" className="card mb-6 scroll-mt-4 p-5">
-        <h2 className="text-lg font-semibold">Availability Due Dates</h2>
-        <p className="mb-4 text-sm text-slate-500">
-          The last day employees can put in each month&apos;s availability. Anyone who adds or changes availability for a month after its due date
-          shows up on the Late Availability report in the Reports tab. Leave a month blank if it has no due date.
-        </p>
-        <AvailabilityDueForm dates={due} months={dueMonths(due)} />
+        <FeatureHeader feature="availabilityDue" on={on.availabilityDue} title="Availability Due Dates">
+          {on.availabilityDue
+            ? "The last day employees can put in each month's availability. Anyone who adds or changes availability for a month after its due date shows up on the Late Availability report. Three months show at a time; a month moves off once its date passes. Leave a month blank if it has no due date."
+            : "Off: employees can put in availability any time, and there's no Late Availability report."}
+        </FeatureHeader>
+        {on.availabilityDue && (
+          <div className="mt-4">
+            <AvailabilityDueForm dates={due} months={dueMonths(due)} />
+          </div>
+        )}
       </section>
 
       <section id="hours" className="card mb-6 scroll-mt-4 p-5">
-        <h2 className="text-lg font-semibold">Weekly Hour Limits</h2>
-        <p className="mb-4 text-sm text-slate-500">
-          The most hours each kind of employee can be scheduled Sunday to Saturday. Released and open shifts are only offered to people with enough
-          hours left that week. Leave a box blank for no limit.
-        </p>
-        <WeeklyLimitsForm limits={limits} />
+        <FeatureHeader feature="hourLimits" on={on.hourLimits} title="Weekly Hour Limits">
+          {on.hourLimits
+            ? "The most hours each kind of employee can be scheduled Sunday to Saturday. Released and open shifts are only offered to people with enough hours left that week. Leave a box blank for no limit."
+            : "Off: no one has a weekly hour limit, and hour limits don't show anywhere."}
+        </FeatureHeader>
+        {on.hourLimits && (
+          <div className="mt-4">
+            <WeeklyLimitsForm limits={limits} />
+          </div>
+        )}
       </section>
 
+      <PermissionsSection meId={meId} people={people} showTypes={showTypes} positions={positions} />
+    </>
+  );
+}
+
+function ClockInWindow({ early }: { early: number }) {
+  return (
+    <form action={saveClockInEarly} className="inline-flex max-w-full flex-wrap rounded-lg border border-orange-200 bg-white p-0.5">
+      {CLOCK_IN_EARLY_CHOICES.map((m) => (
+        <button
+          key={m}
+          name="minutes"
+          value={m}
+          aria-pressed={m === early}
+          className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium ${m === early ? "bg-accent text-white" : "text-slate-600 hover:bg-slate-100"}`}
+        >
+          {m} minutes
+        </button>
+      ))}
+    </form>
+  );
+}
+
+function PermissionsSection({
+  meId,
+  people,
+  showTypes,
+  positions,
+}: {
+  meId: number;
+  people: React.ComponentProps<typeof PermissionsList>["people"];
+  showTypes: Awaited<ReturnType<typeof listShowTypes>>;
+  positions: Awaited<ReturnType<typeof listPositions>>;
+}) {
+  return (
+    <>
       <section id="permissions" className="card mb-6 scroll-mt-4 p-5">
         <h2 className="text-lg font-semibold">Permissions</h2>
         <dl className="mt-2 mb-4 grid gap-2 text-sm sm:grid-cols-3">
@@ -250,11 +349,19 @@ async function IntegrationSection() {
 }
 
 function SlackCard({ slack }: { slack: Awaited<ReturnType<typeof slackStatus>> }) {
+  const on = features().slack;
   return (
     <section id="slack" className="card mb-6 scroll-mt-4 p-5">
-      <h2 className="text-lg font-semibold">Slack</h2>
-      <p className="mb-4 text-sm text-slate-500">Shows the newest messages from your department channels on everyone&apos;s Dashboard.</p>
-      <SlackForm hasToken={slack.hasToken} channels={slack.channels} />
+      <FeatureHeader feature="slack" on={on} title="Slack">
+        {on
+          ? "Shows the newest messages from your department channels on everyone's Dashboard."
+          : "Off: Slack isn't on the Dashboard or in Customize Dashboard."}
+      </FeatureHeader>
+      {on && (
+        <div className="mt-4">
+          <SlackForm hasToken={slack.hasToken} channels={slack.channels} />
+        </div>
+      )}
     </section>
   );
 }

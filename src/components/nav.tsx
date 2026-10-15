@@ -86,12 +86,24 @@ function IconTile({ item, on }: { item: Item; on: boolean }) {
 }
 
 /** The tab bars: a sidebar on desktop, a bottom bar on phones, in the department's color (Admin settings). */
-export function Nav({ me, branding, badges = {} }: { me: NavViewer; branding: Branding; badges?: Record<string, number> }) {
+/** `hidden`: tabs a department turned off in Admin settings (the Time Clock, when employees don't clock in). */
+export function Nav({
+  me,
+  branding,
+  badges = {},
+  hidden = [],
+}: {
+  me: NavViewer;
+  branding: Branding;
+  badges?: Record<string, number>;
+  hidden?: string[];
+}) {
   const pathname = usePathname();
   // Signed-out pages (sign-in, new-hire sign-up, a crew link opened without signing in) have no tabs.
   if (!me || pathname.startsWith("/join") || pathname.startsWith("/sign-in")) return null;
   if (pathname.startsWith("/my/") && !pathname.startsWith(`/my/${me.scheduleToken}`)) return null;
-  const items = me.role === "employee" ? employeeItems(me.scheduleToken) : ITEMS.filter((i) => RANK[me.role] >= RANK[i.min]);
+  const items =
+    me.role === "employee" ? employeeItems(me.scheduleToken) : ITEMS.filter((i) => RANK[me.role] >= RANK[i.min] && !hidden.includes(i.href));
   const active = (href: string) =>
     href === "/" || href === `/my/${me.scheduleToken}`
       ? pathname === href

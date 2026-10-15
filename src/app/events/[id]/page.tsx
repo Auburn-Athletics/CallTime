@@ -1,10 +1,11 @@
+import { features } from "@/lib/features";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { addShift, removeShift, updateShiftTimes } from "@/app/actions";
 import { ActivityList } from "@/components/activity-list";
 import { CrewPicker, type CrewHours } from "@/components/crew-picker";
 import { listAudit } from "@/lib/audit";
-import { weeklyLimits } from "@/lib/settings";
+import { personLimit, weeklyLimits } from "@/lib/settings";
 import { CoverageBar, PageHeader, SeenEye, ShowTypeChip, StatusBadge } from "@/components/ui";
 import {
   coverage,
@@ -47,7 +48,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
     ),
     weeklyLimits(),
   ]);
-  const hours: CrewHours = Object.fromEntries(staff.map((p) => [p.id, { week: week.get(p.id) ?? 0, limit: p.weeklyHourLimit ?? limits[p.type] }]));
+  const hours: CrewHours = Object.fromEntries(staff.map((p) => [p.id, { week: week.get(p.id) ?? 0, limit: personLimit(p, limits) }]));
   // Released shifts not picked up yet, with who could pick each one up and their hours left that week.
   const now = nowLocal();
   const takers = new Map<number, PickupCandidate[]>();
@@ -305,20 +306,21 @@ function Takers({ note, list }: { note: string | null; list: PickupCandidate[] }
       {list.length ? (
         <>
           <p className="mb-1 font-medium">
-            {list.length} {list.length === 1 ? "person" : "people"} can pick it up (hours left that week):
+            {list.length} {list.length === 1 ? "person" : "people"} can pick it up{features().hourLimits ? " (hours left that week)" : ""}:
           </p>
           <ul className="flex flex-wrap gap-1.5">
             {[...list]
               .sort((a, b) => (b.hoursLeft ?? Infinity) - (a.hoursLeft ?? Infinity) || a.name.localeCompare(b.name))
               .map((c) => (
                 <li key={c.id} className="rounded-full bg-white px-2 py-0.5 ring-1 ring-violet-200">
-                  {c.name} · {c.hoursLeft == null ? "no limit" : hrs(c.hoursLeft)}
+                  {c.name}
+                  {features().hourLimits && ` · ${c.hoursLeft == null ? "no limit" : hrs(c.hoursLeft)}`}
                 </li>
               ))}
           </ul>
         </>
       ) : (
-        <p>No one qualified is free for this shift with hours left that week.</p>
+        <p>No one qualified is free for this shift{features().hourLimits ? " with hours left that week" : ""}.</p>
       )}
     </div>
   );

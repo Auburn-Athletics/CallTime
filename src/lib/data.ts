@@ -30,7 +30,7 @@ import {
 import { blocks, occursOn } from "@/lib/availability";
 import { addDays, addMinutes, dayKey, formatTime, hoursBetween, weekStart } from "@/lib/time";
 import { breakSecondsOf, workedHours } from "@/lib/clock";
-import { clockInEarlyMinutes, weeklyLimits } from "@/lib/settings";
+import { clockInEarlyMinutes, personLimit, weeklyLimits } from "@/lib/settings";
 import { worksAt } from "@/lib/people";
 
 export type ShiftRow = {
@@ -1146,7 +1146,7 @@ export type PickupCandidate = Eligible & {
 export async function hourLimitFor(person: Pick<Person, "id" | "type" | "weeklyHourLimit">, day: string) {
   const [limits, hours] = await Promise.all([weeklyLimits(), weekHours([person.id], day)]);
   const fallback = limits[person.type];
-  const limit = person.weeklyHourLimit ?? fallback;
+  const limit = personLimit(person, limits);
   const scheduled = hours.get(person.id) ?? 0;
   return { own: person.weeklyHourLimit, fallback, limit, scheduled, left: limit == null ? null : limit - scheduled };
 }
@@ -1198,7 +1198,7 @@ export async function pickupCandidates(shift: PickupShift): Promise<PickupCandid
   const length = hoursBetween(shift.startsAt, shift.endsAt);
   return qualified
     .map(({ id, name, firstName, lastName, type, photoVersion, weeklyHourLimit }) => {
-      const limit = weeklyHourLimit ?? limits[type];
+      const limit = personLimit({ type, weeklyHourLimit }, limits);
       const worked = hours.get(id) ?? 0;
       return { id, name, firstName, lastName, type, photoVersion, weekHours: worked, limit, hoursLeft: limit == null ? null : limit - worked };
     })

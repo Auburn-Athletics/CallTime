@@ -15,7 +15,7 @@ const PUBLIC = [
   /^\/join(\/|$)/,
   /^\/my\//,
   /^\/people\/\d+\/photo$/,
-  /^\/brand\/logo$/,
+  /^\/brand\/(logo|background)$/,
   /^\/sw\.js$/,
   /^\/api\/cron\//,
   /^\/manifest\.webmanifest$/,

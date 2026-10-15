@@ -2,7 +2,7 @@
 
 import { eligibleByPosition, getEvent, lateByPosition, listPeople, onShowByPosition, weekHours } from "@/lib/data";
 import { canSchedule, isAdmin, requireRole } from "@/lib/permissions";
-import { weeklyLimits } from "@/lib/settings";
+import { personLimit, weeklyLimits } from "@/lib/settings";
 import { dayKey } from "@/lib/time";
 import type { CrewHours } from "@/components/crew-picker";
 
@@ -31,7 +31,7 @@ export async function loadCrewPicker(eventId: number, positionId: number) {
   const hours: CrewHours = Object.fromEntries(
     ids.map((id) => {
       const p = staff.find((x) => x.id === id);
-      return [id, { week: week.get(id) ?? 0, limit: p ? (p.weeklyHourLimit ?? limits[p.type]) : null }];
+      return [id, { week: week.get(id) ?? 0, limit: p ? personLimit(p, limits) : null }];
     }),
   );
   return {

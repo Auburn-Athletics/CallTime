@@ -3,12 +3,13 @@ import { AccountMenu } from "@/components/account-menu";
 import { Nav } from "@/components/nav";
 import { adminRequests, clockOutsWaiting } from "@/lib/data";
 import { isAdmin, viewer } from "@/lib/permissions";
-import { getBranding } from "@/lib/settings";
+import { getBranding, type Background } from "@/lib/settings";
 import { readableOnWhite } from "@/lib/colors";
 import { getDb } from "@/db";
 import { DemoBanner } from "@/components/demo-banner";
 import { ensureDemoData, isDemo } from "@/lib/demo";
 import { nowLocal, timePrefs } from "@/lib/time";
+import { features } from "@/lib/features";
 import "./globals.css";
 
 // Every page reads live schedule data.
@@ -34,17 +35,30 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   // Clock-outs waiting for approval show as a count on the Time Clock tab (administrators only).
   const admin = isAdmin(me);
   // Releases, open shift requests and leave for the buttons in the header bar of an administrator's dashboard.
-  const [waiting, requests] = admin ? await Promise.all([clockOutsWaiting().then((w) => w.length), adminRequests(nowLocal())]) : [0, null];
+  const clockIn = features().clockIn;
+  const [waiting, requests] = admin
+    ? await Promise.all([clockIn ? clockOutsWaiting().then((w) => w.length) : 0, adminRequests(nowLocal())])
+    : [0, null];
   return (
     <html lang="en" style={brandVars(branding)}>
       <head>
         {/* The browser formats dates and times the same way the server did (Admin settings › Time and Language). */}
-        <script dangerouslySetInnerHTML={{ __html: `globalThis.__TIME_PREFS=${JSON.stringify(timePrefs())}` }} />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `globalThis.__TIME_PREFS=${JSON.stringify(timePrefs())};globalThis.__FEATURES=${JSON.stringify(features())}`,
+          }}
+        />
       </head>
       <body>
         {isDemo() && <DemoBanner admin={admin} signedIn={!!me} />}
+        {me && branding.background && <BackgroundImage {...branding.background} />}
         <div className="md:flex md:min-h-screen">
-          <Nav me={me && { role: me.role, scheduleToken: me.scheduleToken }} branding={branding} badges={{ "/time-clock": waiting }} />
+          <Nav
+            me={me && { role: me.role, scheduleToken: me.scheduleToken }}
+            branding={branding}
+            badges={{ "/time-clock": waiting }}
+            hidden={clockIn ? [] : ["/time-clock"]}
+          />
           <div className="min-w-0 flex-1">
             <AccountMenu
               me={
@@ -69,6 +83,23 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         </div>
       </body>
     </html>
+  );
+}
+
+/**
+ * The picture or logo from Admin settings › Customization, behind everything on
+ * signed-in pages. Faded to 12% unless fading is turned off, so it never fights the page.
+ */
+function BackgroundImage({ url, faded, fit }: Background) {
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none fixed inset-0 -z-10 flex items-center justify-center print:hidden"
+      style={{ opacity: faded ? 0.12 : 1 }}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={url} alt="" className={fit === "fill" ? "h-full w-full object-cover" : "max-h-[60vh] w-[min(70vw,36rem)] object-contain md:ml-56"} />
+    </div>
   );
 }
 

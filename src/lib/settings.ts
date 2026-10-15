@@ -3,6 +3,7 @@ import { inArray } from "drizzle-orm";
 import { getDb } from "@/db";
 import { appSettings, type PersonType } from "@/db/schema";
 import { DEFAULT_NAV_COLOR, normalizeHex, textOn } from "@/lib/colors";
+import { features } from "@/lib/features";
 
 export { NAV_COLOR_CHOICES } from "@/lib/colors";
 
@@ -10,14 +11,28 @@ export { NAV_COLOR_CHOICES } from "@/lib/colors";
 // optional secondary color for the bar across the top of every page, and a
 // logo for the top left. The logo is stored base64-encoded in app_settings.
 
-export type Branding = { navColor: string; navText: string; topColor: string | null; topText: string | null; logoUrl: string | null };
+export type Branding = {
+  navColor: string;
+  navText: string;
+  topColor: string | null;
+  topText: string | null;
+  logoUrl: string | null;
+  background: Background | null;
+};
+
+/**
+ * A picture or logo behind every signed-in page (Admin settings › Customization,
+ * Jake 2026-10-15). Faded unless the administrator turns fading off. "fill"
+ * covers the whole page (a photo); "center" sits in the middle (a logo).
+ */
+export type Background = { url: string; faded: boolean; fit: "fill" | "center" };
 
 export async function getBranding(): Promise<Branding> {
   const db = await getDb();
   const rows = await db
     .select()
     .from(appSettings)
-    .where(inArray(appSettings.key, ["navColor", "topColor", "logoVersion"]));
+    .where(inArray(appSettings.key, ["navColor", "topColor", "logoVersion", "bgVersion", "bgFade", "bgFit"]));
   const get = (k: string) => rows.find((r) => r.key === k)?.value;
   const navColor = normalizeHex(get("navColor") ?? "") ?? DEFAULT_NAV_COLOR;
   const topColor = normalizeHex(get("topColor") ?? "");
@@ -28,17 +43,21 @@ export async function getBranding(): Promise<Branding> {
     topColor,
     topText: topColor && textOn(topColor),
     logoUrl: version ? `/brand/logo?v=${version}` : null,
+    background: get("bgVersion")
+      ? { url: `/brand/background?v=${get("bgVersion")}`, faded: get("bgFade") !== "off", fit: get("bgFit") === "center" ? "center" : "fill" }
+      : null,
   };
 }
 
-export async function getLogo() {
+/** The logo ("logo") or background picture ("bg"), stored base64-encoded with its type. */
+export async function getLogo(kind: "logo" | "bg" = "logo") {
   const db = await getDb();
   const rows = await db
     .select()
     .from(appSettings)
-    .where(inArray(appSettings.key, ["logo", "logoType"]));
-  const data = rows.find((r) => r.key === "logo")?.value;
-  const type = rows.find((r) => r.key === "logoType")?.value;
+    .where(inArray(appSettings.key, [kind, `${kind}Type`]));
+  const data = rows.find((r) => r.key === kind)?.value;
+  const type = rows.find((r) => r.key === `${kind}Type`)?.value;
   return data && type ? { data: Buffer.from(data, "base64"), type } : null;
 }
 
@@ -64,6 +83,8 @@ const LIMIT_KEYS: Record<PersonType, string> = {
 
 export async function weeklyLimits(): Promise<WeeklyLimits> {
   const db = await getDb();
+  // Turned off in Admin settings › Scheduling (Jake, 2026-10-15): no one has a limit.
+  if (!features().hourLimits) return { student: null, tes: null, full_time: null, psc: null };
   const rows = await db
     .select()
     .from(appSettings)
@@ -76,6 +97,10 @@ export async function weeklyLimits(): Promise<WeeklyLimits> {
   }
   return out;
 }
+
+/** A person's weekly hour limit: their own, else their kind's; none at all when hour limits are turned off. */
+export const personLimit = (p: { type: PersonType; weeklyHourLimit: number | null }, limits: WeeklyLimits) =>
+  features().hourLimits ? (p.weeklyHourLimit ?? limits[p.type]) : null;
 
 // How many minutes before a shift starts crew can clock in, picked on Admin
 // settings (Jake, 2026-10-14).

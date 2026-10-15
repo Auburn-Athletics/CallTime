@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { features } from "@/lib/features";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { approveLeave, approvePickup, declinePickup, denyLeave } from "@/app/actions";
 import { Avatar } from "@/components/ui";
@@ -245,6 +246,7 @@ function Releases({ releases }: { releases: AdminRequests["releases"] }) {
                           <p className="text-xs text-slate-500">
                             Picked up {when(q.createdAt)}
                             {q.hoursLeft !== undefined &&
+                              features().hourLimits &&
                               ` · ${q.hoursLeft == null ? "No hour limit" : `${Math.round(q.hoursLeft * 10) / 10} hrs left that week`}`}
                           </p>
                         </div>

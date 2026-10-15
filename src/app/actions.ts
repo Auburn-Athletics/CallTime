@@ -2,6 +2,7 @@
 
 import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, ne, notInArray, or, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { features } from "@/lib/features";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -1459,6 +1460,7 @@ type ClockResult = { error?: string; ok?: string } | null;
 export async function clockIn(_prev: ClockResult, form: FormData): Promise<ClockResult> {
   const person = await clockPerson(form);
   if (!person) return { error: "Sign in again, then clock in." };
+  if (!features().clockIn) return { error: "Your department doesn't use the time clock." };
   const positionId = id.safeParse(form.get("positionId")).data;
   if (!positionId) return { error: "Pick the position you're working." };
   const now = nowLocal();

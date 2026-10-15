@@ -2,9 +2,9 @@ import ExcelJS from "exceljs";
 import { isAdmin, viewer } from "@/lib/permissions";
 import { DOLLARS_PER_UNIT } from "../../kronos/lines";
 import { periodFromUrl } from "../period-from-url";
+import { otherLabel } from "../totals";
 
 const MONEY = '"$"#,##0.00';
-const SOURCE_LABEL = { linear: "Linear", football: "Football", timesheet: "Time sheet" } as const;
 
 /** Payroll › Pay Period as Excel: totals per employee (units worked out by formula) and every line behind them. */
 export async function GET(req: Request) {
@@ -22,8 +22,8 @@ export async function GET(req: Request) {
     { header: "Linear", key: "linear", width: 11, style: { numFmt: MONEY } },
     { header: "Football games", key: "footballGames", width: 14 },
     { header: "Football", key: "football", width: 11, style: { numFmt: MONEY } },
-    { header: "Time sheet hours", key: "hours", width: 15, style: { numFmt: "0.00" } },
-    { header: "Time sheets", key: "timesheets", width: 12, style: { numFmt: MONEY } },
+    { header: `${otherLabel().one} hours`, key: "hours", width: 15, style: { numFmt: "0.00" } },
+    { header: otherLabel().many, key: "timesheets", width: 12, style: { numFmt: MONEY } },
     { header: "Total", key: "total", width: 12, style: { numFmt: MONEY } },
     { header: `Units (÷ ${DOLLARS_PER_UNIT})`, key: "units", width: 12, style: { numFmt: "0.00" } },
   ];
@@ -79,7 +79,7 @@ export async function GET(req: Request) {
     detail.addRow({
       ...l,
       day: new Date(`${l.day}T00:00:00Z`),
-      source: SOURCE_LABEL[l.source],
+      source: l.source === "linear" ? "Linear" : l.source === "football" ? "Football" : otherLabel().one,
       hours: Math.round(l.hours * 100) / 100,
       pay: l.payCents == null ? "No rate" : l.payCents / 100,
     });
