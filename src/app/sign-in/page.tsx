@@ -1,6 +1,8 @@
 import { Brand } from "@/components/nav";
 import { getBranding } from "@/lib/settings";
 import { SignInForm } from "./sign-in-form";
+import { DemoSignIn } from "./demo-sign-in";
+import { isDemo } from "@/lib/demo-mode";
 
 export const metadata = { title: "Sign in" };
 
@@ -22,8 +24,17 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
           <div className="h-1.5" style={{ background: topColor ?? "var(--color-accent)" }} aria-hidden />
           <div className="p-6">
             <h1 className="mb-1 text-2xl font-semibold tracking-tight">Sign in</h1>
-            <p className="mb-5 text-sm text-slate-500">We&rsquo;ll email a 6-digit code to the address on your staff profile.</p>
-            <SignInForm next={next ?? "/"} />
+            {isDemo() ? (
+              <>
+                <p className="mb-5 text-sm text-slate-500">Pick a role to try. On a real site, staff sign in with a code emailed to them.</p>
+                <DemoSignIn />
+              </>
+            ) : (
+              <>
+                <p className="mb-5 text-sm text-slate-500">We&rsquo;ll email a 6-digit code to the address on your staff profile.</p>
+                <SignInForm next={next ?? "/"} />
+              </>
+            )}
           </div>
         </div>
       </div>

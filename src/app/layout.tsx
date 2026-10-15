@@ -6,6 +6,8 @@ import { isAdmin, viewer } from "@/lib/permissions";
 import { getBranding } from "@/lib/settings";
 import { readableOnWhite } from "@/lib/colors";
 import { getDb } from "@/db";
+import { DemoBanner } from "@/components/demo-banner";
+import { ensureDemoData, isDemo } from "@/lib/demo";
 import { nowLocal, timePrefs } from "@/lib/time";
 import "./globals.css";
 
@@ -26,6 +28,7 @@ export async function generateViewport(): Promise<Viewport> {
 }
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  await ensureDemoData(); // the demo site starts over with fresh sample data each day
   await getDb(); // loads the Time and Language settings
   const [me, branding] = await Promise.all([viewer(), getBranding()]);
   // Clock-outs waiting for approval show as a count on the Time Clock tab (administrators only).
@@ -39,6 +42,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <script dangerouslySetInnerHTML={{ __html: `globalThis.__TIME_PREFS=${JSON.stringify(timePrefs())}` }} />
       </head>
       <body>
+        {isDemo() && <DemoBanner admin={admin} signedIn={!!me} />}
         <div className="md:flex md:min-h-screen">
           <Nav me={me && { role: me.role, scheduleToken: me.scheduleToken }} branding={branding} badges={{ "/time-clock": waiting }} />
           <div className="min-w-0 flex-1">

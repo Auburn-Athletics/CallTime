@@ -1,4 +1,5 @@
 import "server-only";
+import { isDemo } from "@/lib/demo-mode";
 import { eq } from "drizzle-orm";
 import webpush from "web-push";
 import { getDb } from "@/db";
@@ -18,13 +19,17 @@ export async function vapidKeys() {
   const [row] = await db.select().from(appSettings).where(eq(appSettings.key, "vapidKeys"));
   if (row) return (keys = JSON.parse(row.value));
   const made = webpush.generateVAPIDKeys();
-  await db.insert(appSettings).values({ key: "vapidKeys", value: JSON.stringify(made) }).onConflictDoNothing();
+  await db
+    .insert(appSettings)
+    .values({ key: "vapidKeys", value: JSON.stringify(made) })
+    .onConflictDoNothing();
   const [saved] = await db.select().from(appSettings).where(eq(appSettings.key, "vapidKeys"));
   return (keys = JSON.parse(saved.value));
 }
 
 /** Sends to every device the person turned push on for. Returns how many got it; dead subscriptions are removed. */
 export async function sendPush(personId: number, payload: { title: string; body: string; url?: string }) {
+  if (isDemo()) return 0; // the demo site sends no notifications
   const db = await getDb();
   const subs = await db.select().from(pushSubscriptions).where(eq(pushSubscriptions.personId, personId));
   if (!subs.length) return 0;

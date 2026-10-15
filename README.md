@@ -127,6 +127,20 @@ GitHub Actions runs typecheck, lint, tests and a build on every push to main and
    - Never set `SIGN_IN_TEST_CODES` on the live site.
 3. **Shift reminders**: Vercel doesn't keep a server running, and its free cron runs once a day, so use a free scheduler (e.g. cron-job.org) to call `https://<site>/api/cron/reminders` every 5 minutes with the header `Authorization: Bearer <CRON_SECRET>`, or simply put the secret in the address: `https://<site>/api/cron/reminders?key=<CRON_SECRET>`.
 
+## Demo site (for prospective customers)
+
+A second copy of the app with made-up data, kept apart from the real department:
+
+1. **Supabase**: a second, separate project. Never point the demo at the real department's database: the demo wipes its database every day.
+2. **Vercel**: Add New › Project › import the same GitHub repo again (Vercel asks for a new project name, e.g. `crewscheduler-demo`). Environment Variables:
+   - `DEMO_MODE`: `1`
+   - `DATABASE_URL`: the demo Supabase connection string.
+   - `SESSION_SECRET`: a new long random string (not the real site's).
+   - `APP_URL`: the demo's address. `APP_TIME_ZONE`: `America/Chicago`.
+   - Optional: the SMTP settings, only so Leave Feedback and Request a Feature reach you. Nothing else is emailed.
+
+With `DEMO_MODE` on, the site fills itself with the sample department on the first visit, starts over on the first visit each day (an administrator can also tap **Start over now** in the yellow banner), signs people in with one tap as Administrator, Scheduler or Employee, and sends no email or push notifications. Both sites deploy from `main`, so every change reaches both.
+
 ## Pay rates
 
 Every position has four rates: Digital per hour, VB per hour, Linear (per game) and Football (per game), set on Staff › Positions or Payroll › Time card; staff approved for a position get them, and can be given their own on their profile. Which one a shift pays depends on its show type's name (src/lib/pay.ts), checked in this order: "linear" → Linear, "football" → Football, "videoboard" or "VB" → VB per hour, anything else → Digital per hour. Time sheets, the approved-hours CSV (with a "Rate type" column), profile shift pay and schedule budgets all use this.

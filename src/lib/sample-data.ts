@@ -1,0 +1,515 @@
+// A sample department with made-up people, games and shifts: positions, show
+// types with their positions, a roster, three weeks of games and two of past
+// work. Used by `npm run seed` and by the demo site (src/lib/demo.ts), so it
+// names no real school (Jake, 2026-10-15).
+import { and, eq, sql } from "drizzle-orm";
+import type { Db } from "@/db";
+import {
+  documents,
+  events,
+  people,
+  personPositions,
+  personShowTypes,
+  positions,
+  shifts,
+  showTypePositions,
+  showTypes,
+  timePunches,
+  leaveRequests,
+  availabilitySlots,
+  unavailability,
+  schedulerShowTypes,
+  schedulerPositions,
+  pickupRequests,
+  shiftReleases,
+} from "@/db/schema";
+import { addDays, formatDay, formatTime, nowLocal, today } from "@/lib/time";
+
+const POSITIONS = ["Producer", "Director", "Technical Director", "Audio (A1)", "Replay", "Graphics", "Camera", "Utility"];
+
+const SHOW_TYPES: [string, string][] = [
+  ["Linear broadcast", "blue"],
+  ["Digital broadcast", "violet"],
+  ["Football videoboard", "orange"],
+  ["Videoboard", "emerald"],
+  ["Special events", "rose"],
+];
+
+// Positions each show type normally needs.
+// Sample hourly pay in cents. Utility is left without a rate on purpose.
+const RATES: Record<string, number> = {
+  Producer: 1800,
+  Director: 1700,
+  "Technical Director": 1600,
+  "Audio (A1)": 1500,
+  Replay: 1400,
+  Graphics: 1300,
+  Camera: 1250,
+};
+
+const SHOW_TYPE_POSITIONS: Record<string, Record<string, number>> = {
+  "Linear broadcast": {
+    Producer: 1,
+    Director: 1,
+    "Technical Director": 1,
+    "Audio (A1)": 1,
+    Replay: 2,
+    Graphics: 1,
+    Camera: 6,
+    Utility: 2,
+  },
+  "Digital broadcast": { Producer: 1, Director: 1, "Technical Director": 1, "Audio (A1)": 1, Graphics: 1, Camera: 3 },
+  "Football videoboard": { Director: 1, "Technical Director": 1, Replay: 2, Graphics: 1, Camera: 4, Utility: 1 },
+  Videoboard: { Director: 1, "Technical Director": 1, Replay: 1, Graphics: 1, Camera: 2 },
+  "Special events": { Director: 1, "Audio (A1)": 1, Camera: 2, Utility: 1 },
+};
+
+const ROSTER: { name: string; type: "full_time" | "tes" | "student"; positions: string[] }[] = [
+  { name: "Alex Rivera", type: "full_time", positions: ["Producer", "Director"] },
+  { name: "Jordan Lee", type: "full_time", positions: ["Director", "Technical Director"] },
+  { name: "Sam Patel", type: "full_time", positions: ["Technical Director", "Replay"] },
+  { name: "Casey Brooks", type: "tes", positions: ["Audio (A1)"] },
+  { name: "Morgan Hayes", type: "tes", positions: ["Audio (A1)", "Utility"] },
+  { name: "Taylor Nguyen", type: "student", positions: ["Graphics", "Replay"] },
+  { name: "Riley Carter", type: "student", positions: ["Camera", "Utility"] },
+  { name: "Drew Martin", type: "student", positions: ["Camera"] },
+  { name: "Avery Johnson", type: "student", positions: ["Camera", "Graphics"] },
+  { name: "Quinn Walker", type: "student", positions: ["Camera", "Utility"] },
+  { name: "Jamie Scott", type: "tes", positions: ["Camera", "Replay"] },
+  { name: "Parker Hill", type: "student", positions: ["Camera"] },
+  { name: "Reese Adams", type: "student", positions: ["Utility", "Camera"] },
+  { name: "Cameron Price", type: "tes", positions: ["Producer", "Graphics"] },
+];
+
+/** Fills an empty database with the sample department. Returns how many people and games it added. */
+export async function seedSampleDepartment(db: Db) {
+  const posRows = await db
+    .insert(positions)
+    .values(
+      POSITIONS.map((name, i) => ({
+        name,
+        sortOrder: i,
+        hourlyRateCents: RATES[name] ?? null,
+        vbRateCents: RATES[name] ? RATES[name] - 100 : null,
+        linearRateCents: RATES[name] ? RATES[name] * 5 : null,
+        footballRateCents: RATES[name] ? RATES[name] * 6 : null,
+      })),
+    )
+    .returning();
+  const pos = Object.fromEntries(posRows.map((p) => [p.name, p.id]));
+
+  const showRows = await db
+    .insert(showTypes)
+    .values(SHOW_TYPES.map(([name, color], i) => ({ name, color, sortOrder: i })))
+    .returning();
+  const show = Object.fromEntries(showRows.map((s) => [s.name, s.id]));
+
+  await db
+    .insert(showTypePositions)
+    .values(
+      Object.entries(SHOW_TYPE_POSITIONS).flatMap(([showName, counts]) =>
+        Object.entries(counts).map(([p, count]) => ({ showTypeId: show[showName], positionId: pos[p], count })),
+      ),
+    );
+
+  const start = today();
+  const personRows = await db
+    .insert(people)
+    .values(
+      ROSTER.map((r, i) => ({
+        firstName: r.name.split(" ")[0],
+        lastName: r.name.split(" ").slice(1).join(" "),
+        type: r.type,
+        bannerId: r.type !== "tes" ? `9040${String(10000 + i).padStart(5, "0")}` : null,
+        graduationDate: r.type === "student" ? `${2027 + (i % 3)}-${i % 2 ? "05" : "12"}-01` : null,
+        // Staggered start dates, a few months to several years back.
+        joinedOn: i % 4 === 1 ? `${2022 - (i % 3)}-${addDays(start, i % 6).slice(5)}` : addDays(start, -(60 + i * 97)),
+        phone: `(555) 555-01${String(10 + i)}`,
+        email: `${r.name.toLowerCase().replace(/[^a-z]+/g, ".")}@example.edu`,
+        // A few birthdays land in the coming week so the dashboard has some to show.
+        birthday: i % 5 === 0 ? `${1990 + i}-${addDays(start, i % 7).slice(5)}` : `${1995 + i}-0${(i % 9) + 1}-1${i % 9}`,
+      })),
+    )
+    .returning();
+  // Full-time staff are approved for everything; students and TES for a subset.
+  await db
+    .insert(personShowTypes)
+    .values(
+      ROSTER.flatMap((r, i) =>
+        showRows
+          .filter((t, j) => r.type === "full_time" || (r.type === "student" ? j !== 0 : j % 2 === i % 2))
+          .map((t) => ({ personId: personRows[i].id, showTypeId: t.id })),
+      ),
+    );
+  await db.insert(personPositions).values(
+    ROSTER.flatMap((r, i) =>
+      r.positions.map((p) => ({
+        personId: personRows[i].id,
+        positionId: pos[p],
+        hourlyRateCents: RATES[p] ?? null,
+        vbRateCents: RATES[p] ? RATES[p] - 100 : null,
+        linearRateCents: RATES[p] ? RATES[p] * 5 : null,
+        footballRateCents: RATES[p] ? RATES[p] * 6 : null,
+      })),
+    ),
+  );
+  // Show levels: each of their positions on each show type they're approved for.
+  await db.execute(
+    sql`INSERT INTO person_position_show_types (person_id, position_id, show_type_id)
+        SELECT pp.person_id, pp.position_id, pst.show_type_id FROM person_positions pp JOIN person_show_types pst ON pst.person_id = pp.person_id`,
+  );
+
+  // Roles: Alex runs the department; Jordan schedules digital broadcasts and every Camera spot.
+  await db.update(people).set({ role: "admin" }).where(eq(people.id, personRows[0].id));
+  await db.update(people).set({ role: "scheduler" }).where(eq(people.id, personRows[1].id));
+  await db.insert(schedulerShowTypes).values({ personId: personRows[1].id, showTypeId: show["Digital broadcast"] });
+  await db.insert(schedulerPositions).values({ personId: personRows[1].id, positionId: pos["Camera"] });
+
+  // Three weeks of events starting today.
+  const plan: { day: number; show: string; title: string; sport: string; outlet: string; venue: string; call: string; start: string; end: string }[] =
+    [
+      // A game today, so the dashboard's Who's Working Today and Game Day Weather have something to show.
+      {
+        day: 0,
+        show: "Videoboard",
+        title: "Women's Volleyball vs. Northport",
+        sport: "Volleyball",
+        outlet: "Videoboard",
+        venue: "University Arena",
+        call: "16:30",
+        start: "18:00",
+        end: "20:30",
+      },
+      {
+        day: 1,
+        show: "Digital broadcast",
+        title: "Volleyball vs. Lakeview",
+        sport: "Volleyball",
+        outlet: "Conference Network+",
+        venue: "University Arena",
+        call: "16:00",
+        start: "18:00",
+        end: "20:30",
+      },
+      {
+        day: 3,
+        show: "Digital broadcast",
+        title: "Soccer vs. Coastal State",
+        sport: "Soccer",
+        outlet: "Conference Network+",
+        venue: "University Soccer Complex",
+        call: "16:30",
+        start: "18:00",
+        end: "20:00",
+      },
+      {
+        day: 5,
+        show: "Linear broadcast",
+        title: "Football vs. Riverside",
+        sport: "Football",
+        outlet: "Conference Network",
+        venue: "Memorial Stadium",
+        call: "08:00",
+        start: "11:45",
+        end: "15:30",
+      },
+      {
+        day: 5,
+        show: "Football videoboard",
+        title: "Football vs. Riverside (videoboard)",
+        sport: "Football",
+        outlet: "Videoboard",
+        venue: "Memorial Stadium",
+        call: "07:30",
+        start: "11:45",
+        end: "15:30",
+      },
+      {
+        day: 8,
+        show: "Special events",
+        title: "Hall of Fame banquet",
+        sport: "",
+        outlet: "In-house",
+        venue: "University Arena club level",
+        call: "16:00",
+        start: "18:30",
+        end: "21:00",
+      },
+      {
+        day: 9,
+        show: "Videoboard",
+        title: "Men's Basketball exhibition",
+        sport: "Basketball",
+        outlet: "Videoboard",
+        venue: "University Arena",
+        call: "16:00",
+        start: "19:00",
+        end: "21:30",
+      },
+      {
+        day: 12,
+        show: "Football videoboard",
+        title: "Football vs. Mountain Tech",
+        sport: "Football",
+        outlet: "Videoboard",
+        venue: "Memorial Stadium",
+        call: "10:00",
+        start: "14:30",
+        end: "18:30",
+      },
+      {
+        day: 16,
+        show: "Linear broadcast",
+        title: "Women's Basketball vs. Bay City",
+        sport: "Basketball",
+        outlet: "Conference Network",
+        venue: "University Arena",
+        call: "15:00",
+        start: "18:00",
+        end: "20:30",
+      },
+    ];
+
+  const usedByDay: Record<string, Set<number>> = {};
+  for (const p of plan) {
+    const day = addDays(start, p.day);
+    const [event] = await db
+      .insert(events)
+      .values({
+        title: p.title,
+        showTypeId: show[p.show],
+        sport: p.sport || null,
+        outlet: p.outlet,
+        venue: p.venue,
+        callTime: `${day} ${p.call}:00`,
+        startsAt: `${day} ${p.start}:00`,
+        endsAt: `${day} ${p.end}:00`,
+      })
+      .returning();
+    const counts = SHOW_TYPE_POSITIONS[p.show];
+    // Nobody works two events on the same day in the sample data.
+    const used = (usedByDay[day] ??= new Set<number>());
+    for (const [position, count] of Object.entries(counts)) {
+      for (let i = 0; i < count; i++) {
+        // Fill the first events mostly, leave later ones more open.
+        const qualified = ROSTER.map((r, idx) => ({ r, idx })).filter(({ r, idx }) => r.positions.includes(position) && !used.has(idx));
+        const pick = p.day < 10 && qualified.length ? qualified[0] : null;
+        if (pick) used.add(pick.idx);
+        await db.insert(shifts).values({
+          eventId: event.id,
+          positionId: pos[position],
+          personId: pick ? personRows[pick.idx].id : null,
+          status: pick ? "confirmed" : "open",
+          startsAt: event.callTime,
+          endsAt: event.endsAt,
+          // Most crew have already opened their schedule link; a few have not.
+          seenAt: pick && p.day <= 5 && (pick.idx + p.day) % 3 !== 0 ? nowLocal() : null,
+          // This week's schedule is published; later weeks are still drafts.
+          publishedAt: p.day <= 5 ? nowLocal() : null,
+        });
+      }
+    }
+  }
+
+  await db.insert(unavailability).values([
+    { personId: personRows[7].id, day: addDays(start, 9), reason: "Exam" },
+    { personId: personRows[3].id, day: addDays(start, 12), reason: "Booked elsewhere" },
+  ]);
+
+  // A student's class schedule (Mon/Wed/Fri mornings) and a one-off appointment.
+  await db.insert(availabilitySlots).values([
+    {
+      personId: personRows[8].id,
+      startDay: start,
+      startTime: "09:00",
+      endTime: "11:50",
+      repeatDays: "1,3,5",
+      untilDay: addDays(start, 60),
+      notes: "Classes",
+      createdAt: nowLocal(),
+    },
+    {
+      personId: personRows[8].id,
+      startDay: addDays(start, 2),
+      startTime: "14:00",
+      endTime: "15:30",
+      repeatDays: "",
+      untilDay: null,
+      notes: "Dentist",
+      createdAt: nowLocal(),
+    },
+  ]);
+
+  // Past confirmed work so Reports has something to show.
+  for (let w = 1; w <= 2; w++) {
+    const day = addDays(start, -7 * w + 1);
+    const [event] = await db
+      .insert(events)
+      .values({
+        title: w === 1 ? "Volleyball vs. Pine Valley" : "Football vs. Lake State",
+        showTypeId: show["Digital broadcast"],
+        sport: w === 1 ? "Volleyball" : "Football",
+        outlet: "Conference Network+",
+        venue: w === 1 ? "University Arena" : "Memorial Stadium",
+        callTime: `${day} 15:00:00`,
+        startsAt: `${day} 18:00:00`,
+        endsAt: `${day} 21:00:00`,
+      })
+      .returning();
+    const crew: [string, number][] = [
+      ["Director", 1],
+      ["Technical Director", 2],
+      ["Audio (A1)", 3],
+      ["Graphics", 5],
+      ["Camera", 6],
+      ["Camera", 7],
+      ["Camera", 8],
+    ];
+    const past = await db
+      .insert(shifts)
+      .values(
+        crew.map(([position, idx]) => ({
+          eventId: event.id,
+          positionId: pos[position],
+          personId: personRows[idx].id,
+          status: "confirmed" as const,
+          startsAt: event.callTime,
+          endsAt: event.endsAt,
+          publishedAt: event.callTime,
+          seenAt: event.callTime,
+        })),
+      )
+      .returning();
+    // Their clock-ins: most a few minutes early, one late.
+    await db.insert(timePunches).values(
+      past.map((s, i) => ({
+        personId: s.personId!,
+        shiftId: s.id,
+        clockIn: `${day} ${i === 2 ? "15:12:00" : `14:5${i}:00`}`,
+        clockOut: `${day} 21:0${i}:00`,
+        // Two weeks ago is approved for payroll; last week is waiting.
+        approvedAt: w === 2 ? `${addDays(day, 1)} 09:00:00` : null,
+      })),
+    );
+  }
+
+  // Someone on the clock right now for office hours, with no shift.
+  const now = nowLocal();
+  const earlier = new Date(`${now.replace(" ", "T")}Z`);
+  earlier.setUTCMinutes(earlier.getUTCMinutes() - 75);
+  await db.insert(timePunches).values({ personId: personRows[0].id, clockIn: earlier.toISOString().slice(0, 19).replace("T", " "), source: "self" });
+
+  // Leave: one request waiting for approval, one approved (its days unavailable).
+  await db.insert(leaveRequests).values({
+    personId: personRows[4].id,
+    startDay: addDays(start, 18),
+    endDay: addDays(start, 20),
+    notes: "Family wedding",
+    createdAt: nowLocal(),
+  });
+  const [approvedLeave] = await db
+    .insert(leaveRequests)
+    .values({
+      personId: personRows[5].id,
+      startDay: addDays(start, 10),
+      endDay: addDays(start, 11),
+      notes: "Conference trip",
+      status: "approved",
+      createdAt: nowLocal(),
+      decidedAt: nowLocal(),
+    })
+    .returning();
+  await db
+    .insert(unavailability)
+    .values(
+      [10, 11].map((n) => ({
+        personId: personRows[5].id,
+        day: addDays(start, n),
+        reason: "Leave: Conference trip",
+        leaveRequestId: approvedLeave.id,
+      })),
+    )
+    .onConflictDoNothing();
+
+  // One new hire who signed up and is waiting for approval.
+  await db.insert(people).values({
+    firstName: "Logan",
+    lastName: "Reed",
+    email: "logan.reed@example.edu",
+    type: "student",
+    bannerId: "904099999",
+    graduationDate: "2029-05-01",
+    birthday: "2005-04-18",
+    approved: false,
+  });
+
+  const handbook = new TextEncoder().encode("Crew handbook\n\nArrive at crew call. Check in with the director.\n");
+  await db.insert(documents).values({
+    title: "Crew handbook (sample)",
+    fileName: "crew-handbook.txt",
+    contentType: "text/plain",
+    size: handbook.length,
+    data: handbook,
+    uploadedAt: nowLocal(),
+  });
+
+  // A released shift a coworker asked to pick up, and an open shift someone asked for, so the
+  // dashboard's Shift releases and Open shift requests buttons have something to show.
+  const at = nowLocal();
+  const line = (title: string, position: string, s: { startsAt: string; endsAt: string }) =>
+    `${title}, ${position}, ${formatDay(s.startsAt)} ${formatTime(s.startsAt)} – ${formatTime(s.endsAt)}`;
+  const [volleyball] = await db.select().from(events).where(eq(events.title, "Volleyball vs. Lakeview"));
+  const [soccer] = await db.select().from(events).where(eq(events.title, "Soccer vs. Coastal State"));
+  const [drew, quinn, parker, reese, riley] = [personRows[7], personRows[9], personRows[11], personRows[12], personRows[6]];
+  const [released] = await db
+    .select()
+    .from(shifts)
+    .where(and(eq(shifts.eventId, volleyball.id), eq(shifts.personId, drew.id)));
+  const note = "Group project presentation that night";
+  await db.update(shifts).set({ releasedById: drew.id, releasedAt: at, releaseNote: note }).where(eq(shifts.id, released.id));
+  await db.insert(shiftReleases).values({
+    personId: drew.id,
+    shiftId: released.id,
+    eventId: volleyball.id,
+    label: line(volleyball.title, "Camera", released),
+    note,
+    releasedAt: at,
+  });
+  await db
+    .insert(pickupRequests)
+    .values({ personId: parker.id, eventId: volleyball.id, positionId: pos["Camera"], shiftId: released.id, createdAt: at });
+  await db.insert(shifts).values({
+    eventId: soccer.id,
+    positionId: pos["Camera"],
+    status: "open",
+    startsAt: soccer.callTime,
+    endsAt: soccer.endsAt,
+    publishedAt: at,
+    everPublished: true,
+    pickup: true,
+  });
+  await db.insert(pickupRequests).values({ personId: quinn.id, eventId: soccer.id, positionId: pos["Camera"], createdAt: at });
+  // Earlier releases for the Released Shifts report: one picked up, one taken back.
+  const lastWeek = addDays(start, -6);
+  await db.insert(shiftReleases).values([
+    {
+      personId: riley.id,
+      label: `Volleyball vs. Pine Valley, Camera, ${formatDay(`${lastWeek} 15:00:00`)} 3p – 9p`,
+      note: "Family visiting from out of town",
+      releasedAt: `${addDays(start, -9)} 19:40:00`,
+      outcome: "picked_up",
+      pickedUpById: reese.id,
+      endedAt: `${addDays(start, -8)} 10:15:00`,
+    },
+    {
+      personId: drew.id,
+      label: `Football vs. Lake State, Camera, ${formatDay(`${addDays(start, -13)} 15:00:00`)} 3p – 9p`,
+      note: "Might have a lab make-up",
+      releasedAt: `${addDays(start, -16)} 12:05:00`,
+      outcome: "taken_back",
+      endedAt: `${addDays(start, -15)} 08:30:00`,
+    },
+  ]);
+
+  return { people: personRows.length, events: plan.length + 2 };
+}
