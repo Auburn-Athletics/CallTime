@@ -74,10 +74,8 @@ function Offer({ offer, token, action, pending }: { offer: OpenShiftOffer; token
             </p>
           )}
           {offer.requested && <p className="mt-1 text-xs font-semibold text-amber-700">Requested · waiting for an administrator to approve</p>}
-          <p className="text-xs text-slate-500">
-            {hrs(offer.hours)} shift
-            {offer.hoursLeft != null && ` · You have ${hrs(offer.hoursLeft)} left that week`}
-          </p>
+          {/* No hours left that week on the employee side (Jake, 2026-10-15). */}
+          <p className="text-xs text-slate-500">{hrs(offer.hours)} shift</p>
         </div>
         {offer.requested ? (
           <button name="cancel" value="1" className="btn-secondary" disabled={pending}>

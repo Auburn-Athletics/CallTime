@@ -1333,7 +1333,8 @@ export type AdminRequests = {
     releasedAt: string;
     note: string | null;
     by: Who;
-    requests: { id: number; person: Who; createdAt: string }[];
+    /** hoursLeft: what the requester has left that week under their limit (null: no limit; undefined: can't take it now). */
+    requests: { id: number; person: Who; createdAt: string; hoursLeft?: number | null }[];
   }[];
   /** Employees asking to work an open shift. */
   open: {
@@ -1397,6 +1398,10 @@ export async function adminRequests(now: string): Promise<AdminRequests> {
     if (seen) seen.count++;
     else spots.set(key, { first: s, count: 1 });
   }
+  // Hours left for each person asking, for the administrator approving (Jake, 2026-10-15).
+  const leftOf = new Map<number, Map<number, number | null>>();
+  for (const r of released)
+    if (asks.some((a) => a.shiftId === r.id)) leftOf.set(r.id, new Map((await pickupCandidates(r)).map((c) => [c.id, c.hoursLeft])));
   return {
     releases: released.map((r) => ({
       shiftId: r.id,
@@ -1408,7 +1413,7 @@ export async function adminRequests(now: string): Promise<AdminRequests> {
       releasedAt: r.releasedAt!,
       note: r.releaseNote,
       by: who(r.personId!, r.releasedByFirst, r.releasedByLast),
-      requests: asks.filter((a) => a.shiftId === r.id).map(asker),
+      requests: asks.filter((a) => a.shiftId === r.id).map((a) => ({ ...asker(a), hoursLeft: leftOf.get(r.id)?.get(a.personId) })),
     })),
     // Only requests whose open spot is still open; ones for filled or past shifts drop off.
     open: asks.flatMap((a) => {

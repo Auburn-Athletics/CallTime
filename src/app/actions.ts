@@ -1797,7 +1797,8 @@ async function releasable(person: { id: number }, shiftId: number | undefined) {
   return { shift };
 }
 
-export type ReleaseCandidate = { id: number; firstName: string; lastName: string; photoVersion: string | null; hoursLeft: number | null };
+// No hours left: employees don't see coworkers' hours (Jake, 2026-10-15); administrators do when approving.
+export type ReleaseCandidate = { id: number; firstName: string; lastName: string; photoVersion: string | null };
 
 /**
  * Coworkers the person can send a shift release to: qualified for the
@@ -1814,7 +1815,7 @@ export async function releaseCandidates(shiftId: number, token?: string): Promis
   const list = await pickupCandidates({ ...found.shift, showTypeId: event?.showTypeId ?? null });
   return {
     people: list
-      .map(({ id, firstName, lastName, photoVersion, hoursLeft }) => ({ id, firstName, lastName, photoVersion, hoursLeft }))
+      .map(({ id, firstName, lastName, photoVersion }) => ({ id, firstName, lastName, photoVersion }))
       .sort((a, b) => a.firstName.localeCompare(b.firstName) || a.lastName.localeCompare(b.lastName)),
   };
 }
@@ -1875,7 +1876,6 @@ export async function releaseShift(_prev: ClockResult, form: FormData): Promise<
           text: [
             `${person.firstName} ${person.lastName} released ${shiftLine(released)} (${hoursText(hoursBetween(released.startsAt, released.endsAt))}) and sent it to you.`,
             note && `Note: ${note}`,
-            c.hoursLeft != null && `You have ${hoursText(c.hoursLeft)} left that week.`,
             "Pick it up from your dashboard or My schedule.",
           ]
             .filter(Boolean)

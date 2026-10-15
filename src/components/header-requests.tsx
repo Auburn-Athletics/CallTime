@@ -242,7 +242,11 @@ function Releases({ releases }: { releases: AdminRequests["releases"] }) {
                         <Avatar person={q.person} size={36} />
                         <div className="min-w-0 text-sm">
                           <p className="font-medium">{name(q.person)}</p>
-                          <p className="text-xs text-slate-500">Picked up {when(q.createdAt)}</p>
+                          <p className="text-xs text-slate-500">
+                            Picked up {when(q.createdAt)}
+                            {q.hoursLeft !== undefined &&
+                              ` · ${q.hoursLeft == null ? "No hour limit" : `${Math.round(q.hoursLeft * 10) / 10} hrs left that week`}`}
+                          </p>
                         </div>
                       </div>
                       <PickupButtons id={q.id} approve={approve} decline={decline} pending={pending} />

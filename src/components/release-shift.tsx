@@ -141,7 +141,6 @@ export function ReleaseShift({ shiftId, released, token, label }: { shiftId: num
                       <span className="flex-1 font-medium">
                         {p.firstName} {p.lastName}
                       </span>
-                      <span className="text-xs text-slate-500">{p.hoursLeft == null ? "No hour limit" : `${round(p.hoursLeft)} hrs left`}</span>
                     </label>
                   </li>
                 ))}
@@ -166,5 +165,3 @@ export function ReleaseShift({ shiftId, released, token, label }: { shiftId: num
     </div>
   );
 }
-
-const round = (h: number) => Math.round(h * 10) / 10;
