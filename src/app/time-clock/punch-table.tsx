@@ -1,3 +1,4 @@
+import { breakSecondsOf, workedHours } from "@/lib/clock";
 import Link from "next/link";
 import { deletePunch, updatePunch } from "@/app/actions";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -27,7 +28,7 @@ export function punchLabel(p: Punch) {
  * notes or deleting it. `day` hides the date on punches from that day.
  */
 export function PunchTable({ punches, day, now, showDate }: { punches: Punch[]; day?: string; now: string; showDate?: boolean }) {
-  const total = punches.reduce((sum, p) => sum + hoursBetween(p.clockIn, p.clockOut ?? now), 0);
+  const total = punches.reduce((sum, p) => sum + workedHours(p, now), 0);
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
@@ -64,7 +65,9 @@ export function PunchTable({ punches, day, now, showDate }: { punches: Punch[]; 
                 {p.notes && <span className="block text-xs whitespace-pre-line text-slate-500 italic">{p.notes}</span>}
               </td>
               <td className="px-4 py-2 whitespace-nowrap tabular-nums">
-                {(showDate || (day && p.clockIn.slice(0, 10) !== day)) && <span className="block text-xs text-slate-400">{formatDay(p.clockIn)}</span>}
+                {(showDate || (day && p.clockIn.slice(0, 10) !== day)) && (
+                  <span className="block text-xs text-slate-400">{formatDay(p.clockIn)}</span>
+                )}
                 {formatTime(p.clockIn)}
                 {lateBy(p) > 0 && <span className="ml-1 rounded bg-amber-50 px-1 text-xs font-medium text-amber-800">Late {lateBy(p)}m</span>}
               </td>
@@ -80,7 +83,12 @@ export function PunchTable({ punches, day, now, showDate }: { punches: Punch[]; 
                   <span className="font-medium text-emerald-700">On the Clock</span>
                 )}
               </td>
-              <td className="px-4 py-2 text-right tabular-nums">{hours(hoursBetween(p.clockIn, p.clockOut ?? now))}</td>
+              <td className="px-4 py-2 text-right tabular-nums">
+                {hours(workedHours(p, now))}
+                {breakSecondsOf(p, p.clockOut ?? now) >= 60 && (
+                  <span className="block text-xs text-slate-500">{Math.round(breakSecondsOf(p, p.clockOut ?? now) / 60)} min break</span>
+                )}
+              </td>
               <td className="px-4 py-2 text-right">
                 <details className="relative inline-block text-left">
                   <summary className="cursor-pointer text-xs font-medium text-brand">Fix</summary>

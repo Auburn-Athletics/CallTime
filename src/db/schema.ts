@@ -20,7 +20,7 @@ import {
 const localTime = (name: string) => timestamp(name, { mode: "string" });
 
 // Employment type: full-time staff, TES (temporary employee), or student worker.
-export const personType = pgEnum("person_type", ["full_time", "tes", "student"]);
+export const personType = pgEnum("person_type", ["full_time", "tes", "student", "psc"]);
 
 const bytea = customType<{ data: Uint8Array }>({ dataType: () => "bytea" });
 // What a signed-in person can do. Employee: own profile, schedule and
@@ -67,6 +67,11 @@ export const people = pgTable(
     // Most hours they can be scheduled in a week (0–29), set on their profile.
     // Empty means the department default for their type (Admin settings).
     weeklyHourLimit: integer("weekly_hour_limit"),
+    // PSC staff can have their own hourly rate (Jake, 2026-10-15), in cents. When set it's what they're paid on every shift.
+    pscRateCents: integer("psc_rate_cents"),
+    // "Delete permanently" (Jake, 2026-10-15: keep everyone in reports for the year-end analysis) only
+    // takes them off the Staff lists; their shifts, clock-ins and time sheets stay.
+    removedAt: localTime("removed_at"),
     // When they first reviewed their notification settings (asked right after their first sign-in).
     notificationsSetAt: localTime("notifications_set_at"),
     // Secret part of the person's "My schedule" link. Opening that link is how
@@ -365,6 +370,10 @@ export const timePunches = pgTable(
     approvedAt: localTime("approved_at"),
     // When the person was reminded they're still on the clock long after their shift (sent once).
     remindedAt: localTime("reminded_at"),
+    // Breaks (Jake, 2026-10-15): seconds of finished breaks, and when the one going on now started.
+    // Worked time is clock in to clock out minus breaks.
+    breakSeconds: integer("break_seconds").notNull().default(0),
+    breakStartedAt: localTime("break_started_at"),
   },
   (t) => [
     index("time_punches_person_clock_in").on(t.personId, t.clockIn),

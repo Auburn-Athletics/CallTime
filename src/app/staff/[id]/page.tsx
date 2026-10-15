@@ -10,7 +10,7 @@ import { Avatar, Empty, PERSON_TYPE_LABEL, SegmentTabs } from "@/components/ui";
 import { getPerson, hoursWorked } from "@/lib/data";
 import { graduationLabel } from "@/lib/staff-list";
 import { addDays, formatDay, timeSince, today } from "@/lib/time";
-import { AssignmentsSection, HourLimitSection, profileData, ShiftSections } from "./profile-parts";
+import { AssignmentsSection, HourLimitSection, profileData, PscRateSection, ShiftSections } from "./profile-parts";
 import { isAdmin, requirePage, schedulerScope } from "@/lib/permissions";
 import { PermissionForm } from "@/app/admin/permissions";
 
@@ -165,7 +165,12 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                       <button className="font-medium text-brand hover:underline">Enable it</button>
                     )}
                   </form>
-                  {!person.active && person.id !== me.id && (
+                  {person.removedAt && (
+                    <p className="mt-1 text-xs text-slate-500">
+                      Deleted from staff on {formatDay(person.removedAt)}. Kept in Reports and Payroll; enable the account to bring them back.
+                    </p>
+                  )}
+                  {!person.active && !person.removedAt && person.id !== me.id && (
                     <form action={deletePerson}>
                       <input type="hidden" name="id" value={person.id} />
                       <input type="hidden" name="from" value="profile" />
@@ -227,6 +232,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
         </div>
 
         <div className="min-w-0 space-y-6 lg:col-span-2">
+          <PscRateSection person={person} editable={admin} />
           <HourLimitSection personId={person.id} data={data} editable={admin} />
           <ShiftSections data={data} day={day} scheduleHref={`/schedule?view=list&person=${person.id}`} />
 

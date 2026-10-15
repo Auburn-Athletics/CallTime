@@ -8,6 +8,7 @@ const KINDS = [
   { id: "student", label: "Students" },
   { id: "tes", label: "TES" },
   { id: "full_time", label: "Full-time" },
+  { id: "psc", label: "PSC" },
 ] as const;
 
 /** Admin settings › Weekly hour limits: one box per kind of employee. */
@@ -15,7 +16,7 @@ export function WeeklyLimitsForm({ limits }: { limits: WeeklyLimits }) {
   const [state, action, pending] = useActionState(saveWeeklyLimits, null);
   return (
     <form action={action} className="space-y-3">
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-4">
         {KINDS.map((k) => (
           <label key={k.id} className="block text-sm">
             <span className="label">{k.label}</span>

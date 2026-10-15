@@ -4,14 +4,16 @@ import { useState, useTransition } from "react";
 import { approvePunches, deletePunch, unapprovePunch, updatePunch } from "@/app/actions";
 import { ConfirmButton } from "@/components/confirm-button";
 import type { Punch } from "@/lib/data";
-import { dateLocale, formatTime, hoursBetween } from "@/lib/time";
+import { dateLocale, formatTime } from "@/lib/time";
+import { workedHours } from "@/lib/clock";
 
 const toDate = (local: string) => new Date(`${local.replace(" ", "T")}Z`);
 const clock = (local: string) => formatTime(local);
 const dayLabel = (day: string) =>
   toDate(`${day} 00:00:00`).toLocaleDateString(dateLocale(), { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
-export const length = (from: string, to: string) => {
-  const mins = Math.round(hoursBetween(from, to) * 60);
+/** Time worked on a finished clock-in, breaks taken out: "4h 5m". */
+const worked = (p: Punch) => {
+  const mins = Math.round(workedHours(p, p.clockOut!) * 60);
   const h = Math.floor(mins / 60);
   return h ? `${h}h ${mins % 60}m` : `${mins}m`;
 };
@@ -114,7 +116,10 @@ export function TimeSheet({ punches }: { punches: Punch[] }) {
                       )}
                       {p.shiftEnd && <span className="block text-xs text-slate-400">{clock(p.shiftEnd)} sched.</span>}
                     </td>
-                    <td className="px-2 py-2 whitespace-nowrap tabular-nums">{p.clockOut && length(p.clockIn, p.clockOut)}</td>
+                    <td className="px-2 py-2 whitespace-nowrap tabular-nums">
+                      {p.clockOut && worked(p)}
+                      {p.breakSeconds >= 60 && <span className="block text-xs text-slate-500">{Math.round(p.breakSeconds / 60)} min break</span>}
+                    </td>
                     <td className="px-2 py-2">{p.showTypeName ?? "—"}</td>
                     <td className="px-2 py-2">
                       {p.positionName ?? "—"}

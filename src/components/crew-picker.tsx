@@ -8,6 +8,9 @@ import { Avatar } from "./ui";
 
 const MAX_OPEN = 100;
 
+/** How close to the weekly hour limit someone is before their row turns yellow. */
+const NEAR_LIMIT_HOURS = 3;
+
 export type CrewHours = Record<number, { week: number; limit: number | null }>;
 
 const hrs = (h: number) => `${Math.round(h * 10) / 10}h`;
@@ -146,8 +149,10 @@ export function CrewPicker({
     // People already on it count this shift in their week; for others, it would be added.
     const after = h.week + (assignedIds.includes(p.id) ? 0 : shiftHours);
     const over = h.limit != null && after > h.limit + 1e-9;
+    // Within 3 hours of their weekly limit already (Jake, 2026-10-15): the row turns yellow.
+    const near = h.limit != null && h.limit - h.week <= NEAR_LIMIT_HOURS + 1e-9;
     return (
-      <li key={p.id} className="flex items-center gap-3 px-4 py-2">
+      <li key={p.id} className={`flex items-center gap-3 px-4 py-2 ${near ? "bg-yellow-100" : ""}`}>
         <Avatar person={p} size={32} />
         <span className="min-w-0 flex-1 text-sm">
           <span className="font-medium">
@@ -159,7 +164,11 @@ export function CrewPicker({
             {h.limit != null && <span className="text-slate-400"> of {h.limit}h</span>}
           </span>
           {!assignedIds.includes(p.id) && note(p.id) && <span className="block text-xs text-sky-700">{note(p.id)}</span>}
-          {over && <span className="block text-xs text-amber-700">This shift puts them over their weekly limit</span>}
+          {over ? (
+            <span className="block text-xs text-amber-700">This shift puts them over their weekly limit</span>
+          ) : (
+            near && <span className="block text-xs text-yellow-800">Within {NEAR_LIMIT_HOURS} hours of their weekly limit</span>
+          )}
         </span>
         {on ? (
           <button

@@ -1,7 +1,7 @@
 import "server-only";
 import { listPeople, payRateLookup, punchesBetween } from "@/lib/data";
 import { payFor, paysNothing, type RateKind } from "@/lib/pay";
-import { hoursBetween } from "@/lib/time";
+import { workedHours } from "@/lib/clock";
 import type { PersonType } from "@/db/schema";
 
 /**
@@ -50,7 +50,7 @@ export async function kronosLines(from: string, end: string): Promise<KronosLine
     const person = byId.get(p.personId);
     if (paysNothing(person?.type)) continue;
     const rate = rateOf(p.personId, p.positionId, p.showTypeName);
-    const worked = hoursBetween(p.clockIn, p.clockOut!);
+    const worked = workedHours(p, p.clockOut!);
     const pay = rate ? payFor(rate, worked) : null;
     lines.push({
       punchId: p.id,

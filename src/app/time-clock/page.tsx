@@ -1,10 +1,11 @@
+import { workedHours } from "@/lib/clock";
 import Link from "next/link";
 import { clockForPerson } from "@/app/actions";
 import { LiveRefresh } from "@/components/live-refresh";
 import { Avatar, Empty } from "@/components/ui";
 import { listEvents, listPeople, punchesFor } from "@/lib/data";
 import { hours, lateBy, punchLabel, PunchTable } from "./punch-table";
-import { addDays, formatDay, formatTime, hoursBetween, nowLocal, today } from "@/lib/time";
+import { addDays, formatDay, formatTime, nowLocal, today } from "@/lib/time";
 import { requirePage } from "@/lib/permissions";
 import { forgotClockOut } from "@/lib/clock";
 
@@ -33,7 +34,7 @@ export default async function TimeClockPage({ searchParams }: { searchParams: Pr
     .filter((s) => s.personId && s.status !== "declined" && !punchedShiftIds.has(s.id) && (!isToday || s.startsAt <= now))
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
   const late = punches.filter((p) => lateBy(p) > 0).length;
-  const total = punches.reduce((sum, p) => sum + hoursBetween(p.clockIn, p.clockOut ?? now), 0);
+  const total = punches.reduce((sum, p) => sum + workedHours(p, now), 0);
 
   return (
     <>
@@ -88,7 +89,7 @@ export default async function TimeClockPage({ searchParams }: { searchParams: Pr
                         </p>
                       )}
                     </div>
-                    <span className="font-semibold tabular-nums text-emerald-700">{hours(hoursBetween(p.clockIn, now))}</span>
+                    <span className="font-semibold tabular-nums text-emerald-700">{hours(workedHours(p, now))}</span>
                     <form action={clockForPerson}>
                       <input type="hidden" name="personId" value={p.personId} />
                       <button className="btn-secondary">Clock out</button>

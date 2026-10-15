@@ -1,0 +1,1 @@
+ALTER TABLE "people" ADD COLUMN "removed_at" timestamp;

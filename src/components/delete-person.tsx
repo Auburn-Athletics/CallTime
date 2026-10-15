@@ -1,6 +1,6 @@
 /** What the delete confirmation says: it can't be undone, and what goes with them. */
 export const deleteMessage = (first: string, last: string) =>
-  `Permanently delete ${first} ${last}? This removes their profile, availability, leave and clock-in history, and can't be undone. Their past shifts stay on the games as open spots.`;
+  `Delete ${first} ${last}? They come off the Staff lists for good and their upcoming shifts become open spots. Their past shifts, clock-ins and time sheets stay in Reports and Payroll.`;
 
 export function TrashIcon() {
   return (

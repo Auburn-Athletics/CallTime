@@ -73,16 +73,19 @@ export const startingHourly = (p: HourlyOnly, personType: string | null | undefi
 export const paysNothing = (personType: string | null | undefined) => personType === "full_time";
 
 /**
- * The rate a person is paid on a shift: $0 for full-time staff; for an
- * hourly-only position their hourly rate (else the student or TES rate);
- * otherwise the rate the show type picks from their own rates or the position's.
+ * The rate a person is paid on a shift: $0 for full-time staff; a PSC's own
+ * rate per hour when they have one (Jake, 2026-10-15); for an hourly-only
+ * position their hourly rate (else the student or TES rate); otherwise the
+ * rate the show type picks from their own rates or the position's.
  */
 export const personRate = (
   personType: string | null | undefined,
   showTypeName: string | null | undefined,
   own: RateRow | null | undefined,
   position: (HourlyOnly & RateRow) | null | undefined,
+  pscRateCents?: number | null,
 ): Rate | null => {
+  if (personType === "psc" && pscRateCents != null) return { basis: "hourly", cents: pscRateCents, plain: true };
   if (position?.hourlyOnly) {
     if (paysNothing(personType)) return { basis: "hourly", cents: 0, plain: true };
     const cents = own?.hourlyRateCents ?? startingHourly(position, personType);

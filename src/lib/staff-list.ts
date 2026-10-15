@@ -21,7 +21,8 @@ export async function staffList(search: StaffSearch) {
     listShowTypesWithPositions(),
   ]);
   const active = everyone.filter((p) => p.active);
-  const inactive = everyone.filter((p) => !p.active);
+  // Deleted people stay in reports but leave the Staff lists.
+  const inactive = everyone.filter((p) => !p.active && !p.removedAt);
 
   const show = showTypes.find((t) => t.id === (Number(search.show) || undefined));
   const positionId = show ? Number(search.position) || undefined : undefined;

@@ -6,12 +6,20 @@ import { getDb } from "@/db";
 import { schedulerPositions, schedulerShowTypes } from "@/db/schema";
 import { listPeople, listPositions, listShowTypes } from "@/lib/data";
 import { requirePage, ROLE_LABEL } from "@/lib/permissions";
-import { availabilityDueDate, CLOCK_IN_EARLY_CHOICES, clockInEarlyMinutes, getBranding, NAV_COLOR_CHOICES, weeklyLimits } from "@/lib/settings";
-import { saveClockInEarly } from "./actions";
+import {
+  availabilityDueDates,
+  CLOCK_IN_EARLY_CHOICES,
+  clockInEarlyMinutes,
+  getBranding,
+  NAV_COLOR_CHOICES,
+  weatherEnabled,
+  weeklyLimits,
+} from "@/lib/settings";
+import { saveClockInEarly, saveWeather } from "./actions";
 import { WeeklyLimitsForm } from "./weekly-limits";
 import { AvailabilityDueForm } from "./availability-due";
 import { TimeLanguageForm } from "./time-language";
-import { timePrefs } from "@/lib/time";
+import { timePrefs, today } from "@/lib/time";
 import { ColorForm, LogoForm } from "./branding";
 import { PermissionsList } from "./permissions";
 import { SlackForm } from "./social";
@@ -31,7 +39,7 @@ type Section = (typeof SECTIONS)[number]["id"];
 /**
  * Administrators only. Buttons like the Schedule tab's split the page (Jake,
  * 2026-10-14): Customization (colors and logo), Scheduling (clock-in window,
- * hour limits, permissions), Time and Language (2026-10-15), Integration (Slack) and Activity.
+ * hour limits, permissions), Time and Language (2026-10-15), Integration (Weather, Slack) and Activity.
  */
 export default async function AdminSettingsPage({ searchParams }: { searchParams: Promise<{ section?: string }> }) {
   const me = await requirePage("admin");
@@ -47,7 +55,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
       {section === "customization" && <Customization me={me} />}
       {section === "scheduling" && <Scheduling meId={me.id} />}
       {section === "time" && <TimeSection />}
-      {section === "integration" && <SlackSection />}
+      {section === "integration" && <IntegrationSection />}
       {section === "activity" && <ActivitySection />}
     </>
   );
@@ -90,11 +98,22 @@ async function Customization({ me }: { me: { firstName: string; lastName: string
   );
 }
 
+/** The months Availability Due Dates lists: this month and the next 11, plus the 3 before it when they have a date. */
+function dueMonths(dates: Record<string, string>) {
+  const start = new Date(`${today().slice(0, 7)}-01T00:00:00Z`);
+  const month = (i: number) => {
+    const d = new Date(start);
+    d.setUTCMonth(d.getUTCMonth() + i);
+    return d.toISOString().slice(0, 7);
+  };
+  return [...[-3, -2, -1].map(month).filter((m) => dates[m]), ...Array.from({ length: 12 }, (_, i) => month(i))];
+}
+
 async function Scheduling({ meId }: { meId: number }) {
   const db = await getDb();
   const [early, due, limits, staff, showTypes, positions, scopeShows, scopePositions] = await Promise.all([
     clockInEarlyMinutes(),
-    availabilityDueDate(),
+    availabilityDueDates(),
     weeklyLimits(),
     listPeople({ includeInactive: true }),
     listShowTypes(),
@@ -102,16 +121,18 @@ async function Scheduling({ meId }: { meId: number }) {
     db.select().from(schedulerShowTypes),
     db.select().from(schedulerPositions),
   ]);
-  const people = staff.map((p) => ({
-    id: p.id,
-    firstName: p.firstName,
-    lastName: p.lastName,
-    photoVersion: p.photoVersion,
-    role: p.role,
-    active: p.active,
-    showTypeIds: scopeShows.filter((s) => s.personId === p.id).map((s) => s.showTypeId),
-    positionIds: scopePositions.filter((s) => s.personId === p.id).map((s) => s.positionId),
-  }));
+  const people = staff
+    .filter((p) => !p.removedAt)
+    .map((p) => ({
+      id: p.id,
+      firstName: p.firstName,
+      lastName: p.lastName,
+      photoVersion: p.photoVersion,
+      role: p.role,
+      active: p.active,
+      showTypeIds: scopeShows.filter((s) => s.personId === p.id).map((s) => s.showTypeId),
+      positionIds: scopePositions.filter((s) => s.personId === p.id).map((s) => s.positionId),
+    }));
   return (
     <>
       <section id="clock-in" className="card mb-6 scroll-mt-4 p-5">
@@ -133,12 +154,12 @@ async function Scheduling({ meId }: { meId: number }) {
       </section>
 
       <section id="availability-due" className="card mb-6 scroll-mt-4 p-5">
-        <h2 className="text-lg font-semibold">Availability Due Date</h2>
+        <h2 className="text-lg font-semibold">Availability Due Dates</h2>
         <p className="mb-4 text-sm text-slate-500">
-          The last day employees can put in their availability. Anyone who adds or changes availability after it shows up on the Late Availability
-          report in the Reports tab.
+          The last day employees can put in each month&apos;s availability. Anyone who adds or changes availability for a month after its due date
+          shows up on the Late Availability report in the Reports tab. Leave a month blank if it has no due date.
         </p>
-        <AvailabilityDueForm day={due} />
+        <AvailabilityDueForm dates={due} months={dueMonths(due)} />
       </section>
 
       <section id="hours" className="card mb-6 scroll-mt-4 p-5">
@@ -197,8 +218,38 @@ async function TimeSection() {
   );
 }
 
-async function SlackSection() {
-  const slack = await slackStatus();
+async function IntegrationSection() {
+  const [slack, weather] = await Promise.all([slackStatus(), weatherEnabled()]);
+  return (
+    <>
+      <section id="weather" className="card mb-6 scroll-mt-4 p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-lg font-semibold">Weather</h2>
+            <p className="text-sm text-slate-500">
+              Game Day Weather on the Dashboard, and the weather at game time on employees&apos; upcoming shifts. From the National Weather Service.
+            </p>
+          </div>
+          <form action={saveWeather} className="flex items-center gap-3">
+            <input type="hidden" name="on" value={weather ? "0" : "1"} />
+            <span className={`text-sm font-medium ${weather ? "text-emerald-700" : "text-slate-500"}`}>{weather ? "On" : "Off"}</span>
+            <button
+              role="switch"
+              aria-checked={weather}
+              aria-label="Show weather on the Dashboard"
+              className={`relative h-6 w-11 shrink-0 rounded-full transition ${weather ? "bg-brand" : "bg-slate-300"}`}
+            >
+              <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${weather ? "left-5.5" : "left-0.5"}`} />
+            </button>
+          </form>
+        </div>
+      </section>
+      <SlackCard slack={slack} />
+    </>
+  );
+}
+
+function SlackCard({ slack }: { slack: Awaited<ReturnType<typeof slackStatus>> }) {
   return (
     <section id="slack" className="card mb-6 scroll-mt-4 p-5">
       <h2 className="text-lg font-semibold">Slack</h2>

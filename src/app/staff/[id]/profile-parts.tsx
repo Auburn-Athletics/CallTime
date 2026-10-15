@@ -5,6 +5,7 @@ import { money } from "@/lib/money";
 import { payBasis, payFor, paysNothing, personRate, rateLabel, ratesOf, startingHourly, type Rate } from "@/lib/pay";
 import { formatTime, hoursBetween, toDate } from "@/lib/time";
 import { HourLimitPicker } from "./hour-limit";
+import { PscRateForm } from "./psc-rate";
 import { PositionAssignments } from "./position-assignments";
 
 // Sections shared by an employee's profile (Staff) and their own My profile page.
@@ -43,6 +44,7 @@ export async function profileData(person: Person, day: string) {
       showTypes.find((t) => t.id === showTypeId)?.name,
       ownRate.get(positionId),
       positions.find((p) => p.id === positionId),
+      person.pscRateCents,
     );
 
   // A position's starting rates for this person; an hourly-only one starts at the student or TES rate.
@@ -155,6 +157,27 @@ export function ShiftSections({ data, day, scheduleHref, own }: { data: Data; da
         )}
       </section>
     </>
+  );
+}
+
+/** A PSC's own hourly rate, paid on every shift instead of the position rates (Jake, 2026-10-15). */
+export function PscRateSection({ person, editable }: { person: Person; editable: boolean }) {
+  if (person.type !== "psc") return null;
+  return (
+    <section className="card">
+      <h2 className="border-b border-slate-100 p-4 font-semibold">PSC rate</h2>
+      <div className="space-y-3 p-4 text-sm">
+        {editable ? (
+          <PscRateForm personId={person.id} cents={person.pscRateCents} />
+        ) : (
+          <p className="font-medium">{person.pscRateCents == null ? "No special rate" : `${money(person.pscRateCents)} per hour`}</p>
+        )}
+        <p className="text-xs text-slate-500">
+          When set, this hourly rate is what they&rsquo;re paid for every shift, in any position or show type, including linear and football games. Leave it
+          blank to use their position rates.
+        </p>
+      </div>
+    </section>
   );
 }
 

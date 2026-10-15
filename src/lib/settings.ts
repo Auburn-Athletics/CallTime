@@ -54,8 +54,13 @@ export async function setSettings(values: Record<string, string | null>) {
 // Saturday), set on Admin settings. Picking up a released or open shift that
 // would go over it isn't offered. null means no limit.
 export type WeeklyLimits = Record<PersonType, number | null>;
-export const DEFAULT_WEEKLY_LIMITS: WeeklyLimits = { student: 20, tes: 29, full_time: null };
-const LIMIT_KEYS: Record<PersonType, string> = { student: "hoursLimitStudent", tes: "hoursLimitTes", full_time: "hoursLimitFullTime" };
+export const DEFAULT_WEEKLY_LIMITS: WeeklyLimits = { student: 20, tes: 29, full_time: null, psc: null };
+const LIMIT_KEYS: Record<PersonType, string> = {
+  student: "hoursLimitStudent",
+  tes: "hoursLimitTes",
+  full_time: "hoursLimitFullTime",
+  psc: "hoursLimitPsc",
+};
 
 export async function weeklyLimits(): Promise<WeeklyLimits> {
   const db = await getDb();
@@ -87,14 +92,55 @@ export async function clockInEarlyMinutes(): Promise<number> {
   return (CLOCK_IN_EARLY_CHOICES as readonly number[]).includes(n) ? n : DEFAULT_CLOCK_IN_EARLY;
 }
 
-/** When employees' availability is due (Admin settings › Scheduling, Jake 2026-10-15), "YYYY-MM-DD", or null when none is set. */
-export async function availabilityDueDate(): Promise<string | null> {
+/** Whether the Dashboard shows Game Day Weather (Admin settings › Integration, Jake 2026-10-15). On unless turned off. */
+export async function weatherEnabled(): Promise<boolean> {
   const db = await getDb();
   const [row] = await db
     .select()
     .from(appSettings)
-    .where(inArray(appSettings.key, ["availabilityDue"]));
-  return row?.value && /^\d{4}-\d{2}-\d{2}$/.test(row.value) ? row.value : null;
+    .where(inArray(appSettings.key, ["weather"]));
+  return row?.value !== "off";
+}
+
+/**
+ * The first day of a pay period (Payroll › Pay Period, Jake 2026-10-15:
+ * payroll is due every 2 weeks). Periods run 14 days from it, before and after.
+ */
+export async function payPeriodStart(fallback: string): Promise<string> {
+  const db = await getDb();
+  const [row] = await db
+    .select()
+    .from(appSettings)
+    .where(inArray(appSettings.key, ["payPeriodStart"]));
+  return isDay(row?.value) ? row.value : fallback;
+}
+
+const isDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
+
+/**
+ * When each month's availability is due (Admin settings › Scheduling, Jake
+ * 2026-10-15: the date can differ by month), as { "2026-11": "2026-10-25" }:
+ * November's availability is due October 25. A single due date saved before
+ * months existed counts for the month after it.
+ */
+export async function availabilityDueDates(): Promise<Record<string, string>> {
+  const db = await getDb();
+  const rows = await db
+    .select()
+    .from(appSettings)
+    .where(inArray(appSettings.key, ["availabilityDueByMonth", "availabilityDue"]));
+  const map: Record<string, string> = {};
+  try {
+    const saved = JSON.parse(rows.find((r) => r.key === "availabilityDueByMonth")?.value ?? "{}") as Record<string, unknown>;
+    for (const [month, day] of Object.entries(saved)) if (/^\d{4}-\d{2}$/.test(month) && isDay(day)) map[month] = day;
+  } catch {}
+  const single = rows.find((r) => r.key === "availabilityDue")?.value;
+  if (!Object.keys(map).length && isDay(single)) {
+    const d = new Date(`${single.slice(0, 7)}-01T00:00:00Z`);
+    d.setUTCMonth(d.getUTCMonth() + 1);
+    map[d.toISOString().slice(0, 7)] = single;
+  }
+  return map;
 }
 
 export async function setWeeklyLimits(limits: WeeklyLimits) {

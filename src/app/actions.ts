@@ -54,6 +54,7 @@ import { currentPerson } from "@/lib/session";
 import { makeSessionToken, SESSION_COOKIE, SESSION_DAYS } from "@/lib/session-token";
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { addDays, dayKey, formatDay, formatTime, fromInputValue, hoursBetween, nowLocal, toDate, toLocal, today } from "@/lib/time";
+import { endBreakAt } from "@/lib/clock";
 
 const optional = z
   .string()
@@ -1028,8 +1029,16 @@ export async function deletePerson(form: FormData) {
     .from(people)
     .where(eq(people.id, personId));
   if (!person || person.active) return;
-  await db.delete(people).where(eq(people.id, personId));
-  await audit("person.deleted", `Permanently deleted ${person.firstName} ${person.lastName}.`);
+  // Kept for reports (Jake, 2026-10-15): they leave the Staff lists, and shifts still to come become open spots.
+  const now = nowLocal();
+  await db.transaction(async (tx) => {
+    await tx.update(people).set({ removedAt: now }).where(eq(people.id, personId));
+    await tx
+      .update(shifts)
+      .set({ personId: null, status: "open", seenAt: null, publishedAt: null, ...NOT_RELEASED })
+      .where(and(eq(shifts.personId, personId), gt(shifts.startsAt, now)));
+  });
+  await audit("person.deleted", `Deleted ${person.firstName} ${person.lastName} from staff (kept in reports).`);
   revalidatePath("/", "layout");
   if (form.get("from") === "profile") redirect("/staff?list=inactive");
 }
@@ -1041,7 +1050,10 @@ export async function setPersonActive(form: FormData) {
   // Administrators can't lock themselves out.
   if (!active && personId === me.id) return;
   const db = await getDb();
-  await db.update(people).set({ active }).where(eq(people.id, personId));
+  await db
+    .update(people)
+    .set(active ? { active, removedAt: null } : { active })
+    .where(eq(people.id, personId));
   await audit(active ? "person.enabled" : "person.disabled", `${active ? "Enabled" : "Disabled"} ${await personName(personId)}'s account.`, {
     personId,
   });
@@ -1413,7 +1425,10 @@ async function togglePunch(personId: number, source: "self" | "scheduler") {
   const at = nowLocal();
   const open = await openPunch(personId);
   if (open) {
-    await db.update(timePunches).set({ clockOut: at }).where(eq(timePunches.id, open.id));
+    await db
+      .update(timePunches)
+      .set({ clockOut: at, ...(open.breakStartedAt ? endBreakAt(open, at) : {}) })
+      .where(eq(timePunches.id, open.id));
   } else {
     try {
       await db.insert(timePunches).values({ personId, shiftId: await shiftToClockInto(personId, at), clockIn: at, source });
@@ -1500,14 +1515,45 @@ export async function clockOut(_prev: ClockResult, form: FormData): Promise<Cloc
   const open = await openPunch(person.id);
   if (!open) return { error: "You're not clocked in." };
   const db = await getDb();
+  const at = nowLocal();
+  // Clocking out during a break ends the break then.
   const [done] = await db
     .update(timePunches)
-    .set({ clockOut: nowLocal() })
+    .set({ clockOut: at, ...(open.breakStartedAt ? endBreakAt(open, at) : {}) })
     .where(and(eq(timePunches.id, open.id), isNull(timePunches.clockOut)))
     .returning({ id: timePunches.id });
   revalidatePath("/", "layout");
   if (!done) return { error: "You're not clocked in." };
   return { ok: "You're clocked out. Your hours were sent for approval." };
+}
+
+/**
+ * Take a Break (Jake, 2026-10-15): the time worked stops counting until they
+ * tap Clock Back In. With `back` set, it ends the break.
+ */
+export async function takeBreak(_prev: ClockResult, form: FormData): Promise<ClockResult> {
+  const person = await clockPerson(form);
+  if (!person) return { error: "Sign in again, then try that again." };
+  const open = await openPunch(person.id);
+  if (!open) return { error: "You're not clocked in." };
+  const db = await getDb();
+  const at = nowLocal();
+  if (form.get("back") === "1") {
+    if (!open.breakStartedAt) return { ok: "You're back on the clock." };
+    await db
+      .update(timePunches)
+      .set(endBreakAt(open, at))
+      .where(and(eq(timePunches.id, open.id), isNotNull(timePunches.breakStartedAt)));
+    revalidatePath("/", "layout");
+    return { ok: "You're back on the clock." };
+  }
+  if (open.breakStartedAt) return { ok: "You're already on a break." };
+  await db
+    .update(timePunches)
+    .set({ breakStartedAt: at })
+    .where(and(eq(timePunches.id, open.id), isNull(timePunches.clockOut), isNull(timePunches.breakStartedAt)));
+  revalidatePath("/", "layout");
+  return { ok: "You're on a break. Your time is paused until you clock back in." };
 }
 
 /**
@@ -2339,6 +2385,22 @@ export async function updateMyProfile(form: FormData) {
   await savePhoto(me.id, form);
   revalidatePath("/", "layout");
   redirect("/profile?saved=1");
+}
+
+/** An administrator setting a PSC's own hourly rate on their profile (Jake, 2026-10-15); blank clears it. */
+export async function setPscRate(_prev: { ok?: string; error?: string } | null, form: FormData): Promise<{ ok?: string; error?: string }> {
+  await requireRole("admin");
+  const personId = id.parse(form.get("personId"));
+  const raw = String(form.get("rate") ?? "").trim();
+  const dollars = raw === "" ? null : Number(raw);
+  if (dollars != null && !(Number.isFinite(dollars) && dollars >= 0 && dollars <= 1000)) return { error: "Enter a rate between $0 and $1,000." };
+  const db = await getDb();
+  await db
+    .update(people)
+    .set({ pscRateCents: dollars == null ? null : Math.round(dollars * 100) })
+    .where(eq(people.id, personId));
+  revalidatePath("/", "layout");
+  return { ok: dollars == null ? "Cleared. Their position rates apply." : "Saved." };
 }
 
 /** An administrator setting someone's weekly hour limit (0–29) on their profile; empty uses the department default. */

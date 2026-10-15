@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState } from "react";
-import { clockIn, clockOut } from "@/app/actions";
+import { clockIn, clockOut, takeBreak } from "@/app/actions";
 import type { ClockState } from "@/lib/data";
 import { formatShortDay, formatTime } from "@/lib/time";
 
@@ -10,14 +10,16 @@ const pad = (n: number) => String(n).padStart(2, "0");
 const clock = (s: number) => `${Math.floor(s / 3600)}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`;
 const secondsBetween = (a: string, b: string) => (Date.parse(`${b.replace(" ", "T")}Z`) - Date.parse(`${a.replace(" ", "T")}Z`)) / 1000;
 
-/** Seconds on the clock, counting up from what the server said when the page loaded. */
-function useElapsed(start: number) {
+/** Seconds on the clock, counting up from what the server said when the page loaded (standing still while `paused`). */
+function useElapsed(start: number, paused = false) {
   const [elapsed, setElapsed] = useState(start);
   useEffect(() => {
+    setElapsed(start);
+    if (paused) return;
     const t0 = Date.now();
     const id = setInterval(() => setElapsed(start + Math.floor((Date.now() - t0) / 1000)), 1000);
     return () => clearInterval(id);
-  }, [start]);
+  }, [start, paused]);
   return elapsed;
 }
 
@@ -51,22 +53,48 @@ export function ClockCard({ state, token }: { state: ClockState; token?: string 
 }
 
 function OnTheClock({ open, token }: { open: NonNullable<ClockState["open"]>; token?: string }) {
-  const elapsed = useElapsed(open.elapsedSeconds);
+  const onBreak = !!open.onBreakSince;
+  const elapsed = useElapsed(open.elapsedSeconds, onBreak);
   const [result, action, pending] = useActionState(clockOut, null);
+  const [breakResult, breakAction, breakPending] = useActionState(takeBreak, null);
   const dialog = useRef<HTMLDialogElement>(null);
   return (
     <div className="text-center">
-      <p className="flex items-center justify-center gap-2 text-sm font-semibold text-emerald-700">
-        <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-emerald-500" aria-hidden />
-        You&rsquo;re On the Clock
-      </p>
-      <p className="my-2 text-5xl font-semibold tabular-nums" aria-label="Time on the clock" role="timer">
+      {onBreak ? (
+        <p className="flex items-center justify-center gap-2 text-sm font-semibold text-amber-700">
+          <span className="h-2.5 w-2.5 rounded-full bg-amber-500" aria-hidden />
+          On a Break
+        </p>
+      ) : (
+        <p className="flex items-center justify-center gap-2 text-sm font-semibold text-emerald-700">
+          <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-emerald-500" aria-hidden />
+          You&rsquo;re On the Clock
+        </p>
+      )}
+      <p className={`my-2 text-5xl font-semibold tabular-nums ${onBreak ? "text-slate-400" : ""}`} aria-label="Time worked" role="timer">
         {clock(elapsed)}
       </p>
       <p className="mb-4 text-sm text-slate-500">
-        Since {formatTime(open.clockIn)}
-        {open.positionName && ` · ${open.positionName}`}
+        {onBreak ? (
+          <>Paused since {formatTime(open.onBreakSince!)}. Your time picks up again when you clock back in.</>
+        ) : (
+          <>
+            Since {formatTime(open.clockIn)}
+            {open.positionName && ` · ${open.positionName}`}
+            {open.breakSeconds >= 60 && ` · ${Math.round(open.breakSeconds / 60)} min on break`}
+          </>
+        )}
       </p>
+      <form action={breakAction} className="mx-auto mb-2 max-w-xs">
+        {token && <input type="hidden" name="token" value={token} />}
+        {onBreak && <input type="hidden" name="back" value="1" />}
+        <button
+          className={`btn w-full py-3 text-base ${onBreak ? "bg-emerald-600 text-white hover:bg-emerald-700" : "border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"}`}
+          disabled={breakPending}
+        >
+          {breakPending ? "One moment…" : onBreak ? "Clock Back In" : "Take a Break"}
+        </button>
+      </form>
       <button
         type="button"
         className="btn w-full max-w-xs bg-red-600 py-3 text-base text-white hover:bg-red-700"
@@ -74,6 +102,7 @@ function OnTheClock({ open, token }: { open: NonNullable<ClockState["open"]>; to
       >
         Clock out
       </button>
+      <Notice state={breakResult?.error ? breakResult : null} />
       <Notice state={result} />
       <dialog
         ref={dialog}
@@ -85,7 +114,9 @@ function OnTheClock({ open, token }: { open: NonNullable<ClockState["open"]>; to
           {token && <input type="hidden" name="token" value={token} />}
           <h2 className="text-lg font-semibold">Clock out?</h2>
           <p className="mt-1 mb-5 text-sm text-slate-600">
-            You&rsquo;ve been on the clock {clock(elapsed)}. Your hours go to an administrator for approval.
+            You&rsquo;ve worked {clock(elapsed)}
+            {open.breakSeconds >= 60 && `, not counting ${Math.round(open.breakSeconds / 60)} min on break`}. Your hours go to an administrator for
+            approval.
           </p>
           <button className="btn w-full bg-red-600 py-3 text-base text-white hover:bg-red-700" disabled={pending}>
             {pending ? "Clocking out…" : "Confirm clock out"}

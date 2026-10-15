@@ -3,7 +3,8 @@ import { Empty } from "@/components/ui";
 import { payRateLookup, punchesBetween, type Punch } from "@/lib/data";
 import { money } from "@/lib/money";
 import { payFor, rateLabel } from "@/lib/pay";
-import { formatDay, formatTime, hoursBetween } from "@/lib/time";
+import { formatDay, formatTime } from "@/lib/time";
+import { workedHours } from "@/lib/clock";
 import { PayrollHeader, payrollWindow, Tile, type WindowSearch } from "../window";
 import { requirePage } from "@/lib/permissions";
 
@@ -24,7 +25,7 @@ export default async function ConfirmedTimeSheetsPage({ searchParams }: { search
     payRateLookup(),
   ]);
   const rows = [...approved].reverse();
-  const hoursOf = (p: Punch) => hoursBetween(p.clockIn, p.clockOut!);
+  const hoursOf = (p: Punch) => workedHours(p, p.clockOut!);
   const total = rows.reduce((n, p) => n + hoursOf(p), 0);
   // Pay in cents: the person's Linear or Football rate per game for those show types, else hours times their hourly rate.
   const rate = (p: Punch) => rateOf(p.personId, p.positionId, p.showTypeName);
@@ -53,9 +54,14 @@ export default async function ConfirmedTimeSheetsPage({ searchParams }: { search
         from={from}
         to={to}
         actions={
-          <a href={`/time-clock/manage/approved.csv?from=${from}&to=${to}`} className="btn-secondary">
-            Download CSV
-          </a>
+          <>
+            <a href={`/time-clock/manage/approved.xlsx?from=${from}&to=${to}`} className="btn-secondary">
+              Download as Excel
+            </a>
+            <a href={`/time-clock/manage/approved.csv?from=${from}&to=${to}`} className="btn-secondary">
+              Download CSV
+            </a>
+          </>
         }
       />
 

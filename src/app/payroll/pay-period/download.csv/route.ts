@@ -1,0 +1,58 @@
+import { isAdmin, viewer } from "@/lib/permissions";
+import { csvResponse } from "../../csv";
+import { periodFromUrl } from "../period-from-url";
+
+const dollars = (cents: number) => (cents / 100).toFixed(2);
+
+/** Payroll › Pay Period as CSV: one row per employee, linear + football + time sheets ÷ 25. */
+export async function GET(req: Request) {
+  if (!isAdmin(await viewer())) return new Response("Only administrators can download this.", { status: 403 });
+  const { from, to, rows, totals } = await periodFromUrl(req);
+  return csvResponse(
+    [
+      [
+        "Employee ID",
+        "Banner ID",
+        "Last name",
+        "First name",
+        "Linear games",
+        "Linear",
+        "Football games",
+        "Football",
+        "Time sheet hours",
+        "Time sheets",
+        "Total",
+        "Units",
+      ],
+      ...rows.map((r) => [
+        r.employeeId,
+        r.bannerId,
+        r.lastName,
+        r.firstName,
+        String(r.linear.games),
+        dollars(r.linear.pay),
+        String(r.football.games),
+        dollars(r.football.pay),
+        r.timesheets.hours.toFixed(2),
+        dollars(r.timesheets.pay),
+        dollars(r.totalCents),
+        r.units.toFixed(2),
+      ]),
+      [
+        null,
+        null,
+        "Total",
+        null,
+        null,
+        dollars(totals.linear),
+        null,
+        dollars(totals.football),
+        null,
+        dollars(totals.timesheets),
+        dollars(totals.total),
+        totals.units.toFixed(2),
+      ],
+    ],
+    `pay-period-${from}-to-${to}.csv`,
+  );
+}

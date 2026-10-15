@@ -28,7 +28,8 @@ import {
   type ShowType,
 } from "@/db/schema";
 import { blocks, occursOn } from "@/lib/availability";
-import { addDays, addMinutes, dayKey, formatTime, hoursBetween, instantOf, weekStart } from "@/lib/time";
+import { addDays, addMinutes, dayKey, formatTime, hoursBetween, weekStart } from "@/lib/time";
+import { breakSecondsOf, workedHours } from "@/lib/clock";
 import { clockInEarlyMinutes, weeklyLimits } from "@/lib/settings";
 import { worksAt } from "@/lib/people";
 
@@ -664,6 +665,9 @@ export type Punch = {
   positionName: string | null;
   shiftStart: string | null;
   shiftEnd: string | null;
+  /** Finished breaks in seconds, and a break going on now (Jake, 2026-10-15). */
+  breakSeconds: number;
+  breakStartedAt: string | null;
 };
 
 /**
@@ -688,6 +692,8 @@ export async function punchesBetween(
       source: timePunches.source,
       notes: timePunches.notes,
       approvedAt: timePunches.approvedAt,
+      breakSeconds: timePunches.breakSeconds,
+      breakStartedAt: timePunches.breakStartedAt,
       punchShowTypeId: timePunches.showTypeId,
       punchPositionId: timePunches.positionId,
       shiftId: timePunches.shiftId,
@@ -841,6 +847,8 @@ export type ScheduledRow = {
   startsAt: string;
   endsAt: string;
   hours: number;
+  /** Whether it's on the published schedule. */
+  published: boolean;
 };
 
 /**
@@ -865,6 +873,7 @@ export async function scheduledHours(fromDay: string, toDay: string): Promise<Sc
       positionName: positions.name,
       startsAt: shifts.startsAt,
       endsAt: shifts.endsAt,
+      publishedAt: shifts.publishedAt,
     })
     .from(shifts)
     .innerJoin(people, eq(people.id, shifts.personId))
@@ -879,7 +888,7 @@ export async function scheduledHours(fromDay: string, toDay: string): Promise<Sc
       ),
     )
     .orderBy(asc(shifts.startsAt), asc(people.lastName));
-  return rows.map((r) => ({ ...r, hours: hoursBetween(r.startsAt, r.endsAt) }));
+  return rows.map(({ publishedAt, ...r }) => ({ ...r, hours: hoursBetween(r.startsAt, r.endsAt), published: publishedAt != null }));
 }
 
 /**
@@ -927,16 +936,17 @@ export async function payRateLookup() {
   const [own, list, staff] = await Promise.all([
     db.select().from(personPositions),
     listPositions(),
-    db.select({ id: people.id, type: people.type }).from(people),
+    db.select({ id: people.id, type: people.type, pscRateCents: people.pscRateCents }).from(people),
   ]);
   const mine = new Map(own.map((r) => [`${r.personId}:${r.positionId}`, r]));
-  const typeOf = new Map(staff.map((p) => [p.id, p.type]));
+  const who = new Map(staff.map((p) => [p.id, p]));
   const base = new Map(list.map((p) => [p.id, p]));
   return (personId: number | null, positionId: number | null, showTypeName: string | null | undefined) => {
     if (positionId == null) return null;
     const m = personId == null ? undefined : mine.get(`${personId}:${positionId}`);
     const b = base.get(positionId);
-    return personRate(personId == null ? null : typeOf.get(personId), showTypeName, m, b);
+    const person = personId == null ? undefined : who.get(personId);
+    return personRate(person?.type, showTypeName, m, b, person?.pscRateCents);
   };
 }
 
@@ -966,7 +976,15 @@ export async function recentShiftsFor(personId: number, beforeDay: string, limit
 export type ClockState = {
   now: string;
   /** On the clock: when they clocked in and for which position. */
-  open: { clockIn: string; positionName: string | null; elapsedSeconds: number } | null;
+  open: {
+    clockIn: string;
+    positionName: string | null;
+    /** Seconds worked so far, not counting breaks. */
+    elapsedSeconds: number;
+    /** When the break they're on now started (Jake, 2026-10-15); the timer stays still until they clock back in. */
+    onBreakSince: string | null;
+    breakSeconds: number;
+  } | null;
   /** Their current or next shift today or later that they haven't clocked in for yet. */
   shift: {
     id: number;
@@ -1044,7 +1062,9 @@ export async function clockState(personId: number, now: string): Promise<ClockSt
       ? {
           clockIn: open.clockIn,
           positionName: openPosition,
-          elapsedSeconds: Math.max(0, Math.round((instantOf(now) - instantOf(open.clockIn)) / 1000)),
+          elapsedSeconds: Math.round(workedHours(open, now) * 3600),
+          onBreakSince: open.breakStartedAt,
+          breakSeconds: breakSecondsOf(open, now),
         }
       : null,
     shift: next && opensAt ? { ...next, opensAt, earlyMinutes, canClockIn: opensAt <= now } : null,
@@ -1428,10 +1448,11 @@ export type LateAvailabilityRow = {
 /**
  * Employees who added or changed availability after the due date (the whole
  * day counts as on time), for the Late Availability report (Jake, 2026-10-15).
- * Time the app blocks off itself when someone's released shift is picked up
- * isn't counted.
+ * With `month` ("YYYY-MM"), only availability that falls in that month counts,
+ * since each month has its own due date. Time the app blocks off itself when
+ * someone's released shift is picked up isn't counted.
  */
-export async function lateAvailability(due: string): Promise<LateAvailabilityRow[]> {
+export async function lateAvailability(due: string, month?: string): Promise<LateAvailabilityRow[]> {
   const db = await getDb();
   const after = `${addDays(due, 1)} 00:00:00`;
   const rows = await db
@@ -1452,7 +1473,13 @@ export async function lateAvailability(due: string): Promise<LateAvailabilityRow
       ),
     );
   const byPerson = new Map<number, LateAvailabilityRow>();
+  const first = month && `${month}-01`;
+  const last = month && addDays(`${addMonthsTo(month, 1)}-01`, -1);
+  // A slot covers its start day, or with repeat days from its start to its end date (or on and on).
+  const inMonth = (s: typeof availabilitySlots.$inferSelect) =>
+    !first || !last || (s.startDay <= last && (s.repeatDays ? (s.untilDay ?? "9999-12-31") : s.startDay) >= first);
   for (const { slot, ...p } of rows) {
+    if (!inMonth(slot)) continue;
     const kind = slot.createdAt >= after ? "added" : "changed";
     const at = kind === "added" ? slot.createdAt : slot.updatedAt!;
     const row = byPerson.get(slot.personId) ?? { personId: slot.personId, ...p, first: at, entries: [] };
@@ -1463,6 +1490,13 @@ export async function lateAvailability(due: string): Promise<LateAvailabilityRow
   }
   for (const row of byPerson.values()) row.entries.sort((a, b) => a.at.localeCompare(b.at));
   return [...byPerson.values()].sort((a, b) => a.lastName.localeCompare(b.lastName) || a.firstName.localeCompare(b.firstName));
+}
+
+/** "2026-12" for addMonthsTo("2026-11", 1). */
+function addMonthsTo(month: string, n: number) {
+  const d = new Date(`${month}-01T00:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() + n);
+  return d.toISOString().slice(0, 7);
 }
 
 export type ReleaseHistoryRow = {

@@ -2,44 +2,70 @@ import Link from "next/link";
 import { Avatar, Empty, PERSON_TYPE_LABEL } from "@/components/ui";
 import { repeatLabel } from "@/lib/availability";
 import { lateAvailability } from "@/lib/data";
-import { formatDay, formatShortDay, formatTime } from "@/lib/time";
+import { dateLocale, formatDay, formatShortDay, formatTime } from "@/lib/time";
 
 const daysLate = (due: string, at: string) => Math.round((Date.parse(`${at.slice(0, 10)}T00:00:00Z`) - Date.parse(`${due}T00:00:00Z`)) / 86_400_000);
 const when = (at: string) => `${formatShortDay(at)}, ${at.slice(0, 4)} at ${formatTime(at)}`;
 const hhmm = (t: string, day: string) => formatTime(`${day} ${t}:00`);
 
+const monthName = (month: string) =>
+  new Date(`${month}-01T00:00:00Z`).toLocaleDateString(dateLocale(), { month: "long", year: "numeric", timeZone: "UTC" });
+
+/** The month the report opens on: the latest one whose due date has passed, else the next one coming up. */
+export function defaultDueMonth(dates: Record<string, string>, day: string) {
+  const months = Object.keys(dates).sort();
+  return months.filter((m) => dates[m] < day).at(-1) ?? months[0] ?? null;
+}
+
 /**
- * Late Availability (Jake, 2026-10-15): everyone who put in availability after
- * the due date set in Admin settings › Scheduling, with what they added or
- * changed and when. `due` comes from the page (the setting, or a date picked here).
+ * Late Availability (Jake, 2026-10-15): for a month, everyone who put in
+ * availability for that month after its due date (set per month in Admin
+ * settings › Scheduling), with what they added or changed and when.
  */
-export async function LateAvailability({ due, setting }: { due: string | null; setting: string | null }) {
+export async function LateAvailability({ dates, month }: { dates: Record<string, string>; month: string | null }) {
+  const months = Object.keys(dates).sort();
+  const due = month ? dates[month] : undefined;
   return (
     <>
-      <form className="mb-6 flex flex-wrap items-end gap-2">
-        <input type="hidden" name="report" value="late" />
-        <label>
-          <span className="label">Availability due</span>
-          <input type="date" name="due" defaultValue={due ?? ""} required className="input" />
-        </label>
-        <button className="btn-secondary">Update</button>
+      <div className="mb-6 flex flex-wrap items-end gap-2">
+        {months.length > 0 && (
+          <form className="flex flex-wrap items-end gap-2">
+            <input type="hidden" name="report" value="late" />
+            <label>
+              <span className="label">Month</span>
+              <select name="month" defaultValue={month ?? ""} className="input w-auto">
+                {months.map((m) => (
+                  <option key={m} value={m}>
+                    {monthName(m)} (due {formatShortDay(`${dates[m]} 00:00:00`)})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button className="btn-secondary">Show</button>
+          </form>
+        )}
         <Link href="/admin?section=scheduling#availability-due" className="pb-2.5 text-sm font-medium text-brand hover:underline">
-          {setting ? "Change the due date in Admin settings" : "Set the due date in Admin settings"}
+          {months.length ? "Change the due dates in Admin settings" : "Set the due dates in Admin settings"}
         </Link>
-      </form>
-      {due ? <Report due={due} /> : <Empty>No availability due date is set yet. Set one in Admin settings › Scheduling, or pick a date above.</Empty>}
+      </div>
+      {month && due ? (
+        <Report due={due} month={month} />
+      ) : (
+        <Empty>No availability due dates are set yet. Set one for each month in Admin settings › Scheduling.</Empty>
+      )}
     </>
   );
 }
 
-async function Report({ due }: { due: string }) {
-  const rows = await lateAvailability(due);
+async function Report({ due, month }: { due: string; month: string }) {
+  const rows = await lateAvailability(due, month);
   return (
     <section className="card">
       <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-100 p-4">
         <h2 className="font-semibold">Late Availability</h2>
         <p className="text-sm text-slate-500">
-          {rows.length} {rows.length === 1 ? "employee" : "employees"} put in availability after {formatDay(`${due} 00:00:00`)}
+          {rows.length} {rows.length === 1 ? "employee" : "employees"} put in {monthName(month)} availability after it was due{" "}
+          {formatDay(`${due} 00:00:00`)}
         </p>
       </div>
       {rows.length ? (

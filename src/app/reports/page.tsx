@@ -5,9 +5,10 @@ import { graduationTerm } from "@/lib/people";
 import { showColor } from "@/lib/show-colors";
 import { addDays, dateLocale, formatDay, formatShortDay, hoursBetween, toDate, today, weekStart } from "@/lib/time";
 import { requirePage } from "@/lib/permissions";
-import { availabilityDueDate } from "@/lib/settings";
-import { LateAvailability } from "./late-availability";
+import { availabilityDueDates } from "@/lib/settings";
+import { defaultDueMonth, LateAvailability } from "./late-availability";
 import { ReleasedShifts } from "./released-shifts";
+import { LateClockIns } from "./late-clock-ins";
 
 export const metadata = { title: "Reports" };
 
@@ -21,6 +22,7 @@ const REPORTS = [
   { id: "trainings", label: "Trainings" },
   { id: "late", label: "Late Availability" },
   { id: "releases", label: "Released Shifts" },
+  { id: "lateclock", label: "Late Clock-Ins" },
 ] as const;
 type Report = (typeof REPORTS)[number]["id"];
 
@@ -36,7 +38,7 @@ type Span = (typeof SPANS)[number]["id"];
 /** Hours by Person sorts by any column (Jake, 2026-10-14); numbers start biggest first. */
 const SORTS = ["name", "type", "shifts", "hours"] as const;
 type Sort = (typeof SORTS)[number];
-const TYPE_ORDER = { student: 0, tes: 1, full_time: 2 } as const;
+const TYPE_ORDER = { student: 0, tes: 1, psc: 2, full_time: 3 } as const;
 
 /** The first day of the month `n` months from the one `day` is in. */
 function addMonths(day: string, n: number) {
@@ -64,7 +66,7 @@ export default async function ReportsPage({
     date?: string;
     sort?: string;
     dir?: string;
-    due?: string;
+    month?: string;
   }>;
 }) {
   await requirePage("admin");
@@ -114,9 +116,10 @@ export default async function ReportsPage({
     listShowTypes(),
     report === "graduation" ? listPeople({ includeInactive: true }) : [],
   ]);
-  // Late Availability uses the due date from Admin settings unless another is picked on the report.
-  const dueSetting = await availabilityDueDate();
-  const due = isDay(search.due) ? search.due! : dueSetting;
+  // Late Availability shows one month at a time, against that month's due date from Admin settings.
+  const dueDates = report === "late" ? await availabilityDueDates() : {};
+  const dueMonth = search.month && dueDates[search.month] ? search.month : defaultDueMonth(dueDates, today());
+  const due = dueMonth ? dueDates[dueMonth] : null;
   const flip = dir === "asc" ? 1 : -1;
   const totals = [...unsorted].sort(
     (a, b) =>
@@ -130,14 +133,14 @@ export default async function ReportsPage({
               : a.name.localeCompare(b.name)) || a.name.localeCompare(b.name),
   );
   // Shifts by Graduation (Jake, 2026-10-14): confirmed shifts tallied by expected graduation term.
-  // No date: TES and full-time staff count as their type, anyone else as Blank.
+  // No date: TES, PSC and full-time staff count as their type, anyone else as Blank.
   const gradOf = new Map(roster.map((p) => [p.id, p.graduationDate]));
   const groups = new Map<string, { key: string; label: string; people: string[]; shifts: number; hours: number }>();
   for (const t of totals) {
     const g = gradOf.get(t.personId);
     // Full-time staff get their own row (Jake, 2026-10-14).
-    const key = g ? g : t.type === "tes" ? "~tes" : t.type === "full_time" ? "~~full" : "~~~blank";
-    const label = g ? graduationTerm(g) : t.type === "tes" ? "TES" : t.type === "full_time" ? "Full-time" : "Blank";
+    const key = g ? g : t.type === "tes" ? "~tes" : t.type === "psc" ? "~psc" : t.type === "full_time" ? "~~full" : "~~~blank";
+    const label = g ? graduationTerm(g) : t.type === "tes" ? "TES" : t.type === "psc" ? "PSC" : t.type === "full_time" ? "Full-time" : "Blank";
     const row = groups.get(key) ?? { key, label, people: [], shifts: 0, hours: 0 };
     row.people.push(t.name);
     row.shifts += t.shifts;
@@ -438,7 +441,9 @@ export default async function ReportsPage({
         </section>
       )}
 
-      {report === "late" && <LateAvailability due={due} setting={dueSetting} />}
+      {report === "late" && <LateAvailability dates={dueDates} month={dueMonth} />}
+
+      {report === "lateclock" && <LateClockIns from={from} end={end} />}
 
       {report === "releases" && <ReleasedShifts from={isDay(search.from) ? search.from : undefined} to={isDay(search.to) ? search.to : undefined} />}
 

@@ -158,7 +158,15 @@ export async function saveSlack(_prev: Result, form: FormData): Promise<Result> 
   return { ok: `Connected to ${channels.map((c) => `#${c.name}`).join(", ")}. Their newest messages are on the Dashboard.` };
 }
 
-/** The most hours students, TES and full-time staff may be scheduled in a week. A blank box means no limit. */
+/** Admin settings › Integration › Weather: turns Game Day Weather on or off for every Dashboard. */
+export async function saveWeather(form: FormData) {
+  await requireRole("admin");
+  const on = form.get("on") === "1";
+  await setSettings({ weather: on ? null : "off" });
+  await audit("settings.weather", `Turned Game Day Weather ${on ? "on" : "off"}.`);
+  revalidatePath("/", "layout");
+}
+
 /** Admin settings › Clock-In Window: how many minutes before a shift crew can clock in. */
 export async function saveClockInEarly(form: FormData) {
   await requireRole("admin");
@@ -169,15 +177,25 @@ export async function saveClockInEarly(form: FormData) {
   revalidatePath("/", "layout");
 }
 
-/** Admin settings › Scheduling › Availability Due Date; empty clears it. */
-export async function saveAvailabilityDue(_prev: Result, form: FormData): Promise<Result> {
+/** Admin settings › Scheduling › Availability Due Dates: one date per month (fields due-YYYY-MM); a blank box clears that month. */
+export async function saveAvailabilityDueDates(_prev: Result, form: FormData): Promise<Result> {
   await requireRole("admin");
-  const day = form.get("clear") ? "" : String(form.get("day") ?? "");
-  if (day && !/^\d{4}-\d{2}-\d{2}$/.test(day)) return { error: "Pick a date." };
-  await setSettings({ availabilityDue: day || null });
-  await audit("settings.availability_due", day ? `Availability is now due ${day}.` : "Cleared the availability due date.");
+  const map: Record<string, string> = {};
+  for (const [name, value] of form.entries()) {
+    const month = /^due-(\d{4}-\d{2})$/.exec(name)?.[1];
+    const day = String(value).trim();
+    if (!month || !day) continue;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return { error: "Pick a date for each month, or leave it blank." };
+    map[month] = day;
+  }
+  await setSettings({ availabilityDueByMonth: JSON.stringify(map), availabilityDue: null });
+  const n = Object.keys(map).length;
+  await audit(
+    "settings.availability_due",
+    n ? `Set availability due dates for ${n} ${n === 1 ? "month" : "months"}.` : "Cleared the availability due dates.",
+  );
   revalidatePath("/", "layout");
-  return { ok: day ? "Saved." : "Cleared." };
+  return { ok: "Saved." };
 }
 
 /** Admin settings › Time and Language: country, time zone, date and time format. */
@@ -195,6 +213,7 @@ export async function saveTimeLanguage(_prev: Result, form: FormData): Promise<R
   return { ok: "Saved." };
 }
 
+/** The most hours students, TES, PSC and full-time staff may be scheduled in a week. A blank box means no limit. */
 export async function saveWeeklyLimits(_prev: Result, form: FormData): Promise<Result> {
   await requireRole("admin");
   const read = (name: string) => {
@@ -203,9 +222,20 @@ export async function saveWeeklyLimits(_prev: Result, form: FormData): Promise<R
     const n = Number(raw);
     return Number.isFinite(n) && n > 0 && n <= 168 ? Math.round(n * 4) / 4 : undefined;
   };
-  const limits = { student: read("student"), tes: read("tes"), full_time: read("full_time") };
+  const limits = { student: read("student"), tes: read("tes"), full_time: read("full_time"), psc: read("psc") };
   if (Object.values(limits).includes(undefined)) return { error: "Enter hours between 1 and 168, or leave a box blank for no limit." };
   await setWeeklyLimits(limits as WeeklyLimits);
   revalidatePath("/", "layout");
+  return { ok: "Saved." };
+}
+
+/** Payroll › Pay Period: the first day of any pay period; every period is the 14 days from there. */
+export async function savePayPeriodStart(_prev: Result, form: FormData): Promise<Result> {
+  await requireRole("admin");
+  const day = String(form.get("start") ?? "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return { error: "Pick the first day of a pay period." };
+  await setSettings({ payPeriodStart: day });
+  await audit("settings.pay_period", `Pay periods now start every 2 weeks from ${day}.`);
+  revalidatePath("/payroll", "layout");
   return { ok: "Saved." };
 }

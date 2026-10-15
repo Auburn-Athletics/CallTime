@@ -10,8 +10,10 @@ import { BirthdayBanner, BirthdayCalendar, daysInMonth } from "@/components/birt
 import { SlackPanel } from "@/components/slack-panel";
 import { slackFeeds } from "@/lib/slack";
 import { loadForecast, weatherAt } from "@/lib/weather";
-import { Avatar, Empty, PageHeader, StatusBadge } from "@/components/ui";
+import { weatherEnabled } from "@/lib/settings";
+import { Avatar, Empty, PageHeader } from "@/components/ui";
 import { showColor } from "@/lib/show-colors";
+import { NO_POSITION_COLOR, positionColors } from "@/lib/position-colors";
 import {
   anniversariesWithin,
   birthdaysWithin,
@@ -19,6 +21,7 @@ import {
   type ClockState,
   listDocuments,
   listEvents,
+  listPositions,
   listShowTypes,
   openShiftsFor,
   type OpenShiftOffer,
@@ -43,7 +46,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const { bmonth } = await searchParams;
   const month = bmonth && /^\d{4}-(0[1-9]|1[0-2])$/.test(bmonth) ? bmonth : day.slice(0, 7);
   if (viewer.role === "employee") return <EmployeeHome me={viewer} clock={clock} offers={offers} day={day} month={month} banner={banner} />;
-  const prefs = parsePrefs((await cookies()).get(PREFS_COOKIE)?.value);
+  const [cookieJar, weatherOn] = await Promise.all([cookies(), weatherEnabled()]);
+  const saved = parsePrefs(cookieJar.get(PREFS_COOKIE)?.value);
+  // Weather can be turned off for everyone in Admin settings › Integration (Jake, 2026-10-15).
+  const prefs = weatherOn ? saved : { ...saved, order: saved.order.filter((id) => id !== "weather") };
   const visible = prefs.order.filter((id) => !prefs.hidden.includes(id));
 
   const panels: Record<WidgetId, () => Promise<React.ReactNode>> = {
@@ -153,8 +159,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
  * with EIC - Field before E2.
  */
 async function WorkingToday(day: string) {
-  const [rows, showTypes] = await Promise.all([workingOn(day), listShowTypes()]);
+  const [rows, showTypes, positions] = await Promise.all([workingOn(day), listShowTypes(), listPositions()]);
   if (!rows.length) return <Empty>No one is scheduled today.</Empty>;
+  const colors = positionColors(positions);
   const rank = new Map(showTypes.map((t, i) => [t.id, i]));
   const rankOf = (id: number | null) => (id == null ? showTypes.length : (rank.get(id) ?? showTypes.length));
   // Stable sort keeps the position order (and start times) from workingOn within each show type.
@@ -194,9 +201,15 @@ async function WorkingToday(day: string) {
               aria-label={`${sec.type?.name ?? "No show type"}: ${g.positionName}`}
               className="border-b border-slate-100 last:border-b-0"
             >
-              <h4 className="flex items-baseline justify-between bg-slate-50 px-4 py-2 text-sm font-semibold text-slate-700">
+              <h4
+                className={`flex items-center justify-between border-l-4 px-4 py-2 text-sm font-semibold ${(colors.get(g.positionId) ?? NO_POSITION_COLOR).head}`}
+              >
                 {g.positionName}
-                <span className="text-xs font-normal text-slate-500">{g.rows.length}</span>
+                <span
+                  className={`min-w-6 rounded-full px-2 text-center text-xs leading-5 font-semibold tabular-nums ${(colors.get(g.positionId) ?? NO_POSITION_COLOR).count}`}
+                >
+                  {g.rows.length}
+                </span>
               </h4>
               <ul className="divide-y divide-slate-100">
                 {g.rows.map((r) => (
@@ -211,12 +224,9 @@ async function WorkingToday(day: string) {
                         </Link>
                       </p>
                     </div>
-                    <div className="flex items-center gap-2 text-slate-600">
-                      <span className="tabular-nums">
-                        {formatTime(r.startsAt)} – {formatTime(r.endsAt)}
-                      </span>
-                      <StatusBadge status={r.status} />
-                    </div>
+                    <span className="text-slate-600 tabular-nums">
+                      {formatTime(r.startsAt)} – {formatTime(r.endsAt)}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -446,11 +456,12 @@ async function EmployeeHome({
   month: string;
   banner: React.ReactNode;
 }) {
+  const weatherOn = await weatherEnabled();
   const [all, slack, forecast, weather, birthdays, files] = await Promise.all([
     upcomingShiftsFor(me.id, day, { publishedOnly: true }),
     slackFeeds(),
-    loadForecast(),
-    GameDayWeather(day),
+    weatherOn ? loadForecast() : null,
+    weatherOn ? GameDayWeather(day) : null,
     Birthdays(day, month, false),
     SharedFiles(false),
   ]);

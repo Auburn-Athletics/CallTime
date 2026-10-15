@@ -207,13 +207,14 @@ const toTerm = (ym: string) => {
   return `${y}-${pad(m <= 5 ? 5 : m <= 8 ? 8 : 12)}`;
 };
 
-/** Student, TES or Full-time, from however the sheet spells it. */
+/** Student, TES, Full-time or PSC, from however the sheet spells it. */
 export function parseType(v: Cell | undefined): PersonType | null | undefined {
   if (v == null || v === "") return undefined;
   const s = squash(String(v));
   if (/^(student|studentworker|stu|sw)/.test(s)) return "student";
   if (/^(tes|temp|temporary)/.test(s)) return "tes";
   if (/^(fulltime|ft|staff|fulltimestaff)/.test(s)) return "full_time";
+  if (/^psc/.test(s)) return "psc";
   return null;
 }
 
