@@ -26,7 +26,7 @@ import {
   workingOn,
 } from "@/lib/data";
 import { parsePrefs, PREFS_COOKIE, WIDGETS, type WidgetId } from "@/lib/dashboard-prefs";
-import { addDays, dateLocale, formatDay, formatShortDay, formatTime, nowLocal, today } from "@/lib/time";
+import { addDays, formatDay, formatShortDay, formatTime, nowLocal, today } from "@/lib/time";
 import { isAdmin, requirePage, type Viewer } from "@/lib/permissions";
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ bmonth?: string }> }) {
@@ -131,12 +131,16 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
       {visible.length === 0 && <Empty>Every panel is hidden. Use Customize Dashboard to turn some back on.</Empty>}
       <div className="space-y-8">
-        {visible.map((id, i) => (
-          <section key={id} id={id} className="scroll-mt-4">
-            <h2 className="mb-3 text-sm font-semibold tracking-wide text-slate-500 uppercase">{WIDGETS.find((w) => w.id === id)!.label}</h2>
-            {rendered[i]}
-          </section>
-        ))}
+        {/* A panel with nothing to show today (Game Day Weather with no game) is left out. */}
+        {visible.map(
+          (id, i) =>
+            rendered[i] !== null && (
+              <section key={id} id={id} className="scroll-mt-4">
+                <h2 className="mb-3 text-sm font-semibold tracking-wide text-slate-500 uppercase">{WIDGETS.find((w) => w.id === id)!.label}</h2>
+                {rendered[i]}
+              </section>
+            ),
+        )}
       </div>
     </>
   );
@@ -186,65 +190,55 @@ async function UpcomingEvents(day: string) {
 }
 
 /**
- * The next 7 days' forecast, with each game's weather at game time under its
- * day (Jake, 2026-10-14). Days with a game stand out.
+ * Today's forecast, only on a day with a game (Jake, 2026-10-15): the day's
+ * high, low and rain chance, and each game's weather at game time (on air).
+ * On days without a game the panel is left off the Dashboard.
  */
 async function GameDayWeather(day: string) {
-  const [forecast, events] = await Promise.all([loadForecast(), listEvents(day, addDays(day, 7))]);
+  const games = await listEvents(day, addDays(day, 1));
+  if (!games.length) return null;
+  const forecast = await loadForecast();
   if (!forecast) return <Empty>The weather forecast isn&apos;t available right now. Try again in a few minutes.</Empty>;
-  const days = forecast.days.filter((d) => d.day >= day).slice(0, 7);
-  if (!days.length) return <Empty>No forecast yet.</Empty>;
+  const d = forecast.days.find((f) => f.day === day);
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-      {days.map((d) => {
-        const games = events.filter((e) => e.callTime.startsWith(d.day));
-        return (
-          <div key={d.day} className={`card flex min-w-0 flex-col p-3 ${games.length ? "border-accent ring-1 ring-accent/40" : ""}`}>
-            <p className="text-xs font-semibold text-slate-500 uppercase">
-              {d.day === day
-                ? "Today"
-                : `${new Date(`${d.day}T12:00:00`).toLocaleDateString(dateLocale(), { weekday: "short" })} ${formatShortDay(`${d.day} 00:00:00`)}`}
+    <div className="card flex flex-col gap-4 p-4 sm:flex-row sm:items-start">
+      {d && (
+        <div className="flex shrink-0 items-center gap-3 sm:w-56">
+          <span className="text-4xl" aria-hidden>
+            {d.icon}
+          </span>
+          <div className="min-w-0">
+            <p className="text-sm tabular-nums">
+              {d.high != null && <span className="text-2xl font-semibold">{d.high}°</span>}
+              {d.low != null && <span className="text-slate-500"> / {d.low}°</span>}
             </p>
-            <div className="mt-1 flex items-center gap-2">
-              <span className="text-2xl" aria-hidden>
-                {d.icon}
-              </span>
-              <p className="text-sm tabular-nums">
-                {d.high != null && <span className="text-lg font-semibold">{d.high}°</span>}
-                {d.low != null && <span className="text-slate-500"> {d.low}°</span>}
-              </p>
-            </div>
-            <p className="mt-0.5 line-clamp-2 text-xs text-slate-600">{d.forecast}</p>
-            {d.rain != null && d.rain > 0 && <p className="text-xs text-sky-700">{d.rain}% rain</p>}
-            {games.length > 0 && (
-              <ul className="mt-2 space-y-1.5 border-t border-slate-100 pt-2">
-                {games.map((e) => {
-                  // Weather at game time, when it goes on air (Jake, 2026-10-14).
-                  const w = weatherAt(forecast.hours, e.startsAt);
-                  return (
-                    <li key={e.id} className="text-xs">
-                      <Link href={`/events/${e.id}`} className="block truncate font-medium hover:underline">
-                        {e.title}
-                      </Link>
-                      <span className="text-slate-500">
-                        Game {formatTime(e.startsAt)}
-                        {w && (
-                          <>
-                            {" · "}
-                            <span title={w.forecast}>
-                              {w.icon} {w.temp}°{w.rain ? `, ${w.rain}% rain` : ""}
-                            </span>
-                          </>
-                        )}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
+            <p className="text-sm text-slate-600">{d.forecast}</p>
+            {d.rain != null && d.rain > 0 && <p className="text-sm text-sky-700">{d.rain}% chance of rain</p>}
           </div>
-        );
-      })}
+        </div>
+      )}
+      <ul className="min-w-0 flex-1 divide-y divide-slate-100 sm:border-l sm:border-slate-100 sm:pl-4">
+        {games.map((e) => {
+          const w = weatherAt(forecast.hours, e.startsAt);
+          return (
+            <li key={e.id} className="flex flex-wrap items-baseline justify-between gap-x-3 py-2 text-sm first:pt-0 last:pb-0">
+              <span className="min-w-0">
+                <Link href={`/events/${e.id}`} className="font-medium hover:underline">
+                  {e.title}
+                </Link>
+                <span className="text-slate-500"> · Game {formatTime(e.startsAt)}</span>
+              </span>
+              {/* Once a game has started there's no hourly forecast left for it. */}
+              {w && (
+                <span className="text-slate-700" title={w.forecast}>
+                  {w.icon} {w.temp}°{w.rain ? `, ${w.rain}% rain` : ""}
+                  {w.wind ? `, wind ${w.wind}` : ""}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }
@@ -410,12 +404,13 @@ async function EmployeeHome({
   ]);
   const shifts = all.slice(0, 5);
   const now = nowLocal();
-  const panel = (id: string, title: string, body: React.ReactNode) => (
-    <section id={id} className="mt-8 scroll-mt-4">
-      <h2 className="mb-3 text-sm font-semibold tracking-wide text-slate-500 uppercase">{title}</h2>
-      {body}
-    </section>
-  );
+  const panel = (id: string, title: string, body: React.ReactNode) =>
+    body !== null && (
+      <section id={id} className="mt-8 scroll-mt-4">
+        <h2 className="mb-3 text-sm font-semibold tracking-wide text-slate-500 uppercase">{title}</h2>
+        {body}
+      </section>
+    );
   return (
     <div className="mx-auto max-w-5xl">
       <PageHeader title={`Hi, ${me.firstName}`} subtitle={formatDay(`${day} 00:00:00`)} />
