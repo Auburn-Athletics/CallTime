@@ -12,7 +12,7 @@ export const emailConfigured = () => smtpConfigured() || resendConfigured();
 
 let transport: import("nodemailer").Transporter | undefined;
 
-async function sendSmtp(to: string, subject: string, text: string) {
+async function sendSmtp(to: string, subject: string, text: string, replyTo?: string) {
   if (!transport) {
     const nodemailer = await import("nodemailer");
     const port = Number(process.env.SMTP_PORT ?? 465);
@@ -24,25 +24,25 @@ async function sendSmtp(to: string, subject: string, text: string) {
     });
   }
   const from = process.env.EMAIL_FROM ?? `Crew Scheduler <${process.env.SMTP_USER}>`;
-  await transport.sendMail({ from, to, subject, text });
+  await transport.sendMail({ from, to, subject, text, ...(replyTo ? { replyTo } : {}) });
   return true;
 }
 
-async function sendResend(to: string, subject: string, text: string) {
+async function sendResend(to: string, subject: string, text: string, replyTo?: string) {
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: process.env.EMAIL_FROM, to, subject, text }),
+    body: JSON.stringify({ from: process.env.EMAIL_FROM, to, subject, text, ...(replyTo ? { reply_to: replyTo } : {}) }),
   });
   return res.ok;
 }
 
-/** Sends a plain-text email. Returns false when email isn't set up or the send fails. */
-export async function sendEmail(to: string | null, subject: string, text: string) {
+/** Sends a plain-text email. Returns false when email isn't set up or the send fails. `replyTo` sets who a reply goes to. */
+export async function sendEmail(to: string | null, subject: string, text: string, opts: { replyTo?: string } = {}) {
   if (!to) return false;
   try {
-    if (smtpConfigured()) return await sendSmtp(to, subject, text);
-    if (resendConfigured()) return await sendResend(to, subject, text);
+    if (smtpConfigured()) return await sendSmtp(to, subject, text, opts.replyTo);
+    if (resendConfigured()) return await sendResend(to, subject, text, opts.replyTo);
     return false;
   } catch (e) {
     console.error("Email failed:", e);

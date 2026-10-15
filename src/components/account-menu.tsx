@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { signOut } from "@/app/actions";
+import type { FeedbackKind } from "@/app/feedback-actions";
+import { FeedbackDialog } from "@/components/feedback-dialog";
 import { Brand } from "@/components/nav";
 import { Avatar } from "@/components/ui";
 import type { Role } from "@/db/schema";
@@ -12,7 +14,7 @@ type Me = { id: number; firstName: string; lastName: string; photoVersion: strin
 
 /**
  * The signed-in person's photo in the top right, opening Profile, Admin
- * settings (administrators) and Sign out. On phones the department logo sits
+ * settings (administrators), Leave Feedback, Request a Feature and Sign out. On phones the department logo sits
  * top left, since there is no sidebar. The row spans the page and takes the
  * secondary color from Admin settings when one is set; on phones it always
  * has a color, the header color otherwise (Jake, 2026-10-15).
@@ -34,6 +36,7 @@ export function AccountMenu({
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const [feedback, setFeedback] = useState<FeedbackKind | null>(null);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -113,6 +116,28 @@ export function AccountMenu({
           <Link href="/profile" role="menuitem" className="block px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
             Profile
           </Link>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              setFeedback("feedback");
+            }}
+            className="block w-full border-t border-slate-100 px-4 py-2.5 text-left text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Leave Feedback
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              setFeedback("feature");
+            }}
+            className="block w-full border-t border-slate-100 px-4 py-2.5 text-left text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Request a Feature
+          </button>
           {me.role === "admin" && (
             <Link
               href="/admin"
@@ -132,6 +157,7 @@ export function AccountMenu({
           </form>
         </div>
       )}
+      <FeedbackDialog kind={feedback} name={`${me.firstName} ${me.lastName}`} onClose={() => setFeedback(null)} />
     </div>,
   );
 }

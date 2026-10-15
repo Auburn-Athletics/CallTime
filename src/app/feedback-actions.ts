@@ -1,0 +1,42 @@
+"use server";
+
+import { z } from "zod";
+import { sendEmail } from "@/lib/email";
+import { ROLE_LABEL } from "@/lib/permissions";
+import { currentPerson } from "@/lib/session";
+import { formatDay, formatTime, nowLocal } from "@/lib/time";
+
+// Leave Feedback and Request a Feature, from the photo menu, go to Jake by
+// email (Jake, 2026-10-15). FEEDBACK_EMAIL can send them somewhere else.
+const FEEDBACK_TO = process.env.FEEDBACK_EMAIL || "jrm0052@auburn.edu";
+
+export type FeedbackKind = "feedback" | "feature";
+export type FeedbackResult = { ok?: string; error?: string } | null;
+
+const input = z.object({
+  kind: z.enum(["feedback", "feature"]),
+  name: z.string().trim().min(1).max(120),
+  message: z.string().trim().min(1).max(5000),
+});
+
+export async function sendFeedback(_prev: FeedbackResult, form: FormData): Promise<FeedbackResult> {
+  const me = await currentPerson();
+  if (!me) return { error: "Sign in again, then send it." };
+  const parsed = input.safeParse({ kind: form.get("kind"), name: form.get("name"), message: form.get("message") });
+  if (!parsed.success) return { error: "Fill in your name and your message." };
+  const { kind, name, message } = parsed.data;
+  const at = nowLocal();
+  const when = `${formatDay(at)}, ${at.slice(0, 4)} at ${formatTime(at)}`;
+  const label = kind === "feature" ? "Feature request" : "Feedback";
+  const text = [
+    `${label} from ${name}`,
+    `Sent: ${when}`,
+    `Signed in as: ${me.firstName} ${me.lastName} (${me.email ?? "no email on file"}, ${ROLE_LABEL[me.role]})`,
+    "",
+    kind === "feature" ? "Feature request:" : "Feedback:",
+    message,
+  ].join("\n");
+  const sent = await sendEmail(FEEDBACK_TO, `Crew Scheduler ${label.toLowerCase()} from ${name}`, text, { replyTo: me.email ?? undefined });
+  if (!sent) return { error: "It didn't send. Check your connection and try again in a minute." };
+  return { ok: kind === "feature" ? "Thanks! Your feature request was sent." : "Thanks! Your feedback was sent." };
+}
