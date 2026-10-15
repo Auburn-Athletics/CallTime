@@ -11,7 +11,7 @@ export function SignInForm({ next }: { next: string }) {
 
   if (!onCode) {
     return (
-      <form action={request} className="card space-y-4 p-5">
+      <form action={request} className="space-y-4">
         <label className="block text-sm">
           <span className="label">Email</span>
           <input type="email" name="email" required autoComplete="email" className="input" autoFocus defaultValue={sent?.email} />
@@ -50,7 +50,7 @@ export function SignInForm({ next }: { next: string }) {
 function CodeStep({ sent, next }: { sent: NonNullable<SignInState>; next: string }) {
   const [state, verify, verifying] = useActionState<SignInState, FormData>(verifySignInCode, null);
   return (
-    <form action={verify} className="card space-y-4 p-5">
+    <form action={verify} className="space-y-4">
       <input type="hidden" name="email" value={sent.email} />
       <input type="hidden" name="next" value={next} />
       {sent.info && <p className="text-sm text-slate-600">{sent.info}</p>}

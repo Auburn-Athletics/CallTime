@@ -1,6 +1,11 @@
 import type { MetadataRoute } from "next";
+import { getBranding } from "@/lib/settings";
 
-export default function manifest(): MetadataRoute.Manifest {
+export const dynamic = "force-dynamic";
+
+/** The installed app takes the header color from Admin settings (Jake, 2026-10-15). */
+export default async function manifest(): Promise<MetadataRoute.Manifest> {
+  const { navColor } = await getBranding();
   return {
     name: "Crew Scheduler",
     short_name: "Crew",
@@ -8,7 +13,7 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/",
     display: "standalone",
     background_color: "#f8fafc",
-    theme_color: "#13294b",
+    theme_color: navColor,
     icons: [
       { src: "/icon.svg", sizes: "any", type: "image/svg+xml" },
       { src: "/apple-icon", sizes: "180x180", type: "image/png" },

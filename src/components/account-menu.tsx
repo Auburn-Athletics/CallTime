@@ -14,18 +14,21 @@ type Me = { id: number; firstName: string; lastName: string; photoVersion: strin
  * The signed-in person's photo in the top right, opening Profile, Admin
  * settings (administrators) and Sign out. On phones the department logo sits
  * top left, since there is no sidebar. The row spans the page and takes the
- * secondary color from Admin settings when one is set.
+ * secondary color from Admin settings when one is set; on phones it always
+ * has a color, the header color otherwise (Jake, 2026-10-15).
  */
 export function AccountMenu({
   me,
   logoUrl,
   navColor,
+  navText,
   topColor,
   topText,
 }: {
   me: Me | null;
   logoUrl: string | null;
   navColor: string;
+  navText: string;
   topColor: string | null;
   topText: string | null;
 }) {
@@ -49,11 +52,11 @@ export function AccountMenu({
   if (pathname.startsWith("/join") || pathname.startsWith("/sign-in")) return spacer;
   if (pathname.startsWith("/my/") && !(me && pathname.startsWith(`/my/${me.scheduleToken}`))) return spacer;
 
-  // Without a secondary color the row sits on the page background, as before.
+  // Without a secondary color the row sits on the page background on computers, as before.
   const bar = (inner: React.ReactNode) => (
     <header
-      className={`${topColor ? "mb-4 py-2" : "pt-4 mb-2"} print:hidden`}
-      style={topColor ? { background: topColor, color: topText ?? undefined } : undefined}
+      className={`mb-4 bg-(--bar) py-2 text-(--bar-text) ${topColor ? "" : "md:mb-2 md:bg-transparent md:pt-4 md:pb-0 md:text-inherit"} print:hidden`}
+      style={{ "--bar": topColor ?? navColor, "--bar-text": topColor ? topText : navText } as React.CSSProperties}
     >
       {inner}
     </header>
@@ -74,7 +77,7 @@ export function AccountMenu({
       <Link
         href="/"
         style={logoUrl ? { background: navColor } : undefined}
-        className={`min-w-0 text-base font-semibold tracking-tight md:invisible ${topColor ? "" : "text-brand"} ${logoUrl ? "rounded-lg px-2.5 py-1.5" : ""}`}
+        className={`min-w-0 text-base font-semibold tracking-tight md:invisible ${topColor ? "" : "md:text-brand"} ${logoUrl ? "rounded-lg px-2.5 py-1.5" : ""}`}
       >
         <Brand logoUrl={logoUrl} className="max-h-8" />
       </Link>
@@ -89,7 +92,7 @@ export function AccountMenu({
         <Avatar person={me} size={40} />
         <svg
           viewBox="0 0 20 20"
-          className={`h-4 w-4 transition-transform ${topColor ? "opacity-80" : "text-slate-500"} ${open ? "rotate-180" : ""}`}
+          className={`h-4 w-4 transition-transform opacity-80 ${topColor ? "" : "md:text-slate-500 md:opacity-100"} ${open ? "rotate-180" : ""}`}
           fill="currentColor"
           aria-hidden
         >
