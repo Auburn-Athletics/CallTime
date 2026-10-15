@@ -9,6 +9,7 @@ import { formatDay, formatTime } from "@/lib/time";
 export function OpenShifts({ offers, token }: { offers: OpenShiftOffer[]; token?: string }) {
   // One action for the list, so its message stays after the picked shift leaves the list.
   const [state, action, pending] = useActionState(pickUpShift, null);
+
   const message = state?.ok ? (
     <p className="mb-6 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">
       {state.ok}
@@ -36,8 +37,12 @@ export function OpenShifts({ offers, token }: { offers: OpenShiftOffer[]; token?
 
 const hrs = (h: number) => `${Math.round(h * 10) / 10} ${h === 1 ? "hr" : "hrs"}`;
 
+/**
+ * Picking up takes two taps (Pick up, then Request shift) and sends a request
+ * an administrator approves from their dashboard (Jake, 2026-10-15). Until
+ * then the shift shows as requested, with a way to cancel.
+ */
 function Offer({ offer, token, action, pending }: { offer: OpenShiftOffer; token?: string; action: (form: FormData) => void; pending: boolean }) {
-  // Picking up takes two taps: Pick up, then Accept.
   const [asking, setAsking] = useState(false);
   return (
     <li className="p-4 text-sm">
@@ -68,18 +73,23 @@ function Offer({ offer, token, action, pending }: { offer: OpenShiftOffer; token
               {offer.spots} open {offer.spots === 1 ? "spot" : "spots"}
             </p>
           )}
+          {offer.requested && <p className="mt-1 text-xs font-semibold text-amber-700">Requested · waiting for an administrator to approve</p>}
           <p className="text-xs text-slate-500">
             {hrs(offer.hours)} shift
             {offer.hoursLeft != null && ` · You have ${hrs(offer.hoursLeft)} left that week`}
           </p>
         </div>
-        {asking ? (
+        {offer.requested ? (
+          <button name="cancel" value="1" className="btn-secondary" disabled={pending}>
+            Cancel request
+          </button>
+        ) : asking ? (
           <div className="flex gap-2">
             <button type="button" className="btn-secondary" onClick={() => setAsking(false)} disabled={pending}>
               Cancel
             </button>
             <button className="btn-primary" disabled={pending}>
-              {pending ? "Picking up…" : "Accept shift"}
+              {pending ? "Sending…" : "Request shift"}
             </button>
           </div>
         ) : (

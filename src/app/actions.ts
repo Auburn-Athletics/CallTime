@@ -20,6 +20,7 @@ import {
   showTypes,
   timePunches,
   leaveRequests,
+  pickupRequests,
   unavailability,
   availabilitySlots,
   loginCodes,
@@ -1517,80 +1518,219 @@ export async function clockOut(_prev: ClockResult, form: FormData): Promise<Cloc
 export async function pickUpShift(_prev: ClockResult, form: FormData): Promise<ClockResult> {
   const person = await clockPerson(form);
   if (!person) return { error: "Sign in again, then pick up the shift." };
-  if (form.get("released") === "1") return pickUpReleased(person, Number(form.get("shiftId")));
+  if (form.get("cancel") === "1") return cancelPickupRequest(person.id, form);
+  const released = form.get("released") === "1";
+  const shiftId = Number(form.get("shiftId"));
   const eventId = Number(form.get("eventId"));
   const positionId = Number(form.get("positionId"));
-  const offer = (await openShiftsFor(person.id, nowLocal())).find((o) => !o.released && o.eventId === eventId && o.positionId === positionId);
-  if (!offer) return { error: "That open shift isn't available to you anymore." };
+  const offer = (await openShiftsFor(person.id, nowLocal())).find((o) =>
+    released ? o.released && o.shiftId === shiftId : !o.released && o.eventId === eventId && o.positionId === positionId,
+  );
+  if (!offer)
+    return {
+      error: released ? "Someone else already picked up that shift, or it was taken back." : "That open shift isn't available to you anymore.",
+    };
+  if (offer.requested) return { ok: "You already asked for that shift. An administrator will approve it." };
   const db = await getDb();
-  const spots = await db
-    .select({ id: shifts.id })
-    .from(shifts)
-    .where(and(eq(shifts.eventId, offer.eventId), eq(shifts.positionId, offer.positionId), eq(shifts.pickup, true), isNull(shifts.personId)))
-    .orderBy(shifts.id);
-  const now = nowLocal();
-  for (const spot of spots) {
-    const [taken] = await db
-      .update(shifts)
-      .set({ personId: person.id, status: "confirmed", seenAt: now })
-      .where(and(eq(shifts.id, spot.id), isNull(shifts.personId)))
-      .returning({ id: shifts.id });
-    if (taken) {
-      await audit("shift.picked_up", `picked up an open shift: ${shiftLine(offer)}.`, { eventId: offer.eventId, personId: person.id }, person);
-      revalidatePath("/", "layout");
-      return { ok: `You picked up ${offer.title}, ${offer.positionName}. It's on your schedule.` };
-    }
-  }
-  return { error: "Someone else just picked up the last spot." };
+  await db
+    .insert(pickupRequests)
+    .values({
+      personId: person.id,
+      eventId: offer.eventId,
+      positionId: offer.positionId,
+      shiftId: released ? offer.shiftId : null,
+      createdAt: nowLocal(),
+    });
+  await audit(
+    "shift.pickup_requested",
+    `asked to pick up ${offer.released ? `${offer.released.byName}'s released shift` : "an open shift"}: ${shiftLine(offer)}.`,
+    { eventId: offer.eventId, personId: person.id },
+    person,
+  );
+  revalidatePath("/", "layout");
+  return {
+    ok: `Request sent for ${offer.title}, ${offer.positionName}. An administrator will approve it, and you'll be told once it's on your schedule.`,
+  };
+}
+
+/** An employee withdrawing their pickup request before it's approved. */
+async function cancelPickupRequest(personId: number, form: FormData): Promise<ClockResult> {
+  const db = await getDb();
+  const which =
+    form.get("released") === "1"
+      ? eq(pickupRequests.shiftId, Number(form.get("shiftId")))
+      : and(
+          isNull(pickupRequests.shiftId),
+          eq(pickupRequests.eventId, Number(form.get("eventId"))),
+          eq(pickupRequests.positionId, Number(form.get("positionId"))),
+        );
+  await db.delete(pickupRequests).where(and(eq(pickupRequests.personId, personId), eq(pickupRequests.status, "pending"), which));
+  revalidatePath("/", "layout");
+  return { ok: "Request cancelled." };
 }
 
 const shiftLine = (s: { title: string; positionName: string; startsAt: string; endsAt: string }) =>
   `${s.title}, ${s.positionName}, ${formatDay(s.startsAt)} ${formatTime(s.startsAt)} – ${formatTime(s.endsAt)}`;
 const hoursText = (h: number) => `${Math.round(h * 10) / 10} ${h === 1 ? "hr" : "hrs"}`;
 
-/**
- * Taking a released shift: it becomes the picker's (confirmed), and the
- * person who released it is marked unavailable for that time on their
- * Availability (Jake, 2026-10-13) and told who picked it up.
- */
-async function pickUpReleased(person: { id: number; name: string; firstName: string; lastName: string }, shiftId: number): Promise<ClockResult> {
-  const [shift] = await releasedShifts(nowLocal(), { shiftId });
-  if (!shift) return { error: "Someone else already picked up that shift, or it was taken back." };
-  if (!(await pickupCandidates(shift)).some((c) => c.id === person.id)) return { error: "That shift isn't available to you anymore." };
+type PickupRequest = typeof pickupRequests.$inferSelect;
+
+/** The game, position and times a pickup request is for, to name it in messages. */
+async function requestShift(req: PickupRequest) {
+  const db = await getDb();
+  const [row] = await db
+    .select({ title: events.title, positionName: positions.name, startsAt: shifts.startsAt, endsAt: shifts.endsAt })
+    .from(shifts)
+    .innerJoin(events, eq(events.id, shifts.eventId))
+    .innerJoin(positions, eq(positions.id, shifts.positionId))
+    .where(req.shiftId ? eq(shifts.id, req.shiftId) : and(eq(shifts.eventId, req.eventId), eq(shifts.positionId, req.positionId)))
+    .limit(1);
+  return row;
+}
+
+/** Turns down pending pickup requests and tells each person why. */
+async function declineRequests(reqs: PickupRequest[], why: string) {
+  if (!reqs.length) return;
   const db = await getDb();
   const now = nowLocal();
-  // The shift's window becomes unavailable time for the person who released it,
-  // split at midnight when the shift runs past it.
-  const startDay = shift.startsAt.slice(0, 10);
-  const endDay = shift.endsAt.slice(0, 10);
-  const endTime = shift.endsAt.slice(11, 16);
-  const notes = `Released shift: ${shift.title}, ${shift.positionName}`;
-  const slots = [{ startDay, startTime: shift.startsAt.slice(11, 16), endTime: endDay === startDay ? endTime : "23:59" }];
-  if (endDay !== startDay && endTime !== "00:00") slots.push({ startDay: endDay, startTime: "00:00", endTime });
-  // Taking the shift and blocking the releaser's time happen together, or not at all.
-  const taken = await db.transaction(async (tx) => {
-    const [taken] = await tx
-      .update(shifts)
-      .set({ personId: person.id, status: "confirmed", seenAt: now, releasedAt: null, releaseNote: null })
-      .where(and(eq(shifts.id, shift.id), eq(shifts.personId, shift.personId!), isNotNull(shifts.releasedAt)))
-      .returning({ id: shifts.id });
-    if (taken) await tx.insert(availabilitySlots).values(slots.map((x) => ({ ...x, personId: shift.personId!, notes, createdAt: now })));
-    return taken;
-  });
-  if (!taken) return { error: "Someone else just picked up that shift." };
-  await audit(
-    "shift.picked_up",
-    `picked up ${shift.releasedByName}'s released shift: ${shiftLine(shift)}.`,
-    { eventId: shift.eventId, personId: person.id },
-    person,
-  );
+  await db
+    .update(pickupRequests)
+    .set({ status: "denied", decidedAt: now })
+    .where(
+      and(
+        inArray(
+          pickupRequests.id,
+          reqs.map((r) => r.id),
+        ),
+        eq(pickupRequests.status, "pending"),
+      ),
+    );
+  for (const r of reqs) {
+    const shift = await requestShift(r);
+    await notify(r.personId, "changed", {
+      subject: "Shift pickup not approved",
+      text: shift ? `Your request to pick up ${shiftLine(shift)} wasn't approved: ${why}` : `Your shift pickup request wasn't approved: ${why}`,
+    });
+  }
+}
 
-  await notify(shift.personId!, "changed", {
-    subject: "Your released shift was picked up",
-    text: `${person.name} picked up ${shiftLine(shift)}. It's off your schedule, and you're marked unavailable for that time.`,
+/**
+ * An administrator approving a pickup request from the dashboard header
+ * (Jake, 2026-10-15). The person must still be able to work it (qualified,
+ * free, hours left). A released shift becomes theirs and the person who
+ * released it is marked unavailable then; an open shift fills one open spot.
+ * Anyone else asking for that shift is told it went to someone else.
+ */
+export async function approvePickup(_prev: ClockResult, form: FormData): Promise<ClockResult> {
+  await requireRole("admin");
+  const db = await getDb();
+  const [req] = await db
+    .select()
+    .from(pickupRequests)
+    .where(and(eq(pickupRequests.id, id.safeParse(form.get("id")).data ?? 0), eq(pickupRequests.status, "pending")));
+  if (!req) return { error: "That request was already handled." };
+  const [person] = await db
+    .select({ id: people.id, name: people.name, firstName: people.firstName, lastName: people.lastName })
+    .from(people)
+    .where(eq(people.id, req.personId));
+  if (!person) return { error: "That employee isn't on staff anymore." };
+  const cantWork = `${person.firstName} can't take it anymore: they're no longer free then, qualified for it, or under their weekly hours. You can still add them in the crew picker.`;
+  const now = nowLocal();
+  let line: string;
+  let others: PickupRequest[];
+  if (req.shiftId) {
+    const [shift] = await releasedShifts(now, { shiftId: req.shiftId });
+    if (!shift) return { error: "That shift was taken back or already filled." };
+    if (!(await pickupCandidates(shift)).some((c) => c.id === person.id)) return { error: cantWork };
+    // The shift's window becomes unavailable time for the person who released it,
+    // split at midnight when the shift runs past it.
+    const startDay = shift.startsAt.slice(0, 10);
+    const endDay = shift.endsAt.slice(0, 10);
+    const endTime = shift.endsAt.slice(11, 16);
+    const notes = `Released shift: ${shift.title}, ${shift.positionName}`;
+    const slots = [{ startDay, startTime: shift.startsAt.slice(11, 16), endTime: endDay === startDay ? endTime : "23:59" }];
+    if (endDay !== startDay && endTime !== "00:00") slots.push({ startDay: endDay, startTime: "00:00", endTime });
+    // Taking the shift and blocking the releaser's time happen together, or not at all.
+    const taken = await db.transaction(async (tx) => {
+      const [taken] = await tx
+        .update(shifts)
+        .set({ personId: person.id, status: "confirmed", seenAt: null, releasedAt: null, releaseNote: null })
+        .where(and(eq(shifts.id, shift.id), eq(shifts.personId, shift.personId!), isNotNull(shifts.releasedAt)))
+        .returning({ id: shifts.id });
+      if (taken) await tx.insert(availabilitySlots).values(slots.map((x) => ({ ...x, personId: shift.personId!, notes, createdAt: now })));
+      return taken;
+    });
+    if (!taken) return { error: "That shift was taken back or already filled." };
+    line = shiftLine(shift);
+    await audit("shift.picked_up", `Approved ${person.name} picking up ${shift.releasedByName}'s released shift: ${line}.`, {
+      eventId: shift.eventId,
+      personId: person.id,
+    });
+    await notify(shift.personId!, "changed", {
+      subject: "Your released shift was picked up",
+      text: `${person.name} picked up ${line}. It's off your schedule, and you're marked unavailable for that time.`,
+    });
+    others = await db
+      .select()
+      .from(pickupRequests)
+      .where(and(eq(pickupRequests.shiftId, shift.id), eq(pickupRequests.status, "pending"), ne(pickupRequests.id, req.id)));
+  } else {
+    const event = await getEvent(req.eventId);
+    const open = event?.shifts.filter((s) => s.positionId === req.positionId && s.pickup && !s.personId && s.publishedAt && s.startsAt > now) ?? [];
+    if (!event || !open.length) return { error: "That open shift is already filled." };
+    if (!(await pickupCandidates({ ...open[0], showTypeId: event.showTypeId })).some((c) => c.id === person.id)) return { error: cantWork };
+    let taken = false;
+    for (const spot of open) {
+      const [row] = await db
+        .update(shifts)
+        .set({ personId: person.id, status: "confirmed", seenAt: null })
+        .where(and(eq(shifts.id, spot.id), isNull(shifts.personId)))
+        .returning({ id: shifts.id });
+      if ((taken = !!row)) break;
+    }
+    if (!taken) return { error: "That open shift is already filled." };
+    line = shiftLine({ ...open[0], title: event.title });
+    await audit("shift.picked_up", `Approved ${person.name} picking up an open shift: ${line}.`, { eventId: event.id, personId: person.id });
+    // When that was the last spot, everyone else asking for it is told.
+    others =
+      open.length > 1
+        ? []
+        : await db
+            .select()
+            .from(pickupRequests)
+            .where(
+              and(
+                isNull(pickupRequests.shiftId),
+                eq(pickupRequests.eventId, req.eventId),
+                eq(pickupRequests.positionId, req.positionId),
+                eq(pickupRequests.status, "pending"),
+                ne(pickupRequests.id, req.id),
+              ),
+            );
+  }
+  await db.update(pickupRequests).set({ status: "approved", decidedAt: now }).where(eq(pickupRequests.id, req.id));
+  await notify(person.id, "changed", { subject: "Shift pickup approved", text: `You're on ${line}. It's on your schedule.` });
+  await declineRequests(others, "someone else was approved for it.");
+  revalidatePath("/", "layout");
+  return { ok: `Approved. ${person.firstName} ${person.lastName} is on ${line}.` };
+}
+
+/** An administrator turning down a pickup request. */
+export async function declinePickup(_prev: ClockResult, form: FormData): Promise<ClockResult> {
+  await requireRole("admin");
+  const db = await getDb();
+  const [req] = await db
+    .select()
+    .from(pickupRequests)
+    .where(and(eq(pickupRequests.id, id.safeParse(form.get("id")).data ?? 0), eq(pickupRequests.status, "pending")));
+  if (!req) return { error: "That request was already handled." };
+  await declineRequests([req], "an administrator declined it.");
+  await audit("shift.pickup_declined", `Declined ${await personName(req.personId)}'s shift pickup request.`, {
+    eventId: req.eventId,
+    personId: req.personId,
   });
   revalidatePath("/", "layout");
-  return { ok: `You picked up ${shift.title}, ${shift.positionName} from ${shift.releasedByName}. It's on your schedule.` };
+  return { ok: "Request declined." };
 }
 
 /**
@@ -1666,13 +1806,21 @@ export async function takeBackShift(_prev: ClockResult, form: FormData): Promise
     .set(NOT_RELEASED)
     .where(and(eq(shifts.id, shiftId), eq(shifts.personId, person.id), isNotNull(shifts.releasedAt)))
     .returning({ id: shifts.id, eventId: shifts.eventId, startsAt: shifts.startsAt });
-  if (back)
+  if (back) {
+    await declineRequests(
+      await db
+        .select()
+        .from(pickupRequests)
+        .where(and(eq(pickupRequests.shiftId, back.id), eq(pickupRequests.status, "pending"))),
+      `${person.firstName} ${person.lastName} took the shift back.`,
+    );
     await audit(
       "shift.taken_back",
       `took back their released shift on ${formatDay(back.startsAt)}.`,
       { eventId: back.eventId, personId: person.id },
       person,
     );
+  }
   revalidatePath("/", "layout");
   return back ? { ok: "You took the shift back. It's no longer up for pickup." } : { error: "Someone already picked up that shift." };
 }

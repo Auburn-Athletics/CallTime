@@ -18,6 +18,7 @@ import {
   notifications,
   timePunches,
   leaveRequests,
+  pickupRequests,
   type Event,
   type Person,
   type Position,
@@ -774,7 +775,7 @@ export type LeaveRow = {
 };
 
 /** Leave requests, newest first, each with the shifts it overlaps. */
-export async function listLeave(opts: { personId?: number } = {}): Promise<LeaveRow[]> {
+export async function listLeave(opts: { personId?: number; status?: LeaveRow["status"] } = {}): Promise<LeaveRow[]> {
   const db = await getDb();
   const rows = await db
     .select({
@@ -791,7 +792,9 @@ export async function listLeave(opts: { personId?: number } = {}): Promise<Leave
     })
     .from(leaveRequests)
     .innerJoin(people, eq(people.id, leaveRequests.personId))
-    .where(opts.personId ? eq(leaveRequests.personId, opts.personId) : undefined)
+    .where(
+      and(opts.personId ? eq(leaveRequests.personId, opts.personId) : undefined, opts.status ? eq(leaveRequests.status, opts.status) : undefined),
+    )
     .orderBy(desc(leaveRequests.createdAt));
   const photos = await db.select({ personId: personPhotos.personId, updatedAt: personPhotos.updatedAt }).from(personPhotos);
   const out: LeaveRow[] = [];
@@ -1077,6 +1080,8 @@ export type OpenShiftOffer = {
   hoursLeft: number | null;
   /** Set when a coworker released the shift (rather than it being posted open). */
   released?: { byName: string; note: string | null };
+  /** The person already asked for it, and it's waiting for an administrator to approve. */
+  requested: boolean;
 };
 
 /** Scheduled hours (offered or confirmed shifts) per person in the Sunday-to-Saturday week containing `day`. */
@@ -1178,14 +1183,20 @@ export async function pickupCandidates(shift: PickupShift): Promise<PickupCandid
  */
 export async function openShiftsFor(personId: number, now: string): Promise<OpenShiftOffer[]> {
   const db = await getDb();
-  const [spots, releasedRows] = await Promise.all([
+  const [spots, releasedRows, asked] = await Promise.all([
     db
       .select({ id: shifts.id, eventId: shifts.eventId, positionId: shifts.positionId })
       .from(shifts)
       .where(and(eq(shifts.pickup, true), isNull(shifts.personId), isNotNull(shifts.publishedAt), gt(shifts.startsAt, now)))
       .orderBy(asc(shifts.startsAt), asc(shifts.id)),
     releasedShifts(now),
+    db
+      .select({ eventId: pickupRequests.eventId, positionId: pickupRequests.positionId, shiftId: pickupRequests.shiftId })
+      .from(pickupRequests)
+      .where(and(eq(pickupRequests.personId, personId), eq(pickupRequests.status, "pending"))),
   ]);
+  const askedOpen = new Set(asked.filter((a) => !a.shiftId).map((a) => `${a.eventId}-${a.positionId}`));
+  const askedReleased = new Set(asked.map((a) => a.shiftId));
   const offers: OpenShiftOffer[] = [];
   const seen = new Set<string>();
   for (const spot of spots) {
@@ -1210,6 +1221,7 @@ export async function openShiftsFor(personId: number, now: string): Promise<Open
       spots: open.length,
       hours: hoursBetween(open[0].startsAt, open[0].endsAt),
       hoursLeft: me.hoursLeft,
+      requested: askedOpen.has(key),
     });
   }
   for (const r of releasedRows) {
@@ -1229,6 +1241,7 @@ export async function openShiftsFor(personId: number, now: string): Promise<Open
       hours: hoursBetween(r.startsAt, r.endsAt),
       hoursLeft: me.hoursLeft,
       released: { byName: r.releasedByName, note: r.releaseNote },
+      requested: askedReleased.has(r.id),
     });
   }
   return offers.sort((a, b) => a.startsAt.localeCompare(b.startsAt));
@@ -1245,6 +1258,8 @@ export async function releasedShifts(now: string, opts: { eventId?: number; shif
       positionName: positions.name,
       personId: shifts.personId,
       releasedByName: people.name,
+      releasedByFirst: people.firstName,
+      releasedByLast: people.lastName,
       releaseNote: shifts.releaseNote,
       releasedAt: shifts.releasedAt,
       startsAt: shifts.startsAt,
@@ -1268,4 +1283,115 @@ export async function releasedShifts(now: string, opts: { eventId?: number; shif
       ),
     )
     .orderBy(asc(shifts.startsAt), asc(shifts.id));
+}
+
+type Who = { id: number; firstName: string; lastName: string; photoVersion: string | null };
+
+/** What the administrator's dashboard header buttons show (Jake, 2026-10-15). */
+export type AdminRequests = {
+  /** Released shifts nobody has been approved for yet, each with the coworkers asking to pick it up. */
+  releases: {
+    shiftId: number;
+    eventId: number;
+    title: string;
+    positionName: string;
+    startsAt: string;
+    endsAt: string;
+    releasedAt: string;
+    note: string | null;
+    by: Who;
+    requests: { id: number; person: Who; createdAt: string }[];
+  }[];
+  /** Employees asking to work an open shift. */
+  open: {
+    id: number;
+    person: Who;
+    eventId: number;
+    title: string;
+    positionName: string;
+    startsAt: string;
+    endsAt: string;
+    spots: number;
+    createdAt: string;
+  }[];
+  /** Leave waiting for a decision, with how many shifts the person is on during it. */
+  leave: { id: number; person: Who; startDay: string; endDay: string; notes: string | null; createdAt: string; shifts: LeaveRow["conflicts"] }[];
+};
+
+export async function adminRequests(now: string): Promise<AdminRequests> {
+  const db = await getDb();
+  const [released, asks, leave, photos, openSpots] = await Promise.all([
+    releasedShifts(now),
+    db
+      .select({
+        id: pickupRequests.id,
+        shiftId: pickupRequests.shiftId,
+        eventId: pickupRequests.eventId,
+        positionId: pickupRequests.positionId,
+        createdAt: pickupRequests.createdAt,
+        personId: people.id,
+        firstName: people.firstName,
+        lastName: people.lastName,
+      })
+      .from(pickupRequests)
+      .innerJoin(people, eq(people.id, pickupRequests.personId))
+      .where(eq(pickupRequests.status, "pending"))
+      .orderBy(asc(pickupRequests.createdAt)),
+    listLeave({ status: "pending" }),
+    db.select({ personId: personPhotos.personId, updatedAt: personPhotos.updatedAt }).from(personPhotos),
+    db
+      .select({
+        eventId: shifts.eventId,
+        positionId: shifts.positionId,
+        positionName: positions.name,
+        title: events.title,
+        startsAt: shifts.startsAt,
+        endsAt: shifts.endsAt,
+      })
+      .from(shifts)
+      .innerJoin(events, eq(events.id, shifts.eventId))
+      .innerJoin(positions, eq(positions.id, shifts.positionId))
+      .where(and(eq(shifts.pickup, true), isNull(shifts.personId), isNotNull(shifts.publishedAt), gt(shifts.startsAt, now)))
+      .orderBy(asc(shifts.startsAt), asc(shifts.id)),
+  ]);
+  const photo = new Map(photos.map((p) => [p.personId, p.updatedAt]));
+  const who = (id: number, firstName: string, lastName: string): Who => ({ id, firstName, lastName, photoVersion: photo.get(id) ?? null });
+  const asker = (a: (typeof asks)[number]) => ({ id: a.id, person: who(a.personId, a.firstName, a.lastName), createdAt: a.createdAt });
+  const spots = new Map<string, { first: (typeof openSpots)[number]; count: number }>();
+  for (const s of openSpots) {
+    const key = `${s.eventId}-${s.positionId}`;
+    const seen = spots.get(key);
+    if (seen) seen.count++;
+    else spots.set(key, { first: s, count: 1 });
+  }
+  return {
+    releases: released.map((r) => ({
+      shiftId: r.id,
+      eventId: r.eventId,
+      title: r.title,
+      positionName: r.positionName,
+      startsAt: r.startsAt,
+      endsAt: r.endsAt,
+      releasedAt: r.releasedAt!,
+      note: r.releaseNote,
+      by: who(r.personId!, r.releasedByFirst, r.releasedByLast),
+      requests: asks.filter((a) => a.shiftId === r.id).map(asker),
+    })),
+    // Only requests whose open spot is still open; ones for filled or past shifts drop off.
+    open: asks.flatMap((a) => {
+      const spot = !a.shiftId && spots.get(`${a.eventId}-${a.positionId}`);
+      if (!spot) return [];
+      const { title, positionName, startsAt, endsAt } = spot.first;
+      return [{ ...asker(a), eventId: a.eventId, title, positionName, startsAt, endsAt, spots: spot.count }];
+    }),
+    leave: leave.map((l) => ({
+      id: l.id,
+      person: { id: l.personId, firstName: l.firstName, lastName: l.lastName, photoVersion: l.photoVersion },
+      startDay: l.startDay,
+      endDay: l.endDay,
+      notes: l.notes,
+      createdAt: l.createdAt,
+      shifts: l.conflicts,
+    })),
+  };
 }

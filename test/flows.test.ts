@@ -94,10 +94,21 @@ describe("releasing and picking up shifts", () => {
     expect((await data.openShiftsFor(d.cal.id, time.nowLocal())).some((o) => o.shiftId === shift.id && o.released)).toBe(true);
   });
 
-  it("gives the shift to the first coworker to pick it up, and blocks the releaser's time", async () => {
+  it("sends a pickup request an administrator approves, then blocks the releaser's time", async () => {
     const shift = (await shiftsOf(eventId)).find((s) => s.personId === d.ann.id)!;
     const r = await actions.pickUpShift(null, form({ token: d.cal.scheduleToken, released: "1", shiftId: shift.id }));
-    expect(r?.ok).toMatch(/You picked up/);
+    expect(r?.ok).toMatch(/Request sent/);
+    expect((await shiftsOf(eventId)).find((s) => s.id === shift.id)!.personId).toBe(d.ann.id);
+    expect((await data.openShiftsFor(d.cal.id, time.nowLocal())).find((o) => o.shiftId === shift.id)?.requested).toBe(true);
+    // Ben is on the game already, so he can't ask for it.
+    expect((await actions.pickUpShift(null, form({ token: d.ben.scheduleToken, released: "1", shiftId: shift.id })))?.error).toBeTruthy();
+
+    const { releases } = await data.adminRequests(time.nowLocal());
+    const release = releases.find((x) => x.shiftId === shift.id)!;
+    expect(release.by.id).toBe(d.ann.id);
+    expect(release.requests.map((q) => q.person.id)).toEqual([d.cal.id]);
+    const ok = await actions.approvePickup(null, form({ id: release.requests[0].id }));
+    expect(ok?.ok).toMatch(/Approved/);
     const after = (await shiftsOf(eventId)).find((s) => s.id === shift.id)!;
     expect(after.personId).toBe(d.cal.id);
     expect(after.releasedAt).toBeNull();
@@ -105,9 +116,9 @@ describe("releasing and picking up shifts", () => {
     expect(slots).toHaveLength(1);
     expect(slots[0]).toMatchObject({ startDay: day, startTime: "16:30", endTime: "21:30" });
     expect(await notesFor(d.ann.id)).toContain("Your released shift was picked up");
-
-    const again = await actions.pickUpShift(null, form({ token: d.ben.scheduleToken, released: "1", shiftId: shift.id }));
-    expect(again?.error).toBeTruthy();
+    expect(await notesFor(d.cal.id)).toContain("Shift pickup approved");
+    expect((await actions.approvePickup(null, form({ id: release.requests[0].id })))?.error).toBeTruthy();
+    expect((await data.adminRequests(time.nowLocal())).releases.some((x) => x.shiftId === shift.id)).toBe(false);
   });
 
   it("lets crew take back a released shift before anyone picks it up", async () => {
@@ -119,7 +130,7 @@ describe("releasing and picking up shifts", () => {
     expect(after.releasedAt).toBeNull();
   });
 
-  it("posts open shifts that qualified crew pick up, one spot each", async () => {
+  it("posts open shifts that qualified crew ask for, one spot each once approved", async () => {
     const next = await newGame("Soccer vs. UGA", time.addDays(day, 1), 1);
     const r = await actions.saveCrew(null, form({ eventId: next, positionId: d.camera.id, personIds: [d.ann.id], openShifts: 2, intent: "publish" }));
     expect(r.ok).toMatch(/Published/);
@@ -128,8 +139,23 @@ describe("releasing and picking up shifts", () => {
       actions.pickUpShift(null, form({ token: d.ben.scheduleToken, eventId: next, positionId: d.camera.id })),
       actions.pickUpShift(null, form({ token: d.cal.scheduleToken, eventId: next, positionId: d.camera.id })),
     ]);
-    expect(first?.ok).toMatch(/You picked up/);
-    expect(second?.ok).toMatch(/You picked up/);
+    expect(first?.ok).toMatch(/Request sent/);
+    expect(second?.ok).toMatch(/Request sent/);
+    const { open } = await data.adminRequests(time.nowLocal());
+    const asks = open.filter((q) => q.eventId === next);
+    expect(asks.map((q) => q.person.id).sort()).toEqual([d.ben.id, d.cal.id].sort());
+    expect(asks[0].spots).toBe(2);
+    const ben = asks.find((q) => q.person.id === d.ben.id)!;
+    const cal = asks.find((q) => q.person.id === d.cal.id)!;
+    expect((await actions.approvePickup(null, form({ id: ben.id })))?.ok).toMatch(/Approved/);
+    expect((await actions.declinePickup(null, form({ id: cal.id })))?.ok).toMatch(/declined/);
+    expect(await notesFor(d.cal.id)).toContain("wasn't approved");
+    expect((await data.openShiftsFor(d.cal.id, time.nowLocal())).find((o) => o.eventId === next)?.requested).toBe(false);
+    expect((await data.adminRequests(time.nowLocal())).open.some((q) => q.eventId === next)).toBe(false);
+    // Cal asks again and is approved for the last spot.
+    await actions.pickUpShift(null, form({ token: d.cal.scheduleToken, eventId: next, positionId: d.camera.id }));
+    const again = (await data.adminRequests(time.nowLocal())).open.find((q) => q.eventId === next)!;
+    expect((await actions.approvePickup(null, form({ id: again.id })))?.ok).toMatch(/Approved/);
     const cams = (await shiftsOf(next)).filter((s) => s.positionId === d.camera.id);
     expect(cams.map((s) => s.personId).sort()).toEqual([d.ann.id, d.ben.id, d.cal.id].sort());
   });
@@ -160,8 +186,8 @@ describe("activity log", () => {
     for (const a of ["game.created", "crew.saved", "schedule.published", "shift.released", "shift.picked_up", "shift.taken_back"])
       expect(actions).toContain(a);
     const pickup = entries.find((e) => e.action === "shift.picked_up")!;
-    expect(pickup.actorName).toBe("Cal Tester");
-    expect(pickup.summary).toContain("Ann Tester's released shift");
+    expect(pickup.summary).toContain("Cal Tester picking up Ann Tester's released shift");
+    expect(actions).toContain("shift.pickup_requested");
   });
 });
 

@@ -1,12 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import { AccountMenu } from "@/components/account-menu";
 import { Nav } from "@/components/nav";
-import { clockOutsWaiting } from "@/lib/data";
+import { adminRequests, clockOutsWaiting } from "@/lib/data";
 import { isAdmin, viewer } from "@/lib/permissions";
 import { getBranding } from "@/lib/settings";
 import { readableOnWhite } from "@/lib/colors";
 import { getDb } from "@/db";
-import { timePrefs } from "@/lib/time";
+import { nowLocal, timePrefs } from "@/lib/time";
 import "./globals.css";
 
 // Every page reads live schedule data.
@@ -29,7 +29,9 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   await getDb(); // loads the Time and Language settings
   const [me, branding] = await Promise.all([viewer(), getBranding()]);
   // Clock-outs waiting for approval show as a count on the Time Clock tab (administrators only).
-  const waiting = isAdmin(me) ? (await clockOutsWaiting()).length : 0;
+  const admin = isAdmin(me);
+  // Releases, open shift requests and leave for the buttons in the header bar of an administrator's dashboard.
+  const [waiting, requests] = admin ? await Promise.all([clockOutsWaiting().then((w) => w.length), adminRequests(nowLocal())]) : [0, null];
   return (
     <html lang="en" style={brandVars(branding)}>
       <head>
@@ -56,6 +58,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
               navText={branding.navText}
               topColor={branding.topColor}
               topText={branding.topText}
+              requests={requests}
             />
             <main className="mx-auto w-full max-w-6xl px-4 pb-28 md:px-8 md:pb-10">{children}</main>
           </div>

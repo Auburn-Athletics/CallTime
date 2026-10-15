@@ -293,6 +293,30 @@ export const shifts = pgTable(
   (t) => [index("shifts_event").on(t.eventId), index("shifts_person_starts").on(t.personId, t.startsAt), index("shifts_starts").on(t.startsAt)],
 );
 
+// An employee asking to work a released or open shift (Jake, 2026-10-15). It
+// waits for an administrator to approve it from the dashboard's header buttons.
+export const pickupRequests = pgTable(
+  "pickup_requests",
+  {
+    id: serial("id").primaryKey(),
+    personId: integer("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    eventId: integer("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    positionId: integer("position_id")
+      .notNull()
+      .references(() => positions.id, { onDelete: "cascade" }),
+    // The released shift asked for; empty for an open shift (any open spot for the position on that game).
+    shiftId: integer("shift_id").references(() => shifts.id, { onDelete: "cascade" }),
+    status: leaveStatus("status").notNull().default("pending"),
+    createdAt: localTime("created_at").notNull(),
+    decidedAt: localTime("decided_at"),
+  },
+  (t) => [index("pickup_requests_status").on(t.status)],
+);
+
 // Clock-ins and clock-outs. A punch links to the shift it was for when there
 // is one; clockOut stays empty while the person is on the clock.
 export const timePunches = pgTable(

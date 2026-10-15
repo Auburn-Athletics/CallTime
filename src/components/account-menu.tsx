@@ -6,9 +6,11 @@ import { useEffect, useRef, useState } from "react";
 import { signOut } from "@/app/actions";
 import type { FeedbackKind } from "@/app/feedback-actions";
 import { FeedbackDialog } from "@/components/feedback-dialog";
+import { HeaderRequests } from "@/components/header-requests";
 import { Brand } from "@/components/nav";
 import { Avatar } from "@/components/ui";
 import type { Role } from "@/db/schema";
+import type { AdminRequests } from "@/lib/data";
 
 type Me = { id: number; firstName: string; lastName: string; photoVersion: string | null; role: Role; scheduleToken: string };
 
@@ -17,7 +19,9 @@ type Me = { id: number; firstName: string; lastName: string; photoVersion: strin
  * settings (administrators), Leave Feedback, Request a Feature and Sign out. On phones the department logo sits
  * top left, since there is no sidebar. The row spans the page and takes the
  * secondary color from Admin settings when one is set; on phones it always
- * has a color, the header color otherwise (Jake, 2026-10-15).
+ * has a color, the header color otherwise (Jake, 2026-10-15). On an
+ * administrator's dashboard it also has the shift release, open shift and
+ * leave request buttons.
  */
 export function AccountMenu({
   me,
@@ -26,8 +30,10 @@ export function AccountMenu({
   navText,
   topColor,
   topText,
+  requests,
 }: {
   me: Me | null;
+  requests?: AdminRequests | null;
   logoUrl: string | null;
   navColor: string;
   navText: string;
@@ -84,24 +90,27 @@ export function AccountMenu({
       >
         <Brand logoUrl={logoUrl} className="max-h-8" />
       </Link>
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        aria-expanded={open}
-        aria-haspopup="menu"
-        aria-label={`Account: ${me.firstName} ${me.lastName}`}
-        className="flex items-center gap-1 rounded-full p-0.5 ring-brand/30 hover:ring-4 focus-visible:ring-4"
-      >
-        <Avatar person={me} size={40} />
-        <svg
-          viewBox="0 0 20 20"
-          className={`h-4 w-4 transition-transform opacity-80 ${topColor ? "" : "md:text-slate-500 md:opacity-100"} ${open ? "rotate-180" : ""}`}
-          fill="currentColor"
-          aria-hidden
+      <div className="flex items-center gap-2 sm:gap-3">
+        {requests && pathname === "/" && <HeaderRequests data={requests} />}
+        <button
+          type="button"
+          onClick={() => setOpen(!open)}
+          aria-expanded={open}
+          aria-haspopup="menu"
+          aria-label={`Account: ${me.firstName} ${me.lastName}`}
+          className="flex items-center gap-1 rounded-full p-0.5 ring-brand/30 hover:ring-4 focus-visible:ring-4"
         >
-          <path d="M5 8l5 5 5-5z" />
-        </svg>
-      </button>
+          <Avatar person={me} size={40} />
+          <svg
+            viewBox="0 0 20 20"
+            className={`h-4 w-4 transition-transform opacity-80 ${topColor ? "" : "md:text-slate-500 md:opacity-100"} ${open ? "rotate-180" : ""}`}
+            fill="currentColor"
+            aria-hidden
+          >
+            <path d="M5 8l5 5 5-5z" />
+          </svg>
+        </button>
+      </div>
       {open && (
         <div
           role="menu"
