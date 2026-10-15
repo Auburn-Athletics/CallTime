@@ -44,7 +44,7 @@ export function SlackPanel({ feeds, admin }: { feeds: SlackChannelFeed[] | null;
         {admin && (
           <>
             {" "}
-            <Link href="/admin?section=slack" className="font-medium text-brand hover:underline">
+            <Link href="/admin?section=integration" className="font-medium text-brand hover:underline">
               Connect it in Admin settings
             </Link>
           </>

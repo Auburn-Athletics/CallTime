@@ -22,7 +22,7 @@ const SECTIONS = [
   { id: "customization", label: "Customization" },
   { id: "scheduling", label: "Scheduling" },
   { id: "time", label: "Time and Language" },
-  { id: "slack", label: "Slack" },
+  { id: "integration", label: "Integration" },
   { id: "activity", label: "Activity" },
 ] as const;
 type Section = (typeof SECTIONS)[number]["id"];
@@ -30,15 +30,15 @@ type Section = (typeof SECTIONS)[number]["id"];
 /**
  * Administrators only. Buttons like the Schedule tab's split the page (Jake,
  * 2026-10-14): Customization (colors and logo), Scheduling (clock-in window,
- * hour limits, permissions), Time and Language (2026-10-15), Slack and Activity.
+ * hour limits, permissions), Time and Language (2026-10-15), Integration (Slack) and Activity.
  */
 export default async function AdminSettingsPage({ searchParams }: { searchParams: Promise<{ section?: string }> }) {
   const me = await requirePage("admin");
   const { section: asked } = await searchParams;
-  const section: Section = SECTIONS.find((s) => s.id === asked)?.id ?? "customization";
+  const section: Section = SECTIONS.find((s) => s.id === (asked === "slack" ? "integration" : asked))?.id ?? "customization";
   return (
     <>
-      <PageHeader title="Admin settings" subtitle="Your department's look, scheduling rules, time and language, and Slack." />
+      <PageHeader title="Admin settings" subtitle="Your department's look, scheduling rules, time and language, and integrations." />
       <SegmentTabs
         label="Admin settings sections"
         items={SECTIONS.map((s) => ({ href: s.id === "customization" ? "/admin" : `/admin?section=${s.id}`, label: s.label, on: s.id === section }))}
@@ -46,7 +46,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
       {section === "customization" && <Customization me={me} />}
       {section === "scheduling" && <Scheduling meId={me.id} />}
       {section === "time" && <TimeSection />}
-      {section === "slack" && <SlackSection />}
+      {section === "integration" && <SlackSection />}
       {section === "activity" && <ActivitySection />}
     </>
   );
