@@ -459,30 +459,34 @@ export function coverage(event: EventWithShifts) {
 /** Everyone on an offered or confirmed shift that starts on `day`, by call time. */
 export async function workingOn(day: string) {
   const db = await getDb();
-  return db
-    .select({
-      shiftId: shifts.id,
-      personId: people.id,
-      name: people.name,
-      eventId: events.id,
-      title: events.title,
-      positionName: positions.name,
-      status: shifts.status,
-      startsAt: shifts.startsAt,
-      endsAt: shifts.endsAt,
-    })
-    .from(shifts)
-    .innerJoin(people, eq(people.id, shifts.personId))
-    .innerJoin(events, eq(events.id, shifts.eventId))
-    .innerJoin(positions, eq(positions.id, shifts.positionId))
-    .where(
-      and(
-        gte(shifts.startsAt, `${day} 00:00:00`),
-        lt(shifts.startsAt, `${addDays(day, 1)} 00:00:00`),
-        inArray(shifts.status, ["offered", "confirmed"]),
-      ),
-    )
-    .orderBy(asc(shifts.startsAt), asc(people.name));
+  return (
+    db
+      .select({
+        shiftId: shifts.id,
+        personId: people.id,
+        name: people.name,
+        eventId: events.id,
+        title: events.title,
+        positionId: positions.id,
+        positionName: positions.name,
+        status: shifts.status,
+        startsAt: shifts.startsAt,
+        endsAt: shifts.endsAt,
+      })
+      .from(shifts)
+      .innerJoin(people, eq(people.id, shifts.personId))
+      .innerJoin(events, eq(events.id, shifts.eventId))
+      .innerJoin(positions, eq(positions.id, shifts.positionId))
+      .where(
+        and(
+          gte(shifts.startsAt, `${day} 00:00:00`),
+          lt(shifts.startsAt, `${addDays(day, 1)} 00:00:00`),
+          inArray(shifts.status, ["offered", "confirmed"]),
+        ),
+      )
+      // By position in the Schedule's order, then by start time (Jake, 2026-10-15).
+      .orderBy(...positionOrder, asc(shifts.startsAt), asc(people.name))
+  );
 }
 
 /** Active people whose birthday falls within `days` days from `fromDay`, soonest first. */

@@ -146,33 +146,49 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   );
 }
 
+/** Today's crew grouped by position, in the Schedule's position order (Jake, 2026-10-15). */
 async function WorkingToday(day: string) {
   const rows = await workingOn(day);
   if (!rows.length) return <Empty>No one is scheduled today.</Empty>;
+  const groups: { positionId: number; positionName: string; rows: typeof rows }[] = [];
+  for (const r of rows) {
+    const last = groups.at(-1);
+    if (last?.positionId === r.positionId) last.rows.push(r);
+    else groups.push({ positionId: r.positionId, positionName: r.positionName, rows: [r] });
+  }
   return (
-    <ul className="card divide-y divide-slate-100">
-      {rows.map((r) => (
-        <li key={r.shiftId} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
-          <div>
-            <Link href={`/staff/${r.personId}`} className="font-medium hover:underline">
-              {r.name}
-            </Link>
-            <p className="text-slate-500">
-              {r.positionName} ·{" "}
-              <Link href={`/events/${r.eventId}`} className="hover:underline">
-                {r.title}
-              </Link>
-            </p>
-          </div>
-          <div className="flex items-center gap-2 text-slate-600">
-            <span className="tabular-nums">
-              {formatTime(r.startsAt)} – {formatTime(r.endsAt)}
-            </span>
-            <StatusBadge status={r.status} />
-          </div>
-        </li>
+    <div className="card overflow-hidden">
+      {groups.map((g) => (
+        <section key={g.positionId} aria-label={g.positionName} className="border-b border-slate-100 last:border-b-0">
+          <h3 className="flex items-baseline justify-between bg-slate-50 px-4 py-2 text-sm font-semibold text-slate-700">
+            {g.positionName}
+            <span className="text-xs font-normal text-slate-500">{g.rows.length}</span>
+          </h3>
+          <ul className="divide-y divide-slate-100">
+            {g.rows.map((r) => (
+              <li key={r.shiftId} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
+                <div>
+                  <Link href={`/staff/${r.personId}`} className="font-medium hover:underline">
+                    {r.name}
+                  </Link>
+                  <p className="text-slate-500">
+                    <Link href={`/events/${r.eventId}`} className="hover:underline">
+                      {r.title}
+                    </Link>
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 text-slate-600">
+                  <span className="tabular-nums">
+                    {formatTime(r.startsAt)} – {formatTime(r.endsAt)}
+                  </span>
+                  <StatusBadge status={r.status} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
       ))}
-    </ul>
+    </div>
   );
 }
 
