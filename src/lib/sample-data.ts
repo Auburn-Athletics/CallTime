@@ -24,6 +24,13 @@ import {
   shiftReleases,
 } from "@/db/schema";
 import { addDays, formatDay, formatTime, nowLocal, today } from "@/lib/time";
+import { DEFAULT_PERIOD_START, PERIOD_DAYS, periodStartFor } from "@/lib/pay-period";
+
+/** "HH:MM" moved by a few minutes, within the day. */
+const addMinutes = (hm: string, m: number) => {
+  const t = Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5)) + m;
+  return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
+};
 
 const POSITIONS = ["Producer", "Director", "Technical Director", "Audio (A1)", "Replay", "Graphics", "Camera", "Utility"];
 
@@ -389,6 +396,107 @@ export async function seedSampleDepartment(db: Db) {
         clockOut: `${day} 21:0${i}:00`,
         // Two weeks ago is approved for payroll; last week is waiting.
         approvedAt: w === 2 ? `${addDays(day, 1)} 09:00:00` : null,
+      })),
+    );
+  }
+
+  // A linear broadcast and a football videoboard game in the last finished pay period, the one Payroll ›
+  // Pay Period opens on, so its Linear and Football (flat per game) columns have something to show (Jake, 2026-10-16).
+  const lastPeriod = addDays(periodStartFor(start, DEFAULT_PERIOD_START), -PERIOD_DAYS);
+  const flatGames: {
+    show: string;
+    title: string;
+    sport: string;
+    venue: string;
+    offset: number;
+    call: string;
+    air: string;
+    end: string;
+    crew: [string, number][];
+  }[] = [
+    {
+      show: "Linear broadcast",
+      title: "Basketball vs. Coastal State",
+      sport: "Basketball",
+      venue: "University Arena",
+      offset: 3,
+      call: "16:00",
+      air: "19:00",
+      end: "21:30",
+      crew: [
+        ["Producer", 13],
+        ["Director", 0],
+        ["Technical Director", 1],
+        ["Audio (A1)", 3],
+        ["Replay", 7],
+        ["Replay", 10],
+        ["Graphics", 5],
+        ["Camera", 6],
+        ["Camera", 8],
+        ["Camera", 9],
+        ["Camera", 11],
+        ["Camera", 12],
+      ],
+    },
+    {
+      show: "Football videoboard",
+      title: "Football vs. Northport (videoboard)",
+      sport: "Football",
+      venue: "Memorial Stadium",
+      offset: 11,
+      call: "16:00",
+      air: "18:30",
+      end: "22:00",
+      crew: [
+        ["Director", 1],
+        ["Technical Director", 2],
+        ["Replay", 7],
+        ["Replay", 5],
+        ["Graphics", 8],
+        ["Camera", 6],
+        ["Camera", 9],
+        ["Camera", 11],
+        ["Camera", 10],
+      ],
+    },
+  ];
+  for (const g of flatGames) {
+    const day = addDays(lastPeriod, g.offset);
+    const [event] = await db
+      .insert(events)
+      .values({
+        title: g.title,
+        showTypeId: show[g.show],
+        sport: g.sport,
+        outlet: g.show === "Linear broadcast" ? "Conference Network" : null,
+        venue: g.venue,
+        callTime: `${day} ${g.call}:00`,
+        startsAt: `${day} ${g.air}:00`,
+        endsAt: `${day} ${g.end}:00`,
+      })
+      .returning();
+    const worked = await db
+      .insert(shifts)
+      .values(
+        g.crew.map(([position, idx]) => ({
+          eventId: event.id,
+          positionId: pos[position],
+          personId: personRows[idx].id,
+          status: "confirmed" as const,
+          startsAt: event.callTime,
+          endsAt: event.endsAt,
+          publishedAt: event.callTime,
+          seenAt: event.callTime,
+        })),
+      )
+      .returning();
+    await db.insert(timePunches).values(
+      worked.map((s, i) => ({
+        personId: s.personId!,
+        shiftId: s.id,
+        clockIn: `${day} ${addMinutes(g.call, -5 + (i % 4))}:00`,
+        clockOut: `${day} ${addMinutes(g.end, i % 6)}:00`,
+        approvedAt: `${addDays(day, 1)} 09:00:00`,
       })),
     );
   }
