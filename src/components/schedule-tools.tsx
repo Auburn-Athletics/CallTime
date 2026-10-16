@@ -9,7 +9,7 @@ import { MONTHS, monthWeeks } from "./mini-calendar";
 import { dateLocale, formatTime } from "@/lib/time";
 
 type TypeInfo = { id: number; name: string; color: string };
-type Mode = "day" | "week";
+type Mode = "day" | "week" | "month";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const sundayOf = (d: string) => {
@@ -21,15 +21,22 @@ const short = (d: string) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString(dateLocale(), { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 const clock = (local: string) => formatTime(local);
 const rangeLabel = (mode: Mode, d: string) =>
-  mode === "day"
-    ? short(d)
-    : `${short(sundayOf(d))} – ${short(new Date(Date.parse(`${sundayOf(d)}T00:00:00Z`) + 6 * 86_400_000).toISOString().slice(0, 10))}`;
+  mode === "month"
+    ? new Date(`${d.slice(0, 8)}01T00:00:00Z`).toLocaleDateString(dateLocale(), { month: "long", year: "numeric", timeZone: "UTC" })
+    : mode === "day"
+      ? short(d)
+      : `${short(sundayOf(d))} – ${short(new Date(Date.parse(`${sundayOf(d)}T00:00:00Z`) + 6 * 86_400_000).toISOString().slice(0, 10))}`;
 
-/** A month calendar for picking one day, or a whole Sunday-to-Saturday week. */
+/** A month calendar for picking one day, a whole Sunday-to-Saturday week, or the month on show. */
 export function PickCalendar({ mode, value, onChange, label }: { mode: Mode; value: string; onChange: (d: string) => void; label: string }) {
   const [year, setYear] = useState(Number(value.slice(0, 4)));
   const [month, setMonth] = useState(Number(value.slice(5, 7)) - 1);
   const weeks = monthWeeks(year, month);
+  const shown = `${year}-${pad(month + 1)}`;
+  // Picking a month is turning to it.
+  useEffect(() => {
+    if (mode === "month" && value.slice(0, 7) !== shown) onChange(`${shown}-01`);
+  }, [mode, shown, value, onChange]);
   const step = (dir: 1 | -1) => {
     const m = month + dir;
     setMonth((m + 12) % 12);
@@ -99,15 +106,16 @@ export function PickCalendar({ mode, value, onChange, label }: { mode: Mode; val
                 {week.map((d) => {
                   const inMonth = d.slice(0, 7) === `${year}-${pad(month + 1)}`;
                   const dayPicked = mode === "day" && d === value;
+                  const monthPicked = mode === "month" && inMonth;
                   return (
                     <td key={d} className="p-0.5">
                       <button
                         type="button"
-                        onClick={() => onChange(mode === "week" ? week[0] : d)}
+                        onClick={() => onChange(mode === "week" ? week[0] : mode === "month" ? `${shown}-01` : d)}
                         aria-label={`${label} ${d}`}
-                        aria-pressed={dayPicked || weekPicked}
+                        aria-pressed={dayPicked || weekPicked || monthPicked}
                         className={`mx-auto flex h-8 w-8 items-center justify-center rounded-full tabular-nums ${
-                          dayPicked
+                          dayPicked || monthPicked
                             ? "bg-brand font-semibold text-white"
                             : weekPicked
                               ? "font-semibold"
@@ -190,7 +198,7 @@ function GameChecklist({
   );
 }
 
-/** Loads the games for a day or week whenever the pick changes. */
+/** Loads the games for a day, week or month whenever the pick changes. */
 function useGames(mode: Mode, date: string, active: boolean) {
   const [games, setGames] = useState<ToolGame[]>([]);
   const [picked, setPicked] = useState<Set<number>>(new Set());
@@ -250,13 +258,14 @@ function Dialog({
   );
 }
 
-function ModeSelect({ mode, setMode, label }: { mode: Mode; setMode: (m: Mode) => void; label: string }) {
+function ModeSelect({ mode, setMode, label, month }: { mode: Mode; setMode: (m: Mode) => void; label: string; month?: boolean }) {
   return (
     <label className="block text-sm">
       <span className="label">{label}</span>
       <select value={mode} onChange={(e) => setMode(e.target.value as Mode)} className="input">
         <option value="day">Day</option>
         <option value="week">Week</option>
+        {month && <option value="month">Month</option>}
       </select>
     </label>
   );
@@ -287,10 +296,10 @@ function DeleteDialog({ dialogRef, start, types, open, onClose }: ToolProps) {
     });
 
   return (
-    <Dialog dialogRef={dialogRef} title="Delete schedule" onClose={onClose}>
+    <Dialog dialogRef={dialogRef} title="Delete Schedule" onClose={onClose}>
       <div className="grid gap-5 overflow-y-auto p-5 md:grid-cols-2">
         <div className="space-y-3">
-          <ModeSelect mode={mode} setMode={setMode} label="Delete a" />
+          <ModeSelect mode={mode} setMode={setMode} label="Delete a" month />
           <PickCalendar mode={mode} value={date} onChange={setDate} label="Delete" />
         </div>
         <div className="space-y-4">
@@ -622,7 +631,7 @@ export function ScheduleTools({
               className="block w-full px-4 py-2 text-left text-sm text-red-700 hover:bg-red-50"
               onClick={() => show("delete")}
             >
-              Delete schedule
+              Delete Schedule
             </button>
           </div>
         )}

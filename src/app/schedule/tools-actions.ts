@@ -11,12 +11,13 @@ import { notify } from "@/lib/notify";
 import { canManageGames, canSchedule, requireRole, type Viewer } from "@/lib/permissions";
 import { addDays, formatDay, formatShortDay, formatTime, nowLocal, toDate, weekStart } from "@/lib/time";
 
-// The schedule's Tools menu: delete a day or week of games, or copy them to
-// another day or week, with or without the crew on them.
+// The schedule's Tools menu: delete a day, week or month of games, or copy
+// them to another day or week, with or without the crew on them.
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-const mode = z.enum(["day", "week"]);
-const ids = z.array(z.number().int().positive()).max(500);
+const mode = z.enum(["day", "week", "month"]);
+const copyMode = z.enum(["day", "week"]);
+const ids = z.array(z.number().int().positive()).max(2000);
 
 export type ToolGame = {
   id: number;
@@ -29,16 +30,23 @@ export type ToolGame = {
   filled: number;
 };
 
-/** First day of the range a tool works on: the day itself, or the Sunday of its week. */
-function rangeStart(m: "day" | "week", d: string) {
-  return m === "week" ? weekStart(d) : d;
+/** First day of the range a tool works on: the day itself, the Sunday of its week, or the 1st of its month. */
+function rangeStart(m: "day" | "week" | "month", d: string) {
+  return m === "week" ? weekStart(d) : m === "month" ? `${d.slice(0, 8)}01` : d;
 }
 
-/** Games in the picked day or week, for the tool pop-ups to list. */
+/** The day after the range: a month runs to the 1st of the next (Delete schedule, Jake 2026-10-16). */
+function rangeEnd(m: "day" | "week" | "month", from: string) {
+  if (m !== "month") return addDays(from, m === "week" ? 7 : 1);
+  const [y, mo] = from.split("-").map(Number);
+  return mo === 12 ? `${y + 1}-01-01` : `${y}-${String(mo + 1).padStart(2, "0")}-01`;
+}
+
+/** Games in the picked day, week or month, for the tool pop-ups to list. */
 export async function gamesInRange(input: { mode: string; date: string }): Promise<{ from: string; to: string; games: ToolGame[] }> {
   const m = mode.parse(input.mode);
   const from = rangeStart(m, day.parse(input.date));
-  const to = addDays(from, m === "week" ? 7 : 1);
+  const to = rangeEnd(m, from);
   // Schedulers only see (and so only delete or copy) games of their show types.
   const v = await requireRole("scheduler");
   const list = (await listEvents(from, to)).filter((e) => canManageGames(v, e.showTypeId));
@@ -111,7 +119,7 @@ export async function copyGames(input: {
   eventIds: number[];
   withCrew: boolean;
 }): Promise<{ games: number; assigned: number; leftOpen: number }> {
-  const m = mode.parse(input.mode);
+  const m = copyMode.parse(input.mode);
   const eventIds = ids.parse(input.eventIds);
   const withCrew = z.boolean().parse(input.withCrew);
   const sourceStart = rangeStart(m, day.parse(input.from));
