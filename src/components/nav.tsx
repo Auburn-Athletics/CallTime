@@ -113,32 +113,35 @@ export function Nav({
   return (
     <>
       {/* Desktop sidebar */}
-      <aside style={colors} className="hidden w-56 shrink-0 flex-col px-3 py-6 md:flex print:hidden">
-        <Link href={items[0].href} className="mb-8 flex justify-center px-3 text-center text-lg font-semibold tracking-tight">
-          <Brand logoUrl={branding.logoUrl} />
-        </Link>
-        <nav className="flex flex-col gap-1">
-          {items.map((item) => {
-            const on = active(item.href);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`nav-item relative flex items-center gap-3 rounded-lg py-1.5 pr-3 pl-3 text-sm font-medium ${on ? "nav-item-active" : ""}`}
-              >
-                {/* The open tab's color bar. */}
-                <span
-                  className={`absolute top-1 bottom-1 left-0 w-1 rounded-full transition-opacity ${on ? "opacity-100" : "opacity-0"}`}
-                  style={{ background: item.color }}
-                  aria-hidden
-                />
-                <IconTile item={item} on={on} />
-                <span className={on ? "" : "opacity-80"}>{item.label}</span>
-                <Badge n={badges[item.href]} className="ml-auto" />
-              </Link>
-            );
-          })}
-        </nav>
+      <aside style={colors} className="hidden w-56 shrink-0 px-3 md:block print:hidden">
+        {/* The tabs stay on screen while the page scrolls (Jake, 2026-10-16). */}
+        <div className="sticky top-0 flex max-h-screen flex-col overflow-y-auto py-6">
+          <Link href={items[0].href} className="mb-8 flex justify-center px-3 text-center text-lg font-semibold tracking-tight">
+            <Brand logoUrl={branding.logoUrl} />
+          </Link>
+          <nav className="flex flex-col gap-1">
+            {items.map((item) => {
+              const on = active(item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`nav-item relative flex items-center gap-3 rounded-lg py-1.5 pr-3 pl-3 text-sm font-medium ${on ? "nav-item-active" : ""}`}
+                >
+                  {/* The open tab's color bar. */}
+                  <span
+                    className={`absolute top-1 bottom-1 left-0 w-1 rounded-full transition-opacity ${on ? "opacity-100" : "opacity-0"}`}
+                    style={{ background: item.color }}
+                    aria-hidden
+                  />
+                  <IconTile item={item} on={on} />
+                  <span className={on ? "" : "opacity-80"}>{item.label}</span>
+                  <Badge n={badges[item.href]} className="ml-auto" />
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
       </aside>
 
       {/* Phone bottom tab bar */}
