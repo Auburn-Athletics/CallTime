@@ -61,3 +61,50 @@ export async function geocode(address: string): Promise<{ lat: number; lng: numb
   } catch {}
   return null;
 }
+
+const PHOTON = process.env.PHOTON_BASE ?? "https://photon.komoot.io";
+
+export type AddressSuggestion = { label: string; lat: number; lng: number };
+
+type PhotonFeature = {
+  geometry: { coordinates: [number, number] };
+  properties: { name?: string; housenumber?: string; street?: string; city?: string; state?: string; postcode?: string; country?: string };
+};
+
+/**
+ * Addresses and places that match what an administrator is typing (Jake,
+ * 2026-10-16), from Photon: free, no key, OpenStreetMap data, and knows names
+ * like "Jordan-Hare Stadium". `near` puts nearby matches first.
+ */
+export async function suggestAddresses(q: string, near?: { lat: number; lng: number } | null): Promise<AddressSuggestion[]> {
+  if (q.trim().length < 3) return [];
+  const params = new URLSearchParams({ q: q.trim(), limit: "6", lang: "en" });
+  if (near) {
+    params.set("lat", String(near.lat));
+    params.set("lon", String(near.lng));
+  }
+  try {
+    const res = await fetch(`${PHOTON}/api/?${params}`, { headers: HEADERS, signal: AbortSignal.timeout(5000) });
+    if (!res.ok) return [];
+    const { features = [] } = (await res.json()) as { features?: PhotonFeature[] };
+    const seen = new Set<string>();
+    return features.flatMap((f) => {
+      const p = f.properties;
+      const street = [p.housenumber, p.street].filter(Boolean).join(" ");
+      const label = [
+        p.name !== p.street ? p.name : null,
+        street,
+        p.city,
+        [p.state, p.postcode].filter(Boolean).join(" "),
+        p.country !== "United States" ? p.country : null,
+      ]
+        .filter(Boolean)
+        .join(", ");
+      if (!label || seen.has(label)) return [];
+      seen.add(label);
+      return [{ label, lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0] }];
+    });
+  } catch {
+    return [];
+  }
+}

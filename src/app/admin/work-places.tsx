@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState, useState } from "react";
-import type { Place } from "@/lib/geo";
+import { useActionState, useEffect, useRef, useState } from "react";
+import type { AddressSuggestion, Place } from "@/lib/geo";
 import { addWorkPlace, removeWorkPlace } from "./actions";
 
 /**
@@ -14,12 +14,46 @@ export function WorkPlaces({ places }: { places: Place[] }) {
   const [here, setHere] = useState<{ lat: number; lng: number } | null>(null);
   const [finding, setFinding] = useState(false);
   const [locError, setLocError] = useState<string>();
+  const [typed, setTyped] = useState("");
+  const [picked, setPicked] = useState(false);
+  const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]);
+  const [active, setActive] = useState(-1);
+  const box = useRef<HTMLDivElement>(null);
+  // Suggestions as the address is typed (Jake, 2026-10-16), a moment after typing stops.
+  useEffect(() => {
+    if (picked || typed.trim().length < 3) {
+      setSuggestions([]);
+      return;
+    }
+    const ask = new AbortController();
+    const timer = setTimeout(() => {
+      fetch(`/api/address-suggest?q=${encodeURIComponent(typed)}`, { signal: ask.signal })
+        .then((r) => (r.ok ? r.json() : []))
+        .then((list: AddressSuggestion[]) => {
+          setSuggestions(list);
+          setActive(-1);
+        })
+        .catch(() => {});
+    }, 300);
+    return () => {
+      clearTimeout(timer);
+      ask.abort();
+    };
+  }, [typed, picked]);
+  const pick = (s: AddressSuggestion) => {
+    setTyped(s.label);
+    setPicked(true);
+    setHere({ lat: s.lat, lng: s.lng });
+    setSuggestions([]);
+  };
   const locate = () => {
     setLocError(undefined);
     setFinding(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setHere({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setPicked(false);
+        setTyped("");
         setFinding(false);
       },
       () => {
@@ -52,6 +86,8 @@ export function WorkPlaces({ places }: { places: Place[] }) {
         action={(form) => {
           action(form);
           setHere(null);
+          setTyped("");
+          setPicked(false);
         }}
         className="grid gap-2 sm:grid-cols-[12rem_1fr_auto] sm:items-end"
       >
@@ -65,19 +101,71 @@ export function WorkPlaces({ places }: { places: Place[] }) {
           <span className="label">Name</span>
           <input name="name" required maxLength={80} className="input" placeholder="Office" />
         </label>
-        <label className="block text-sm">
-          <span className="label">Address</span>
+        <div ref={box} className="relative block text-sm">
+          <label htmlFor="place-address" className="label">
+            Address
+          </label>
           <input
+            id="place-address"
             name="address"
             maxLength={200}
             className="input"
-            placeholder={here ? "Using your location" : "Street, city, state"}
-            disabled={!!here}
+            autoComplete="off"
+            role="combobox"
+            aria-expanded={suggestions.length > 0}
+            aria-controls="place-suggestions"
+            aria-autocomplete="list"
+            value={here && !picked ? "" : typed}
+            onChange={(e) => {
+              setTyped(e.target.value);
+              setPicked(false);
+              setHere(null);
+            }}
+            onKeyDown={(e) => {
+              if (!suggestions.length) return;
+              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                e.preventDefault();
+                setActive((i) => (i + (e.key === "ArrowDown" ? 1 : -1) + suggestions.length) % suggestions.length);
+              } else if (e.key === "Enter" && active >= 0) {
+                e.preventDefault();
+                pick(suggestions[active]);
+              } else if (e.key === "Escape") setSuggestions([]);
+            }}
+            onBlur={() => setTimeout(() => setSuggestions([]), 150)}
+            placeholder={here && !picked ? "Using your location" : "Start typing an address or place"}
+            disabled={!!here && !picked}
           />
-        </label>
+          {suggestions.length > 0 && (
+            <ul
+              id="place-suggestions"
+              role="listbox"
+              className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg"
+            >
+              {suggestions.map((s, i) => (
+                <li
+                  key={s.label}
+                  role="option"
+                  aria-selected={i === active}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    pick(s);
+                  }}
+                  className={`cursor-pointer px-3 py-2 ${i === active ? "bg-slate-100" : "hover:bg-slate-50"}`}
+                >
+                  {s.label}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
         <div className="flex gap-2">
-          <button type="button" className="btn-secondary whitespace-nowrap" onClick={here ? () => setHere(null) : locate} disabled={finding}>
-            {finding ? "Finding…" : here ? "Type Address" : "Use My Location"}
+          <button
+            type="button"
+            className="btn-secondary whitespace-nowrap"
+            onClick={here && !picked ? () => setHere(null) : locate}
+            disabled={finding}
+          >
+            {finding ? "Finding…" : here && !picked ? "Type Address" : "Use My Location"}
           </button>
           <button className="btn-primary whitespace-nowrap" disabled={pending}>
             {pending ? "Adding…" : "Add Place"}
