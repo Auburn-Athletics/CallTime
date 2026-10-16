@@ -201,3 +201,20 @@ export async function autoClockOutOn() {
   const { places, miles } = await autoClockOut();
   return miles != null && places.length > 0;
 }
+
+/**
+ * How long after a shift ends someone still on the clock is clocked out (Auto
+ * Clock-Out's backup). 1 hour unless changed (Jake, 2026-10-16); null: turned off.
+ */
+export const BACKUP_CLOCK_OUT_MINUTES = [30, 60, 120, 180] as const;
+
+export async function backupClockOutMinutes(): Promise<number | null> {
+  const db = await getDb();
+  const [row] = await db
+    .select()
+    .from(appSettings)
+    .where(inArray(appSettings.key, ["backupClockOutMinutes"]));
+  if (!row) return 60;
+  const n = Number(row.value);
+  return (BACKUP_CLOCK_OUT_MINUTES as readonly number[]).includes(n) ? n : null;
+}

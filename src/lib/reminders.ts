@@ -1,8 +1,11 @@
 import "server-only";
 import { and, eq, gt, inArray, isNotNull, isNull, lte } from "drizzle-orm";
 import { getDb } from "@/db";
-import { events, positions, shiftReminders, shifts, timePunches } from "@/db/schema";
-import { forgotClockOut } from "@/lib/clock";
+import { events, people, positions, shiftReminders, shifts, timePunches } from "@/db/schema";
+import { endBreakAt, forgotClockOut } from "@/lib/clock";
+import { audit } from "@/lib/audit";
+import { features } from "@/lib/features";
+import { backupClockOutMinutes } from "@/lib/settings";
 import { notify } from "@/lib/notify";
 import { addMinutes as later, formatDay, formatTime, nowLocal } from "@/lib/time";
 
@@ -34,7 +37,8 @@ export async function sendShiftReminders(now = nowLocal()) {
         lte(shifts.startsAt, later(now, 24 * 60)),
       ),
     );
-  if (!upcoming.length) return 0;
+  // Clock-out reminders and the backup clock-out run even when no shift is coming up.
+  if (!upcoming.length) return (await sendBackupClockOuts(now)) + (await sendClockOutReminders(now));
   const done = await db
     .select()
     .from(shiftReminders)
@@ -64,7 +68,47 @@ export async function sendShiftReminders(now = nowLocal()) {
     });
     count++;
   }
-  return count + (await sendClockOutReminders(now));
+  return count + (await sendBackupClockOuts(now)) + (await sendClockOutReminders(now));
+}
+
+/**
+ * The backup for Auto Clock-Out (Jake, 2026-10-16): anyone still on the clock a
+ * set time after their shift ended (Admin settings › Scheduling) is clocked out
+ * at the shift's end, even with CallTime closed. Clock-ins with no shift (Office
+ * Hours) have no end, so they're left for the reminder and an administrator.
+ */
+export async function sendBackupClockOuts(now = nowLocal()) {
+  const minutes = await backupClockOutMinutes();
+  if (minutes == null || !features().clockIn) return 0;
+  const db = await getDb();
+  const open = await db
+    .select({ punch: timePunches, shiftEnd: shifts.endsAt, title: events.title, positionName: positions.name, name: people.name })
+    .from(timePunches)
+    .innerJoin(people, eq(people.id, timePunches.personId))
+    .innerJoin(shifts, eq(shifts.id, timePunches.shiftId))
+    .innerJoin(events, eq(events.id, shifts.eventId))
+    .innerJoin(positions, eq(positions.id, shifts.positionId))
+    .where(and(isNull(timePunches.clockOut), lte(shifts.endsAt, later(now, -minutes))));
+  let count = 0;
+  for (const { punch, shiftEnd, title, positionName, name } of open) {
+    const at = punch.clockIn > shiftEnd ? punch.clockIn : shiftEnd;
+    const note = `${title} · ${positionName} · Auto clocked out at the end of the shift`;
+    const [done] = await db
+      .update(timePunches)
+      .set({ clockOut: at, notes: punch.notes ? `${punch.notes}\n${note}` : note, ...(punch.breakStartedAt ? endBreakAt(punch, at) : {}) })
+      .where(and(eq(timePunches.id, punch.id), isNull(timePunches.clockOut)))
+      .returning({ id: timePunches.id });
+    if (!done) continue;
+    await audit("punch.auto_out", `Auto clocked out ${name} at the end of their shift (${title}).`, {
+      personId: punch.personId,
+    });
+    await notify(punch.personId, "clockout", {
+      subject: "You were clocked out automatically",
+      text: `You were still on the clock for ${title}, so you were clocked out at ${formatTime(at)}, when your shift ended. If you worked later, tell your administrator so they can fix your time.`,
+    });
+    count++;
+  }
+  return count;
 }
 
 /** Tells people still on the clock long after their shift (see forgotClockOut) to clock out, once per clock-in. */

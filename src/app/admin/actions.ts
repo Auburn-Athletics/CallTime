@@ -15,6 +15,7 @@ import { DATE_FORMATS, isZone, TIME_FORMATS } from "@/lib/regions";
 import {
   AUTO_CLOCK_OUT_MILES,
   autoClockOut,
+  BACKUP_CLOCK_OUT_MINUTES,
   availabilityDueDates,
   CLOCK_IN_EARLY_CHOICES,
   setSettings,
@@ -359,4 +360,14 @@ export async function saveAutoClockOutMiles(form: FormData) {
   await setSettings({ autoClockOutMiles: on ? String(miles) : null });
   await audit("settings.auto_clock_out", on ? `Auto Clock-Out set to ${miles} miles.` : "Turned Auto Clock-Out off.");
   revalidatePath("/", "layout");
+}
+
+/** Auto Clock-Out's backup: minutes after a shift ends; "" turns it off. */
+export async function saveBackupClockOut(form: FormData) {
+  await requireRole("admin");
+  const minutes = Number(form.get("minutes"));
+  const on = (BACKUP_CLOCK_OUT_MINUTES as readonly number[]).includes(minutes);
+  await setSettings({ backupClockOutMinutes: on ? String(minutes) : "off" });
+  await audit("settings.auto_clock_out", on ? `Backup clock-out set to ${minutes} minutes after a shift ends.` : "Turned the backup clock-out off.");
+  revalidatePath("/admin");
 }

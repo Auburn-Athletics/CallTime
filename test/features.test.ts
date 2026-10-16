@@ -126,3 +126,27 @@ describe("still on the clock", () => {
     expect(note.message).toContain("You're still clocked in");
   });
 });
+
+describe("backup clock-out", () => {
+  it("clocks someone out at their shift's end an hour after it ends, unless turned off", async () => {
+    const { sendBackupClockOuts } = await import("@/lib/reminders");
+    const { eq, and } = await import("drizzle-orm");
+    const [shift] = (await data.getEvent(eventId))!.shifts.filter((s) => s.personId === d.ann.id);
+    const open = () =>
+      d.db
+        .select()
+        .from(d.s.timePunches)
+        .where(and(eq(d.s.timePunches.personId, d.ann.id), eq(d.s.timePunches.shiftId, shift.id)));
+    expect((await open()).filter((p) => !p.clockOut)).toHaveLength(1); // from the reminder test
+    await d.db.insert(d.s.appSettings).values({ key: "backupClockOutMinutes", value: "off" });
+    expect(await sendBackupClockOuts(time.addMinutes(shift.endsAt, 120))).toBe(0);
+    // Without the setting it's 1 hour (Jake, 2026-10-16).
+    await d.db.delete(d.s.appSettings).where(eq(d.s.appSettings.key, "backupClockOutMinutes"));
+    expect(await sendBackupClockOuts(time.addMinutes(shift.endsAt, 59))).toBe(0);
+    expect(await sendBackupClockOuts(time.addMinutes(shift.endsAt, 61))).toBe(1);
+    const [punch] = await open();
+    expect(punch.clockOut).toBe(shift.endsAt);
+    expect(punch.notes).toMatch(/Auto clocked out at the end of the shift/);
+    expect(await sendBackupClockOuts(time.addMinutes(shift.endsAt, 90))).toBe(0);
+  });
+});

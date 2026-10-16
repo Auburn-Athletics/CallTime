@@ -9,6 +9,8 @@ import { requirePage, ROLE_LABEL } from "@/lib/permissions";
 import {
   AUTO_CLOCK_OUT_MILES,
   autoClockOut,
+  BACKUP_CLOCK_OUT_MINUTES,
+  backupClockOutMinutes,
   availabilityDueDates,
   CLOCK_IN_EARLY_CHOICES,
   clockInEarlyMinutes,
@@ -18,7 +20,7 @@ import {
   weatherEnabled,
   weeklyLimits,
 } from "@/lib/settings";
-import { saveAutoClockOutMiles, saveBackgroundLook, saveClockInEarly, saveWeather } from "./actions";
+import { saveAutoClockOutMiles, saveBackgroundLook, saveBackupClockOut, saveClockInEarly, saveWeather } from "./actions";
 import { WorkPlaces } from "./work-places";
 
 const MILES_LABEL: Record<number, string> = { 0.25: "¼", 0.5: "½" };
@@ -173,7 +175,8 @@ function BackgroundPreview({ background }: { background: Background | null }) {
 
 async function Scheduling({ meId }: { meId: number }) {
   const db = await getDb();
-  const [auto, early, due, limits, staff, showTypes, positions, scopeShows, scopePositions] = await Promise.all([
+  const [backup, auto, early, due, limits, staff, showTypes, positions, scopeShows, scopePositions] = await Promise.all([
+    backupClockOutMinutes(),
     autoClockOut(),
     clockInEarlyMinutes(),
     availabilityDueDates(),
@@ -235,6 +238,25 @@ async function Scheduling({ meId }: { meId: number }) {
             {auto.miles != null && !auto.places.length && (
               <p className="mt-2 text-sm text-amber-700">Add the office or a venue to start Auto Clock-Out.</p>
             )}
+
+            <h3 className="mt-6 font-semibold">Backup Clock-Out</h3>
+            <p className="mb-3 text-sm text-slate-500">
+              Works even when CallTime is closed: anyone still on the clock this long after their shift ends is clocked out at the shift&apos;s end
+              time, and told. Their time still comes to you for approval.
+            </p>
+            <form action={saveBackupClockOut} className="inline-flex max-w-full flex-wrap rounded-lg border border-orange-200 bg-white p-0.5">
+              {[null, ...BACKUP_CLOCK_OUT_MINUTES].map((m) => (
+                <button
+                  key={m ?? "off"}
+                  name="minutes"
+                  value={m ?? ""}
+                  aria-pressed={m === backup}
+                  className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium ${m === backup ? "bg-accent text-white" : "text-slate-600 hover:bg-slate-100"}`}
+                >
+                  {m == null ? "Off" : m < 60 ? `${m} min after` : `${m / 60} ${m === 60 ? "hour" : "hours"} after`}
+                </button>
+              ))}
+            </form>
           </>
         )}
       </section>
