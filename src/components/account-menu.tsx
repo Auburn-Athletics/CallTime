@@ -65,6 +65,7 @@ export function AccountMenu({
   const bar = (inner: React.ReactNode) => (
     <header
       className={`mb-4 bg-(--bar) py-2 text-(--bar-text) ${topColor ? "" : "md:mb-2 md:bg-transparent md:pt-4 md:pb-0 md:text-inherit"} print:hidden`}
+      data-on-page={topColor ? undefined : ""}
       style={{ "--bar": topColor ?? navColor, "--bar-text": topColor ? topText : navText } as React.CSSProperties}
     >
       {inner}

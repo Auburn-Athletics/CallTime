@@ -33,6 +33,82 @@ body {
   @apply rounded-xl border border-slate-200 bg-white shadow-sm;
 }
 
+/*
+ * A Background Image at full strength (Admin settings › Customization, Jake 2026-10-16): text sitting
+ * right on the picture takes a color that reads on it (data-bg-tone, from the picture's brightness),
+ * with a soft shadow for busy photos. Text on cards, buttons, inputs, tables, pop-ups and colored
+ * chips keeps its own colors.
+ */
+html[data-bg="full"] {
+  --on-bg: #0f172a;
+  --on-bg-shadow: 0 0 2px #fff, 0 0 6px rgb(255 255 255 / 0.9);
+  --on-bg-drop: 0 0 2px #fff;
+}
+html[data-bg="full"][data-bg-tone="dark"] {
+  --on-bg: #fff;
+  --on-bg-shadow: 0 1px 2px rgb(0 0 0 / 0.8), 0 0 8px rgb(0 0 0 / 0.5);
+  --on-bg-drop: 0 1px 2px rgb(0 0 0 / 0.8);
+}
+html[data-bg="full"]
+  main
+  *:not(
+    .card,
+    .btn,
+    .btn-primary,
+    .btn-secondary,
+    .btn-danger,
+    .input,
+    input,
+    select,
+    textarea,
+    button,
+    dialog,
+    table,
+    [class^="bg-"],
+    [class*=" bg-"],
+    :where(.card, .btn, .btn-primary, .btn-secondary, .btn-danger, .input, button, select, dialog, table, [class^="bg-"], [class*=" bg-"]) *
+  ) {
+  color: var(--on-bg);
+  text-shadow: var(--on-bg-shadow);
+}
+/* Cards, buttons, inputs and the rest would otherwise inherit that color; in the base layer so their own text colors still win. */
+@layer base {
+  html[data-bg="full"]
+    main
+    :is(
+      .card,
+      .btn,
+      .btn-primary,
+      .btn-secondary,
+      .btn-danger,
+      .input,
+      input,
+      select,
+      textarea,
+      button,
+      dialog,
+      table,
+      [class^="bg-"],
+      [class*=" bg-"]
+    ) {
+    color: var(--color-slate-900);
+    text-shadow: none;
+  }
+  html[data-bg="full"] header [role="menu"] {
+    color: var(--color-slate-900);
+  }
+}
+/* The top row (request buttons, account menu arrow) when it sits on the page on computers */
+@media (width >= 48rem) {
+  html[data-bg="full"] header[data-on-page] {
+    color: var(--on-bg);
+  }
+  html[data-bg="full"] header[data-on-page] button > svg {
+    color: var(--on-bg);
+    filter: drop-shadow(var(--on-bg-drop));
+  }
+}
+
 /* Tab bar items take the bar's text color (set from the department color). */
 .nav-item:hover {
   background: color-mix(in srgb, currentColor 10%, transparent);

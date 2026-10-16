@@ -4,7 +4,8 @@ import { Nav } from "@/components/nav";
 import { adminRequests, clockOutsWaiting, openPunch } from "@/lib/data";
 import { LocationWatcher } from "@/components/location-watcher";
 import { isAdmin, viewer } from "@/lib/permissions";
-import { autoClockOutOn, getBranding, type Background } from "@/lib/settings";
+import { autoClockOutOn, getBranding } from "@/lib/settings";
+import { BackgroundImage } from "@/components/background-image";
 import { readableOnWhite } from "@/lib/colors";
 import { getDb } from "@/db";
 import { DemoBanner } from "@/components/demo-banner";
@@ -37,6 +38,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const admin = isAdmin(me);
   // Releases, open shift requests and leave for the buttons in the header bar of an administrator's dashboard.
   const clockIn = features().clockIn;
+  // A background picture at full strength changes the color of text that sits right on it (globals.css).
+  const fullBackground = me && branding.background && !branding.background.faded ? branding.background : null;
   // Auto Clock-Out watches where someone on the clock is while CallTime is open (Admin settings › Scheduling).
   const watchLocation = !!me && clockIn && (await autoClockOutOn());
   const onTheClock = watchLocation && !!(await openPunch(me!.id));
@@ -44,9 +47,17 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     ? await Promise.all([clockIn ? clockOutsWaiting().then((w) => w.length) : 0, adminRequests(nowLocal())])
     : [0, null];
   return (
-    <html lang="en" style={brandVars(branding)}>
+    <html lang="en" style={brandVars(branding)} data-bg={fullBackground ? "full" : undefined}>
       <head>
         {/* The browser formats dates and times the same way the server did (Admin settings › Time and Language). */}
+        {fullBackground?.fit === "fill" && (
+          // The text color worked out for this picture last time, before anything is drawn.
+          <script
+            dangerouslySetInnerHTML={{
+              __html: `try{var t=localStorage.getItem(${JSON.stringify(`bgTone:${fullBackground.url}`)});if(t)document.documentElement.dataset.bgTone=t}catch(e){}`,
+            }}
+          />
+        )}
         <script
           dangerouslySetInnerHTML={{
             __html: `globalThis.__TIME_PREFS=${JSON.stringify(timePrefs())};globalThis.__FEATURES=${JSON.stringify(features())}`,
@@ -88,23 +99,6 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         </div>
       </body>
     </html>
-  );
-}
-
-/**
- * The picture or logo from Admin settings › Customization, behind everything on
- * signed-in pages. Faded to 12% unless fading is turned off, so it never fights the page.
- */
-function BackgroundImage({ url, faded, fit }: Background) {
-  return (
-    <div
-      aria-hidden
-      className="pointer-events-none fixed inset-0 -z-10 flex items-center justify-center print:hidden"
-      style={{ opacity: faded ? 0.12 : 1 }}
-    >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={url} alt="" className={fit === "fill" ? "h-full w-full object-cover" : "max-h-[60vh] w-[min(70vw,36rem)] object-contain md:ml-56"} />
-    </div>
   );
 }
 
