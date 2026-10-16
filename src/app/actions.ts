@@ -1515,6 +1515,13 @@ async function insertPunch(values: typeof timePunches.$inferInsert) {
 export async function clockOut(_prev: ClockResult, form: FormData): Promise<ClockResult> {
   const person = await clockPerson(form);
   if (!person) return { error: "Sign in again, then clock out." };
+  // A note is required, usually the event and position worked (Jake, 2026-10-16).
+  const note = z
+    .string()
+    .trim()
+    .max(500)
+    .safeParse(form.get("note") ?? "").data;
+  if (!note) return { error: "Add a note, like the event and position you worked, then clock out." };
   const open = await openPunch(person.id);
   if (!open) return { error: "You're not clocked in." };
   const db = await getDb();
@@ -1522,7 +1529,7 @@ export async function clockOut(_prev: ClockResult, form: FormData): Promise<Cloc
   // Clocking out during a break ends the break then.
   const [done] = await db
     .update(timePunches)
-    .set({ clockOut: at, ...(open.breakStartedAt ? endBreakAt(open, at) : {}) })
+    .set({ clockOut: at, notes: open.notes ? `${open.notes}\n${note}` : note, ...(open.breakStartedAt ? endBreakAt(open, at) : {}) })
     .where(and(eq(timePunches.id, open.id), isNull(timePunches.clockOut)))
     .returning({ id: timePunches.id });
   revalidatePath("/", "layout");

@@ -981,6 +981,8 @@ export type ClockState = {
   open: {
     clockIn: string;
     positionName: string | null;
+    /** The game and position, to start the clock-out note with (Jake, 2026-10-16). */
+    suggestedNote: string;
     /** Seconds worked so far, not counting breaks. */
     elapsedSeconds: number;
     /** When the break they're on now started (Jake, 2026-10-15); the timer stays still until they clock back in. */
@@ -1056,6 +1058,9 @@ export async function clockState(personId: number, now: string): Promise<ClockSt
     .orderBy(desc(timePunches.clockOut))
     .limit(1);
   const openPosition = open?.positionId ? (positionsRows.find((p) => p.id === open.positionId)?.name ?? null) : null;
+  const [openEvent] = open?.shiftId
+    ? await db.select({ title: events.title }).from(shifts).innerJoin(events, eq(events.id, shifts.eventId)).where(eq(shifts.id, open.shiftId))
+    : [];
   const earlyMinutes = next ? await clockInEarlyMinutes() : 0;
   const opensAt = next ? addMinutes(next.startsAt, -earlyMinutes) : null;
   return {
@@ -1064,6 +1069,7 @@ export async function clockState(personId: number, now: string): Promise<ClockSt
       ? {
           clockIn: open.clockIn,
           positionName: openPosition,
+          suggestedNote: [openEvent?.title, openPosition].filter(Boolean).join(" · "),
           elapsedSeconds: Math.round(workedHours(open, now) * 3600),
           onBreakSince: open.breakStartedAt,
           breakSeconds: breakSecondsOf(open, now),

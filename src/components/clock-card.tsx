@@ -113,11 +113,24 @@ function OnTheClock({ open, token }: { open: NonNullable<ClockState["open"]>; to
         <form action={action} onSubmit={() => setTimeout(() => dialog.current?.close())} className="p-5 text-center">
           {token && <input type="hidden" name="token" value={token} />}
           <h2 className="text-lg font-semibold">Clock out?</h2>
-          <p className="mt-1 mb-5 text-sm text-slate-600">
+          <p className="mt-1 mb-4 text-sm text-slate-600">
             You&rsquo;ve worked {clock(elapsed)}
             {open.breakSeconds >= 60 && `, not counting ${Math.round(open.breakSeconds / 60)} min on break`}. Your hours go to an administrator for
             approval.
           </p>
+          {/* Required (Jake, 2026-10-16); starts with the game and position when the clock-in was for a shift. */}
+          <label className="mb-5 block text-left text-sm">
+            <span className="label">Clock-Out Note</span>
+            <textarea
+              name="note"
+              required
+              maxLength={500}
+              rows={2}
+              defaultValue={open.suggestedNote}
+              placeholder="Event and position worked, like: Volleyball vs. LSU, Camera"
+              className="input"
+            />
+          </label>
           <button className="btn w-full bg-red-600 py-3 text-base text-white hover:bg-red-700" disabled={pending}>
             {pending ? "Clocking out…" : "Confirm clock out"}
           </button>

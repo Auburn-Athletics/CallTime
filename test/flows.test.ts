@@ -224,8 +224,12 @@ describe("time clock", () => {
       .from(d.s.timePunches)
       .where(and(eq(d.s.timePunches.personId, d.sched.id), isNull(d.s.timePunches.clockOut)));
     expect(open).toHaveLength(1);
-    expect((await actions.clockOut(null, form({})))?.ok).toMatch(/clocked out/);
-    expect((await actions.clockOut(null, form({})))?.error).toBe("You're not clocked in.");
+    // A clock-out note is required (Jake, 2026-10-16), and it's kept on the time sheet.
+    expect((await actions.clockOut(null, form({ note: "  " })))?.error).toMatch(/Add a note/);
+    expect((await actions.clockOut(null, form({ note: "Office hours, front desk" })))?.ok).toMatch(/clocked out/);
+    const [done] = await d.db.select().from(d.s.timePunches).where(eq(d.s.timePunches.id, open[0].id));
+    expect(done.notes).toBe("Office hours, front desk");
+    expect((await actions.clockOut(null, form({ note: "Again" })))?.error).toBe("You're not clocked in.");
     await signInAs(d.admin.id);
   });
 });
