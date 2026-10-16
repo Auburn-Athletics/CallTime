@@ -15,6 +15,9 @@ import { deleteMessage, TrashIcon } from "@/components/delete-person";
 
 export const metadata = { title: "Staff" };
 
+/** People per page on the staff list (Jake, 2026-10-16). */
+const PAGE_SIZE = 20;
+
 /**
  * The staff master list. The side menu narrows it to everyone, people waiting
  * for approval, inactive people, or one show type and a position within it.
@@ -24,6 +27,10 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
   const search = await searchParams;
   const { q, list, show, positionId, people, heading, active, inactive, pending, showTypes, positions, positionsOf, inShow } =
     await staffList(search);
+  // One page of the list at a time. Search narrows the whole list first, so a match is never on a later page.
+  const pages = Math.max(1, Math.ceil(people.length / PAGE_SIZE));
+  const page = Math.min(pages, Math.max(1, Math.floor(Number(search.page)) || 1));
+  const onPage = people.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const h = await headers();
   const joinUrl = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}/join`;
 
@@ -195,7 +202,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {people.map((p) => (
+                    {onPage.map((p) => (
                       <tr key={p.id} className="relative grid grid-cols-2 gap-x-3 gap-y-1 px-4 py-3 hover:bg-slate-50 md:table-row md:p-0">
                         <td className="col-span-2 md:px-4 md:py-2.5">
                           <div className="flex items-center gap-3">
@@ -265,6 +272,10 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
               </div>
             )}
 
+            {pages > 1 && (
+              <Pager page={page} pages={pages} total={people.length} href={(n) => href({ ...search, page: n > 1 ? String(n) : undefined })} />
+            )}
+
             <details className="mt-6">
               <summary className="cursor-pointer text-sm font-medium text-brand">Sign-up link for new hires</summary>
               <div className="card mt-2 p-4 text-sm">
@@ -276,5 +287,48 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
         </BulkProvider>
       </div>
     </>
+  );
+}
+
+/** ‹ 1 2 3 › under the staff list, with which people are showing. */
+function Pager({ page, pages, total, href }: { page: number; pages: number; total: number; href: (n: number) => string }) {
+  const arrow = (n: number, label: string, text: string) =>
+    n < 1 || n > pages ? (
+      <span className="rounded-lg px-3 py-1.5 text-slate-300" aria-hidden>
+        {text}
+      </span>
+    ) : (
+      <Link href={href(n)} aria-label={label} className="rounded-lg px-3 py-1.5 font-medium text-brand hover:bg-slate-100">
+        {text}
+      </Link>
+    );
+  // Every page when there are a few; otherwise the first, the last and the ones around this one.
+  const shown = (pages <= 7 ? Array.from({ length: pages }, (_, i) => i + 1) : [...new Set([1, page - 1, page, page + 1, pages])])
+    .filter((n) => n >= 1 && n <= pages)
+    .sort((a, b) => a - b);
+  return (
+    <nav aria-label="Staff pages" className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+      <p className="text-slate-500">
+        {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)} of {total}
+      </p>
+      <div className="flex items-center gap-1">
+        {arrow(page - 1, "Previous page", "‹")}
+        {shown.map((n, i) => (
+          <span key={n} className="flex items-center gap-1">
+            {i > 0 && n - shown[i - 1] > 1 && <span className="px-1 text-slate-400">…</span>}
+            {n === page ? (
+              <span aria-current="page" className="rounded-lg bg-brand px-3 py-1.5 font-semibold text-white">
+                {n}
+              </span>
+            ) : (
+              <Link href={href(n)} aria-label={`Page ${n}`} className="rounded-lg px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-100">
+                {n}
+              </Link>
+            )}
+          </span>
+        ))}
+        {arrow(page + 1, "Next page", "›")}
+      </div>
+    </nav>
   );
 }

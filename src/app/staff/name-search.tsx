@@ -17,6 +17,8 @@ export function NameSearch({ q }: { q: string }) {
     const next = new URLSearchParams(params);
     if (text.trim()) next.set("q", text.trim());
     else next.delete("q");
+    // A search looks through everyone in the list, so it starts on the first page.
+    next.delete("page");
     const qs = next.toString();
     startTransition(() => router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false }));
   };

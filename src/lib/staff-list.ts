@@ -2,7 +2,7 @@ import "server-only";
 import { graduationTerm, worksAt } from "@/lib/people";
 import { listPeople, listPositions, listShowTypesWithPositions, type PersonWithPositions } from "@/lib/data";
 
-export type StaffSearch = { q?: string; list?: string; show?: string; position?: string };
+export type StaffSearch = { q?: string; list?: string; show?: string; position?: string; page?: string };
 export const STAFF_LISTS = { all: "All staff", pending: "Waiting for approval", inactive: "Inactive" } as const;
 export type StaffList = keyof typeof STAFF_LISTS;
 
