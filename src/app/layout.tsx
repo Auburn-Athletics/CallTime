@@ -1,9 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { AccountMenu } from "@/components/account-menu";
 import { Nav } from "@/components/nav";
-import { adminRequests, clockOutsWaiting } from "@/lib/data";
+import { adminRequests, clockOutsWaiting, openPunch } from "@/lib/data";
+import { LocationWatcher } from "@/components/location-watcher";
 import { isAdmin, viewer } from "@/lib/permissions";
-import { getBranding, type Background } from "@/lib/settings";
+import { autoClockOutOn, getBranding, type Background } from "@/lib/settings";
 import { readableOnWhite } from "@/lib/colors";
 import { getDb } from "@/db";
 import { DemoBanner } from "@/components/demo-banner";
@@ -36,6 +37,9 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const admin = isAdmin(me);
   // Releases, open shift requests and leave for the buttons in the header bar of an administrator's dashboard.
   const clockIn = features().clockIn;
+  // Auto Clock-Out watches where someone on the clock is while CallTime is open (Admin settings › Scheduling).
+  const watchLocation = !!me && clockIn && (await autoClockOutOn());
+  const onTheClock = watchLocation && !!(await openPunch(me!.id));
   const [waiting, requests] = admin
     ? await Promise.all([clockIn ? clockOutsWaiting().then((w) => w.length) : 0, adminRequests(nowLocal())])
     : [0, null];
@@ -52,6 +56,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <body>
         {isDemo() && <DemoBanner admin={admin} signedIn={!!me} />}
         {me && branding.background && <BackgroundImage {...branding.background} />}
+        {watchLocation && <LocationWatcher active={onTheClock} />}
         <div className="md:flex md:min-h-screen">
           <Nav
             me={me && { role: me.role, scheduleToken: me.scheduleToken }}

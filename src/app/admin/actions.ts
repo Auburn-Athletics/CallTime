@@ -10,8 +10,17 @@ import { requireRole, ROLE_LABEL } from "@/lib/permissions";
 import { normalizeHex } from "@/lib/colors";
 import { forgetTimePrefs } from "@/db";
 import { FEATURE_KEYS, type Features } from "@/lib/features";
+import { geocode, parseCoords, type Place } from "@/lib/geo";
 import { DATE_FORMATS, isZone, TIME_FORMATS } from "@/lib/regions";
-import { availabilityDueDates, CLOCK_IN_EARLY_CHOICES, setSettings, setWeeklyLimits, type WeeklyLimits } from "@/lib/settings";
+import {
+  AUTO_CLOCK_OUT_MILES,
+  autoClockOut,
+  availabilityDueDates,
+  CLOCK_IN_EARLY_CHOICES,
+  setSettings,
+  setWeeklyLimits,
+  type WeeklyLimits,
+} from "@/lib/settings";
 import { checkSlack, clearSlackCache, savedSlackToken } from "@/lib/slack";
 
 type Result = { error?: string; ok?: string } | null;
@@ -294,5 +303,60 @@ export async function saveFeature(form: FormData) {
   await setSettings({ [FEATURE_KEYS[key]]: on ? null : "off" });
   forgetTimePrefs();
   await audit("settings.feature", `Turned ${FEATURE_NAMES[key]} ${on ? "on" : "off"}.`);
+  revalidatePath("/", "layout");
+}
+
+/**
+ * Auto Clock-Out: adding the office or a venue. The address is looked up; or,
+ * from "Use My Location", the administrator's own spot is used.
+ */
+export async function addWorkPlace(_prev: Result, form: FormData): Promise<Result> {
+  await requireRole("admin");
+  const name = String(form.get("name") ?? "")
+    .trim()
+    .slice(0, 80);
+  const address = String(form.get("address") ?? "")
+    .trim()
+    .slice(0, 200);
+  if (!name) return { error: "Give the place a name, like Office or Jordan-Hare Stadium." };
+  const here = { lat: Number(form.get("lat")), lng: Number(form.get("lng")) };
+  const typed = parseCoords(address);
+  const at = form.get("lat") && Number.isFinite(here.lat) && Number.isFinite(here.lng) ? here : (typed ?? (address ? await geocode(address) : null));
+  if (!at) {
+    return address
+      ? { error: "Couldn't find that address. Check it, or stand at the place and tap Use My Location." }
+      : { error: "Enter the address, or stand at the place and tap Use My Location." };
+  }
+  const { places } = await autoClockOut();
+  const place: Place = {
+    id: String(Date.now()),
+    name,
+    address: address || `${at.lat.toFixed(5)}, ${at.lng.toFixed(5)}`,
+    lat: Math.round(at.lat * 1e6) / 1e6,
+    lng: Math.round(at.lng * 1e6) / 1e6,
+  };
+  await setSettings({ workPlaces: JSON.stringify([...places, place]) });
+  await audit("settings.auto_clock_out", `Added ${name} (${place.address}) to Auto Clock-Out.`);
+  revalidatePath("/", "layout");
+  return { ok: `Added ${name}.` };
+}
+
+export async function removeWorkPlace(form: FormData) {
+  await requireRole("admin");
+  const { places } = await autoClockOut();
+  const gone = places.find((p) => p.id === form.get("id"));
+  if (!gone) return;
+  await setSettings({ workPlaces: JSON.stringify(places.filter((p) => p.id !== gone.id)) });
+  await audit("settings.auto_clock_out", `Removed ${gone.name} from Auto Clock-Out.`);
+  revalidatePath("/", "layout");
+}
+
+/** How far from the nearest place (in miles) before someone is clocked out; "" turns it off. */
+export async function saveAutoClockOutMiles(form: FormData) {
+  await requireRole("admin");
+  const miles = Number(form.get("miles"));
+  const on = (AUTO_CLOCK_OUT_MILES as readonly number[]).includes(miles);
+  await setSettings({ autoClockOutMiles: on ? String(miles) : null });
+  await audit("settings.auto_clock_out", on ? `Auto Clock-Out set to ${miles} miles.` : "Turned Auto Clock-Out off.");
   revalidatePath("/", "layout");
 }

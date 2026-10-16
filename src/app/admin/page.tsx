@@ -7,6 +7,8 @@ import { schedulerPositions, schedulerShowTypes } from "@/db/schema";
 import { listPeople, listPositions, listShowTypes } from "@/lib/data";
 import { requirePage, ROLE_LABEL } from "@/lib/permissions";
 import {
+  AUTO_CLOCK_OUT_MILES,
+  autoClockOut,
   availabilityDueDates,
   CLOCK_IN_EARLY_CHOICES,
   clockInEarlyMinutes,
@@ -16,7 +18,10 @@ import {
   weatherEnabled,
   weeklyLimits,
 } from "@/lib/settings";
-import { saveBackgroundLook, saveClockInEarly, saveWeather } from "./actions";
+import { saveAutoClockOutMiles, saveBackgroundLook, saveClockInEarly, saveWeather } from "./actions";
+import { WorkPlaces } from "./work-places";
+
+const MILES_LABEL: Record<number, string> = { 0.25: "¼", 0.5: "½" };
 import { WeeklyLimitsForm } from "./weekly-limits";
 import { AvailabilityDueForm } from "./availability-due";
 import { TimeLanguageForm } from "./time-language";
@@ -168,7 +173,8 @@ function BackgroundPreview({ background }: { background: Background | null }) {
 
 async function Scheduling({ meId }: { meId: number }) {
   const db = await getDb();
-  const [early, due, limits, staff, showTypes, positions, scopeShows, scopePositions] = await Promise.all([
+  const [auto, early, due, limits, staff, showTypes, positions, scopeShows, scopePositions] = await Promise.all([
+    autoClockOut(),
     clockInEarlyMinutes(),
     availabilityDueDates(),
     weeklyLimits(),
@@ -204,6 +210,31 @@ async function Scheduling({ meId }: { meId: number }) {
             <h3 className="mt-5 font-semibold">Clock-In Window</h3>
             <p className="mb-3 text-sm text-slate-500">How soon before a shift starts employees can clock in.</p>
             <ClockInWindow early={early} />
+
+            <h3 id="auto-clock-out" className="mt-6 scroll-mt-4 font-semibold">
+              Auto Clock-Out
+            </h3>
+            <p className="mb-3 text-sm text-slate-500">
+              Clocks someone out when they&apos;re farther than this from the office and every venue below. Phones only share their location while
+              CallTime is open, so this checks whenever someone on the clock has it open, and asks them to allow location the first time.
+            </p>
+            <form action={saveAutoClockOutMiles} className="mb-4 inline-flex max-w-full flex-wrap rounded-lg border border-orange-200 bg-white p-0.5">
+              {[null, ...AUTO_CLOCK_OUT_MILES].map((m) => (
+                <button
+                  key={m ?? "off"}
+                  name="miles"
+                  value={m ?? ""}
+                  aria-pressed={m === auto.miles}
+                  className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium ${m === auto.miles ? "bg-accent text-white" : "text-slate-600 hover:bg-slate-100"}`}
+                >
+                  {m == null ? "Off" : `${MILES_LABEL[m] ?? m} ${m > 1 ? "miles" : "mile"}`}
+                </button>
+              ))}
+            </form>
+            <WorkPlaces places={auto.places} />
+            {auto.miles != null && !auto.places.length && (
+              <p className="mt-2 text-sm text-amber-700">Add the office or a venue to start Auto Clock-Out.</p>
+            )}
           </>
         )}
       </section>

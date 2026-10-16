@@ -4,6 +4,7 @@ import { getDb } from "@/db";
 import { appSettings, type PersonType } from "@/db/schema";
 import { DEFAULT_NAV_COLOR, normalizeHex, textOn } from "@/lib/colors";
 import { features } from "@/lib/features";
+import type { Place } from "@/lib/geo";
 
 export { NAV_COLOR_CHOICES } from "@/lib/colors";
 
@@ -172,4 +173,31 @@ export async function setWeeklyLimits(limits: WeeklyLimits) {
   await setSettings(
     Object.fromEntries((Object.keys(LIMIT_KEYS) as PersonType[]).map((t) => [LIMIT_KEYS[t], limits[t] == null ? "" : String(limits[t])])),
   );
+}
+
+/**
+ * Auto Clock-Out (Admin settings › Scheduling, Jake 2026-10-16): the office and
+ * venues, and how many miles from the nearest one someone on the clock can be
+ * before they're clocked out. Off when there's no distance or no places.
+ */
+export const AUTO_CLOCK_OUT_MILES = [0.25, 0.5, 1, 2, 3, 5, 10] as const;
+
+export async function autoClockOut(): Promise<{ places: Place[]; miles: number | null }> {
+  const db = await getDb();
+  const rows = await db
+    .select()
+    .from(appSettings)
+    .where(inArray(appSettings.key, ["workPlaces", "autoClockOutMiles"]));
+  let places: Place[] = [];
+  try {
+    places = JSON.parse(rows.find((r) => r.key === "workPlaces")?.value ?? "[]") as Place[];
+  } catch {}
+  const miles = Number(rows.find((r) => r.key === "autoClockOutMiles")?.value);
+  return { places, miles: (AUTO_CLOCK_OUT_MILES as readonly number[]).includes(miles) ? miles : null };
+}
+
+/** Whether Auto Clock-Out is set up: a distance and at least one place. */
+export async function autoClockOutOn() {
+  const { places, miles } = await autoClockOut();
+  return miles != null && places.length > 0;
 }

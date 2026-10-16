@@ -57,6 +57,8 @@ import { makeSessionToken, SESSION_COOKIE, SESSION_DAYS } from "@/lib/session-to
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { addDays, dayKey, formatDay, formatTime, fromInputValue, hoursBetween, nowLocal, toDate, toLocal, today } from "@/lib/time";
 import { endBreakAt } from "@/lib/clock";
+import { nearestPlace } from "@/lib/geo";
+import { autoClockOut } from "@/lib/settings";
 
 const optional = z
   .string()
@@ -1535,6 +1537,45 @@ export async function clockOut(_prev: ClockResult, form: FormData): Promise<Cloc
   revalidatePath("/", "layout");
   if (!done) return { error: "You're not clocked in." };
   return { ok: "You're clocked out. Your hours were sent for approval." };
+}
+
+/**
+ * Auto Clock-Out (Jake, 2026-10-16): while someone is on the clock with CallTime
+ * open, their phone reports where it is every few minutes. Farther than the
+ * Admin settings distance from the office and every venue (allowing for how
+ * rough the reading is) clocks them out then, with a note saying why.
+ */
+export async function reportLocation(lat: number, lng: number, accuracyMeters: number, token?: string): Promise<{ clockedOut?: string } | null> {
+  if (!features().clockIn || ![lat, lng, accuracyMeters].every(Number.isFinite)) return null;
+  const form = new FormData();
+  if (token) form.set("token", token);
+  const person = await clockPerson(form);
+  if (!person) return null;
+  const { places, miles } = await autoClockOut();
+  if (miles == null || !places.length) return null;
+  const near = nearestPlace(places, { lat, lng })!;
+  // A rough reading could be closer than it looks, so only its nearest possible spot counts.
+  if (near.miles - accuracyMeters / 1609.34 <= miles) return null;
+  const open = await openPunch(person.id);
+  if (!open) return null;
+  const at = nowLocal();
+  const away = `${Math.round(near.miles * 10) / 10} miles from ${near.place.name}`;
+  const state = await clockState(person.id, at);
+  const note = [state.open?.suggestedNote, `Auto clocked out: ${away}`].filter(Boolean).join(" · ");
+  const db = await getDb();
+  const [done] = await db
+    .update(timePunches)
+    .set({ clockOut: at, notes: open.notes ? `${open.notes}\n${note}` : note, ...(open.breakStartedAt ? endBreakAt(open, at) : {}) })
+    .where(and(eq(timePunches.id, open.id), isNull(timePunches.clockOut)))
+    .returning({ id: timePunches.id });
+  if (!done) return null;
+  await audit("punch.auto_out", `Auto clocked out ${person.firstName} ${person.lastName}: ${away}.`, { personId: person.id }, person);
+  await notify(person.id, "clockout", {
+    subject: "You were clocked out automatically",
+    text: `You were clocked out at ${formatTime(at)}, ${away}. If that's wrong, tell your administrator so they can fix your time.`,
+  });
+  revalidatePath("/", "layout");
+  return { clockedOut: `You were clocked out automatically at ${formatTime(at)}, ${away}.` };
 }
 
 /**

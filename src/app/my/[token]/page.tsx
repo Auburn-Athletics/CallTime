@@ -4,6 +4,9 @@ import { notFound } from "next/navigation";
 import { Avatar, ShowTypeChip } from "@/components/ui";
 import { ClockCard } from "@/components/clock-card";
 import { features } from "@/lib/features";
+import { LocationWatcher } from "@/components/location-watcher";
+import { autoClockOutOn } from "@/lib/settings";
+import { viewer } from "@/lib/permissions";
 import { OpenShifts } from "@/components/open-shifts";
 import { RequestLeave } from "@/components/leave-request";
 import { ReleaseShift } from "@/components/release-shift";
@@ -63,6 +66,10 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
       </div>
 
       {features().clockIn && <ClockCard state={clock} token={token} />}
+      {/* Signed in as this person, the layout already watches; a My schedule link alone needs its own. */}
+      {features().clockIn && (await viewer())?.id !== person.id && (await autoClockOutOn()) && (
+        <LocationWatcher token={token} active={!!clock.open} />
+      )}
       <OpenShifts offers={offers} token={token} />
 
       {notes[0] && (

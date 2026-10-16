@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { form, redirectOf, seedDepartment, signInAs } from "./harness";
 
@@ -230,6 +230,33 @@ describe("time clock", () => {
     const [done] = await d.db.select().from(d.s.timePunches).where(eq(d.s.timePunches.id, open[0].id));
     expect(done.notes).toBe("Office hours, front desk");
     expect((await actions.clockOut(null, form({ note: "Again" })))?.error).toBe("You're not clocked in.");
+    await signInAs(d.admin.id);
+  });
+});
+
+describe("auto clock-out", () => {
+  it("clocks someone out once they're farther than the set distance from every place", async () => {
+    const office = { id: "1", name: "Office", address: "Auburn", lat: 32.6025, lng: -85.4897 };
+    await d.db.insert(d.s.appSettings).values([
+      { key: "workPlaces", value: JSON.stringify([office]) },
+      { key: "autoClockOutMiles", value: "1" },
+    ]);
+    await signInAs(d.sched.id);
+    expect((await actions.clockIn(null, form({ positionId: d.office.id, anytime: "1" })))?.ok).toBeTruthy();
+    // Half a mile away: still on the clock. Montgomery, about 50 miles: clocked out.
+    expect(await actions.reportLocation(32.6097, -85.4897, 20)).toBeNull();
+    expect(await actions.reportLocation(32.6099, -85.4808 + 0.2, 20000)).toBeNull(); // too rough a reading to be sure
+    const r = await actions.reportLocation(32.3668, -86.3, 30);
+    expect(r?.clockedOut).toMatch(/clocked out automatically.*miles from Office/);
+    const [punch] = await d.db
+      .select()
+      .from(d.s.timePunches)
+      .where(eq(d.s.timePunches.personId, d.sched.id))
+      .orderBy(desc(d.s.timePunches.id))
+      .limit(1);
+    expect(punch.clockOut).not.toBeNull();
+    expect(punch.notes).toMatch(/Auto clocked out: \d+(\.\d)? miles from Office/);
+    await d.db.delete(d.s.appSettings).where(inArray(d.s.appSettings.key, ["workPlaces", "autoClockOutMiles"]));
     await signInAs(d.admin.id);
   });
 });
