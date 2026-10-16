@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { gameKey, isScheduleFile, planSchedule } from "@/lib/schedule-import";
 
-const types = [{ id: 1, name: "Digital broadcast" }];
+const types = [
+  { id: 1, name: "Digital broadcast" },
+  { id: 2, name: "Camera Training" },
+];
 const positions = [
   { id: 10, name: "Camera" },
   { id: 11, name: "Replay" },
@@ -72,5 +75,20 @@ describe("planSchedule", () => {
     expect(isScheduleFile([["Date", "Game", "Show type", "Call time", "End"]])).toBe(false);
     const plan = planSchedule([["Date", "Game", "Position", "Employee"]], types, positions, people);
     expect(plan).toEqual({ error: "The file needs these columns: Show Type, Call Time, End Time." });
+  });
+
+  it("lets a training leave the game blank, one session per start time", () => {
+    const grid = [
+      ["Date", "Game", "Show Type", "Position", "Employee", "Call Time", "End Time"],
+      ["10/20/2026", "", "Camera Training", "Camera", "Riley Carter", "2 PM", "4 PM"],
+      ["10/20/2026", "", "Camera Training", "Replay", "", "2 PM", "4 PM"],
+      ["10/20/2026", "", "Camera Training", "Camera", "", "6 PM", "8 PM"],
+      ["10/20/2026", "", "Digital broadcast", "Camera", "", "6 PM", "8 PM"],
+    ];
+    const plan = planSchedule(grid, types, positions, people);
+    if ("error" in plan) throw new Error(plan.error);
+    expect(plan.problems.map((p) => [p.line, p.message])).toEqual([[5, "Needs the game's name."]]);
+    expect(plan.shifts.map((s) => s.title)).toEqual(["Camera Training", "Camera Training", "Camera Training"]);
+    expect(new Set(plan.shifts.map(gameKey)).size).toBe(2);
   });
 });

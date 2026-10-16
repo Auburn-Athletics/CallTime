@@ -35,8 +35,10 @@ export default async function ImportSchedulePage() {
             Leave Employee blank for an open spot. Employees are matched by name or email.
           </p>
           <p>
-            Shifts go on the game with the same name, date and show type, and the game is added if it isn&apos;t on the schedule yet. Nothing is sent
-            to anyone until you Publish, and rows already on the schedule are left out, so you can import an updated file again.
+            Shifts go on the game with the same name, date and show type. A game that isn&apos;t on the schedule yet is added with every usual
+            position of its show type; positions the file leaves out are empty spots, ready for crew. Trainings don&apos;t need a Game: leave it blank
+            and the training is named after its show type. Nothing is sent to anyone until you Publish, and rows already on the schedule are left out,
+            so you can import an updated file again.
           </p>
           <p>
             Template: {template("schedule", "xlsx", "Excel")} · {template("schedule", "csv", "CSV")}

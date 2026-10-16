@@ -51,6 +51,8 @@ export type ShiftDraft = {
   endsAt: string;
   /** Posted for crew to pick up themselves (Status "Open shift"). */
   pickup: boolean;
+  /** Trainings: when the session starts, since a day can have more than one with the same name. */
+  sessionAt: string | null;
 };
 export type ScheduleProblem = { line: number; name: string; message: string };
 
@@ -68,7 +70,7 @@ export function planSchedule(grid: Cell[][], showTypes: Named[], positions: Name
   if (headerAt === -1)
     return { error: "No header row found. The first row should name the columns, like Date, Game, Show Type, Position, Employee." };
   const keys = grid[headerAt].map((c) => (typeof c === "string" ? HEADER.get(squash(c)) : undefined));
-  const missing = (["date", "title", "showType", "position", "call", "end"] as Key[]).filter((k) => !keys.includes(k));
+  const missing = (["date", "showType", "position", "call", "end"] as Key[]).filter((k) => !keys.includes(k));
   if (missing.length)
     return { error: `The file needs these columns: ${missing.map((k) => SCHEDULE_COLUMNS.find((c) => c.key === k)!.header).join(", ")}.` };
 
@@ -97,12 +99,8 @@ export function planSchedule(grid: Cell[][], showTypes: Named[], positions: Name
     if (!Object.keys(cells).length) continue;
     const line = i + 1;
     const text = (k: Key) => (typeof cells[k] === "string" ? (cells[k] as string) : null) || null;
-    const title = text("title");
+    let title = text("title");
     const fail = (message: string) => problems.push({ line, name: title ?? "(no game)", message });
-    if (!title) {
-      fail("Needs the game's name.");
-      continue;
-    }
     const day = parseDay(cells.date);
     if (!day) {
       fail(day === undefined ? "Needs a date." : `Couldn't read the date "${String(cells.date)}". Use a date like 10/17/2026.`);
@@ -111,6 +109,12 @@ export function planSchedule(grid: Cell[][], showTypes: Named[], positions: Name
     const type = typeByName.get(squash(text("showType") ?? ""));
     if (!type) {
       fail(text("showType") ? `There's no show type called "${text("showType")}".` : "Needs a show type.");
+      continue;
+    }
+    // A training needs no game (Jake, 2026-10-16): it's named after its show type, like New Game does.
+    title ??= isTrainingType(type.name) ? type.name : null;
+    if (!title) {
+      fail("Needs the game's name.");
       continue;
     }
     const position = positionByName.get(squash(text("position") ?? ""));
@@ -143,6 +147,7 @@ export function planSchedule(grid: Cell[][], showTypes: Named[], positions: Name
     shifts.push({
       line,
       title: title.slice(0, 200),
+      sessionAt: isTrainingType(type.name) ? `${day} ${call}:00` : null,
       day,
       showTypeId: type.id,
       showTypeName: type.name,
@@ -160,5 +165,9 @@ export function planSchedule(grid: Cell[][], showTypes: Named[], positions: Name
   return { shifts, problems };
 }
 
-/** The game a shift row belongs to: same name, date and show type. */
-export const gameKey = (s: { title: string; day: string; showTypeId: number }) => `${squash(s.title)}|${s.day}|${s.showTypeId}`;
+/** A training show type (its name has "train" in it), as on the New Game form. */
+export const isTrainingType = (name: string) => /train/i.test(name);
+
+/** The game a shift row belongs to: same name, date and show type, and for trainings the same start time. */
+export const gameKey = (s: { title: string; day: string; showTypeId: number; sessionAt?: string | null }) =>
+  `${squash(s.title)}|${s.day}|${s.showTypeId}|${s.sessionAt ?? ""}`;

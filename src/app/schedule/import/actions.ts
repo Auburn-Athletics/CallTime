@@ -9,7 +9,7 @@ import { listShowTypes } from "@/lib/data";
 import { planGames, type GameProblem } from "@/lib/game-import";
 import { addedOnSelectGames } from "@/lib/positions";
 import { canManageGames, canSchedule, requireRole, type Viewer } from "@/lib/permissions";
-import { gameKey, isScheduleFile, planSchedule, type ShiftDraft } from "@/lib/schedule-import";
+import { gameKey, isScheduleFile, isTrainingType, planSchedule, type ShiftDraft } from "@/lib/schedule-import";
 import { readGrid } from "@/lib/staff-import";
 import { addDays, formatShortDay, formatTime } from "@/lib/time";
 import type { Cell } from "@/lib/staff-import";
@@ -29,6 +29,8 @@ export type GameImportResult = {
   /** Schedule files: shifts added or filled, and how many of them have someone on them. */
   shifts?: number;
   people?: number;
+  /** Empty spots added on new games for the show type's positions the file left out. */
+  emptySpots?: number;
 } | null;
 
 /**
@@ -127,13 +129,22 @@ export async function importGames(_prev: GameImportResult, form: FormData): Prom
  */
 async function importSchedule(viewer: Viewer, grid: Cell[][], fileName: string, confirm: boolean): Promise<GameImportResult> {
   const db = await getDb();
-  const [showTypes, positionRows, crew] = await Promise.all([
+  const [showTypes, positionRows, crew, needs] = await Promise.all([
     listShowTypes(),
     db.select({ id: positions.id, name: positions.name }).from(positions),
     db
       .select({ id: people.id, firstName: people.firstName, lastName: people.lastName, email: people.email })
       .from(people)
       .where(and(eq(people.approved, true), eq(people.active, true), isNull(people.removedAt))),
+    db
+      .select({
+        showTypeId: showTypePositions.showTypeId,
+        positionId: showTypePositions.positionId,
+        count: showTypePositions.count,
+        name: positions.name,
+      })
+      .from(showTypePositions)
+      .innerJoin(positions, eq(positions.id, showTypePositions.positionId)),
   ]);
   const plan = planSchedule(grid, showTypes, positionRows, crew);
   const empty = { kind: "schedule" as const, file: fileName, adding: 0, problems: [], skipped: [], sample: [] };
@@ -154,7 +165,10 @@ async function importSchedule(viewer: Viewer, grid: Cell[][], fileName: string, 
   const gameFor = new Map(
     existing
       .filter((e) => e.showTypeId != null)
-      .map((e) => [gameKey({ title: e.title, day: e.callTime.slice(0, 10), showTypeId: e.showTypeId! }), e.id]),
+      .map((e) => {
+        const training = isTrainingType(showTypes.find((t) => t.id === e.showTypeId)?.name ?? "");
+        return [gameKey({ title: e.title, day: e.callTime.slice(0, 10), showTypeId: e.showTypeId!, sessionAt: training ? e.callTime : null }), e.id];
+      }),
   );
   const onGames = gameFor.size
     ? await db
@@ -205,11 +219,23 @@ async function importSchedule(viewer: Viewer, grid: Cell[][], fileName: string, 
     callTime: g.rows.reduce((m, r) => (r.startsAt < m ? r.startsAt : m), g.rows[0].startsAt),
     endsAt: g.rows.reduce((m, r) => (r.endsAt > m ? r.endsAt : m), g.rows[0].endsAt),
   });
+  // A new game still gets every usual position of its show type (Jake, 2026-10-16): the ones the file
+  // leaves out are added as empty spots. Not trainings, which are one group at a time, and not
+  // positions like Observe that are only added on select games.
+  const extra = (g: Game) =>
+    g.eventId != null || isTrainingType(g.rows[0].showTypeName)
+      ? []
+      : needs
+          .filter((n) => n.showTypeId === g.rows[0].showTypeId && !addedOnSelectGames(n.name))
+          .flatMap((n) =>
+            Array.from({ length: Math.max(0, n.count - g.rows.filter((r) => r.positionId === n.positionId).length) }, () => n.positionId),
+          );
   const total = list.reduce((n, g) => n + g.rows.length, 0);
   const summary = {
     ...empty,
     adding: list.filter((g) => g.eventId == null).length,
     shifts: total,
+    emptySpots: list.reduce((n, g) => n + extra(g).length, 0),
     people: list.reduce((n, g) => n + g.rows.filter((r) => r.personId).length, 0),
     problems,
     skipped,
@@ -220,7 +246,7 @@ async function importSchedule(viewer: Viewer, grid: Cell[][], fileName: string, 
         title: g.rows[0].title,
         when: `${formatShortDay(callTime)}, ${formatTime(callTime)} – ${formatTime(endsAt)}`,
         showType: g.rows[0].showTypeName,
-        spots: g.rows.length,
+        spots: g.rows.length + extra(g).length,
         people: g.rows.filter((r) => r.personId).length,
         isNew: g.eventId == null,
       };
@@ -256,6 +282,11 @@ async function importSchedule(viewer: Viewer, grid: Cell[][], fileName: string, 
         pickup: r.pickup,
       });
       if (g.add.length) await tx.insert(shifts).values(g.add.map((r) => ({ eventId: eventId!, positionId: r.positionId, ...shiftValues(r) })));
+      const open = extra(g);
+      if (open.length) {
+        const { callTime, endsAt } = span(g);
+        await tx.insert(shifts).values(open.map((positionId) => ({ eventId: eventId!, positionId, startsAt: callTime, endsAt })));
+      }
       for (const { id, row } of g.fill)
         await tx
           .update(shifts)

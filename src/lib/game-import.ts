@@ -74,7 +74,7 @@ export function planGames(grid: Cell[][], showTypes: { id: number; name: string 
   const headerAt = grid.findIndex((r) => r.filter((c) => typeof c === "string" && HEADER.has(squash(c))).length >= 3);
   if (headerAt === -1) return { error: "No header row found. The first row should name the columns, like Date, Game, Show type, Call time, End." };
   const keys = grid[headerAt].map((c) => (typeof c === "string" ? HEADER.get(squash(c)) : undefined));
-  const missing = (["date", "title", "showType", "call", "end"] as Key[]).filter((k) => !keys.includes(k));
+  const missing = (["date", "showType", "call", "end"] as Key[]).filter((k) => !keys.includes(k));
   if (missing.length)
     return { error: `The file needs these columns: ${missing.map((k) => GAME_COLUMNS.find((c) => c.key === k)!.header).join(", ")}.` };
 
@@ -90,7 +90,9 @@ export function planGames(grid: Cell[][], showTypes: { id: number; name: string 
     if (!Object.keys(cells).length) continue;
     const line = i + 1;
     const text = (k: Key) => (typeof cells[k] === "string" ? (cells[k] as string) : cells[k] instanceof Date ? "" : null) || null;
-    const title = text("title");
+    // A training needs no game name (Jake, 2026-10-16): it's named after its show type, like New Game does.
+    const trainingType = typeByName.get(squash(text("showType") ?? ""));
+    const title = text("title") ?? (trainingType && /train/i.test(trainingType.name) ? trainingType.name : null);
     const fail = (message: string) => problems.push({ line, name: title ?? "(no name)", message });
     if (!title) {
       fail("Needs the game's name.");

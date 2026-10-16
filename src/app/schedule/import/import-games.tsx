@@ -95,6 +95,7 @@ export function ImportGames() {
                 ? `${plural(state.shifts, "shift")} (${state.people} with someone on them)`
                 : "nothing new; everything in it is already on the schedule"}
               {state.adding > 0 && `, including ${plural(state.adding, "new game")}`}
+              {(state.emptySpots ?? 0) > 0 && `, plus ${plural(state.emptySpots!, "empty spot")} for the show type positions the file leaves out`}
               {state.done ? `. They aren't published yet; Publish on the Schedule sends them out.` : "."}
               {!state.done &&
                 state.problems.length > 0 &&
