@@ -239,6 +239,13 @@
       "when": 1792104228685,
       "tag": "0033_release_to",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1792161450515,
+      "tag": "0034_shift_history",
+      "breakpoints": true
     }
   ]
 }

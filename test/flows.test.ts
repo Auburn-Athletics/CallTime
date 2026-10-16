@@ -138,6 +138,21 @@ describe("releasing and picking up shifts", () => {
     expect(after.releasedAt).toBeNull();
   });
 
+  it("keeps every step in Shift History", async () => {
+    const picker = await import("@/app/schedule/picker-actions");
+    const { entries } = await picker.loadShiftHistory(eventId, d.camera.id);
+    const text = entries!.map((e) => `${e.text}${e.note ? ` "${e.note}"` : ""}`).join("\n");
+    expect(text).toContain("Shift created");
+    expect(text).toContain("Ann Tester added to the shift");
+    expect(text).toContain("Published to Ann Tester");
+    expect(text).toContain("Ann Tester released the shift");
+    expect(text).toContain("Cal Tester asked to pick up the shift (approved)");
+    expect(text).toContain("Cal Tester picked up the shift from Ann Tester");
+    expect(text).toContain('Ben Tester released the shift "Sick"');
+    expect(text).toContain("Ben Tester took the shift back");
+    expect(entries!.find((e) => e.text === "Ann Tester added to the shift")?.by).toBe("Ada Tester");
+  });
+
   it("posts open shifts that qualified crew ask for, one spot each once approved", async () => {
     const next = await newGame("Soccer vs. UGA", time.addDays(day, 1), 1);
     const r = await actions.saveCrew(null, form({ eventId: next, positionId: d.camera.id, personIds: [d.ann.id], openShifts: 2, intent: "publish" }));

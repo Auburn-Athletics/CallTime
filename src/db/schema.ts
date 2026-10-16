@@ -328,6 +328,29 @@ export const shiftReleases = pgTable(
 
 // An employee asking to work a released or open shift (Jake, 2026-10-15). It
 // waits for an administrator to approve it from the dashboard's header buttons.
+// Everything that happens to a shift, for Shift History on the crew picker (Jake, 2026-10-16).
+// Written by a database trigger on shifts (drizzle/0034_shift_history.sql), so every change is
+// caught wherever it comes from. Kept after a shift is deleted, so no foreign keys. `at` is
+// department-local time; empty for what was already true when history began.
+export const shiftHistory = pgTable(
+  "shift_history",
+  {
+    id: serial("id").primaryKey(),
+    shiftId: integer("shift_id").notNull(),
+    eventId: integer("event_id").notNull(),
+    positionId: integer("position_id").notNull(),
+    // created, assigned, removed, times, posted_open, published, seen, released, taken_back, picked_up, deleted
+    kind: text("kind").notNull(),
+    personId: integer("person_id"),
+    // picked_up: who it came from.
+    otherPersonId: integer("other_person_id"),
+    // created and times: "start|end"; released: the reason.
+    detail: text("detail"),
+    at: localTime("at"),
+  },
+  (t) => [index("shift_history_event").on(t.eventId, t.positionId)],
+);
+
 export const pickupRequests = pgTable(
   "pickup_requests",
   {

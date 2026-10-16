@@ -5,6 +5,7 @@ import { deletePositionShifts, saveCrew } from "@/app/actions";
 import type { Eligible, LateEligible, OnShowEligible } from "@/lib/data";
 import { formatTime } from "@/lib/time";
 import { Avatar } from "./ui";
+import { ShiftMenu } from "./shift-history";
 
 const MAX_OPEN = 100;
 
@@ -234,7 +235,10 @@ export function CrewPicker({
           <input type="hidden" name="openShifts" value={openNumber} />
 
           <div className="border-b border-slate-100 p-4">
-            <h2 className="text-lg font-semibold">{positionName}</h2>
+            <div className="flex items-start justify-between gap-2">
+              <h2 className="text-lg font-semibold">{positionName}</h2>
+              <ShiftMenu eventId={eventId} positionId={positionId} label={gameTitle ? `${positionName} · ${gameTitle}` : positionName} />
+            </div>
             {gameTitle && <p className="text-sm font-medium text-slate-700">{gameTitle}</p>}
             <p className="text-sm text-slate-500">
               {picked.length} working · {needed} needed
