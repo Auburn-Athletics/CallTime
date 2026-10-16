@@ -37,6 +37,7 @@ import {
   lateByPosition,
   onShowByPosition,
   getEvent,
+  getEventGroup,
   openPunch,
   personByScheduleToken,
   shiftToClockInto,
@@ -1867,6 +1868,67 @@ export async function releaseCandidates(shiftId: number, token?: string): Promis
     people: list
       .map(({ id, firstName, lastName, photoVersion }) => ({ id, firstName, lastName, photoVersion }))
       .sort((a, b) => a.firstName.localeCompare(b.firstName) || a.lastName.localeCompare(b.lastName)),
+  };
+}
+
+export type CrewMember = {
+  id: number;
+  firstName: string;
+  lastName: string;
+  photoVersion: string | null;
+  positionName: string;
+  startsAt: string;
+  endsAt: string;
+  you: boolean;
+};
+export type CrewListResult = { error?: string; crews?: { label: string | null; members: CrewMember[]; open: number }[] };
+
+/**
+ * The Crew List button on an employee's shift (Jake, 2026-10-16): who else is
+ * working that game, by position, from the published schedule. Both crews of a
+ * game with two show types. Only for someone on the shift.
+ */
+export async function crewList(shiftId: number, token?: string): Promise<CrewListResult> {
+  const form = new FormData();
+  if (token) form.set("token", token);
+  const person = await clockPerson(form);
+  if (!person) return { error: "Sign in again to see the crew." };
+  const db = await getDb();
+  const [mine] = await db
+    .select({ eventId: shifts.eventId, personId: shifts.personId })
+    .from(shifts)
+    .where(eq(shifts.id, z.number().int().parse(shiftId)));
+  if (!mine || mine.personId !== person.id) return { error: "That shift isn't on your schedule anymore." };
+  const event = await getEvent(mine.eventId);
+  if (!event) return { error: "That game isn't on the schedule anymore." };
+  const group = await getEventGroup(event);
+  const on = group.flatMap((e) => e.shifts).filter((s) => s.personId && s.publishedAt);
+  const ids = [...new Set(on.map((s) => s.personId!))];
+  const [crew, photos, types] = await Promise.all([
+    ids.length
+      ? db.select({ id: people.id, firstName: people.firstName, lastName: people.lastName }).from(people).where(inArray(people.id, ids))
+      : [],
+    ids.length
+      ? db
+          .select({ personId: personPhotos.personId, updatedAt: personPhotos.updatedAt })
+          .from(personPhotos)
+          .where(inArray(personPhotos.personId, ids))
+      : [],
+    db.select({ id: showTypes.id, name: showTypes.name }).from(showTypes),
+  ]);
+  return {
+    crews: group.map((e) => ({
+      label: group.length > 1 ? (types.find((t) => t.id === e.showTypeId)?.name ?? null) : null,
+      open: e.shifts.filter((s) => !s.personId).length,
+      members: e.shifts
+        .filter((s) => s.personId && s.publishedAt)
+        .flatMap((s) => {
+          const p = crew.find((c) => c.id === s.personId);
+          if (!p) return [];
+          const photoVersion = photos.find((ph) => ph.personId === p.id)?.updatedAt ?? null;
+          return [{ ...p, photoVersion, positionName: s.positionName, startsAt: s.startsAt, endsAt: s.endsAt, you: p.id === person.id }];
+        }),
+    })),
   };
 }
 

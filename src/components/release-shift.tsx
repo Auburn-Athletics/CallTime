@@ -9,7 +9,20 @@ import { Avatar } from "@/components/ui";
  * pick from everyone who can work it, or take a released shift back before
  * anyone picks it up. `token` is set on a My schedule link page.
  */
-export function ReleaseShift({ shiftId, released, token, label }: { shiftId: number; released: boolean; token?: string; label?: string }) {
+export function ReleaseShift({
+  shiftId,
+  released,
+  token,
+  label,
+  extra,
+}: {
+  shiftId: number;
+  released: boolean;
+  token?: string;
+  label?: string;
+  /** Shown to the right of the Release Shift button, like Crew List. */
+  extra?: React.ReactNode;
+}) {
   const [releaseState, release, releasing] = useActionState(releaseShift, null);
   const [backState, takeBack, takingBack] = useActionState(takeBackShift, null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -47,6 +60,7 @@ export function ReleaseShift({ shiftId, released, token, label }: { shiftId: num
             {takingBack ? "Taking back…" : "Take it back"}
           </button>
         </form>
+        {extra && <div className="mt-2 flex">{extra}</div>}
         {message}
       </div>
     );
@@ -72,14 +86,17 @@ export function ReleaseShift({ shiftId, released, token, label }: { shiftId: num
 
   return (
     <div className="mt-3">
-      <button
-        type="button"
-        className="rounded-lg bg-violet-100 px-3 py-1.5 text-sm font-medium text-violet-800 ring-1 ring-violet-200 hover:bg-violet-200"
-        onClick={open}
-        disabled={releasing}
-      >
-        {releasing ? "Releasing…" : "Release Shift"}
-      </button>
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          className="rounded-lg bg-violet-100 px-3 py-1.5 text-sm font-medium text-violet-800 ring-1 ring-violet-200 hover:bg-violet-200"
+          onClick={open}
+          disabled={releasing}
+        >
+          {releasing ? "Releasing…" : "Release Shift"}
+        </button>
+        {extra}
+      </div>
       {message}
 
       <dialog

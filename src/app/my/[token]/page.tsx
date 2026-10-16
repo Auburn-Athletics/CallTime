@@ -10,6 +10,7 @@ import { viewer } from "@/lib/permissions";
 import { OpenShifts } from "@/components/open-shifts";
 import { RequestLeave } from "@/components/leave-request";
 import { ReleaseShift } from "@/components/release-shift";
+import { CrewList } from "@/components/crew-list";
 import {
   getPhoto,
   listLeave,
@@ -106,7 +107,19 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
                 </div>
               </div>
               {s.notes && <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-sm whitespace-pre-line text-slate-700">{s.notes}</p>}
-              {s.startsAt > now && <ReleaseShift shiftId={s.id} released={!!s.releasedAt} token={token} label={`${s.title} · ${s.positionName}`} />}
+              {s.startsAt > now ? (
+                <ReleaseShift
+                  shiftId={s.id}
+                  released={!!s.releasedAt}
+                  token={token}
+                  label={`${s.title} · ${s.positionName}`}
+                  extra={<CrewList shiftId={s.id} token={token} label={s.title} />}
+                />
+              ) : (
+                <div className="mt-3 flex">
+                  <CrewList shiftId={s.id} token={token} label={s.title} />
+                </div>
+              )}
             </li>
           ))}
         </ul>

@@ -5,6 +5,7 @@ import { ClockCard } from "@/components/clock-card";
 import { ConfirmButton } from "@/components/confirm-button";
 import { OpenShifts } from "@/components/open-shifts";
 import { ReleaseShift } from "@/components/release-shift";
+import { CrewList } from "@/components/crew-list";
 import { EventCard } from "@/components/event-card";
 import { BirthdayBanner, BirthdayCalendar, daysInMonth } from "@/components/birthdays";
 import { SlackPanel } from "@/components/slack-panel";
@@ -498,7 +499,18 @@ async function EmployeeHome({
                 {s.positionName} · {formatTime(s.startsAt)} – {formatTime(s.endsAt)}
               </p>
               <ShiftWeather w={forecast && weatherAt(forecast.hours, s.gameStartsAt)} />
-              {s.startsAt > now && <ReleaseShift shiftId={s.id} released={!!s.releasedAt} label={`${s.title} · ${s.positionName}`} />}
+              {s.startsAt > now ? (
+                <ReleaseShift
+                  shiftId={s.id}
+                  released={!!s.releasedAt}
+                  label={`${s.title} · ${s.positionName}`}
+                  extra={<CrewList shiftId={s.id} label={s.title} />}
+                />
+              ) : (
+                <div className="mt-3 flex">
+                  <CrewList shiftId={s.id} label={s.title} />
+                </div>
+              )}
             </li>
           ))}
         </ul>
