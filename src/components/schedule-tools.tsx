@@ -614,7 +614,7 @@ export function ScheduleTools({
               Copy and paste schedule
             </button>
             <Link href="/schedule/import" role="menuitem" className="block w-full px-4 py-2 text-left text-sm hover:bg-slate-50">
-              Import games from a file
+              Import Schedule
             </Link>
             <button
               type="button"

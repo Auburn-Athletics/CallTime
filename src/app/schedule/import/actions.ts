@@ -1,19 +1,23 @@
 "use server";
 
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lt } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/db";
-import { events, positions, shifts, showTypePositions } from "@/db/schema";
+import { events, people, positions, shifts, showTypePositions } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import { listShowTypes } from "@/lib/data";
 import { planGames, type GameProblem } from "@/lib/game-import";
 import { addedOnSelectGames } from "@/lib/positions";
-import { canManageGames, requireRole } from "@/lib/permissions";
+import { canManageGames, canSchedule, requireRole, type Viewer } from "@/lib/permissions";
+import { gameKey, isScheduleFile, planSchedule, type ShiftDraft } from "@/lib/schedule-import";
 import { readGrid } from "@/lib/staff-import";
-import { formatShortDay, formatTime } from "@/lib/time";
+import { addDays, formatShortDay, formatTime } from "@/lib/time";
+import type { Cell } from "@/lib/staff-import";
 
 export type GameImportResult = {
   error?: string;
+  /** A list of games, or a whole schedule with one row per shift (it has a Position column). */
+  kind?: "games" | "schedule";
   /** Set when the games were added; otherwise this is the check before it. */
   done?: boolean;
   file?: string;
@@ -21,11 +25,14 @@ export type GameImportResult = {
   problems: GameProblem[];
   /** Rows already on the schedule (same name and call time), left out. */
   skipped: GameProblem[];
-  sample: { line: number; title: string; when: string; showType: string; spots: number }[];
+  sample: { line: number; title: string; when: string; showType: string; spots: number; people?: number; isNew?: boolean }[];
+  /** Schedule files: shifts added or filled, and how many of them have someone on them. */
+  shifts?: number;
+  people?: number;
 } | null;
 
 /**
- * Schedule › Tools › Import games: checks a CSV or Excel file of games, then
+ * Schedule › Tools › Import Schedule with a list of games: checks a CSV or Excel file, then
  * (with confirm) adds them all, each with its show type's usual positions.
  * Games already on the schedule, by name and call time, are left out, so the
  * same file can be imported again after adding rows.
@@ -37,6 +44,7 @@ export async function importGames(_prev: GameImportResult, form: FormData): Prom
   if (!(file instanceof File) || file.size === 0) return { ...empty, error: "Choose a file." };
   const grid = await readGrid(file);
   if ("error" in grid) return { ...empty, error: grid.error };
+  if (isScheduleFile(grid)) return importSchedule(viewer, grid, file.name, form.get("confirm") === "1");
   const showTypes = (await listShowTypes()).filter((t) => canManageGames(viewer, t.id));
   if (!showTypes.length) return { ...empty, error: "You don't schedule games for any show type." };
   const plan = planGames(grid, showTypes);
@@ -76,6 +84,7 @@ export async function importGames(_prev: GameImportResult, form: FormData): Prom
   // Observe and the like are added on select games, so imports leave them off (Jake, 2026-10-14).
   const spotsFor = (showTypeId: number) => needs.filter((n) => n.showTypeId === showTypeId && !addedOnSelectGames(n.name));
   const summary = {
+    kind: "games" as const,
     file: file.name,
     adding: games.length,
     problems: plan.problems,
@@ -103,6 +112,161 @@ export async function importGames(_prev: GameImportResult, form: FormData): Prom
     }
   });
   await audit("games.imported", `Imported ${games.length} ${games.length === 1 ? "game" : "games"} from ${file.name}.`);
+  revalidatePath("/", "layout");
+  return { ...summary, done: true };
+}
+
+/**
+ * Schedule › Tools › Import Schedule with one row per shift (Jake, 2026-10-16),
+ * e.g. a file from Export Schedule. Rows go onto the game with the same name,
+ * date and show type, which is added when it isn't on the schedule yet. On a
+ * game that's already there, someone already on that position is left alone,
+ * an empty spot of the position is filled before a new one is added, and a
+ * blank employee uses up an empty spot, so the same file can be imported
+ * again. Everything comes in unpublished, for Publish to send out.
+ */
+async function importSchedule(viewer: Viewer, grid: Cell[][], fileName: string, confirm: boolean): Promise<GameImportResult> {
+  const db = await getDb();
+  const [showTypes, positionRows, crew] = await Promise.all([
+    listShowTypes(),
+    db.select({ id: positions.id, name: positions.name }).from(positions),
+    db
+      .select({ id: people.id, firstName: people.firstName, lastName: people.lastName, email: people.email })
+      .from(people)
+      .where(and(eq(people.approved, true), eq(people.active, true), isNull(people.removedAt))),
+  ]);
+  const plan = planSchedule(grid, showTypes, positionRows, crew);
+  const empty = { kind: "schedule" as const, file: fileName, adding: 0, problems: [], skipped: [], sample: [] };
+  if ("error" in plan) return { ...empty, error: plan.error };
+  const problems = [...plan.problems];
+  const nope = (s: ShiftDraft, message: string) => problems.push({ line: s.line, name: s.title, message });
+  const rows = plan.shifts.filter(
+    (s) => canSchedule(viewer, s.showTypeId, s.positionId) || void nope(s, `You don't schedule ${s.positionName} on ${s.showTypeName}.`),
+  );
+  if (!rows.length) return { ...empty, problems };
+
+  // The games already on the schedule on those days.
+  const days = rows.map((r) => r.day).sort();
+  const existing = await db
+    .select({ id: events.id, title: events.title, callTime: events.callTime, showTypeId: events.showTypeId })
+    .from(events)
+    .where(and(gte(events.callTime, `${days[0]} 00:00:00`), lt(events.callTime, `${addDays(days.at(-1)!, 1)} 00:00:00`)));
+  const gameFor = new Map(
+    existing
+      .filter((e) => e.showTypeId != null)
+      .map((e) => [gameKey({ title: e.title, day: e.callTime.slice(0, 10), showTypeId: e.showTypeId! }), e.id]),
+  );
+  const onGames = gameFor.size
+    ? await db
+        .select({ id: shifts.id, eventId: shifts.eventId, positionId: shifts.positionId, personId: shifts.personId })
+        .from(shifts)
+        .where(inArray(shifts.eventId, [...gameFor.values()]))
+    : [];
+
+  type Game = { key: string; eventId: number | null; rows: ShiftDraft[]; add: ShiftDraft[]; fill: { id: number; row: ShiftDraft }[] };
+  const games = new Map<string, Game>();
+  const skipped: GameProblem[] = [];
+  const used = new Set<number>();
+  const seen = new Set<string>();
+  for (const r of rows) {
+    const key = gameKey(r);
+    const eventId = gameFor.get(key) ?? null;
+    if (eventId == null && !canManageGames(viewer, r.showTypeId)) {
+      nope(r, `${r.title} isn't on the schedule, and you don't add ${r.showTypeName} games.`);
+      continue;
+    }
+    const game = games.get(key) ?? { key, eventId, rows: [], add: [], fill: [] };
+    games.set(key, game);
+    const skip = (message: string) => skipped.push({ line: r.line, name: `${r.title}, ${r.positionName}`, message });
+    if (r.personId) {
+      const twice = `${key}|${r.positionId}|${r.personId}`;
+      if (seen.has(twice)) {
+        skip(`${r.personName} is listed twice.`);
+        continue;
+      }
+      seen.add(twice);
+      if (onGames.some((s) => s.eventId === eventId && s.positionId === r.positionId && s.personId === r.personId)) {
+        skip(`${r.personName} is already on it.`);
+        continue;
+      }
+    }
+    game.rows.push(r);
+    const spot = onGames.find((s) => s.eventId === eventId && s.positionId === r.positionId && s.personId == null && !used.has(s.id));
+    if (spot) used.add(spot.id);
+    if (spot && !r.personId) {
+      game.rows.pop();
+      skip("An empty spot is already there.");
+    } else if (spot) game.fill.push({ id: spot.id, row: r });
+    else game.add.push(r);
+  }
+
+  const list = [...games.values()].filter((g) => g.rows.length);
+  const span = (g: Game) => ({
+    callTime: g.rows.reduce((m, r) => (r.startsAt < m ? r.startsAt : m), g.rows[0].startsAt),
+    endsAt: g.rows.reduce((m, r) => (r.endsAt > m ? r.endsAt : m), g.rows[0].endsAt),
+  });
+  const total = list.reduce((n, g) => n + g.rows.length, 0);
+  const summary = {
+    ...empty,
+    adding: list.filter((g) => g.eventId == null).length,
+    shifts: total,
+    people: list.reduce((n, g) => n + g.rows.filter((r) => r.personId).length, 0),
+    problems,
+    skipped,
+    sample: list.slice(0, 200).map((g) => {
+      const { callTime, endsAt } = span(g);
+      return {
+        line: g.rows[0].line,
+        title: g.rows[0].title,
+        when: `${formatShortDay(callTime)}, ${formatTime(callTime)} – ${formatTime(endsAt)}`,
+        showType: g.rows[0].showTypeName,
+        spots: g.rows.length,
+        people: g.rows.filter((r) => r.personId).length,
+        isNew: g.eventId == null,
+      };
+    }),
+  };
+  if (!confirm || !total) return summary;
+
+  // The whole file goes in together, or none of it does.
+  await db.transaction(async (tx) => {
+    for (const g of list) {
+      let eventId = g.eventId;
+      if (eventId == null) {
+        const first = g.rows[0];
+        const { callTime, endsAt } = span(g);
+        const onAir = g.rows.find((r) => r.onAir)?.onAir;
+        [{ id: eventId }] = await tx
+          .insert(events)
+          .values({
+            title: first.title,
+            showTypeId: first.showTypeId,
+            venue: g.rows.find((r) => r.venue)?.venue ?? null,
+            callTime,
+            startsAt: onAir && onAir >= callTime && onAir <= endsAt ? onAir : callTime,
+            endsAt,
+          })
+          .returning({ id: events.id });
+      }
+      const shiftValues = (r: ShiftDraft) => ({
+        personId: r.personId,
+        status: r.personId ? ("confirmed" as const) : ("open" as const),
+        startsAt: r.startsAt,
+        endsAt: r.endsAt,
+        pickup: r.pickup,
+      });
+      if (g.add.length) await tx.insert(shifts).values(g.add.map((r) => ({ eventId: eventId!, positionId: r.positionId, ...shiftValues(r) })));
+      for (const { id, row } of g.fill)
+        await tx
+          .update(shifts)
+          .set({ ...shiftValues(row), seenAt: null, publishedAt: null })
+          .where(eq(shifts.id, id));
+    }
+  });
+  await audit(
+    "schedule.imported",
+    `Imported ${total} ${total === 1 ? "shift" : "shifts"} (${summary.adding} new ${summary.adding === 1 ? "game" : "games"}) from ${fileName}.`,
+  );
   revalidatePath("/", "layout");
   return { ...summary, done: true };
 }

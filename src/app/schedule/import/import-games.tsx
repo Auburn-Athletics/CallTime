@@ -5,6 +5,7 @@ import { startTransition, useActionState, useRef, useState } from "react";
 import { importGames, type GameImportResult } from "./actions";
 
 const UPLOAD_LIMIT = 4 * 1024 * 1024;
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 function Notes({ title, notes, tone }: { title: string; notes: NonNullable<GameImportResult>["problems"]; tone: "red" | "slate" }) {
   if (!notes.length) return null;
@@ -28,7 +29,7 @@ function Notes({ title, notes, tone }: { title: string; notes: NonNullable<GameI
   );
 }
 
-/** Pick a CSV or Excel file of games, check what it will add, then add them. */
+/** Pick a CSV or Excel file of shifts or games, check what it will add, then add them. */
 export function ImportGames() {
   const [state, action, pending] = useActionState(importGames, null);
   const form = useRef<HTMLFormElement>(null);
@@ -86,7 +87,20 @@ export function ImportGames() {
 
       {!tooBig && state && !state.error && (
         <div className="space-y-3">
-          {state.done ? (
+          {state.kind === "schedule" ? (
+            <p className={`text-sm ${state.done ? "rounded-lg bg-emerald-50 px-3 py-2 text-emerald-800" : ""}`} role="status">
+              {state.done ? "Imported" : <span className="font-semibold">{state.file}</span>}
+              {state.done ? " " : " is ready: "}
+              {state.shifts
+                ? `${plural(state.shifts, "shift")} (${state.people} with someone on them)`
+                : "nothing new; everything in it is already on the schedule"}
+              {state.adding > 0 && `, including ${plural(state.adding, "new game")}`}
+              {state.done ? `. They aren't published yet; Publish on the Schedule sends them out.` : "."}
+              {!state.done &&
+                state.problems.length > 0 &&
+                ` ${state.problems.length} ${state.problems.length === 1 ? "row has" : "rows have"} problems and will be skipped.`}
+            </p>
+          ) : state.done ? (
             <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">
               Added {state.adding} {state.adding === 1 ? "game" : "games"} from {state.file}.{" "}
               <Link href="/coverage?days=28" className="font-medium underline">
@@ -101,7 +115,11 @@ export function ImportGames() {
             </p>
           )}
           <Notes title={state.done ? "Skipped" : "Will be skipped"} notes={state.problems} tone="red" />
-          <Notes title="Already on the schedule" notes={state.skipped} tone="slate" />
+          <Notes
+            title={state.kind === "schedule" ? "Already on the schedule, left out" : "Already on the schedule"}
+            notes={state.skipped}
+            tone="slate"
+          />
           {checked && state.sample.length > 0 && (
             <div className="max-h-80 overflow-auto rounded-xl border border-slate-200">
               <table className="w-full text-left text-xs">
@@ -110,16 +128,23 @@ export function ImportGames() {
                     <th className="px-3 py-2 font-medium">Game</th>
                     <th className="px-3 py-2 font-medium">When</th>
                     <th className="px-3 py-2 font-medium">Show type</th>
-                    <th className="px-3 py-2 text-right font-medium">Spots</th>
+                    <th className="px-3 py-2 text-right font-medium">{state.kind === "schedule" ? "Shifts" : "Spots"}</th>
+                    {state.kind === "schedule" && <th className="px-3 py-2 text-right font-medium">Crew</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {state.sample.map((g) => (
                     <tr key={g.line}>
-                      <td className="px-3 py-1.5">{g.title}</td>
+                      <td className="px-3 py-1.5">
+                        {g.title}
+                        {g.isNew && (
+                          <span className="ml-1.5 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">New game</span>
+                        )}
+                      </td>
                       <td className="px-3 py-1.5 whitespace-nowrap">{g.when}</td>
                       <td className="px-3 py-1.5">{g.showType}</td>
                       <td className="px-3 py-1.5 text-right tabular-nums">{g.spots}</td>
+                      {state.kind === "schedule" && <td className="px-3 py-1.5 text-right tabular-nums">{g.people}</td>}
                     </tr>
                   ))}
                 </tbody>
@@ -134,9 +159,14 @@ export function ImportGames() {
 
       <div className="flex justify-end gap-2">
         <button className="btn-secondary" disabled={pending}>
-          {pending ? "Checking…" : "Check file"}
+          {pending ? "Checking…" : "Check File"}
         </button>
-        {checked && state.adding > 0 && (
+        {checked && state.kind === "schedule" && (state.shifts ?? 0) > 0 && (
+          <button type="button" className="btn-primary" disabled={pending} onClick={() => send(true)}>
+            Import {plural(state.shifts!, "Shift")}
+          </button>
+        )}
+        {checked && state.kind !== "schedule" && state.adding > 0 && (
           <button type="button" className="btn-primary" disabled={pending} onClick={() => send(true)}>
             Add {state.adding} {state.adding === 1 ? "game" : "games"}
           </button>
