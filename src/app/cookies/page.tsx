@@ -8,7 +8,7 @@ export default function CookiesPage() {
   return (
     <LegalPage title="Cookies">
       <p>
-        CallTime uses one cookie and a small amount of storage in your browser, all needed for it to work. It uses no advertising, analytics or
+        CallTime uses two cookies and a small amount of storage in your browser, all needed for it to work. It uses no advertising, analytics or
         tracking cookies, and nothing from other companies that follows you around the web. Because everything below is needed to run CallTime,
         there&rsquo;s nothing to accept or turn off.
       </p>
@@ -27,6 +27,11 @@ export default function CookiesPage() {
             <td>crew_session (cookie)</td>
             <td>Keeps you signed in. It holds a signed code for your account, not your details.</td>
             <td>30 days, or until you sign out</td>
+          </tr>
+          <tr>
+            <td>dashboard (cookie)</td>
+            <td>Remembers which Dashboard panels you showed, hid or moved. Only set if you change them.</td>
+            <td>1 year</td>
           </tr>
           <tr>
             <td>bgTone (browser storage)</td>
