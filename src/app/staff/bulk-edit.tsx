@@ -30,6 +30,14 @@ export function BulkProvider({ shown, children }: { shown: Shown[]; children: Re
 
 const useBulk = () => useContext(BulkContext)!;
 
+/** "Reese Adams" → "RA", the letters on a photo-less avatar, so voice control can say what's shown. */
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .map((w) => w[0])
+    .join("")
+    .toUpperCase();
+
 /** A person's photo on the staff list; tapping it checks them for Bulk edit (a green check). */
 export function SelectAvatar({ id, name, size, children }: { id: number; name: string; size: number; children: ReactNode }) {
   const { checked, toggle } = useBulk();
@@ -39,7 +47,7 @@ export function SelectAvatar({ id, name, size, children }: { id: number; name: s
       type="button"
       onClick={() => toggle(id)}
       aria-pressed={on}
-      aria-label={`${on ? "Uncheck" : "Check"} ${name} for Bulk Edit`}
+      aria-label={`${initials(name)}, ${on ? "uncheck" : "check"} ${name} for Bulk Edit`}
       title={on ? "Checked for Bulk Edit" : "Tap to check for Bulk Edit"}
       className="relative z-10 shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
       style={{ width: size, height: size }}

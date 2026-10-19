@@ -173,8 +173,8 @@ export function PscRateSection({ person, editable }: { person: Person; editable:
           <p className="font-medium">{person.pscRateCents == null ? "No special rate" : `${money(person.pscRateCents)} per hour`}</p>
         )}
         <p className="text-xs text-slate-500">
-          When set, this hourly rate is what they&rsquo;re paid for every shift, in any position or show type, including linear and football games. Leave it
-          blank to use their position rates.
+          When set, this hourly rate is what they&rsquo;re paid for every shift, in any position or show type, including linear and football games.
+          Leave it blank to use their position rates.
         </p>
       </div>
     </section>
@@ -221,7 +221,7 @@ export function AssignmentsSection({ person, data, editable }: { person: Person;
   return (
     <section className="card">
       <h2 className="border-b border-slate-100 p-4 font-semibold">
-        Position assignments <span className="font-normal text-slate-400">({person.positionRates.length})</span>
+        Position assignments <span className="font-normal text-slate-500">({person.positionRates.length})</span>
       </h2>
       {paysNothing(person.type) && (
         <p className="border-b border-slate-100 bg-slate-50 px-4 py-2 text-xs text-slate-600">

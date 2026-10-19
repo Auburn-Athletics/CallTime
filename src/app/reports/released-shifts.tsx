@@ -67,7 +67,7 @@ export async function ReleasedShifts({ from, to }: { from?: string; to?: string 
                     </span>
                     <svg
                       viewBox="0 0 20 20"
-                      className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180"
+                      className="h-4 w-4 shrink-0 text-slate-500 transition-transform group-open:rotate-180"
                       fill="currentColor"
                       aria-hidden
                     >
@@ -93,7 +93,7 @@ export async function ReleasedShifts({ from, to }: { from?: string; to?: string 
                         </div>
                         <p className="mt-1 text-slate-700">
                           <span className="text-slate-500">Reason: </span>
-                          {x.note ?? <span className="text-slate-400">None given</span>}
+                          {x.note ?? <span className="text-slate-500">None given</span>}
                         </p>
                         <p className="mt-1 text-xs text-slate-500">Released {when(x.releasedAt)}</p>
                       </li>

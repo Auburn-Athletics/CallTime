@@ -39,7 +39,9 @@ export function PunchTable({ punches, day, now, showDate }: { punches: Punch[]; 
             <th className="px-4 py-2 font-medium">In</th>
             <th className="px-4 py-2 font-medium">Out</th>
             <th className="px-4 py-2 text-right font-medium">Hours</th>
-            <th className="px-4 py-2" />
+            <th className="px-4 py-2">
+              <span className="sr-only">Actions</span>
+            </th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
@@ -47,7 +49,7 @@ export function PunchTable({ punches, day, now, showDate }: { punches: Punch[]; 
             <tr key={p.id} className="align-top">
               <td className="px-4 py-2 font-medium whitespace-nowrap">
                 {p.lastName}, {p.firstName}
-                {p.source === "scheduler" && <span className="block text-xs font-normal text-slate-400">added by admin</span>}
+                {p.source === "scheduler" && <span className="block text-xs font-normal text-slate-500">added by admin</span>}
               </td>
               <td className="px-4 py-2 text-slate-600">
                 {p.eventId ? (
@@ -58,7 +60,7 @@ export function PunchTable({ punches, day, now, showDate }: { punches: Punch[]; 
                   punchLabel(p)
                 )}
                 {p.shiftStart && p.shiftEnd && (
-                  <span className="block text-xs text-slate-400">
+                  <span className="block text-xs text-slate-500">
                     Scheduled {formatTime(p.shiftStart)} – {formatTime(p.shiftEnd)}
                   </span>
                 )}
@@ -66,7 +68,7 @@ export function PunchTable({ punches, day, now, showDate }: { punches: Punch[]; 
               </td>
               <td className="px-4 py-2 whitespace-nowrap tabular-nums">
                 {(showDate || (day && p.clockIn.slice(0, 10) !== day)) && (
-                  <span className="block text-xs text-slate-400">{formatDay(p.clockIn)}</span>
+                  <span className="block text-xs text-slate-500">{formatDay(p.clockIn)}</span>
                 )}
                 {formatTime(p.clockIn)}
                 {lateBy(p) > 0 && <span className="ml-1 rounded bg-amber-50 px-1 text-xs font-medium text-amber-800">Late {lateBy(p)}m</span>}
@@ -75,7 +77,7 @@ export function PunchTable({ punches, day, now, showDate }: { punches: Punch[]; 
                 {p.clockOut ? (
                   <>
                     {(showDate || p.clockOut.slice(0, 10) !== p.clockIn.slice(0, 10)) && (
-                      <span className="block text-xs text-slate-400">{formatDay(p.clockOut)}</span>
+                      <span className="block text-xs text-slate-500">{formatDay(p.clockOut)}</span>
                     )}
                     {formatTime(p.clockOut)}
                   </>

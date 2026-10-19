@@ -96,7 +96,7 @@ async function Report({ due, month }: { due: string; month: string }) {
                     <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700 sm:hidden">{late}d late</span>
                     <svg
                       viewBox="0 0 20 20"
-                      className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180"
+                      className="h-4 w-4 shrink-0 text-slate-500 transition-transform group-open:rotate-180"
                       fill="currentColor"
                       aria-hidden
                     >

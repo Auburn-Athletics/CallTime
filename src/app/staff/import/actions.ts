@@ -175,7 +175,7 @@ async function checkOrImport(_prev: ImportResult, form: FormData): Promise<Impor
     if (kind === "student" && !graduation && (!match || (type === "student" && match.type !== "student") || !match.graduationDate))
       needs.push("an expected graduation");
     // Optional details they don't have yet, mentioned so they can be added on the profile.
-    const later = match ? [] : ([!birthday && "a birthday", kind === "student" && !bannerRaw && "a Banner ID"].filter(Boolean) as string[]);
+    const later = match ? [] : ([kind === "student" && !bannerRaw && "a Banner ID"].filter(Boolean) as string[]);
 
     const pick = <T extends { id: number }>(names: string[], lookup: Map<string, T>, what: string) =>
       names.flatMap((n) => {

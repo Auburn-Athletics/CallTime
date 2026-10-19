@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { submitProfile } from "@/app/actions";
 import { ProfileFields } from "@/components/person-form";
 
@@ -11,7 +12,18 @@ export default function JoinPage() {
       <p className="mt-1 mb-6 text-sm text-slate-500">Welcome aboard. Fill in every field once and your scheduler will add you to the roster.</p>
       <form action={submitProfile} className="card p-5">
         <ProfileFields joining />
-        <button className="btn-primary mt-6 w-full sm:w-auto">Submit profile</button>
+        <p className="mt-6 text-sm text-slate-600">
+          Your department uses this to schedule and pay you. By submitting, you agree to the{" "}
+          <Link href="/terms" className="font-medium text-brand underline">
+            Terms of Use
+          </Link>{" "}
+          and{" "}
+          <Link href="/privacy" className="font-medium text-brand underline">
+            Privacy Policy
+          </Link>
+          .
+        </p>
+        <button className="btn-primary mt-4 w-full sm:w-auto">Submit profile</button>
       </form>
     </div>
   );

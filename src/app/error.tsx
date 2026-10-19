@@ -23,7 +23,7 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
           Try again
         </button>
       </div>
-      {error.digest && <p className="mt-4 text-xs text-slate-400">Error code {error.digest}</p>}
+      {error.digest && <p className="mt-4 text-xs text-slate-500">Error code {error.digest}</p>}
     </div>
   );
 }

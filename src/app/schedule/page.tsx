@@ -230,7 +230,10 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
       {/* The month calendar is always showing (Jake, 2026-10-14): beside the schedule on desktop, or beside its
           controls with the grid full width below for the wide views; at the top on phones. */}
       <div className="lg:grid lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start lg:gap-x-6 print:block">
-        <aside className={`mb-4 sm:max-w-xs lg:max-w-none print:hidden ${wide ? "" : "lg:sticky lg:top-6 lg:row-span-2"}`}>
+        <aside
+          aria-label="Calendar and filters"
+          className={`mb-4 sm:max-w-xs lg:max-w-none print:hidden ${wide ? "" : "lg:sticky lg:top-6 lg:row-span-2"}`}
+        >
           <MiniCalendar
             selected={date}
             today={today()}
@@ -249,7 +252,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
                 <div key={g.label} className="flex items-center gap-3">
                   {i > 0 && <span className="hidden h-7 w-px bg-slate-300 sm:block" aria-hidden />}
                   <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-semibold tracking-wide text-slate-400 uppercase">{g.label}</span>
+                    <span className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">{g.label}</span>
                     <div className={`flex flex-wrap rounded-lg border bg-white p-0.5 ${g.border}`} role="tablist" aria-label={`${g.label} views`}>
                       {g.views.map((v) => {
                         const { link, on, hint } = viewButton(v);
@@ -466,7 +469,9 @@ function DayView({ events, typeById, focused }: { events: EventWithShifts[]; typ
                     </Link>
                     <p className="text-sm text-slate-600">
                       <span className="font-medium">Call Time:</span> {formatTime(e.callTime)}
-                      <span className="mx-2 text-slate-300">|</span>
+                      <span className="mx-2 text-slate-300" aria-hidden>
+                        |
+                      </span>
                       <span className="font-medium">On Air:</span> {formatTime(e.startsAt)} – {formatTime(e.endsAt)}
                     </p>
                     {(e.venue || e.outlet) && <p className="text-sm text-slate-500">{[e.venue, e.outlet].filter(Boolean).join(" · ")}</p>}
@@ -486,7 +491,7 @@ function DayView({ events, typeById, focused }: { events: EventWithShifts[]; typ
                       <li key={s.id} className="flex items-center justify-between gap-2 py-1.5">
                         <span className="text-slate-500">{s.positionName}</span>
                         <span className="flex items-center gap-2">
-                          <span className={s.personName ? "" : "text-slate-400"}>{s.personName ?? "Unfilled"}</span>
+                          <span className={s.personName ? "" : "text-slate-500"}>{s.personName ?? "Unfilled"}</span>
                           {/* Someone called at a different time than the game's call time. */}
                           {s.startsAt !== e.callTime && (
                             <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-amber-200 ring-inset">
@@ -599,7 +604,7 @@ function MonthView({
           return (
             <div
               key={d}
-              className={`relative min-h-16 border-r border-b border-slate-100 sm:min-h-28 ${inMonth ? "" : "bg-slate-50/70 text-slate-400"}`}
+              className={`relative min-h-16 border-r border-b border-slate-100 sm:min-h-28 ${inMonth ? "" : "bg-slate-50/70 text-slate-500"}`}
             >
               <AddGameArea day={d} showId={showId} label={`Add a game on ${formatDay(`${d} 00:00:00`)}`} />
               <div className="pointer-events-none relative p-1 pb-6 sm:p-1.5 sm:pb-6 [&_a]:pointer-events-auto">

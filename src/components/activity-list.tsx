@@ -13,7 +13,7 @@ export function ActivityList({ entries, empty = "Nothing yet." }: { entries: Aud
           </span>
           <span className="min-w-0 flex-1">
             <span className="font-medium">{e.actorName ?? "System"}</span>
-            <span className="text-slate-400"> · </span>
+            <span className="text-slate-500"> · </span>
             <span className="text-slate-700">{e.summary.charAt(0).toUpperCase() + e.summary.slice(1)}</span>
           </span>
         </li>

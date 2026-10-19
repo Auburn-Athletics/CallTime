@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { AccountMenu } from "@/components/account-menu";
 import { Nav } from "@/components/nav";
 import { adminRequests, clockOutsWaiting, openPunch } from "@/lib/data";
+import { LegalFooter } from "@/components/legal";
 import { LocationWatcher } from "@/components/location-watcher";
 import { isAdmin, viewer } from "@/lib/permissions";
 import { autoClockOutOn, getBranding } from "@/lib/settings";
@@ -65,6 +66,12 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         />
       </head>
       <body>
+        <a
+          href="#main"
+          className="sr-only z-50 rounded-lg bg-white px-4 py-2 font-medium text-brand shadow-lg focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+        >
+          Skip to main content
+        </a>
         {isDemo() && <DemoBanner admin={admin} signedIn={!!me} />}
         {me && branding.background && <BackgroundImage {...branding.background} />}
         {watchLocation && <LocationWatcher active={onTheClock} />}
@@ -94,7 +101,10 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
               topText={branding.topText}
               requests={requests}
             />
-            <main className="mx-auto w-full max-w-6xl px-4 pb-28 md:px-8 md:pb-10">{children}</main>
+            <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl px-4 pb-8 outline-none md:px-8">
+              {children}
+            </main>
+            <LegalFooter />
           </div>
         </div>
       </body>
@@ -106,13 +116,14 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
  * Buttons, links and selected tabs take the department's colors from Admin
  * settings on every screen, phones and the sign-in page included (Jake,
  * 2026-10-15): the header color as the main color, the secondary color (when
- * set) as the highlight. Each is darkened only as far as white text needs.
+ * set) as the highlight. Each is darkened only as far as white text needs
+ * to meet WCAG AA (4.5:1); the highlight a bit more, since it's also text on light gray.
  */
 function brandVars({ navColor, topColor }: { navColor: string; topColor: string | null }) {
   const brand = readableOnWhite(navColor);
   return {
     "--color-brand": brand,
     "--color-brand-light": `color-mix(in srgb, ${brand} 10%, white)`,
-    ...(topColor ? { "--color-accent": readableOnWhite(topColor, 3) } : {}),
+    ...(topColor ? { "--color-accent": readableOnWhite(topColor, 5) } : {}),
   } as React.CSSProperties;
 }

@@ -256,7 +256,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                       </span>
                       <form action={removeUnavailable}>
                         <input type="hidden" name="id" value={u.id} />
-                        <button className="text-xs text-slate-400 hover:text-red-600">Remove</button>
+                        <button className="text-xs text-slate-500 hover:text-red-600">Remove</button>
                       </form>
                     </li>
                   ))}

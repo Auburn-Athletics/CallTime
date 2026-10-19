@@ -64,7 +64,7 @@ export default async function TimeCardPage() {
                       </span>
                     ))
                   ) : (
-                    <span className="text-xs text-slate-400">Not in any show type</span>
+                    <span className="text-xs text-slate-500">Not in any show type</span>
                   )}
                 </div>
                 {p.staff.length > 0 ? (
@@ -84,7 +84,7 @@ export default async function TimeCardPage() {
                     </ul>
                   </details>
                 ) : (
-                  <p className="mt-2 text-xs text-slate-400">No one is approved for this position yet.</p>
+                  <p className="mt-2 text-xs text-slate-500">No one is approved for this position yet.</p>
                 )}
               </div>
               <div className="md:w-80">

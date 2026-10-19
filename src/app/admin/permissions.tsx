@@ -104,7 +104,7 @@ export function PermissionsList({
             >
               <Avatar person={p} size={36} />
               <span className="min-w-0 flex-1">
-                <span className={`block truncate font-medium ${p.active ? "" : "text-slate-400 line-through"}`}>
+                <span className={`block truncate font-medium ${p.active ? "" : "text-slate-500 line-through"}`}>
                   {p.lastName}, {p.firstName}
                   {p.id === meId && <span className="ml-1 text-xs font-normal text-slate-500">(you)</span>}
                 </span>
@@ -120,7 +120,7 @@ export function PermissionsList({
               <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${BADGE[p.role]}`}>{ROLES.find((r) => r.value === p.role)?.label}</span>
               <svg
                 viewBox="0 0 20 20"
-                className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${openId === p.id ? "rotate-180" : ""}`}
+                className={`h-4 w-4 shrink-0 text-slate-500 transition-transform ${openId === p.id ? "rotate-180" : ""}`}
                 fill="currentColor"
                 aria-hidden
               >

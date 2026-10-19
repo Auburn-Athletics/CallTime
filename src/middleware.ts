@@ -5,9 +5,12 @@ import { readSessionToken, SESSION_COOKIE } from "@/lib/session-token";
 // My schedule link, and profile pictures those pages show.
 // /tour.html is the screenshot tour Jake sends co-workers (made-up test data), open to anyone with the link.
 // /phone-view (demo site only) frames the app at phone size; the pages inside still need a sign-in.
+// The policy pages, and the website's self-hosted fonts, are open to anyone.
 // /calltime is the CallTime website for prospects, and /api/demo-request its Request a Demo form.
 const PUBLIC = [
   /^\/sign-in/,
+  /^\/(privacy|terms|cookies|accessibility)$/,
+  /^\/fonts\//,
   /^\/tour\.html$/,
   /^\/calltime(\.html)?$/,
   /^\/api\/demo-request$/,

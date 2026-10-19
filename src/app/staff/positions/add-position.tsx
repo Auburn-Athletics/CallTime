@@ -87,7 +87,7 @@ function AddPositionForm({ showTypes, close }: { showTypes: { id: number; name: 
                     <button
                       type="button"
                       onClick={() => setRows(rows.filter((k) => k !== key))}
-                      className="mb-1 rounded-md px-2 py-1.5 text-slate-400 hover:bg-red-50 hover:text-red-700"
+                      className="mb-1 rounded-md px-2 py-1.5 text-slate-500 hover:bg-red-50 hover:text-red-700"
                       aria-label={`Remove position ${i + 1}`}
                     >
                       ✕

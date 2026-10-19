@@ -98,7 +98,7 @@ export default async function KronosPage({ searchParams }: { searchParams: Promi
                       <td className="px-2 py-2 text-xs text-slate-600">
                         {[...codes].map(([code, amount]) => (
                           <span key={code} className="block">
-                            {code} <span className="text-slate-400 tabular-nums">{n2(amount)}</span>
+                            {code} <span className="text-slate-500 tabular-nums">{n2(amount)}</span>
                           </span>
                         ))}
                       </td>

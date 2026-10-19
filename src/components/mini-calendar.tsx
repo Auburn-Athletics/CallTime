@@ -106,8 +106,10 @@ export function MiniCalendar({
 
       <table className="w-full text-center text-sm">
         <thead>
-          <tr className="text-xs text-slate-400">
-            <th className="w-6" aria-label="Week" />
+          <tr className="text-xs text-slate-500">
+            <th className="w-6">
+              <span className="sr-only">Week</span>
+            </th>
             {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => (
               <th key={i} className="pb-1 font-medium">
                 {d}
@@ -123,7 +125,7 @@ export function MiniCalendar({
                 <td>
                   <Link
                     href={href(keepView ? view : "week", week[0])}
-                    className="flex h-8 w-6 items-center justify-center rounded text-xs text-slate-400 hover:bg-slate-100 hover:text-brand"
+                    className="flex h-8 w-6 items-center justify-center rounded text-xs text-slate-500 hover:bg-slate-100 hover:text-brand"
                     aria-label={`Week of ${week[0]}`}
                     title="Show this week"
                   >
@@ -146,7 +148,7 @@ export function MiniCalendar({
                               ? "font-semibold text-brand ring-2 ring-brand"
                               : inMonth
                                 ? "text-slate-800 hover:bg-slate-100"
-                                : "text-slate-300 hover:bg-slate-100"
+                                : "text-slate-500 hover:bg-slate-100"
                         }`}
                       >
                         {Number(d.slice(8))}

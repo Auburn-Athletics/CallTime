@@ -42,7 +42,7 @@ export default async function ShowTypesPage() {
               <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 hover:bg-slate-50">
                 <svg
                   viewBox="0 0 20 20"
-                  className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-open:rotate-90"
+                  className="h-4 w-4 shrink-0 text-slate-500 transition-transform group-open:rotate-90"
                   fill="currentColor"
                   aria-hidden
                 >

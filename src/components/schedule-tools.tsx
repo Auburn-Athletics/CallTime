@@ -90,7 +90,7 @@ export function PickCalendar({ mode, value, onChange, label }: { mode: Mode; val
       </div>
       <table className="w-full text-center text-sm">
         <thead>
-          <tr className="text-xs text-slate-400">
+          <tr className="text-xs text-slate-500">
             {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => (
               <th key={i} className="pb-1 font-medium">
                 {d}
@@ -121,7 +121,7 @@ export function PickCalendar({ mode, value, onChange, label }: { mode: Mode; val
                               ? "font-semibold"
                               : inMonth
                                 ? "hover:bg-slate-100"
-                                : "text-slate-300 hover:bg-slate-100"
+                                : "text-slate-500 hover:bg-slate-100"
                         }`}
                       >
                         {Number(d.slice(8))}
@@ -383,7 +383,7 @@ function CopyDialog({ dialogRef, start, types, open, onClose }: ToolProps) {
           </div>
           <div>
             <p className="mb-2 text-sm">
-              <span className="font-medium">Copy to:</span> {to ? rangeLabel(mode, to) : <span className="text-slate-400">pick a {mode}</span>}
+              <span className="font-medium">Copy to:</span> {to ? rangeLabel(mode, to) : <span className="text-slate-500">pick a {mode}</span>}
             </p>
             <PickCalendar mode={mode} value={to || from} onChange={setTo} label="Copy to" />
             {sameRange && <p className="mt-1 text-xs text-red-700">Pick a different {mode} to paste to.</p>}

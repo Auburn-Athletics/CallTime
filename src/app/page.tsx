@@ -96,7 +96,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                     >
                       <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${shown ? "left-4.5" : "left-0.5"}`} />
                     </button>
-                    <span className={`flex-1 text-sm ${shown ? "" : "text-slate-400"}`}>{label}</span>
+                    <span className={`flex-1 text-sm ${shown ? "" : "text-slate-500"}`}>{label}</span>
                     <button name="op" value={`up:${id}`} disabled={i === 0} className={MOVE_BUTTON} aria-label={`Move ${label} up`}>
                       <svg
                         viewBox="0 0 20 20"
@@ -406,7 +406,7 @@ async function SharedFiles(admin: boolean) {
               {admin && (
                 <form action={deleteDocument}>
                   <input type="hidden" name="id" value={d.id} />
-                  <ConfirmButton message={`Remove "${d.title}" for everyone?`} className="text-xs text-slate-400 hover:text-red-600">
+                  <ConfirmButton message={`Remove "${d.title}" for everyone?`} className="text-xs text-slate-500 hover:text-red-600">
                     Remove
                   </ConfirmButton>
                 </form>

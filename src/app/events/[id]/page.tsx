@@ -162,7 +162,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
                   )}
                   {rows.map((s) => (
                     <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm">
-                      <span className={s.personName ? "font-medium" : "text-slate-400"}>
+                      <span className={s.personName ? "font-medium" : "text-slate-500"}>
                         {s.personName ?? "Open"}
                         {s.personId && <SeenEye seenAt={s.seenAt} className="ml-1.5 text-slate-500" />}
                         {s.releasedAt && s.personId === s.releasedById && (
@@ -212,7 +212,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
                             {!s.personId && (
                               <form action={removeShift}>
                                 <input type="hidden" name="shiftId" value={s.id} />
-                                <button className="btn px-2 py-1 text-xs text-slate-400 hover:text-red-600" title="Remove this open spot">
+                                <button className="btn px-2 py-1 text-xs text-slate-500 hover:text-red-600" title="Remove this open spot">
                                   Remove spot
                                 </button>
                               </form>

@@ -71,7 +71,7 @@ function OnTheClock({ open, token }: { open: NonNullable<ClockState["open"]>; to
           You&rsquo;re On the Clock
         </p>
       )}
-      <p className={`my-2 text-5xl font-semibold tabular-nums ${onBreak ? "text-slate-400" : ""}`} aria-label="Time worked" role="timer">
+      <p className={`my-2 text-5xl font-semibold tabular-nums ${onBreak ? "text-slate-500" : ""}`} aria-label="Time worked" role="timer">
         {clock(elapsed)}
       </p>
       <p className="mb-4 text-sm text-slate-500">
@@ -197,6 +197,14 @@ function ClockInStep({ state, token }: { state: ClockState; token?: string }) {
         <button type="button" className="btn-primary w-full py-3 text-base" onClick={() => setPicking(true)}>
           Clock in
         </button>
+      )}
+
+      {state.checksLocation && (shift || state.anytime.length > 0) && (
+        <p className="mt-3 text-xs text-slate-500">
+          While you&rsquo;re clocked in, CallTime checks this phone&rsquo;s location to clock you out automatically if you leave work. It only checks
+          while CallTime is open and you&rsquo;re on the clock, and your location isn&rsquo;t saved (if it clocks you out, your time sheet notes how
+          far away you were). Your phone will ask first.
+        </p>
       )}
 
       {shift?.canClockIn && picking && (

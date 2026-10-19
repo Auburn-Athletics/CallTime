@@ -63,7 +63,9 @@ export function TeamAvailability({ team, today }: { team: Team; today: string })
               <table className="w-full min-w-[36rem] border-separate border-spacing-0.5 p-3 text-center text-xs tabular-nums">
                 <thead>
                   <tr>
-                    <th className="w-16" />
+                    <th className="w-16">
+                      <span className="sr-only">Time</span>
+                    </th>
                     {team.days.map((d) => (
                       <th key={d} className={`px-1 py-1 font-medium ${d === today ? "text-accent" : "text-slate-500"}`}>
                         {dayLabel(d).replace(/,.*/, "")}
@@ -119,7 +121,7 @@ export function TeamAvailability({ team, today }: { team: Team; today: string })
                   ))}
                 </ul>
               ) : (
-                <p className="mt-0.5 text-sm text-slate-400">Everyone is available.</p>
+                <p className="mt-0.5 text-sm text-slate-500">Everyone is available.</p>
               )}
             </li>
           ))}

@@ -170,14 +170,14 @@ export function ShowFilter({ types }: { types: ShowTypeOption[] }) {
                       aria-label={`${t.name} positions`}
                     >
                       {t.name}
-                      <span className="text-xs text-slate-400">
+                      <span className="text-xs text-slate-500">
                         {set ? `${set.size}/${t.positions.length}` : ""} {isOpen ? "▴" : "▾"}
                       </span>
                     </button>
                   </div>
                   {isOpen && (
                     <ul className="pb-1 pl-11">
-                      {t.positions.length === 0 && <li className="py-1 text-xs text-slate-400">No positions set up for this show type.</li>}
+                      {t.positions.length === 0 && <li className="py-1 text-xs text-slate-500">No positions set up for this show type.</li>}
                       {t.positions.map((p) => (
                         <li key={p.positionId}>
                           <label className="flex items-center gap-2 py-1 text-sm text-slate-700">

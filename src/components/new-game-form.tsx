@@ -470,7 +470,7 @@ function PositionRow({
   return (
     <li
       className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm ${
-        on ? "border-brand bg-brand-light" : "border-slate-200 bg-white text-slate-400"
+        on ? "border-brand bg-brand-light" : "border-slate-200 bg-white text-slate-500"
       }`}
     >
       <label className="flex flex-1 cursor-pointer items-center gap-2">

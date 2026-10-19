@@ -22,7 +22,7 @@ export function ProfileFields({ person, photoUrl, joining = false }: { person?: 
           // eslint-disable-next-line @next/next/no-img-element
           <img src={preview} alt="" className="h-20 w-20 rounded-full object-cover" />
         ) : (
-          <span className="flex h-20 w-20 items-center justify-center rounded-full bg-slate-100 text-xs text-slate-400">No photo</span>
+          <span className="flex h-20 w-20 items-center justify-center rounded-full bg-slate-100 text-xs text-slate-500">No photo</span>
         )}
         <label className="flex-1">
           <span className="label">Profile picture</span>
@@ -119,8 +119,13 @@ export function ProfileFields({ person, photoUrl, joining = false }: { person?: 
         </label>
       )}
       <label>
-        <span className="label">Birthday</span>
-        <input type="date" name="birthday" required defaultValue={person?.birthday ?? ""} className="input" />
+        <span className="label">
+          Birthday <span className="font-normal text-slate-500">(optional)</span>
+        </span>
+        <input type="date" name="birthday" defaultValue={person?.birthday ?? ""} className="input" aria-describedby="birthday-hint" />
+        <span id="birthday-hint" className="mt-1 block text-xs text-slate-500">
+          Only used to show your first name on the crew&rsquo;s birthday calendar.
+        </span>
       </label>
     </div>
   );

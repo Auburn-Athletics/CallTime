@@ -669,7 +669,12 @@ const personInput = z
     email: z.string().trim().email("Enter a valid email"),
     phone: optional,
     bannerId: optional,
-    birthday: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Birthday is required"),
+    // Optional (2026-10-19, collect only what's needed): it only feeds the crew birthday calendar.
+    birthday: z
+      .string()
+      .regex(/^(\d{4}-\d{2}-\d{2})?$/, "Enter a date like 10/19/2004")
+      .optional()
+      .transform((v) => v || null),
     graduationMonth: z
       .string()
       .regex(/^(\d{4}-\d{2})?$/)

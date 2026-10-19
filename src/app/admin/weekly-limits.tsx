@@ -32,7 +32,7 @@ export function WeeklyLimitsForm({ limits }: { limits: WeeklyLimits }) {
                 placeholder="No limit"
                 className="input pr-20"
               />
-              <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-slate-400">hrs/week</span>
+              <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-slate-500">hrs/week</span>
             </span>
           </label>
         ))}

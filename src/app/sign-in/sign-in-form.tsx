@@ -37,7 +37,7 @@ export function SignInForm({ next }: { next: string }) {
         <button className="font-medium text-brand hover:underline" disabled={requesting}>
           Send a new code
         </button>
-        <span className="text-slate-400"> · </span>
+        <span className="text-slate-500"> · </span>
         <a href={`/sign-in?next=${encodeURIComponent(next)}`} className="font-medium text-brand hover:underline">
           Use a different email
         </a>

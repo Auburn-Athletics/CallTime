@@ -68,7 +68,9 @@ export function TimeSheet({ punches }: { punches: Punch[] }) {
         <table className="w-full min-w-[56rem] text-sm">
           <thead className="bg-slate-50 text-left text-xs text-slate-500">
             <tr>
-              <th className="w-10 px-4 py-2" />
+              <th className="w-10 px-4 py-2">
+                <span className="sr-only">Actions</span>
+              </th>
               <th className="px-2 py-2 font-medium">Employee</th>
               <th className="px-2 py-2 font-medium">Clock in</th>
               <th className="px-2 py-2 font-medium">Clock out</th>
@@ -103,18 +105,18 @@ export function TimeSheet({ punches }: { punches: Punch[] }) {
                     </td>
                     <td className="px-2 py-2 font-medium whitespace-nowrap">
                       {p.lastName}, {p.firstName}
-                      {p.source === "scheduler" && <span className="block text-xs font-normal text-slate-400">added by admin</span>}
+                      {p.source === "scheduler" && <span className="block text-xs font-normal text-slate-500">added by admin</span>}
                     </td>
                     <td className="px-2 py-2 whitespace-nowrap tabular-nums">
                       {clock(p.clockIn)}
-                      {p.shiftStart && <span className="block text-xs text-slate-400">{clock(p.shiftStart)} sched.</span>}
+                      {p.shiftStart && <span className="block text-xs text-slate-500">{clock(p.shiftStart)} sched.</span>}
                     </td>
                     <td className="px-2 py-2 whitespace-nowrap tabular-nums">
                       {p.clockOut && clock(p.clockOut)}
                       {p.clockOut && p.clockOut.slice(0, 10) !== day && (
-                        <span className="block text-xs text-slate-400">{dayLabel(p.clockOut.slice(0, 10))}</span>
+                        <span className="block text-xs text-slate-500">{dayLabel(p.clockOut.slice(0, 10))}</span>
                       )}
-                      {p.shiftEnd && <span className="block text-xs text-slate-400">{clock(p.shiftEnd)} sched.</span>}
+                      {p.shiftEnd && <span className="block text-xs text-slate-500">{clock(p.shiftEnd)} sched.</span>}
                     </td>
                     <td className="px-2 py-2 whitespace-nowrap tabular-nums">
                       {p.clockOut && worked(p)}
@@ -123,7 +125,7 @@ export function TimeSheet({ punches }: { punches: Punch[] }) {
                     <td className="px-2 py-2">{p.showTypeName ?? "—"}</td>
                     <td className="px-2 py-2">
                       {p.positionName ?? "—"}
-                      {p.title && <span className="block text-xs text-slate-400">{p.title}</span>}
+                      {p.title && <span className="block text-xs text-slate-500">{p.title}</span>}
                     </td>
                     <td className="max-w-56 px-2 py-2 text-xs whitespace-pre-line text-slate-600">{p.notes}</td>
                     <td className="px-4 py-2 text-right whitespace-nowrap">

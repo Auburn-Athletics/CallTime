@@ -29,9 +29,20 @@ export default async function ScheduledHoursPage({ searchParams }: { searchParam
     p.parts.set(key, (p.parts.get(key) ?? 0) + r.hours);
     byPerson.set(r.personId, p);
   }
-  const people = [...byPerson.values()].sort((a, b) => `${a.first.lastName}${a.first.firstName}`.localeCompare(`${b.first.lastName}${b.first.firstName}`));
+  const people = [...byPerson.values()].sort((a, b) =>
+    `${a.first.lastName}${a.first.firstName}`.localeCompare(`${b.first.lastName}${b.first.firstName}`),
+  );
 
-  const byShow = new Map<string, { name: string; color: string | null; shifts: number; hours: number; positions: Map<string, { shifts: number; hours: number; people: Set<number> }> }>();
+  const byShow = new Map<
+    string,
+    {
+      name: string;
+      color: string | null;
+      shifts: number;
+      hours: number;
+      positions: Map<string, { shifts: number; hours: number; people: Set<number> }>;
+    }
+  >();
   for (const r of rows) {
     const key = String(r.showTypeId ?? "none");
     const s = byShow.get(key) ?? { name: r.showTypeName ?? "No show type", color: r.showTypeColor, shifts: 0, hours: 0, positions: new Map() };
@@ -94,7 +105,7 @@ export default async function ScheduledHoursPage({ searchParams }: { searchParam
                       <td className="px-2 py-2 text-xs text-slate-600">
                         {[...parts].map(([k, v]) => (
                           <span key={k} className="block">
-                            {k} <span className="tabular-nums text-slate-400">{h(v)}h</span>
+                            {k} <span className="tabular-nums text-slate-500">{h(v)}h</span>
                           </span>
                         ))}
                       </td>

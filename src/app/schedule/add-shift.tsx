@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { addPositionShifts } from "@/app/actions";
 import { CrewPicker } from "@/components/crew-picker";
 import { NewGameForm } from "@/components/new-game-form";
@@ -86,7 +86,7 @@ export function AddShift({
         <button
           type="button"
           onClick={begin}
-          className="w-full rounded-md border border-dashed border-slate-300 py-0.5 text-xs font-medium text-slate-400 hover:border-brand hover:text-brand sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100"
+          className="w-full rounded-md border border-dashed border-slate-300 py-0.5 text-xs font-medium text-slate-500 hover:border-brand hover:text-brand sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100"
           aria-label={`Add a ${positions.find((p) => p.id === positionId)?.name ?? ""} shift`}
         >
           +
@@ -191,10 +191,32 @@ export function AddShift({
 }
 
 function Modal({ title, close, wide, children }: { title: string; close: () => void; wide?: boolean; children: React.ReactNode }) {
+  // Keyboard users: focus moves into the box when it opens, Escape closes it, and focus goes back where it was.
+  const box = useRef<HTMLDivElement>(null);
+  const closer = useRef(close);
+  useEffect(() => {
+    closer.current = close;
+  });
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    box.current
+      ?.querySelector<HTMLElement>(
+        "input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea, button:not([aria-label='Close']):not([disabled]), a[href]",
+      )
+      ?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closer.current();
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      before?.focus();
+    };
+  }, []);
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-3" onClick={(e) => e.target === e.currentTarget && close()}>
       <div
+        ref={box}
         role="dialog"
+        aria-modal="true"
         aria-label={title}
         className={`flex max-h-[92vh] flex-col rounded-2xl bg-white shadow-xl ${wide ? "w-[min(48rem,100%)]" : "w-[min(26rem,100%)]"}`}
       >

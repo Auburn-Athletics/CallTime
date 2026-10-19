@@ -30,7 +30,7 @@ function Chevron({ open }: { open: boolean }) {
   return (
     <svg
       viewBox="0 0 20 20"
-      className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${open ? "rotate-180" : ""}`}
+      className={`h-4 w-4 shrink-0 text-slate-500 transition-transform ${open ? "rotate-180" : ""}`}
       fill="currentColor"
       aria-hidden
     >
@@ -268,7 +268,7 @@ export function PositionAssignments({
                             <input type="checkbox" checked={checked} onChange={() => toggleLevel(p, t.id)} className="h-4 w-4 accent-brand" />
                             <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${showColor(t.color).dot}`} aria-hidden />
                             <span className="truncate">{t.name}</span>
-                            {!p.usedBy.includes(t.id) && <span className="shrink-0 text-[11px] text-slate-400">not on its games yet</span>}
+                            {!p.usedBy.includes(t.id) && <span className="shrink-0 text-[11px] text-slate-500">not on its games yet</span>}
                           </label>
                           {checked && !p.hourlyOnly && rateBox(p, t.basis, `${p.name} ${rateKindLabel(t.basis).toLowerCase()} rate (${t.name})`)}
                         </li>

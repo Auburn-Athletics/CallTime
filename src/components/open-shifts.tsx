@@ -24,7 +24,7 @@ export function OpenShifts({ offers, token }: { offers: OpenShiftOffer[]; token?
     <section className="mb-6" aria-label="Open shifts">
       {message}
       <h2 className="mb-3 font-semibold">
-        Open shifts you can pick up <span className="text-slate-400">({offers.length})</span>
+        Open shifts you can pick up <span className="text-slate-500">({offers.length})</span>
       </h2>
       <ul className="card divide-y divide-slate-100">
         {offers.map((o) => (

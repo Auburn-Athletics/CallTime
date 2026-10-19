@@ -113,7 +113,7 @@ export function Nav({
   return (
     <>
       {/* Desktop sidebar */}
-      <aside style={colors} className="hidden w-56 shrink-0 px-3 md:block print:hidden">
+      <aside aria-label="Tabs" style={colors} className="hidden w-56 shrink-0 px-3 md:block print:hidden">
         {/* The tabs stay on screen while the page scrolls (Jake, 2026-10-16). */}
         <div className="sticky top-0 flex max-h-screen flex-col overflow-y-auto py-6">
           <Link href={items[0].href} className="mb-8 flex justify-center px-3 text-center text-lg font-semibold tracking-tight">
@@ -178,11 +178,9 @@ export function Nav({
 function Badge({ n, className = "" }: { n?: number; className?: string }) {
   if (!n) return null;
   return (
-    <span
-      className={`min-w-5 rounded-full bg-red-600 px-1.5 text-center text-[10px] leading-5 font-semibold text-white ${className}`}
-      aria-label={`${n} waiting`}
-    >
+    <span className={`min-w-5 rounded-full bg-red-600 px-1.5 text-center text-[10px] leading-5 font-semibold text-white ${className}`}>
       {n > 99 ? "99+" : n}
+      <span className="sr-only"> waiting</span>
     </span>
   );
 }

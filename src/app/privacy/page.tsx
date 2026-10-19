@@ -1,0 +1,138 @@
+import { LegalPage } from "@/components/legal";
+import { OPERATOR } from "@/lib/legal";
+
+export const metadata = { title: "Privacy Policy" };
+
+// Written 2026-10-19 from what the code actually collects and where it goes. When a feature starts
+// collecting something new or sending it somewhere new, update this page and POLICIES_UPDATED.
+export default function PrivacyPage() {
+  return (
+    <LegalPage title="Privacy Policy">
+      <p>
+        CallTime is crew scheduling software for sports production departments. It is made and run by {OPERATOR.name} (&ldquo;we&rdquo;). This policy
+        explains what CallTime collects, why, who it is shared with, and the choices you have. It covers the CallTime app, its sign-in and sign-up
+        pages, and the CallTime website with its Request a Demo form.
+      </p>
+
+      <h2>Who is responsible for your information</h2>
+      <p>
+        Each department that uses CallTime (for example, a university&rsquo;s sports production office) decides who gets an account and what is
+        entered about its staff. We run CallTime for that department and use staff information only to provide CallTime to it. If you work for a
+        department, questions about how it uses your information can also go to your department&rsquo;s administrators.
+      </p>
+
+      <h2>What we collect</h2>
+      <ul>
+        <li>
+          <strong>Your profile:</strong> name, email, phone number, employee type, and an optional profile picture. Students also give a Banner ID
+          (for payroll) and an expected graduation term. A birthday is optional and only used for the crew birthday calendar.
+        </li>
+        <li>
+          <strong>Work information your department adds:</strong> the positions and show types you&rsquo;re approved for, pay rates, weekly hour
+          limits, notes, your role, and when you joined.
+        </li>
+        <li>
+          <strong>Scheduling and time:</strong> your shifts, whether you&rsquo;ve seen them, availability, leave requests and their reasons, shift
+          releases and pickups, and clock-in, break and clock-out times with any notes. CallTime keeps a history of changes to shifts and an activity
+          log of who changed what, so mistakes can be traced and fixed.
+        </li>
+        <li>
+          <strong>Location, only if your department turns on Auto Clock-Out:</strong> while you&rsquo;re clocked in and CallTime is open on your
+          phone, your phone&rsquo;s location is checked against your department&rsquo;s work places to clock you out if you leave. Your phone asks
+          your permission first, and you can say no. The location itself is not saved; if you are clocked out, your time sheet notes how far away you
+          were.
+        </li>
+        <li>
+          <strong>Notification settings:</strong> which emails and push notifications you want, and, if you turn on push notifications, the address
+          your browser gives us to deliver them.
+        </li>
+        <li>
+          <strong>Sign-in:</strong> a one-time 6-digit code we email you, and a cookie that keeps you signed in (see <a href="/cookies">Cookies</a>
+          ).
+        </li>
+        <li>
+          <strong>Feedback you send:</strong> the message and any pictures you attach to Leave Feedback or Request a Feature.
+        </li>
+        <li>
+          <strong>Request a Demo form:</strong> your name, email, school or company, and, if you choose, a phone number and message. To stop spam, the
+          address your request came from is held in memory for up to an hour and then discarded.
+        </li>
+      </ul>
+      <p>
+        CallTime does not use advertising, analytics or tracking tools, does not track you across other websites, and does not build profiles of you
+        for marketing.
+      </p>
+
+      <h2>How we use it</h2>
+      <ul>
+        <li>To build and publish schedules, run the time clock, and work out hours and pay for your department&rsquo;s payroll.</li>
+        <li>To send the emails and push notifications you&rsquo;ve chosen, such as new shifts and reminders before call time.</li>
+        <li>To keep CallTime secure, fix problems, and answer feedback and demo requests.</li>
+      </ul>
+
+      <h2>Who we share it with</h2>
+      <p>We never sell your information or share it for advertising. It is shared only:</p>
+      <ul>
+        <li>
+          <strong>Inside your department:</strong> administrators and schedulers see what they need to staff games and run payroll. Coworkers on your
+          shifts see your name, photo, position and shift times on crew lists and the schedule. Coworkers see your first name on your birthday if you
+          gave one.
+        </li>
+        <li>
+          <strong>With the services that run CallTime:</strong> hosting (Vercel), the database (Supabase), email delivery (your department&rsquo;s
+          email account, or Resend), and push notification services run by the makers of your browser (such as Apple, Google or Mozilla). They handle
+          information only to provide their service.
+        </li>
+        <li>
+          <strong>For features your department turns on:</strong> work place addresses an administrator enters are looked up with the U.S. Census
+          Bureau and OpenStreetMap (Nominatim and Photon) to find them on a map; Game Day Weather asks the National Weather Service for the forecast
+          at a venue; and Slack messages from channels your department connects are shown on the Dashboard. No staff information is sent to these
+          services.
+        </li>
+        <li>When the law requires it, or to protect the safety of people or CallTime.</li>
+      </ul>
+
+      <h2>Student employees</h2>
+      <p>
+        Information about student employees may be part of their education records under the Family Educational Rights and Privacy Act (FERPA). We use
+        it only to provide CallTime to the student&rsquo;s department and do not share it except as this policy describes.
+      </p>
+
+      <h2>How long we keep it</h2>
+      <p>
+        We keep information while your department uses CallTime. When someone leaves, administrators can deactivate or delete them. Their past shifts
+        and hours stay in reports and payroll records, which departments are often required to keep. Demo requests and feedback are kept only as
+        emails to us. When a department stops using CallTime, we delete its information when it asks us to, unless the law requires us to keep it.
+      </p>
+
+      <h2>Your choices and rights</h2>
+      <ul>
+        <li>You can see and update your profile, photo and notification settings any time from your account menu.</li>
+        <li>You can turn off push notifications, and you can decline or turn off location access in your phone&rsquo;s settings.</li>
+        <li>
+          You can ask for a copy of your information, ask us to correct it, or ask us to delete it, by emailing us or asking your department. Some
+          records, such as hours already paid, may need to be kept for payroll and legal reasons. We won&rsquo;t treat you differently for asking.
+        </li>
+      </ul>
+
+      <h2>Security</h2>
+      <p>
+        CallTime is served over an encrypted connection, signs you in with one-time codes instead of passwords, and limits what each role can see and
+        change. Your personal My schedule link and calendar feed show your schedule to anyone who has the link, so keep them to yourself. No system is
+        perfectly secure. If a breach affects your information, we will tell you and your department as the law requires.
+      </p>
+
+      <h2>Children</h2>
+      <p>
+        CallTime is meant for department staff and is not directed to children under 13. We don&rsquo;t knowingly collect information from them. If
+        you believe a child&rsquo;s information was entered, email us and we will delete it.
+      </p>
+
+      <h2>Changes to this policy</h2>
+      <p>
+        If we change this policy, we&rsquo;ll update the date at the top. If a change is significant, we&rsquo;ll let departments know before it takes
+        effect.
+      </p>
+    </LegalPage>
+  );
+}

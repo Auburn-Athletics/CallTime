@@ -42,7 +42,7 @@ export default async function ImportSchedulePage() {
           </p>
           <p>
             Template: {template("schedule", "xlsx", "Excel")} · {template("schedule", "csv", "CSV")}
-            <span className="text-slate-400"> · Columns: {SCHEDULE_COLUMNS.map((c) => c.header).join(", ")}</span>
+            <span className="text-slate-500"> · Columns: {SCHEDULE_COLUMNS.map((c) => c.header).join(", ")}</span>
           </p>
         </div>
         <div className="card space-y-1.5 p-4">
@@ -54,7 +54,7 @@ export default async function ImportSchedulePage() {
           </p>
           <p>
             Template: {template("games", "xlsx", "Excel")} · {template("games", "csv", "CSV")}
-            <span className="text-slate-400"> · Columns: {GAME_COLUMNS.map((c) => c.header).join(", ")}</span>
+            <span className="text-slate-500"> · Columns: {GAME_COLUMNS.map((c) => c.header).join(", ")}</span>
           </p>
         </div>
         <p>

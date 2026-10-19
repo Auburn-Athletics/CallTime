@@ -159,10 +159,12 @@ export function CrewPicker({
           <span className="font-medium">
             {p.lastName}, {p.firstName}
           </span>
-          <span className="mx-1.5 text-slate-300">|</span>
+          <span className="mx-1.5 text-slate-300" aria-hidden>
+            |
+          </span>
           <span className={`tabular-nums ${over ? "font-medium text-amber-700" : "text-slate-500"}`} title="Scheduled this week">
             {hrs(h.week)}
-            {h.limit != null && <span className="text-slate-400"> of {h.limit}h</span>}
+            {h.limit != null && <span className="text-slate-500"> of {h.limit}h</span>}
           </span>
           {!assignedIds.includes(p.id) && note(p.id) && <span className="block text-xs text-sky-700">{note(p.id)}</span>}
           {over ? (
@@ -201,7 +203,7 @@ export function CrewPicker({
         {title} ({list.length})
         <svg
           viewBox="0 0 20 20"
-          className="h-4 w-4 rotate-180 text-slate-400 transition-transform group-open:rotate-0"
+          className="h-4 w-4 rotate-180 text-slate-500 transition-transform group-open:rotate-0"
           fill="currentColor"
           aria-hidden
         >

@@ -75,7 +75,6 @@ function HeaderButton({
       type="button"
       onClick={onClick}
       aria-haspopup="dialog"
-      aria-label={`${label}: ${count} waiting`}
       title={label}
       className="relative flex items-center gap-1.5 rounded-full bg-current/10 px-2.5 py-2 text-sm font-medium ring-1 ring-current/15 hover:bg-current/20 sm:px-3 sm:py-1.5"
     >
@@ -91,15 +90,15 @@ function HeaderButton({
       >
         {children}
       </svg>
-      <span className="hidden whitespace-nowrap lg:inline">{label}</span>
+      <span className="sr-only whitespace-nowrap lg:not-sr-only">{label}</span>
       <span
         className={`absolute -top-1.5 -right-1.5 min-w-5 rounded-full px-1.5 text-center text-[11px] leading-5 font-semibold lg:static ${
           alert ? "bg-red-600 text-white" : "bg-current/15"
         } ${count ? "" : "hidden lg:inline"}`}
-        aria-hidden
       >
         {count > 99 ? "99+" : count}
       </span>
+      <span className="sr-only"> waiting</span>
     </button>
   );
 }

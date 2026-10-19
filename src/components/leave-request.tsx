@@ -90,7 +90,7 @@ function LeaveCalendar({
       </div>
       <table className="w-full text-center text-sm">
         <thead>
-          <tr className="text-xs text-slate-400">
+          <tr className="text-xs text-slate-500">
             {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((d) => (
               <th key={d} className="pb-1 font-medium">
                 {d}
@@ -119,7 +119,7 @@ function LeaveCalendar({
                             ? "bg-amber-200 font-semibold"
                             : inMonth
                               ? "hover:bg-slate-100"
-                              : "text-slate-400 hover:bg-slate-100"
+                              : "text-slate-500 hover:bg-slate-100"
                       }`}
                     >
                       {Number(d.slice(8))}
@@ -143,7 +143,7 @@ function DateField({ name, value, open, onToggle }: { name: string; value: strin
       onClick={onToggle}
       aria-expanded={open}
       aria-label={name}
-      className={`input flex min-w-0 flex-1 items-center justify-between gap-2 text-left ${value ? "" : "text-slate-400"} ${open ? "ring-2 ring-brand/30" : ""}`}
+      className={`input flex min-w-0 flex-1 items-center justify-between gap-2 text-left ${value ? "" : "text-slate-500"} ${open ? "ring-2 ring-brand/30" : ""}`}
     >
       <span className="truncate">{value ? label(value) : name}</span>
       <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-slate-500" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
@@ -253,7 +253,7 @@ function LeaveForm({
           <span className="label">Dates of leave</span>
           <div className="flex items-center gap-2">
             <DateField name="Start date" value={start} open={opened === "start"} onToggle={() => setOpened(opened === "start" ? null : "start")} />
-            <span className="text-slate-400">–</span>
+            <span className="text-slate-500">–</span>
             <DateField name="End date" value={end} open={opened === "end"} onToggle={() => setOpened(opened === "end" ? null : "end")} />
           </div>
           {opened && (

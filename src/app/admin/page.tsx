@@ -168,7 +168,7 @@ function BackgroundPreview({ background }: { background: Background | null }) {
         <div className="h-10 rounded-md bg-white shadow-sm" />
         <div className="h-10 rounded-md bg-white shadow-sm" />
       </div>
-      {!background && <span className="absolute inset-x-0 bottom-2 text-center text-xs text-slate-400">No image</span>}
+      {!background && <span className="absolute inset-x-0 bottom-2 text-center text-xs text-slate-500">No image</span>}
     </div>
   );
 }

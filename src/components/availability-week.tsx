@@ -69,7 +69,7 @@ export function AvailabilityWeek({
                 <button
                   type="button"
                   onClick={() => open(d)}
-                  className="rounded-md px-1.5 text-lg leading-none text-slate-400 hover:bg-slate-100 hover:text-brand"
+                  className="rounded-md px-1.5 text-lg leading-none text-slate-500 hover:bg-slate-100 hover:text-brand"
                   aria-label={`Add unavailable time on ${dayLabel(d, { weekday: "long", month: "long", day: "numeric" })}`}
                 >
                   +
@@ -122,7 +122,7 @@ export function AvailabilityWeek({
                 <button
                   type="button"
                   onClick={() => open(d)}
-                  className={`flex-1 rounded-lg border border-dashed border-transparent text-xs text-slate-400 hover:border-slate-300 hover:text-brand ${list.length ? "hidden min-h-8 md:block" : "min-h-10"}`}
+                  className={`flex-1 rounded-lg border border-dashed border-transparent text-xs text-slate-500 hover:border-slate-300 hover:text-brand ${list.length ? "hidden min-h-8 md:block" : "min-h-10"}`}
                   aria-hidden
                   tabIndex={-1}
                 >
@@ -219,7 +219,7 @@ function SlotForm({
           {!allDay && (
             <div className="flex flex-wrap items-center gap-2">
               <TimePicker value={from} onChange={setFrom} label="Start time" />
-              <span className="text-slate-400">to</span>
+              <span className="text-slate-500">to</span>
               <TimePicker value={to} onChange={setTo} label="End time" />
             </div>
           )}

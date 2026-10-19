@@ -175,7 +175,7 @@ export default async function ConfirmedTimeSheetsPage({ searchParams }: { search
                           <td className="px-2 py-1.5 whitespace-nowrap tabular-nums">{formatTime(p.clockIn)}</td>
                           <td className="px-2 py-1.5 whitespace-nowrap tabular-nums">
                             {formatTime(p.clockOut!)}
-                            {p.clockOut!.slice(0, 10) !== day && <span className="block text-xs text-slate-400">next day</span>}
+                            {p.clockOut!.slice(0, 10) !== day && <span className="block text-xs text-slate-500">next day</span>}
                           </td>
                           <td className="px-2 py-1.5 text-right tabular-nums">{h(hoursOf(p))}</td>
                           <td className="px-2 py-1.5 text-right text-slate-500 tabular-nums">{rate(p) == null ? "—" : rateLabel(rate(p)!)}</td>

@@ -30,7 +30,7 @@ import {
 import { blocks, occursOn } from "@/lib/availability";
 import { addDays, addMinutes, dayKey, formatTime, hoursBetween, weekStart } from "@/lib/time";
 import { breakSecondsOf, workedHours } from "@/lib/clock";
-import { clockInEarlyMinutes, personLimit, weeklyLimits } from "@/lib/settings";
+import { autoClockOutOn, clockInEarlyMinutes, personLimit, weeklyLimits } from "@/lib/settings";
 import { worksAt } from "@/lib/people";
 
 export type ShiftRow = {
@@ -1011,6 +1011,8 @@ export type ClockState = {
    * and administrators clock in for any time, with no shift (Jake, 2026-10-13).
    */
   anytime: { id: number; name: string }[];
+  /** Auto Clock-Out is on, so clocking in starts location checks (said up front, before the phone asks). */
+  checksLocation: boolean;
 };
 
 /** Everything the clock card needs for one person. */
@@ -1078,6 +1080,7 @@ export async function clockState(personId: number, now: string): Promise<ClockSt
     shift: next && opensAt ? { ...next, opensAt, earlyMinutes, canClockIn: opensAt <= now } : null,
     lastOut: last ? { clockIn: last.clockIn, clockOut: last.clockOut!, approved: !!last.approvedAt } : null,
     positions: positionsRows.map(({ id, name }) => ({ id, name })),
+    checksLocation: await autoClockOutOn(),
     anytime: me && me.role !== "employee" ? positionsRows.filter((p) => p.hourlyOnly).map(({ id, name }) => ({ id, name })) : [],
   };
 }

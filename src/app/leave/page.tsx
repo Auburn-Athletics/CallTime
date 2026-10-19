@@ -38,7 +38,7 @@ export default async function LeavePage() {
 
       <section className="mb-8">
         <h2 className="mb-3 font-semibold">
-          Waiting for approval <span className="text-slate-400">({pending.length})</span>
+          Waiting for approval <span className="text-slate-500">({pending.length})</span>
         </h2>
         {pending.length ? (
           <ul className="space-y-3">
@@ -126,7 +126,7 @@ function LeaveCard({ r, children }: { r: LeaveRow; children?: React.ReactNode })
             {range(r)} · {days(r)} {days(r) === 1 ? "day" : "days"}
           </p>
           {r.notes && <p className="mt-1 text-sm whitespace-pre-line text-slate-600">{r.notes}</p>}
-          <p className="mt-1 text-xs text-slate-400">Requested {formatShortDay(r.createdAt)}</p>
+          <p className="mt-1 text-xs text-slate-500">Requested {formatShortDay(r.createdAt)}</p>
           {r.conflicts.length > 0 && r.status !== "denied" && (
             <div className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
               <p className="font-medium">Scheduled during this leave:</p>

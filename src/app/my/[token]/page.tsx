@@ -176,7 +176,7 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
         </div>
       </section>
 
-      <p className="mt-6 text-center text-xs text-slate-400">Keep this link private. It shows your schedule without signing in.</p>
+      <p className="mt-6 text-center text-xs text-slate-500">Keep this link private. It shows your schedule without signing in.</p>
     </div>
   );
 }

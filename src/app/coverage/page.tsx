@@ -67,7 +67,7 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
           ["Released, waiting for a taker", total("released"), "text-violet-700"],
         ].map(([label, n, color]) => (
           <div key={label} className="card p-4">
-            <p className={`text-2xl font-semibold tabular-nums ${n ? color : "text-slate-400"}`}>{n}</p>
+            <p className={`text-2xl font-semibold tabular-nums ${n ? color : "text-slate-500"}`}>{n}</p>
             <p className="text-xs text-slate-500">{label}</p>
           </div>
         ))}

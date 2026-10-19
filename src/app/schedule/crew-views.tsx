@@ -210,7 +210,7 @@ export function PositionView({
                         <p className="font-medium">{pos.name}</p>
                         <PositionTotals hours={total} people={people} budget={unpriced && !budget ? null : budget} />
                         {open > 0 && <p className="text-xs font-semibold text-amber-700">{open} open</p>}
-                        {unpriced && <p className="text-[11px] text-slate-400">{budget > 0 ? "Some shifts have no pay rate" : "No pay rate set"}</p>}
+                        {unpriced && <p className="text-[11px] text-slate-500">{budget > 0 ? "Some shifts have no pay rate" : "No pay rate set"}</p>}
                       </div>
                     </PositionRow>
                   );

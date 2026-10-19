@@ -98,7 +98,7 @@ export function AccountMenu({
           onClick={() => setOpen(!open)}
           aria-expanded={open}
           aria-haspopup="menu"
-          aria-label={`Account: ${me.firstName} ${me.lastName}`}
+          aria-label={`${me.firstName[0]}${me.lastName[0]}, account menu for ${me.firstName} ${me.lastName}`}
           className="flex items-center gap-1 rounded-full p-0.5 ring-brand/30 hover:ring-4 focus-visible:ring-4"
         >
           <Avatar person={me} size={40} />

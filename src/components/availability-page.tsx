@@ -19,14 +19,22 @@ export function AvailabilityBody({
   today: string;
   person: { id: number; name: string };
   token?: string;
-  week: { days: string[]; entries: Record<string, DayEntry[]>; repeating: { id: number; time: string; repeat: string; notes: string | null }[]; prev: string; next: string };
+  week: {
+    days: string[];
+    entries: Record<string, DayEntry[]>;
+    repeating: { id: number; time: string; repeat: string; notes: string | null }[];
+    prev: string;
+    next: string;
+  };
 }) {
   const link = (d: string) => `${base}?${query}${query ? "&" : ""}date=${d}`;
   return (
     <div className="lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-start lg:gap-6">
-      <aside className="mb-4 hidden lg:block">
+      <aside aria-label="Calendar" className="mb-4 hidden lg:block">
         <MiniCalendar selected={date} today={today} view="week" base={base} weekOnly person={token ? undefined : person.id} />
-        <p className="mt-3 text-xs text-slate-500">Tap a day on the week to add a time {token ? "you're" : `${person.name.split(" ")[0]} is`} not available.</p>
+        <p className="mt-3 text-xs text-slate-500">
+          Tap a day on the week to add a time {token ? "you're" : `${person.name.split(" ")[0]} is`} not available.
+        </p>
       </aside>
       <div className="min-w-0">
         <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -54,7 +62,7 @@ export function AvailabilityBody({
                   <span className="font-medium">{r.time}</span>
                   <span className="text-slate-600">
                     {r.repeat}
-                    {r.notes && <span className="text-slate-400"> · {r.notes}</span>}
+                    {r.notes && <span className="text-slate-500"> · {r.notes}</span>}
                   </span>
                 </li>
               ))}

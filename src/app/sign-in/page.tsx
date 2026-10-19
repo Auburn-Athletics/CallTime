@@ -3,6 +3,7 @@ import { getBranding } from "@/lib/settings";
 import { SignInForm } from "./sign-in-form";
 import { DemoSignIn } from "./demo-sign-in";
 import { isDemo } from "@/lib/demo-mode";
+import { LegalLinks } from "@/components/legal";
 
 export const metadata = { title: "Sign in" };
 
@@ -37,6 +38,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
             )}
           </div>
         </div>
+        <LegalLinks className="mt-6 text-sm" />
       </div>
     </>
   );

@@ -55,13 +55,13 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
               aria-current={!show && list === l ? "page" : undefined}
             >
               {LISTS[l]}
-              <span className="tabular-nums opacity-70">{n}</span>
+              <span className="tabular-nums opacity-80">{n}</span>
             </Link>
           );
         })}
       </div>
       <div>
-        <p className="mb-1 px-3 text-xs font-semibold tracking-wide text-slate-400 uppercase">Show Types</p>
+        <p className="mb-1 px-3 text-xs font-semibold tracking-wide text-slate-500 uppercase">Show Types</p>
         <ul className="space-y-0.5">
           {showTypes.map((t) => {
             const open = show?.id === t.id;
@@ -76,7 +76,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                     <span className={`h-2 w-2 shrink-0 rounded-full ${showColor(t.color).dot}`} />
                     <span className="truncate">{t.name}</span>
                   </span>
-                  <span className="tabular-nums opacity-70">{active.filter((p) => inShow(p, t.id)).length}</span>
+                  <span className="tabular-nums opacity-80">{active.filter((p) => inShow(p, t.id)).length}</span>
                 </Link>
                 {open && (
                   <ul className="mt-0.5 ml-5 space-y-0.5 border-l border-slate-200 pl-2">
@@ -88,7 +88,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                           aria-current={positionId === pos.id ? "page" : undefined}
                         >
                           <span className="truncate">{pos.name}</span>
-                          <span className="tabular-nums opacity-70">{active.filter((p) => inShow(p, t.id, pos.id)).length}</span>
+                          <span className="tabular-nums opacity-80">{active.filter((p) => inShow(p, t.id, pos.id)).length}</span>
                         </Link>
                       </li>
                     ))}
@@ -135,7 +135,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
           <div className="min-w-0 flex-1">
             <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
               <h2 className="text-lg font-semibold">
-                {heading} <span className="font-normal text-slate-400">({people.length})</span>
+                {heading} <span className="font-normal text-slate-500">({people.length})</span>
               </h2>
               <NameSearch key={`${list}-${show?.id ?? ""}-${positionId ?? ""}`} q={q} />
               {admin && (
@@ -198,7 +198,11 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                       <th className="px-4 py-2">Email</th>
                       <th className="px-4 py-2">Status</th>
                       <th className="px-4 py-2">Expected graduation</th>
-                      {admin && list === "inactive" && <th className="px-4 py-2" aria-label="Delete" />}
+                      {admin && list === "inactive" && (
+                        <th className="px-4 py-2">
+                          <span className="sr-only">Delete</span>
+                        </th>
+                      )}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -218,7 +222,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                               className="flex items-center gap-3 font-medium text-brand after:absolute after:inset-0 hover:underline"
                             >
                               {p.lastName}, {p.firstName}
-                              {!p.active && <span className="text-xs font-normal text-slate-400">Inactive</span>}
+                              {!p.active && <span className="text-xs font-normal text-slate-500">Inactive</span>}
                               {!p.approved && <span className="text-xs font-normal text-amber-700">Needs approval</span>}
                             </Link>
                           </div>
@@ -247,7 +251,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                           </span>
                         </td>
                         <td className="text-slate-600 md:px-4 md:py-2.5">
-                          <span className="text-xs text-slate-400 md:hidden">Graduates </span>
+                          <span className="text-xs text-slate-500 md:hidden">Graduates </span>
                           {graduationLabel(p.graduationDate) || "—"}
                         </td>
                         {admin && !p.active && list === "inactive" && (
@@ -258,7 +262,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                                 message={deleteMessage(p.firstName, p.lastName)}
                                 title={`Delete ${p.firstName} ${p.lastName} permanently`}
                                 aria-label={`Delete ${p.firstName} ${p.lastName} permanently`}
-                                className="rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-700"
+                                className="rounded-lg p-2 text-slate-500 hover:bg-red-50 hover:text-red-700"
                               >
                                 <TrashIcon />
                               </ConfirmButton>
@@ -315,7 +319,7 @@ function Pager({ page, pages, total, href }: { page: number; pages: number; tota
         {arrow(page - 1, "Previous page", "‹")}
         {shown.map((n, i) => (
           <span key={n} className="flex items-center gap-1">
-            {i > 0 && n - shown[i - 1] > 1 && <span className="px-1 text-slate-400">…</span>}
+            {i > 0 && n - shown[i - 1] > 1 && <span className="px-1 text-slate-500">…</span>}
             {n === page ? (
               <span aria-current="page" className="rounded-lg bg-brand px-3 py-1.5 font-semibold text-white">
                 {n}

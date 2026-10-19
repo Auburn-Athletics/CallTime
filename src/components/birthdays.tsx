@@ -131,7 +131,7 @@ export function BirthdayCalendar({ list, month, day, linkNames = true }: { list:
             >
               <span
                 className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] tabular-nums ${
-                  isToday ? "bg-accent font-semibold text-white" : inMonth ? "text-slate-700" : "text-slate-300"
+                  isToday ? "bg-accent font-semibold text-white" : inMonth ? "text-slate-700" : "text-slate-500"
                 }`}
               >
                 {Number(d.slice(8))}
