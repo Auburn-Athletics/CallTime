@@ -12,6 +12,7 @@ import { ReleasedShifts } from "./released-shifts";
 import { LateClockIns } from "./late-clock-ins";
 import { LinkSelect } from "@/components/link-select";
 import { CheckAllEvents, CoverageDownload } from "./coverage-download";
+import { NotificationReadiness } from "./notification-readiness";
 
 export const metadata = { title: "Reports" };
 
@@ -26,6 +27,7 @@ const REPORTS = [
   { id: "late", label: "Late Availability" },
   { id: "releases", label: "Released Shifts" },
   { id: "lateclock", label: "Late Clock-Ins" },
+  { id: "notifications", label: "Notifications" },
 ] as const;
 type Report = (typeof REPORTS)[number]["id"];
 
@@ -108,7 +110,7 @@ export default async function ReportsPage({
     return `/reports?${q}`;
   };
   const reportLinks = reports.map((r) => ({
-    href: r.id === "releases" ? "/reports?report=releases" : link({ report: r.id }),
+    href: r.id === "releases" || r.id === "notifications" ? `/reports?report=${r.id}` : link({ report: r.id }),
     label: r.label,
     on: r.id === report,
   }));
@@ -201,11 +203,13 @@ export default async function ReportsPage({
             ? due
               ? `Availability due ${formatDay(`${due} 00:00:00`)}`
               : undefined
-            : report === "releases"
-              ? isDay(search.from) || isDay(search.to)
-                ? rangeTitle
-                : "All time"
-              : rangeTitle
+            : report === "notifications"
+              ? "Who can get push and email"
+              : report === "releases"
+                ? isDay(search.from) || isDay(search.to)
+                  ? rangeTitle
+                  : "All time"
+                : rangeTitle
         }
       />
 
@@ -237,7 +241,7 @@ export default async function ReportsPage({
         </div>
       )}
 
-      {!spanned && report !== "late" && report !== "releases" && (
+      {!spanned && report !== "late" && report !== "releases" && report !== "notifications" && (
         <form className="mb-6 flex flex-wrap items-end gap-2">
           <input type="hidden" name="report" value={report} />
           {report === "coverage" && <input type="hidden" name="span" value="timeline" />}
@@ -464,6 +468,8 @@ export default async function ReportsPage({
       {report === "late" && <LateAvailability dates={dueDates} month={dueMonth} />}
 
       {report === "lateclock" && <LateClockIns from={from} end={end} />}
+
+      {report === "notifications" && <NotificationReadiness />}
 
       {report === "releases" && <ReleasedShifts from={isDay(search.from) ? search.from : undefined} to={isDay(search.to) ? search.to : undefined} />}
 

@@ -7,6 +7,7 @@ import { signOut } from "@/app/actions";
 import type { FeedbackKind } from "@/app/feedback-actions";
 import { FeedbackDialog } from "@/components/feedback-dialog";
 import { HeaderRequests } from "@/components/header-requests";
+import { pillText } from "@/lib/colors";
 import { Brand } from "@/components/nav";
 import { Avatar } from "@/components/ui";
 import type { Role } from "@/db/schema";
@@ -66,7 +67,13 @@ export function AccountMenu({
     <header
       className={`mb-4 bg-(--bar) py-2 text-(--bar-text) ${topColor ? "" : "md:mb-2 md:bg-transparent md:pt-4 md:pb-0 md:text-inherit"} print:hidden`}
       data-on-page={topColor ? undefined : ""}
-      style={{ "--bar": topColor ?? navColor, "--bar-text": topColor ? topText : navText } as React.CSSProperties}
+      style={
+        {
+          "--bar": topColor ?? navColor,
+          "--bar-text": topColor ? topText : navText,
+          "--pill-text": pillText(topColor ?? navColor, (topColor ? topText : navText) ?? "#ffffff"),
+        } as React.CSSProperties
+      }
     >
       {inner}
     </header>

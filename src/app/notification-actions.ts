@@ -9,6 +9,12 @@ import { notifyEvent, people, pushSubscriptions } from "@/db/schema";
 import { setChannelPrefs } from "@/lib/notify";
 import { currentPerson } from "@/lib/session";
 import { nowLocal } from "@/lib/time";
+import { audit } from "@/lib/audit";
+import { listPeople } from "@/lib/data";
+import { isDemo } from "@/lib/demo-mode";
+import { sendEmail } from "@/lib/email";
+import { isAdmin, viewer } from "@/lib/permissions";
+import { sendPush } from "@/lib/push";
 
 type Result = { error?: string; ok?: string } | null;
 
@@ -62,4 +68,49 @@ export async function finishNotificationSetup(form: FormData) {
   await markNotificationsSet();
   const next = String(form.get("next") ?? "/");
   redirect(next.startsWith("/") && !next.startsWith("//") ? next : "/");
+}
+
+/**
+ * Send Me a Test (Jake, 2026-10-19): an email and a push to every device the
+ * person turned push on for, whatever alerts they picked, so they can see both work.
+ */
+export async function sendTestNotification(): Promise<Result> {
+  const person = await me();
+  if (isDemo()) return { ok: "The demo site doesn't send notifications. On your own site this sends you a test email and push." };
+  const subject = "CallTime test notification";
+  const text = "If you're reading this, CallTime can reach you here.";
+  const [email, devices] = await Promise.all([
+    sendEmail(person.email, subject, text),
+    sendPush(person.id, { title: subject, body: text, url: "/profile#notifications" }),
+  ]);
+  const parts = [
+    email ? `Test email sent to ${person.email}.` : person.email ? "The test email couldn't be sent." : "There's no email address on your profile.",
+    devices ? `Push sent to ${devices} ${devices === 1 ? "device" : "devices"}.` : "No device has push turned on yet.",
+  ];
+  return email || devices ? { ok: parts.join(" ") } : { error: parts.join(" ") };
+}
+
+/** Reports › Notifications: emails each active employee without push the steps to turn it on. Administrators only. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- useActionState passes the last result first
+export async function emailPushSetupSteps(_prev: Result): Promise<Result> {
+  if (!isAdmin(await viewer())) return { error: "Only administrators can send these." };
+  if (isDemo()) return { ok: "The demo site doesn't send email. On your own site this emails everyone the steps." };
+  const db = await getDb();
+  const withPush = new Set((await db.select({ personId: pushSubscriptions.personId }).from(pushSubscriptions)).map((s) => s.personId));
+  const to = (await listPeople()).filter((p) => p.email && !withPush.has(p.id));
+  const base = process.env.APP_URL?.replace(/\/$/, "") ?? "";
+  const text = [
+    "CallTime can send you a notification on your phone when the schedule is posted, when your shifts change, before your shifts start and when a shift is up for pick up.",
+    "",
+    "To turn it on:",
+    "iPhone: open CallTime in Safari, tap Share, then Add to Home Screen. Open CallTime from that new icon, sign in, then go to Profile > Notifications and turn on Push notification.",
+    "Android or computer: open CallTime, go to Profile > Notifications and turn on Push notification, then tap Allow.",
+    "",
+    "Then tap Send Me a Test to check it works. Do this on each phone or computer you want notifications on.",
+    ...(base ? ["", `Open your notification settings: ${base}/profile#notifications`] : []),
+  ].join("\n");
+  let sent = 0;
+  for (const p of to) if (await sendEmail(p.email, "Turn on CallTime notifications", text)) sent++;
+  await audit("notifications.setup_steps", `Emailed push notification setup steps to ${sent} ${sent === 1 ? "employee" : "employees"}.`);
+  return sent ? { ok: `Sent to ${sent} ${sent === 1 ? "employee" : "employees"}.` } : { error: "No emails could be sent. Check the email settings." };
 }

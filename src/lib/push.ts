@@ -46,6 +46,7 @@ export async function sendPush(personId: number, payload: { title: string; body:
     } catch (e) {
       const status = (e as { statusCode?: number }).statusCode;
       if (status === 404 || status === 410) await db.delete(pushSubscriptions).where(eq(pushSubscriptions.id, s.id));
+      else console.error("Push failed:", status, (e as Error).message);
     }
   }
   return sent;

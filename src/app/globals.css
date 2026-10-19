@@ -44,11 +44,13 @@ body {
  */
 html[data-bg="full"] {
   --on-bg: #0f172a;
+  --on-bg-flip: #fff;
   --on-bg-shadow: 0 0 2px #fff, 0 0 6px rgb(255 255 255 / 0.9);
   --on-bg-drop: 0 0 2px #fff;
 }
 html[data-bg="full"][data-bg-tone="dark"] {
   --on-bg: #fff;
+  --on-bg-flip: #0f172a;
   --on-bg-shadow: 0 1px 2px rgb(0 0 0 / 0.8), 0 0 8px rgb(0 0 0 / 0.5);
   --on-bg-drop: 0 1px 2px rgb(0 0 0 / 0.8);
 }
@@ -109,6 +111,35 @@ html[data-bg="full"]
   html[data-bg="full"] header[data-on-page] button > svg {
     color: var(--on-bg);
     filter: drop-shadow(var(--on-bg-drop));
+  }
+}
+
+/*
+ * The Shift Releases / Open Shift Requests / Leave Requests buttons at the top of the Dashboard (Jake, 2026-10-19):
+ * always the opposite of what they sit on, so they stand out. On a colored bar they take the bar's text color
+ * with the bar color as their text (plain white or dark when the bar color wouldn't read on it); on the plain page (computers, no secondary color) the main color with white
+ * text; on a full-strength background picture, dark on a light picture and white on a dark one.
+ */
+.bar-pill {
+  background: var(--bar-text);
+  color: var(--pill-text);
+}
+.bar-pill:hover {
+  filter: brightness(0.92);
+}
+@media (width >= 48rem) {
+  header[data-on-page] .bar-pill {
+    background: var(--color-brand);
+    color: #fff;
+  }
+  html[data-bg="full"] header[data-on-page] .bar-pill {
+    background: var(--on-bg);
+    color: var(--on-bg-flip);
+    text-shadow: none;
+  }
+  html[data-bg="full"] header[data-on-page] .bar-pill > svg {
+    color: inherit;
+    filter: none;
   }
 }
 

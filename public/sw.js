@@ -9,8 +9,8 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title || "CallTime", {
       body: data.body || "",
-      icon: "/icon.svg",
-      badge: "/icon.svg",
+      // A PNG: Android and iPhone don't show SVG notification icons.
+      icon: "/apple-icon",
       data: { url: data.url || "/" },
     }),
   );

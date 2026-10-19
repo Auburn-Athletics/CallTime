@@ -9,8 +9,18 @@ const dayLabel = (d: string) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString(dateLocale(), { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 
 /** Administrators' All employees view: when the most people are free this week, and who is unavailable each day. */
-export function TeamAvailability({ team, today }: { team: Team; today: string }) {
-  const link = (d: string) => `/availability?person=all&date=${d}`;
+export function TeamAvailability({
+  team,
+  today,
+  query = "person=all",
+  picked = false,
+}: {
+  team: Team;
+  today: string;
+  query?: string;
+  picked?: boolean;
+}) {
+  const link = (d: string) => `/availability?${query}&date=${d}`;
   // Shade by where a count sits between the week's lowest and highest, so small differences still show.
   const counts = Object.values(team.grid).flat();
   const [low, high] = [Math.min(...counts), Math.max(...counts)];
@@ -36,8 +46,8 @@ export function TeamAvailability({ team, today }: { team: Team; today: string })
         <div className="border-b border-slate-100 p-4">
           <h2 className="font-semibold">Most available times</h2>
           <p className="text-sm text-slate-500">
-            How many of the {team.total} active employees are free each hour, counting their unavailable times, days off and approved leave. Darker is
-            more people free.
+            How many of the {team.total} {picked ? "employees you picked" : "active employees"} are free each hour, counting their unavailable times,
+            days off and approved leave. Darker is more people free.
           </p>
         </div>
         {team.total ? (

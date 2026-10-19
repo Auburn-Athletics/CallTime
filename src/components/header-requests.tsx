@@ -56,7 +56,7 @@ export function HeaderRequests({ data }: { data: AdminRequests }) {
   );
 }
 
-/** A pill in the header bar; on phones just the icon and count. It takes the bar's text color. */
+/** A pill in the header bar; on phones just the icon and count. Colored opposite to what it sits on (.bar-pill in globals.css). */
 function HeaderButton({
   label,
   count,
@@ -76,7 +76,7 @@ function HeaderButton({
       onClick={onClick}
       aria-haspopup="dialog"
       title={label}
-      className="relative flex items-center gap-1.5 rounded-full bg-current/10 px-2.5 py-2 text-sm font-medium ring-1 ring-current/15 hover:bg-current/20 sm:px-3 sm:py-1.5"
+      className="bar-pill relative flex items-center gap-1.5 rounded-full px-2.5 py-2 text-sm font-semibold shadow-sm sm:px-3 sm:py-1.5"
     >
       <svg
         viewBox="0 0 20 20"

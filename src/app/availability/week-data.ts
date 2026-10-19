@@ -67,12 +67,13 @@ export const TEAM_HOURS = Array.from({ length: 18 }, (_, i) => i + 6);
  * each hour of each day, the best stretches of the week, and who is
  * unavailable when.
  */
-export async function teamAvailabilityWeek(date: string | undefined, today: string) {
+/** When the most people are free in a week: everyone active, or just `only` (the employees picked on Availability). */
+export async function teamAvailabilityWeek(date: string | undefined, today: string, only?: number[]) {
   const start = weekStart(isDay(date) ? date! : today);
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
   const db = await getDb();
   const [staff, slots, offDays] = await Promise.all([
-    listPeople(),
+    listPeople().then((all) => (only ? all.filter((p) => only.includes(p.id)) : all)),
     slotsBetween(days[0], addDays(days[6], 1)),
     db
       .select()

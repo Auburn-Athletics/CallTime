@@ -37,6 +37,15 @@ const luminance = (hex: string) =>
 export const textOn = (hex: string) =>
   1.05 / (luminance(hex) + 0.05) >= (luminance(hex) + 0.05) / (luminance("#0f172a") + 0.05) ? "#ffffff" : "#0f172a";
 
+/** The WCAG contrast ratio of two colors (1–21). */
+export const contrast = (a: string, b: string) => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+
+/** Text for a button colored opposite to the bar it sits on: the bar's own color when it reads easily (7:1), else plain white or dark. */
+export const pillText = (bar: string, pill: string) => (contrast(bar, pill) >= 7 ? bar : textOn(pill));
+
 /** How well white text reads on this color (WCAG contrast ratio, 1–21). */
 export const contrastWithWhite = (hex: string) => 1.05 / (luminance(hex) + 0.05);
 

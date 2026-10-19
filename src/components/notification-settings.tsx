@@ -1,7 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
-import { removePushSubscription, saveChannelPrefs, savePushSubscription } from "@/app/notification-actions";
+import { removePushSubscription, saveChannelPrefs, savePushSubscription, sendTestNotification } from "@/app/notification-actions";
 import type { NotifyEvent } from "@/db/schema";
 import { CHANNELS, EVENTS, type NotifyPrefs } from "@/lib/notify-options";
 
@@ -25,10 +25,12 @@ function usePushDevice(vapidKey: string) {
   const enable = async () => {
     try {
       const permission = await Notification.requestPermission();
-      if (permission !== "granted") return setState(permission === "denied" ? "blocked" : "off"), false;
+      if (permission !== "granted") return (setState(permission === "denied" ? "blocked" : "off"), false);
       const reg = await navigator.serviceWorker.register("/sw.js");
       await navigator.serviceWorker.ready;
-      const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(vapidKey) }));
+      const sub =
+        (await reg.pushManager.getSubscription()) ??
+        (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(vapidKey) }));
       await savePushSubscription(sub.toJSON());
       setState("on");
       return true;
@@ -71,6 +73,7 @@ export function NotificationSettings({ prefs, email, vapidKey }: { prefs: Notify
   const dialog = useRef<HTMLDialogElement>(null);
   const push = usePushDevice(vapidKey);
   const [, quickSave, saving] = useActionState(saveChannelPrefs, null);
+  const [test, sendTest, testing] = useActionState(sendTestNotification, null);
 
   const open = (channel: NotifyChannel, events: NotifyEvent[]) => {
     setEditing({ channel, events, round: Date.now() });
@@ -107,7 +110,9 @@ export function NotificationSettings({ prefs, email, vapidKey }: { prefs: Notify
                 }}
                 className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${on ? "bg-brand" : "bg-slate-300"}`}
               >
-                <span className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${on ? "translate-x-5" : ""}`} />
+                <span
+                  className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${on ? "translate-x-5" : ""}`}
+                />
               </button>
               <button type="button" onClick={() => (on ? open(c.id, prefs[c.id]) : undefined)} className="min-w-0 flex-1 text-left" disabled={!on}>
                 <span className="block text-sm font-medium">{c.label}</span>
@@ -122,6 +127,16 @@ export function NotificationSettings({ prefs, email, vapidKey }: { prefs: Notify
           );
         })}
       </ul>
+      <form action={sendTest} className="mt-3 flex flex-wrap items-center gap-3">
+        <button className="btn-secondary text-sm" disabled={testing}>
+          {testing ? "Sending…" : "Send Me a Test"}
+        </button>
+        {test && (
+          <p className={`text-sm ${test.error ? "text-red-700" : "text-emerald-800"}`} role={test.error ? "alert" : "status"}>
+            {test.error ?? test.ok}
+          </p>
+        )}
+      </form>
 
       <dialog
         ref={dialog}
