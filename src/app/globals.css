@@ -161,3 +161,27 @@ html[data-bg="full"]
     animation: none;
   }
 }
+
+/* Sortable table headings (SortableTables, Jake 2026-10-19): a pointer, and an arrow on the sorted column. */
+th[data-sortable] {
+  cursor: pointer;
+  user-select: none;
+}
+th[data-sortable]:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+th[data-sortable]::after {
+  content: "↕";
+  margin-left: 0.25rem;
+  opacity: 0.35;
+  font-size: 0.85em;
+}
+th[data-sortable][aria-sort="ascending"]::after {
+  content: "▲";
+  opacity: 0.8;
+}
+th[data-sortable][aria-sort="descending"]::after {
+  content: "▼";
+  opacity: 0.8;
+}

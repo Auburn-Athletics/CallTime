@@ -32,7 +32,7 @@ const addMinutes = (hm: string, m: number) => {
   return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
 };
 
-const POSITIONS = ["Producer", "Director", "Technical Director", "Audio (A1)", "Replay", "Graphics", "Camera", "Utility"];
+const POSITIONS = ["Producer", "Director", "Technical Director", "Audio (A1)", "Replay", "Graphics", "Camera", "Utility", "Student Leadership Team"];
 
 const SHOW_TYPES: [string, string][] = [
   ["Linear broadcast", "blue"],
@@ -107,7 +107,8 @@ export async function seedSampleDepartment(db: Db) {
 
   const showRows = await db
     .insert(showTypes)
-    .values(SHOW_TYPES.map(([name, color], i) => ({ name, color, sortOrder: i })))
+    // Special events stands in for Auburn's WEP-AV: its own units in Pay Period (Jake, 2026-10-19).
+    .values(SHOW_TYPES.map(([name, color], i) => ({ name, color, sortOrder: i, ownUnits: name === "Special events" })))
     .returning();
   const show = Object.fromEntries(showRows.map((s) => [s.name, s.id]));
 
@@ -400,8 +401,9 @@ export async function seedSampleDepartment(db: Db) {
     );
   }
 
-  // A linear broadcast and a football videoboard game in the last finished pay period, the one Payroll ›
-  // Pay Period opens on, so its Linear and Football (flat per game) columns have something to show (Jake, 2026-10-16).
+  // A linear broadcast, a football videoboard game and a special event in the last finished pay period, the one
+  // Payroll › Pay Period opens on, so its Linear and Football (flat per game) and Special events units columns have
+  // something to show (Jake, 2026-10-16 and 10-19).
   const lastPeriod = addDays(periodStartFor(start, DEFAULT_PERIOD_START), -PERIOD_DAYS);
   const flatGames: {
     show: string;
@@ -459,6 +461,24 @@ export async function seedSampleDepartment(db: Db) {
         ["Camera", 10],
       ],
     },
+    // Special events stands in for Auburn's WEP-AV, which has its own units columns (Jake, 2026-10-19).
+    {
+      show: "Special events",
+      title: "Spring Commencement",
+      sport: "",
+      venue: "University Arena",
+      offset: 6,
+      call: "07:30",
+      air: "10:00",
+      end: "13:15",
+      crew: [
+        ["Director", 0],
+        ["Audio (A1)", 3],
+        ["Camera", 6],
+        ["Camera", 12],
+        ["Graphics", 4],
+      ],
+    },
   ];
   for (const g of flatGames) {
     const day = addDays(lastPeriod, g.offset);
@@ -467,7 +487,7 @@ export async function seedSampleDepartment(db: Db) {
       .values({
         title: g.title,
         showTypeId: show[g.show],
-        sport: g.sport,
+        sport: g.sport || null,
         outlet: g.show === "Linear broadcast" ? "Conference Network" : null,
         venue: g.venue,
         callTime: `${day} ${g.call}:00`,

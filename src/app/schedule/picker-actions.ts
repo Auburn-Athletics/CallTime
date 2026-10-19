@@ -1,12 +1,14 @@
 "use server";
 
-import { eligibleByPosition, getEvent, lateByPosition, listPeople, onShowByPosition, weekHours } from "@/lib/data";
-import { canSchedule, isAdmin, requireRole } from "@/lib/permissions";
+import { eligibleByPosition, getEvent, lateByPosition, listPeople, listShowTypes, onShowByPosition, weekHours } from "@/lib/data";
+import { canManageGames, canSchedule, isAdmin, requireRole } from "@/lib/permissions";
+import { payBasis, rateKindLabel } from "@/lib/pay";
+import { audit } from "@/lib/audit";
 import { personLimit, weeklyLimits } from "@/lib/settings";
 import { dayKey, formatTime } from "@/lib/time";
 import { and, asc, eq, or } from "drizzle-orm";
 import { getDb } from "@/db";
-import { auditLog, people, pickupRequests, shiftHistory } from "@/db/schema";
+import { auditLog, events, people, pickupRequests, shiftHistory } from "@/db/schema";
 import type { CrewHours } from "@/components/crew-picker";
 
 /**
@@ -153,4 +155,41 @@ export async function loadShiftHistory(eventId: number, positionId: number): Pro
     });
   entries.sort((a, b) => (a.at ?? "").localeCompare(b.at ?? "") || a.order - b.order);
   return { entries: entries.map(({ order, ...e }) => (void order, e)) };
+}
+
+export type ShowTypeChoice = { id: number; name: string; pays: string };
+
+/**
+ * Change Show Type from the crew picker's ⋯ menu (Jake, 2026-10-19): a game can
+ * move show types after its crew is published, like a baseball game moved from
+ * linear to digital for weather. The show types this person runs games for.
+ */
+export async function showTypeChoices(eventId: number): Promise<{ error?: string; current?: number | null; choices?: ShowTypeChoice[] }> {
+  const viewer = await requireRole("scheduler");
+  const event = await getEvent(eventId);
+  if (!event || !canManageGames(viewer, event.showTypeId)) return { error: "You can't change this game's show type." };
+  const types = await listShowTypes();
+  return {
+    current: event.showTypeId,
+    choices: types.filter((t) => canManageGames(viewer, t.id)).map((t) => ({ id: t.id, name: t.name, pays: rateKindLabel(payBasis(t.name)) })),
+  };
+}
+
+/** Moves one crew of a game to another show type. The crew and their shifts stay; pay follows the new show type. */
+export async function changeShowType(eventId: number, showTypeId: number): Promise<{ error?: string; ok?: string }> {
+  const viewer = await requireRole("scheduler");
+  const event = await getEvent(eventId);
+  if (!event || !canManageGames(viewer, event.showTypeId) || !canManageGames(viewer, showTypeId))
+    return { error: "You can't move this game to that show type." };
+  const types = await listShowTypes();
+  const to = types.find((t) => t.id === showTypeId);
+  if (!to) return { error: "That show type is gone. Refresh and try again." };
+  if (event.showTypeId === showTypeId) return { ok: `It's already ${to.name}.` };
+  const from = types.find((t) => t.id === event.showTypeId);
+  const db = await getDb();
+  await db.update(events).set({ showTypeId }).where(eq(events.id, eventId));
+  await audit("game.show_type", `Moved ${event.title} from ${from?.name ?? "no show type"} to ${to.name}.`, { eventId });
+  // No revalidatePath here: it would redraw the schedule and close the crew picker under the open box. The box refreshes the page when it closes.
+  const pay = payBasis(from?.name) === payBasis(to.name) ? "" : ` Its crew is now paid the ${rateKindLabel(payBasis(to.name))} rate.`;
+  return { ok: `Moved to ${to.name}.${pay}` };
 }

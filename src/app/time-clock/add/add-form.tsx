@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { addClockTime } from "@/app/actions";
 import { PickCalendar } from "@/components/schedule-tools";
 import { TimePicker } from "@/components/time-picker";
+import { PersonSelect } from "@/components/person-select";
 
 export type AddPerson = {
   id: number;
@@ -37,24 +38,17 @@ export function AddClockTimeForm({ people, today }: { people: AddPerson[]; today
 
       <label className="block max-w-sm text-sm">
         <span className="label">Employee</span>
-        <select
+        <PersonSelect
           name="personId"
-          className="input"
           required
-          value={personId}
-          onChange={(e) => {
-            setPersonId(e.target.value ? Number(e.target.value) : "");
+          value={String(personId)}
+          options={people.map((p) => ({ value: String(p.id), label: p.name }))}
+          onChange={(v) => {
+            setPersonId(v ? Number(v) : "");
             setShowTypeId("");
             setPositionId("");
           }}
-        >
-          <option value="">Pick an employee</option>
-          {people.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
+        />
       </label>
 
       <div className="grid gap-6 md:grid-cols-[1fr_1fr_auto]">
@@ -77,7 +71,13 @@ export function AddClockTimeForm({ people, today }: { people: AddPerson[]; today
           <PickCalendar key={outDay} mode="day" value={outDay} onChange={setOutDay} label="Clock out date" />
         </div>
         <label className="flex items-start gap-2 text-sm font-medium md:pt-6">
-          <input type="checkbox" name="onlyClockIn" className="mt-0.5 h-4 w-4 accent-brand" checked={onlyIn} onChange={(e) => setOnlyIn(e.target.checked)} />
+          <input
+            type="checkbox"
+            name="onlyClockIn"
+            className="mt-0.5 h-4 w-4 accent-brand"
+            checked={onlyIn}
+            onChange={(e) => setOnlyIn(e.target.checked)}
+          />
           Only clock in
         </label>
       </div>
@@ -104,7 +104,9 @@ export function AddClockTimeForm({ people, today }: { people: AddPerson[]; today
             ))}
           </select>
           {person && person.showTypes.length === 0 && (
-            <span className="mt-1 block text-xs text-amber-700">They aren&rsquo;t approved for any show types yet. Set that on their staff page.</span>
+            <span className="mt-1 block text-xs text-amber-700">
+              They aren&rsquo;t approved for any show types yet. Set that on their staff page.
+            </span>
           )}
         </label>
         <label className="block text-sm">

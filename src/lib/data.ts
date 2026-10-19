@@ -214,6 +214,15 @@ export async function getEvent(id: number): Promise<EventWithShifts | null> {
   return { ...event, shifts: await shiftsFor([id]) };
 }
 
+/** Several events by id, with their shifts, in date order (Event Coverage's download). */
+export async function getEvents(ids: number[]): Promise<EventWithShifts[]> {
+  if (!ids.length) return [];
+  const db = await getDb();
+  const rows = await db.select().from(events).where(inArray(events.id, ids)).orderBy(asc(events.callTime), asc(events.id));
+  const all = await shiftsFor(rows.map((e) => e.id));
+  return rows.map((e) => ({ ...e, shifts: all.filter((s) => s.eventId === e.id) }));
+}
+
 /** Every crew of the game an event belongs to, in the order they were added (just the event itself for a single crew). */
 export async function getEventGroup(event: EventWithShifts): Promise<EventWithShifts[]> {
   if (!event.groupId) return [event];

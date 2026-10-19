@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { periodStartFor, pickPeriod } from "./pay-period";
+import { adjustUnits, periodStartFor, pickPeriod } from "./pay-period";
 
 describe("pay periods", () => {
   const anchor = "2026-01-04";
@@ -15,5 +15,23 @@ describe("pay periods", () => {
   });
   it("snaps a start date to its period and gives the 14-day range", () => {
     expect(pickPeriod("2026-10-20", anchor)).toEqual({ from: "2026-10-11", to: "2026-10-24", end: "2026-10-25" });
+  });
+  it("rounds units up to the next quarter for Adjusted Unit", () => {
+    const cases: [number, number][] = [
+      [3, 3],
+      [3.01, 3.25],
+      [3.24, 3.25],
+      [3.25, 3.25],
+      [3.26, 3.5],
+      [3.49, 3.5],
+      [3.5, 3.5],
+      [3.51, 3.75],
+      [3.74, 3.75],
+      [3.75, 3.75],
+      [3.76, 4],
+      [0, 0],
+      [27.3, 27.5],
+    ];
+    for (const [units, adjusted] of cases) expect(adjustUnits(units)).toBe(adjusted);
   });
 });

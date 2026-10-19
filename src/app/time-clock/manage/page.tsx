@@ -3,6 +3,7 @@ import { listPeople, listShowTypes, punchesBetween } from "@/lib/data";
 import { addDays, today } from "@/lib/time";
 import { TimeSheet } from "./time-sheet";
 import { canSchedule, isAdmin, requirePage } from "@/lib/permissions";
+import { PersonSelect } from "@/components/person-select";
 
 export const metadata = { title: "Manage Time Sheets" };
 
@@ -60,14 +61,11 @@ export default async function ManageTimeSheetsPage({ searchParams }: { searchPar
         </label>
         <label className="text-sm">
           <span className="label">Employee</span>
-          <select name="person" defaultValue={personId ?? ""} className="input">
-            <option value="">All employees</option>
-            {people.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.lastName}, {p.firstName}
-              </option>
-            ))}
-          </select>
+          <PersonSelect
+            name="person"
+            defaultValue={personId ? String(personId) : ""}
+            options={[{ value: "", label: "All employees" }, ...people.map((p) => ({ value: String(p.id), label: `${p.lastName}, ${p.firstName}` }))]}
+          />
         </label>
         <label className="text-sm">
           <span className="label">Show type</span>

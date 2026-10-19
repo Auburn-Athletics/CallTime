@@ -37,6 +37,9 @@ export const showTypes = pgTable("show_types", {
   name: text("name").notNull().unique(),
   color: text("color").notNull().default("slate"),
   sortOrder: integer("sort_order").notNull().default(0),
+  // Its pay gets its own Units and Adjusted Unit columns in Payroll › Pay Period instead of
+  // counting with the rest (Jake, 2026-10-19: Auburn's WEP-AV; Special events on the demo).
+  ownUnits: boolean("own_units").notNull().default(false),
 });
 
 export const people = pgTable(

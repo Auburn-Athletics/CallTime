@@ -11,6 +11,7 @@ import { defaultDueMonth, LateAvailability } from "./late-availability";
 import { ReleasedShifts } from "./released-shifts";
 import { LateClockIns } from "./late-clock-ins";
 import { LinkSelect } from "@/components/link-select";
+import { CheckAllEvents, CoverageDownload } from "./coverage-download";
 
 export const metadata = { title: "Reports" };
 
@@ -353,11 +354,17 @@ export default async function ReportsPage({
           </section>
 
           <section className="card">
-            <h2 className="border-b border-slate-100 p-4 font-semibold">Event Coverage</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 p-4">
+              <h2 className="font-semibold">Event Coverage</h2>
+              {events.length > 0 && <CoverageDownload allIds={events.map((e) => e.id)} />}
+            </div>
             {events.length ? (
               <table className="w-full text-sm">
                 <thead className="bg-slate-50 text-left text-xs font-medium text-slate-500">
                   <tr>
+                    <th className="w-10 py-2 pr-0 pl-4">
+                      <CheckAllEvents />
+                    </th>
                     <th className="px-4 py-2">Event</th>
                     <th className="hidden px-4 py-2 sm:table-cell">Show type</th>
                     <th className="px-4 py-2 text-right">Confirmed</th>
@@ -369,6 +376,16 @@ export default async function ReportsPage({
                     const c = coverage(e);
                     return (
                       <tr key={e.id}>
+                        <td className="py-2 pr-0 pl-4 align-top">
+                          <input
+                            type="checkbox"
+                            name="id"
+                            value={e.id}
+                            form="coverage-download"
+                            aria-label={`Download ${e.title}`}
+                            className="mt-0.5 h-4 w-4 accent-brand"
+                          />
+                        </td>
                         <td className="px-4 py-2">
                           <Link href={`/events/${e.id}`} className="hover:underline">
                             {e.title}

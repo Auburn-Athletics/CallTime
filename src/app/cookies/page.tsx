@@ -14,7 +14,7 @@ export default function CookiesPage() {
       </p>
 
       <h2>What CallTime stores</h2>
-      <table className="w-full text-sm">
+      <table data-nosort className="w-full text-sm">
         <thead>
           <tr>
             <th>Name</th>

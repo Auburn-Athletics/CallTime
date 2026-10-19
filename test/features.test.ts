@@ -150,3 +150,58 @@ describe("backup clock-out", () => {
     expect(await sendBackupClockOuts(time.addMinutes(shift.endsAt, 90))).toBe(0);
   });
 });
+
+describe("pay period own units", () => {
+  it("gives a show type with its own units separate Unit and Adjusted Unit columns", async () => {
+    const { periodTotals } = await import("@/app/payroll/pay-period/totals");
+    const [wep] = await d.db.insert(d.s.showTypes).values({ name: "WEP-AV", color: "teal", ownUnits: true }).returning();
+    const work = async (showTypeId: number, day: string, hours: number) => {
+      const [e] = await d.db
+        .insert(d.s.events)
+        .values({ title: `Work ${day}`, showTypeId, callTime: `${day} 09:00:00`, startsAt: `${day} 09:00:00`, endsAt: `${day} 17:00:00` })
+        .returning();
+      const end = `${day} ${String(9 + hours).padStart(2, "0")}:00:00`;
+      const [s] = await d.db
+        .insert(d.s.shifts)
+        .values({
+          eventId: e.id,
+          positionId: d.camera.id,
+          personId: d.ann.id,
+          status: "confirmed",
+          startsAt: `${day} 09:00:00`,
+          endsAt: end,
+          publishedAt: `${day} 08:00:00`,
+        })
+        .returning();
+      await d.db
+        .insert(d.s.timePunches)
+        .values({ personId: d.ann.id, shiftId: s.id, clockIn: `${day} 09:00:00`, clockOut: end, approvedAt: `${day} 18:00:00` });
+    };
+    await work(wep.id, "2025-03-03", 2); // 2 h × $12.50 = $25 → 1 unit
+    await work(d.show.id, "2025-03-04", 3); // 3 h × $12.50 = $37.50 → 1.5 units
+    await work(d.show.id, "2025-03-05", 1); // $12.50 more → 2 units in all
+    await work(wep.id, "2025-03-06", 1); // $12.50 → WEP-AV 1.5 units
+    const { rows, totals, ownTypes } = await periodTotals("2025-03-01", "2025-03-15");
+    expect(ownTypes).toEqual(["WEP-AV"]);
+    const ann = rows.find((r) => r.personId === d.ann.id)!;
+    expect(ann.totalCents).toBe(5000);
+    expect(ann.units).toBe(2);
+    expect(ann.adjustedUnits).toBe(2);
+    expect(ann.own["WEP-AV"]).toMatchObject({ hours: 3, pay: 3750, units: 1.5, adjustedUnits: 1.5 });
+    expect(totals.own["WEP-AV"].units).toBe(1.5);
+  });
+});
+
+describe("change show type", () => {
+  it("moves a published game to another show type and keeps its crew", async () => {
+    const picker = await import("@/app/schedule/picker-actions");
+    const [other] = await d.db.insert(d.s.showTypes).values({ name: "Linear broadcast", color: "blue" }).returning();
+    const before = (await data.getEvent(eventId))!;
+    const r = await picker.changeShowType(eventId, other.id);
+    expect(r.ok).toContain("Linear broadcast");
+    const after = (await data.getEvent(eventId))!;
+    expect(after.showTypeId).toBe(other.id);
+    expect(after.shifts.map((s) => s.personId)).toEqual(before.shifts.map((s) => s.personId));
+    await picker.changeShowType(eventId, d.show.id);
+  });
+});

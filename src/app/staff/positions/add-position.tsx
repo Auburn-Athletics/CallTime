@@ -2,10 +2,12 @@
 
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { addPosition } from "@/app/actions";
-import { RateBoxes } from "./rate-boxes";
 import { ShowTypePicks } from "./show-type-picks";
 
-/** The Add position button and its pop-up: one or more positions (name and per hour, linear and football rates) and the show types that use them. */
+/**
+ * The Add position button and its pop-up: one or more position names and the show types that use them.
+ * Pay rates are set afterwards in Payroll › Time Card or the position's Edit (Jake, 2026-10-19).
+ */
 export function AddPosition({ showTypes }: { showTypes: { id: number; name: string }[] }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [round, setRound] = useState(0);
@@ -94,7 +96,6 @@ function AddPositionForm({ showTypes, close }: { showTypes: { id: number; name: 
                     </button>
                   )}
                 </div>
-                <RateBoxes label={`Position ${i + 1}`} />
               </div>
             ))}
           </div>
@@ -104,6 +105,7 @@ function AddPositionForm({ showTypes, close }: { showTypes: { id: number; name: 
         </fieldset>
 
         <ShowTypePicks showTypes={showTypes} legend={`Show Types that use ${rows.length > 1 ? "them" : "it"}`} />
+        <p className="text-xs text-slate-500">Set pay rates afterwards in Payroll › Time Card.</p>
 
         {state?.error && (
           <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">

@@ -1365,6 +1365,20 @@ export async function renameShowType(_prev: { error?: string; ok?: string } | nu
   return { ok: "Renamed." };
 }
 
+/**
+ * Gives a show type its own Units and Adjusted Unit columns in Payroll › Pay Period, kept out of the
+ * total (Jake, 2026-10-19: Auburn's WEP-AV), or puts it back with the rest.
+ */
+export async function setShowTypeOwnUnits(form: FormData) {
+  await requireRole("admin");
+  const showTypeId = id.parse(form.get("id"));
+  const ownUnits = form.get("ownUnits") === "1";
+  const db = await getDb();
+  const [t] = await db.update(showTypes).set({ ownUnits }).where(eq(showTypes.id, showTypeId)).returning({ name: showTypes.name });
+  if (t) await audit("showtype.units", `${t.name}: ${ownUnits ? "its own units in Pay Period" : "counted with the rest in Pay Period"}.`);
+  revalidatePath("/", "layout");
+}
+
 /** Deleting a show type keeps its events; they just lose the label. */
 export async function deleteShowType(form: FormData) {
   await requireRole("admin");

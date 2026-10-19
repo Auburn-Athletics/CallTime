@@ -4,6 +4,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { requestLeave } from "@/app/actions";
 import { MONTHS, monthWeeks } from "./mini-calendar";
 import { dateLocale } from "@/lib/time";
+import { PersonSelect } from "@/components/person-select";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const label = (d: string) =>
@@ -88,7 +89,7 @@ function LeaveCalendar({
           ›
         </button>
       </div>
-      <table className="w-full text-center text-sm">
+      <table data-nosort className="w-full text-center text-sm">
         <thead>
           <tr className="text-xs text-slate-500">
             {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((d) => (
@@ -236,16 +237,12 @@ function LeaveForm({
         ) : (
           <label className="block text-sm">
             <span className="label">Employee</span>
-            <select name="personId" className="input" required defaultValue="">
-              <option value="" disabled>
-                Pick an employee
-              </option>
-              {people?.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
+            <PersonSelect
+              name="personId"
+              required
+              placeholder="Type a name"
+              options={(people ?? []).map((p) => ({ value: String(p.id), label: p.name }))}
+            />
           </label>
         )}
 

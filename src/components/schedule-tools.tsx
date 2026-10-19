@@ -88,7 +88,7 @@ export function PickCalendar({ mode, value, onChange, label }: { mode: Mode; val
           ›
         </button>
       </div>
-      <table className="w-full text-center text-sm">
+      <table data-nosort className="w-full text-center text-sm">
         <thead>
           <tr className="text-xs text-slate-500">
             {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => (

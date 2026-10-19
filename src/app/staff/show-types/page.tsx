@@ -1,7 +1,7 @@
 import { worksAt } from "@/lib/people";
 import { RenameShowType } from "./rename-show-type";
 import Link from "next/link";
-import { addShowTypePosition, deleteShowType, removeShowTypePosition } from "@/app/actions";
+import { addShowTypePosition, deleteShowType, removeShowTypePosition, setShowTypeOwnUnits } from "@/app/actions";
 import { ConfirmButton } from "@/components/confirm-button";
 import { PageHeader } from "@/components/ui";
 import { listPeople, listPositions, listShowTypesWithPositions } from "@/lib/data";
@@ -106,6 +106,20 @@ export default async function ShowTypesPage() {
                     aria-label={`New ${t.name} position`}
                   />
                   <button className="btn-secondary">Add position</button>
+                </form>
+
+                <form
+                  action={setShowTypeOwnUnits}
+                  className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-4 py-2 text-sm"
+                >
+                  <input type="hidden" name="id" value={t.id} />
+                  <input type="hidden" name="ownUnits" value={t.ownUnits ? "0" : "1"} />
+                  <span className="text-slate-600">
+                    {t.ownUnits
+                      ? `Pay Period gives ${t.name} its own Unit and Adjusted Unit columns, kept out of the total.`
+                      : `Pay Period counts ${t.name} with the rest of the pay.`}
+                  </span>
+                  <button className="btn-secondary px-3 py-1.5 text-sm">{t.ownUnits ? "Count With the Rest" : "Give It Its Own Units"}</button>
                 </form>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-4 py-2">

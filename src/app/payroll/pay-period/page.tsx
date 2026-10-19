@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Fragment } from "react";
 import { Empty, PERSON_TYPE_LABEL } from "@/components/ui";
 import { money } from "@/lib/money";
 import { requirePage } from "@/lib/permissions";
@@ -22,11 +23,19 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
   await requirePage("admin");
   const anchor = await payPeriodStart(DEFAULT_PERIOD_START);
   const { from, to, end } = pickPeriod((await searchParams).start, anchor);
-  const { lines, rows, totals } = await periodTotals(from, end);
+  const { lines, rows, totals, ownTypes } = await periodTotals(from, end);
   const current = periodStartFor(today(), anchor);
   const qs = `start=${from}`;
   const other = otherLabel();
-  const sourceLabel = { linear: "Linear", football: "Football", timesheet: other.one };
+  const sourceLabel = (l: (typeof lines)[number]) =>
+    l.source === "own" ? l.showTypeName : { linear: "Linear", football: "Football", timesheet: other.one }[l.source];
+  // Units, then each show type with its own units (Auburn's WEP-AV), with the rounded-up Adjusted Unit beside each.
+  const ownCell = (o: { hours: number; pay: number; units: number }) => (
+    <>
+      {n2(o.units)}
+      <span className="block text-xs font-normal text-slate-500">{o.pay ? `${money(o.pay)} · ${n2(o.hours)} hrs` : ""}</span>
+    </>
+  );
 
   return (
     <>
@@ -62,15 +71,26 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
         {features().clockIn
           ? "Linear and football games on the published schedule pay their per-game rate. Confirmed time sheets for everything else pay hours × the hourly rate."
           : "Every shift on the published schedule pays its flat rate."}{" "}
-        Each employee&rsquo;s total ÷ {DOLLARS_PER_UNIT} is their units. Full-time staff aren&rsquo;t listed because they&rsquo;re paid $0.
+        Each employee&rsquo;s total ÷ {DOLLARS_PER_UNIT} is their units, and Adjusted Unit rounds that up to the next quarter (3.01 to 3.25 becomes
+        3.25).{" "}
+        {ownTypes.length > 0 &&
+          `${ownTypes.join(" and ")} ${ownTypes.length === 1 ? "has its" : "have their"} own units, kept out of the total and set in Staff › Show Types. `}
+        Full-time staff aren&rsquo;t listed because they&rsquo;re paid $0.
       </p>
 
-      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-5">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         <Tile label="Linear" value={money(totals.linear)} />
         <Tile label="Football" value={money(totals.football)} />
         <Tile label={other.many} value={money(totals.timesheets)} />
         <Tile label="Total" value={money(totals.total)} />
         <Tile label={`Units (÷ ${DOLLARS_PER_UNIT})`} value={n2(totals.units)} />
+        <Tile label="Adjusted Unit" value={n2(totals.adjustedUnits)} />
+        {ownTypes.map((t) => (
+          <Tile key={t} label={`${t} Unit`} value={n2(totals.own[t].units)} />
+        ))}
+        {ownTypes.map((t) => (
+          <Tile key={t} label={`${t} Adjusted Unit`} value={n2(totals.own[t].adjustedUnits)} />
+        ))}
       </div>
       {totals.unpriced > 0 && (
         <p className="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
@@ -82,7 +102,7 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
       {rows.length === 0 ? (
         <Empty>
           {features().clockIn
-            ? "No linear or football games and no confirmed time sheets in this pay period."
+            ? `No linear or football games${ownTypes.length ? `, no ${ownTypes.join(" or ")} work` : ""} and no confirmed time sheets in this pay period.`
             : "No published shifts in this pay period."}
         </Empty>
       ) : (
@@ -90,7 +110,7 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
           <section className="card overflow-hidden">
             <h2 className="border-b border-slate-100 px-4 py-3 font-semibold">By employee</h2>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[44rem] text-sm">
+              <table className="w-full min-w-[52rem] text-sm">
                 <thead className="bg-slate-50 text-left text-xs text-slate-500">
                   <tr>
                     <th className="px-4 py-2 font-medium">Employee</th>
@@ -98,7 +118,14 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
                     <th className="px-2 py-2 text-right font-medium">Football</th>
                     <th className="px-2 py-2 text-right font-medium">{other.many}</th>
                     <th className="px-2 py-2 text-right font-medium">Total</th>
-                    <th className="px-4 py-2 text-right font-medium">Units</th>
+                    <th className="px-2 py-2 text-right font-medium">Units</th>
+                    <th className="px-2 py-2 text-right font-medium">Adjusted Unit</th>
+                    {ownTypes.map((t) => (
+                      <Fragment key={t}>
+                        <th className="px-2 py-2 text-right font-medium">{t} Unit</th>
+                        <th className="px-2 py-2 text-right font-medium last:pr-4">{t} Adjusted Unit</th>
+                      </Fragment>
+                    ))}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -132,7 +159,14 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
                         <span className="block text-xs text-slate-500">{r.timesheets.hours ? `${n2(r.timesheets.hours)} hrs` : ""}</span>
                       </td>
                       <td className="px-2 py-2 text-right tabular-nums">{money(r.totalCents)}</td>
-                      <td className="px-4 py-2 text-right font-semibold tabular-nums">{n2(r.units)}</td>
+                      <td className="px-2 py-2 text-right tabular-nums">{n2(r.units)}</td>
+                      <td className="px-2 py-2 text-right font-semibold tabular-nums">{n2(r.adjustedUnits)}</td>
+                      {ownTypes.map((t) => (
+                        <Fragment key={t}>
+                          <td className="px-2 py-2 text-right tabular-nums">{ownCell(r.own[t])}</td>
+                          <td className="px-2 py-2 text-right font-semibold tabular-nums last:pr-4">{n2(r.own[t].adjustedUnits)}</td>
+                        </Fragment>
+                      ))}
                     </tr>
                   ))}
                 </tbody>
@@ -143,7 +177,14 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
                     <td className="px-2 py-2 text-right tabular-nums">{money(totals.football)}</td>
                     <td className="px-2 py-2 text-right tabular-nums">{money(totals.timesheets)}</td>
                     <td className="px-2 py-2 text-right tabular-nums">{money(totals.total)}</td>
-                    <td className="px-4 py-2 text-right tabular-nums">{n2(totals.units)}</td>
+                    <td className="px-2 py-2 text-right tabular-nums">{n2(totals.units)}</td>
+                    <td className="px-2 py-2 text-right tabular-nums">{n2(totals.adjustedUnits)}</td>
+                    {ownTypes.map((t) => (
+                      <Fragment key={t}>
+                        <td className="px-2 py-2 text-right tabular-nums">{ownCell(totals.own[t])}</td>
+                        <td className="px-2 py-2 text-right tabular-nums last:pr-4">{n2(totals.own[t].adjustedUnits)}</td>
+                      </Fragment>
+                    ))}
                   </tr>
                 </tfoot>
               </table>
@@ -171,7 +212,7 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
                       <td className="px-2 py-2 whitespace-nowrap">
                         {l.lastName}, {l.firstName}
                       </td>
-                      <td className="px-2 py-2 text-slate-600">{sourceLabel[l.source]}</td>
+                      <td className="px-2 py-2 text-slate-600">{sourceLabel(l)}</td>
                       <td className="px-2 py-2 text-slate-600">{[l.title ?? l.showTypeName, l.positionName].filter(Boolean).join(" · ") || "—"}</td>
                       <td className="px-2 py-2 text-right text-slate-600 tabular-nums">{n2(l.hours)}</td>
                       <td className="px-4 py-2 text-right tabular-nums">{l.payCents == null ? "No rate" : money(l.payCents)}</td>

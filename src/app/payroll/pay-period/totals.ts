@@ -1,6 +1,6 @@
 import "server-only";
 import { workedHours } from "@/lib/clock";
-import { listPeople, payRateLookup, punchesBetween, scheduledHours } from "@/lib/data";
+import { listPeople, listShowTypes, payRateLookup, punchesBetween, scheduledHours } from "@/lib/data";
 import { payBasis, payFor, paysNothing } from "@/lib/pay";
 import type { PersonType } from "@/db/schema";
 import { DOLLARS_PER_UNIT } from "../kronos/lines";
@@ -12,6 +12,8 @@ import { features } from "@/lib/features";
  */
 export const otherLabel = () => (features().clockIn ? { one: "Time sheet", many: "Time sheets" } : { one: "Shift", many: "Other shifts" });
 
+import { adjustUnits } from "@/lib/pay-period";
+
 export { DEFAULT_PERIOD_START, PERIOD_DAYS, periodStartFor, pickPeriod } from "@/lib/pay-period";
 
 export type PeriodLine = {
@@ -22,7 +24,8 @@ export type PeriodLine = {
   bannerId: string | null;
   employeeId: string | null;
   day: string;
-  source: "linear" | "football" | "timesheet";
+  /** "own": a show type with its own units columns, like WEP-AV. */
+  source: "linear" | "football" | "timesheet" | "own";
   title: string | null;
   showTypeName: string | null;
   positionName: string | null;
@@ -42,24 +45,37 @@ export type PeriodPerson = {
   timesheets: { hours: number; pay: number };
   totalCents: number;
   units: number;
+  /** Units rounded up to the next quarter. */
+  adjustedUnits: number;
+  /** Pay from each show type with its own units, by show type name, kept out of the total and units. */
+  own: Record<string, OwnUnits>;
   unpriced: number;
 };
+
+export type OwnUnits = { hours: number; pay: number; units: number; adjustedUnits: number };
+
+const toUnits = (cents: number) => Math.round((cents / 100 / DOLLARS_PER_UNIT) * 100) / 100;
 
 /**
  * Payroll › Pay Period (Jake, 2026-10-15): for each employee, their linear
  * and football games (published shifts, at the per-game rate) plus their confirmed
  * time sheets for everything else (hours × rate), added up and ÷ 25 for units.
  * A linear or football game's time sheet isn't counted again. Full-time staff
- * are paid $0, so they're left off.
+ * are paid $0, so they're left off. Show types with their own units (Staff ›
+ * Show Types, Jake 2026-10-19: Auburn's WEP-AV) are added up separately, each
+ * with its own units and adjusted units.
  */
 export async function periodTotals(from: string, end: string) {
   const clockIn = features().clockIn;
-  const [scheduled, punches, rateOf, staff] = await Promise.all([
+  const [scheduled, punches, rateOf, staff, types] = await Promise.all([
     scheduledHours(from, end),
     clockIn ? punchesBetween(from, end, { finishedOnly: true, approved: true }) : [],
     payRateLookup(),
     listPeople({ includeInactive: true }),
+    listShowTypes(),
   ]);
+  const ownTypes = types.filter((t) => t.ownUnits).map((t) => t.name);
+  const isOwn = (name: string | null) => !!name && ownTypes.includes(name);
   const byId = new Map(staff.map((p) => [p.id, p]));
   const lines: PeriodLine[] = [];
   const who = (personId: number, firstName: string, lastName: string) => {
@@ -75,7 +91,7 @@ export async function periodTotals(from: string, end: string) {
     lines.push({
       ...who(s.personId, s.firstName, s.lastName),
       day: s.startsAt.slice(0, 10),
-      source: flat ? basis : "timesheet",
+      source: isOwn(s.showTypeName) ? "own" : flat ? basis : "timesheet",
       title: s.title,
       showTypeName: s.showTypeName,
       positionName: s.positionName,
@@ -86,12 +102,13 @@ export async function periodTotals(from: string, end: string) {
   for (const p of [...punches].reverse()) {
     const basis = payBasis(p.showTypeName);
     if (basis === "linear" || basis === "football" || paysNothing(byId.get(p.personId)?.type)) continue;
+    const own = isOwn(p.showTypeName);
     const rate = rateOf(p.personId, p.positionId, p.showTypeName);
     const hours = workedHours(p, p.clockOut!);
     lines.push({
       ...who(p.personId, p.firstName, p.lastName),
       day: p.clockIn.slice(0, 10),
-      source: "timesheet",
+      source: own ? "own" : "timesheet",
       title: p.title,
       showTypeName: p.showTypeName,
       positionName: p.positionName,
@@ -115,11 +132,19 @@ export async function periodTotals(from: string, end: string) {
       timesheets: { hours: 0, pay: 0 },
       totalCents: 0,
       units: 0,
+      adjustedUnits: 0,
+      own: Object.fromEntries(ownTypes.map((n) => [n, { hours: 0, pay: 0, units: 0, adjustedUnits: 0 }])),
       unpriced: 0,
     };
     const pay = l.payCents ?? 0;
     if (l.payCents == null) t.unpriced += 1;
-    if (l.source === "timesheet") {
+    if (l.source === "own") {
+      const o = t.own[l.showTypeName!];
+      o.hours += l.hours;
+      o.pay += pay;
+      people.set(l.personId, t);
+      continue;
+    } else if (l.source === "timesheet") {
       t.timesheets.hours += l.hours;
       t.timesheets.pay += pay;
     } else {
@@ -129,18 +154,39 @@ export async function periodTotals(from: string, end: string) {
     t.totalCents += pay;
     people.set(l.personId, t);
   }
-  for (const t of people.values()) t.units = Math.round((t.totalCents / 100 / DOLLARS_PER_UNIT) * 100) / 100;
+  for (const t of people.values()) {
+    t.units = toUnits(t.totalCents);
+    t.adjustedUnits = adjustUnits(t.units);
+    for (const o of Object.values(t.own)) {
+      o.units = toUnits(o.pay);
+      o.adjustedUnits = adjustUnits(o.units);
+    }
+  }
   const rows = [...people.values()].sort((a, b) => `${a.lastName}${a.firstName}`.localeCompare(`${b.lastName}${b.firstName}`));
   const sum = (f: (r: PeriodPerson) => number) => rows.reduce((n, r) => n + f(r), 0);
+  const round2 = (n: number) => Math.round(n * 100) / 100;
   return {
     lines,
     rows,
+    ownTypes,
     totals: {
       linear: sum((r) => r.linear.pay),
       football: sum((r) => r.football.pay),
       timesheets: sum((r) => r.timesheets.pay),
       total: sum((r) => r.totalCents),
-      units: Math.round(sum((r) => r.units) * 100) / 100,
+      units: round2(sum((r) => r.units)),
+      adjustedUnits: round2(sum((r) => r.adjustedUnits)),
+      own: Object.fromEntries(
+        ownTypes.map((n) => [
+          n,
+          {
+            hours: round2(sum((r) => r.own[n].hours)),
+            pay: sum((r) => r.own[n].pay),
+            units: round2(sum((r) => r.own[n].units)),
+            adjustedUnits: round2(sum((r) => r.own[n].adjustedUnits)),
+          },
+        ]),
+      ) as Record<string, OwnUnits>,
       unpriced: sum((r) => r.unpriced),
     },
   };
