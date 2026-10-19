@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { savePositionAssignments } from "@/app/actions";
-import { perHour, RATE_FIELD, rateKindLabel, RATE_KINDS, type RateKind, type RateSet } from "@/lib/pay";
+import { ownRateName, perHour, RATE_FIELD, rateKindLabel, RATE_KINDS, type RateKind, type RateSet } from "@/lib/pay";
 import { showColor } from "@/lib/show-colors";
 
 type ShowLevel = {
@@ -299,7 +299,8 @@ export function PositionAssignments({
         ) : null}
         <span className="basis-full text-xs text-slate-500">
           They can be crewed in a position only on its checked show levels. Linear and football show types pay their own rate per game; videoboard
-          show types pay the VB rate per hour, and the rest the Digital rate per hour. Show types with the same kind of pay share one rate.
+          show types pay the VB rate per hour, {ownRateName()} the {ownRateName()} rate per hour, and the rest the Digital rate per hour. Show types
+          with the same kind of pay share one rate.
         </span>
       </div>
     </form>

@@ -155,6 +155,9 @@ describe("pay period own units", () => {
   it("gives a show type with its own units separate Unit and Adjusted Unit columns", async () => {
     const { periodTotals } = await import("@/app/payroll/pay-period/totals");
     const [wep] = await d.db.insert(d.s.showTypes).values({ name: "WEP-AV", color: "teal", ownUnits: true }).returning();
+    // WEP-AV pays its own rate (Jake, 2026-10-19); $12.50 here like the others.
+    await d.db.update(d.s.positions).set({ wepAvRateCents: 1250 });
+    await d.db.update(d.s.personPositions).set({ wepAvRateCents: 1250 });
     const work = async (showTypeId: number, day: string, hours: number) => {
       const [e] = await d.db
         .insert(d.s.events)

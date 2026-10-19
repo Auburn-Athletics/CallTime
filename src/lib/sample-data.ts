@@ -100,6 +100,7 @@ export async function seedSampleDepartment(db: Db) {
         vbRateCents: RATES[name] ? RATES[name] - 100 : null,
         linearRateCents: RATES[name] ? RATES[name] * 5 : null,
         footballRateCents: RATES[name] ? RATES[name] * 6 : null,
+        wepAvRateCents: RATES[name] ? RATES[name] + 200 : null,
       })),
     )
     .returning();
@@ -158,6 +159,7 @@ export async function seedSampleDepartment(db: Db) {
         vbRateCents: RATES[p] ? RATES[p] - 100 : null,
         linearRateCents: RATES[p] ? RATES[p] * 5 : null,
         footballRateCents: RATES[p] ? RATES[p] * 6 : null,
+        wepAvRateCents: RATES[p] ? RATES[p] + 200 : null,
       })),
     ),
   );

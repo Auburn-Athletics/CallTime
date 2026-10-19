@@ -126,6 +126,7 @@ export async function getPerson(id: number) {
       vbRateCents: l.vbRateCents,
       linearRateCents: l.linearRateCents,
       footballRateCents: l.footballRateCents,
+      wepAvRateCents: l.wepAvRateCents,
     })),
     ...levelsOf(levels),
     photoVersion: photo?.updatedAt ?? null,
@@ -923,6 +924,7 @@ export async function positionRates() {
         vbRateCents: personPositions.vbRateCents,
         linearRateCents: personPositions.linearRateCents,
         footballRateCents: personPositions.footballRateCents,
+        wepAvRateCents: personPositions.wepAvRateCents,
       })
       .from(personPositions)
       .innerJoin(people, eq(people.id, personPositions.personId))

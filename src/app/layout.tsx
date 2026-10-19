@@ -62,7 +62,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         )}
         <script
           dangerouslySetInnerHTML={{
-            __html: `globalThis.__TIME_PREFS=${JSON.stringify(timePrefs())};globalThis.__FEATURES=${JSON.stringify(features())}`,
+            __html: `globalThis.__TIME_PREFS=${JSON.stringify(timePrefs())};globalThis.__FEATURES=${JSON.stringify(features())};globalThis.__DEMO=${isDemo()}`,
           }}
         />
       </head>

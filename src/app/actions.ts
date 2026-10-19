@@ -752,6 +752,7 @@ async function saveQualifications(personId: number, form: FormData, db: Queryabl
             vbRateCents: null,
             linearRateCents: null,
             footballRateCents: null,
+            wepAvRateCents: null,
           };
         return {
           personId,
@@ -760,6 +761,7 @@ async function saveQualifications(personId: number, form: FormData, db: Queryabl
           vbRateCents: r?.vbRateCents ?? null,
           linearRateCents: r?.linearRateCents ?? null,
           footballRateCents: r?.footballRateCents ?? null,
+          wepAvRateCents: r?.wepAvRateCents ?? null,
         };
       }),
     );
@@ -837,17 +839,23 @@ export async function savePositionAssignments(_prev: { error?: string; ok?: stri
   return { ok: "Saved." };
 }
 
-type RateColumns = { hourlyRateCents: number | null; vbRateCents: number | null; linearRateCents: number | null; footballRateCents: number | null };
+type RateColumns = {
+  hourlyRateCents: number | null;
+  vbRateCents: number | null;
+  linearRateCents: number | null;
+  footballRateCents: number | null;
+  wepAvRateCents: number | null;
+};
 
-/** A position's four rates from their boxes (see RATE_FIELD, plus a suffix); undefined if one isn't a dollar amount. */
+/** A position's rates from their boxes (see RATE_FIELD, plus a suffix); undefined if one isn't a dollar amount. */
 function formRates(form: FormData, suffix = "", at?: number): RateColumns | undefined {
   const read = (k: RateKind) => {
     const key = RATE_FIELD[k] + suffix;
     return parseRate(String((at == null ? form.get(key) : form.getAll(key)[at]) ?? ""));
   };
-  const [hourly, vb, linear, football] = RATE_KINDS.map(read);
-  if ([hourly, vb, linear, football].includes(undefined)) return undefined;
-  return { hourlyRateCents: hourly!, vbRateCents: vb!, linearRateCents: linear!, footballRateCents: football! };
+  const [hourly, vb, linear, football, wepav] = RATE_KINDS.map(read);
+  if ([hourly, vb, linear, football, wepav].includes(undefined)) return undefined;
+  return { hourlyRateCents: hourly!, vbRateCents: vb!, linearRateCents: linear!, footballRateCents: football!, wepAvRateCents: wepav! };
 }
 
 /** An hourly-only position's student ("rate") and TES ("tes") hourly rates; undefined if one isn't a dollar amount. */
@@ -855,13 +863,13 @@ function formHourlyOnly(form: FormData): (RateColumns & { tesRateCents: number |
   const student = parseRate(String(form.get("rate") ?? ""));
   const tes = parseRate(String(form.get("tes") ?? ""));
   if (student === undefined || tes === undefined) return undefined;
-  return { hourlyRateCents: student, tesRateCents: tes, vbRateCents: null, linearRateCents: null, footballRateCents: null };
+  return { hourlyRateCents: student, tesRateCents: tes, vbRateCents: null, linearRateCents: null, footballRateCents: null, wepAvRateCents: null };
 }
 
 /** Gives everyone approved for an hourly-only position its student or TES rate, by their type. */
 async function applyHourlyOnly(db: Queryable, positionId: number, rates: { hourlyRateCents: number | null; tesRateCents?: number | null }) {
   const tes = db.select({ id: people.id }).from(people).where(eq(people.type, "tes"));
-  const clear = { vbRateCents: null, linearRateCents: null, footballRateCents: null };
+  const clear = { vbRateCents: null, linearRateCents: null, footballRateCents: null, wepAvRateCents: null };
   const a = await db
     .update(personPositions)
     .set({ hourlyRateCents: rates.tesRateCents ?? rates.hourlyRateCents, ...clear })
@@ -999,6 +1007,7 @@ export async function bulkAssign(_prev: { error?: string; ok?: string } | null, 
                   vbRateCents: position.vbRateCents,
                   linearRateCents: position.linearRateCents,
                   footballRateCents: position.footballRateCents,
+                  wepAvRateCents: position.wepAvRateCents,
                 },
           ),
         ),

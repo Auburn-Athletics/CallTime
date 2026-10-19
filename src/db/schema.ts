@@ -110,6 +110,8 @@ export const positions = pgTable("positions", {
   // linear show types and one for football (see src/lib/pay.ts).
   linearRateCents: integer("linear_rate_cents"),
   footballRateCents: integer("football_rate_cents"),
+  // WEP-AV shows (Special events on the demo) pay their own rate per hour (Jake, 2026-10-19).
+  wepAvRateCents: integer("wep_av_rate_cents"),
   // Positions like Office Hours and Training pay one hourly rate whatever the
   // show type: hourly_rate_cents for students and tes_rate_cents for TES.
   hourlyOnly: boolean("hourly_only").notNull().default(false),
@@ -131,6 +133,7 @@ export const personPositions = pgTable(
     vbRateCents: integer("vb_rate_cents"),
     linearRateCents: integer("linear_rate_cents"),
     footballRateCents: integer("football_rate_cents"),
+    wepAvRateCents: integer("wep_av_rate_cents"),
   },
   (t) => [primaryKey({ columns: [t.personId, t.positionId] })],
 );

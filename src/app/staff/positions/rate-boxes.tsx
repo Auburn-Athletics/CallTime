@@ -4,7 +4,7 @@ import { plainKind, RATE_FIELD, rateKindLabel, RATE_KINDS, type RateSet } from "
 /** The Digital, VB, Linear and Football rate boxes for a position. */
 export function RateBoxes({ label, rates, dense = false }: { label: string; rates?: RateSet; dense?: boolean }) {
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
       {RATE_KINDS.map((k) => (
         <label key={k} className="block min-w-0 text-sm">
           <span className="label">{rateKindLabel(k)}</span>

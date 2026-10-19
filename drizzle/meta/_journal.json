@@ -253,6 +253,13 @@
       "when": 1792439999807,
       "tag": "0035_own_units",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1792442088197,
+      "tag": "0036_wep_av_rate",
+      "breakpoints": true
     }
   ]
 }

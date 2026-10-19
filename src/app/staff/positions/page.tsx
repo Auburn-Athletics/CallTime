@@ -5,7 +5,7 @@ import { shifts } from "@/db/schema";
 import { ConfirmButton } from "@/components/confirm-button";
 import { PageHeader } from "@/components/ui";
 import { listPeople, listPositions, listShowTypesWithPositions } from "@/lib/data";
-import { positionRatesLabel, ratesOf } from "@/lib/pay";
+import { ownRateName, positionRatesLabel, ratesOf } from "@/lib/pay";
 import { requirePage } from "@/lib/permissions";
 import { showColor } from "@/lib/show-colors";
 import { StaffTabs } from "../tabs";
@@ -91,8 +91,9 @@ export default async function PositionsPage() {
         )}
         <p className="mt-3 text-xs text-slate-500">
           Linear show types pay the Linear rate per game and football show types the Football rate per game; videoboard show types pay the VB rate per
-          hour, and the rest the Digital rate per hour. Hourly-only positions, like Office Hours, pay their student or TES hourly rate on every show
-          type. Set how many of each position a game needs on the Show Types tab. Approve staff for positions on their profile.
+          hour, {ownRateName()} the {ownRateName()} rate per hour, and the rest the Digital rate per hour. Hourly-only positions, like Office Hours,
+          pay their student or TES hourly rate on every show type. Set how many of each position a game needs on the Show Types tab. Approve staff for
+          positions on their profile.
         </p>
       </div>
     </>

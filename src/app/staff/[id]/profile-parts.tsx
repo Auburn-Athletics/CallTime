@@ -50,7 +50,7 @@ export async function profileData(person: Person, day: string) {
   // A position's starting rates for this person; an hourly-only one starts at the student or TES rate.
   const assignmentRates = (x: (typeof positions)[number] | undefined) =>
     x?.hourlyOnly
-      ? { hourlyOnly: true, rates: { hourly: startingHourly(x, person.type), vb: null, linear: null, football: null } }
+      ? { hourlyOnly: true, rates: { hourly: startingHourly(x, person.type), vb: null, linear: null, football: null, wepav: null } }
       : { rates: ratesOf(x) };
 
   // Every position with the show types that use it, and every show type as a show level with the rate it pays.

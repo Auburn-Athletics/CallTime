@@ -248,6 +248,7 @@ async function checkOrImport(_prev: ImportResult, form: FormData): Promise<Impor
                     vbRateCents: r.vbRateCents,
                     linearRateCents: r.linearRateCents,
                     footballRateCents: r.footballRateCents,
+                    wepAvRateCents: r.wepAvRateCents,
                   };
             }),
           )

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { dueMonths } from "./due-months";
 import { DEFAULT_FEATURES, setFeatures } from "./features";
-import { payFor, rateKindLabel, rateLabel } from "./pay";
+import { payBasis, payFor, pickRate, rateKindLabel, rateLabel } from "./pay";
 
 afterEach(() => setFeatures(DEFAULT_FEATURES));
 
@@ -19,6 +19,18 @@ describe("employees clock in", () => {
     expect(rateLabel({ basis: "hourly", cents: 1500 })).toBe("$15.00 digital");
     expect(rateLabel({ basis: "hourly", cents: 900, plain: true })).toBe("$9.00/shift");
     expect(rateKindLabel("vb")).toBe("VB per game");
+  });
+});
+
+describe("WEP-AV rate", () => {
+  it("pays WEP-AV shows their own hourly rate", () => {
+    expect(payBasis("WEP-AV")).toBe("wepav");
+    expect(payBasis("wep av")).toBe("wepav");
+    expect(payBasis("Linear broadcast")).toBe("linear");
+    expect(pickRate("WEP-AV", { hourly: 1500, vb: 1400, linear: 7500, football: 9000, wepav: 1700 })).toEqual({ basis: "wepav", cents: 1700 });
+    expect(payFor({ basis: "wepav", cents: 1700 }, 2)).toBe(3400);
+    expect(rateLabel({ basis: "wepav", cents: 1700 })).toBe("$17.00/hr WEP-AV");
+    expect(rateKindLabel("wepav")).toBe("WEP-AV per hour");
   });
 });
 

@@ -1,6 +1,6 @@
 import "server-only";
 import { listPeople, payRateLookup, punchesBetween, scheduledHours } from "@/lib/data";
-import { payFor, paysNothing, type RateKind } from "@/lib/pay";
+import { ownRateName, payFor, paysNothing, type RateKind } from "@/lib/pay";
 import { workedHours } from "@/lib/clock";
 import { features } from "@/lib/features";
 import type { PersonType } from "@/db/schema";
@@ -11,7 +11,13 @@ import type { PersonType } from "@/db/schema";
  */
 export const DOLLARS_PER_UNIT = 25;
 
-export const PAY_CODE: Record<RateKind, string> = { linear: "Linear", football: "Football", hourly: "Digital hourly", vb: "VB hourly" };
+export const PAY_CODE: Record<RateKind, string> = {
+  linear: "Linear",
+  football: "Football",
+  hourly: "Digital hourly",
+  vb: "VB hourly",
+  wepav: `${ownRateName()} hourly`,
+};
 
 export type KronosLine = {
   punchId: number;
