@@ -4,7 +4,7 @@ import { and, eq, ne } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { people, personRole, schedulerPositions, schedulerShowTypes } from "@/db/schema";
+import { notifyEvent, people, personRole, schedulerPositions, schedulerShowTypes } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import { requireRole, ROLE_LABEL } from "@/lib/permissions";
 import { normalizeHex } from "@/lib/colors";
@@ -23,6 +23,12 @@ import {
   type WeeklyLimits,
 } from "@/lib/settings";
 import { checkSlack, clearSlackCache, savedSlackToken } from "@/lib/slack";
+import { notifyTemplates, saveNotifyTemplates } from "@/lib/notify";
+import { EVENTS } from "@/lib/notify-options";
+import { emailHtml, emailText, fillTemplate, pushText, sampleData, STARTER_TEMPLATES } from "@/lib/notify-templates";
+import { sendEmail } from "@/lib/email";
+import { sendPush } from "@/lib/push";
+import { isDemo } from "@/lib/demo-mode";
 
 type Result = { error?: string; ok?: string } | null;
 
@@ -370,4 +376,51 @@ export async function saveBackupClockOut(form: FormData) {
   await setSettings({ backupClockOutMinutes: on ? String(minutes) : "off" });
   await audit("settings.auto_clock_out", on ? `Backup clock-out set to ${minutes} minutes after a shift ends.` : "Turned the backup clock-out off.");
   revalidatePath("/admin");
+}
+
+const template = z.object({
+  subject: z.string().trim().min(1, "Give the email a subject.").max(200),
+  body: z.string().trim().min(1, "Write the email message.").max(5000),
+  pushTitle: z.string().trim().min(1, "Give the push a title.").max(120),
+  pushBody: z.string().trim().min(1, "Write the push message.").max(500),
+});
+const notifyEventId = z.enum(notifyEvent.enumValues);
+
+/** Admin settings › Notifications: one alert's email and push wording. `null` puts the starter wording back. */
+export async function saveNotifyTemplate(event: string, input: unknown): Promise<Result> {
+  await requireRole("admin");
+  const which = notifyEventId.parse(event);
+  const all = await notifyTemplates();
+  let next = STARTER_TEMPLATES[which];
+  if (input != null) {
+    const parsed = template.safeParse(input);
+    if (!parsed.success) return { error: parsed.error.issues[0].message };
+    next = parsed.data;
+  }
+  await saveNotifyTemplates({ ...all, [which]: next });
+  const label = EVENTS.find((e) => e.id === which)?.label ?? which;
+  await audit("settings.notify_template", input == null ? `Put back the starter wording for "${label}".` : `Changed the wording for "${label}".`);
+  revalidatePath("/admin");
+  return { ok: input == null ? "Starter wording put back." : "Saved. The next notifications use this wording." };
+}
+
+/** Sends this wording, filled in with made-up shifts, to the administrator's own email and push devices. */
+export async function sendNotifyTemplatePreview(input: unknown): Promise<Result> {
+  const me = await requireRole("admin");
+  const parsed = template.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  if (isDemo()) return { ok: "The demo site doesn't send notifications. On your own site this sends the preview to your email and phone." };
+  const base = process.env.APP_URL?.replace(/\/$/, "") ?? "";
+  const data = { ...sampleData(`${base}/my/${me.scheduleToken}`), firstName: me.firstName, lastName: me.lastName, sender: me.name };
+  const t = parsed.data;
+  const body = fillTemplate(t.body, data);
+  const [email, push] = await Promise.all([
+    sendEmail(me.email, `[Preview] ${pushText(fillTemplate(t.subject, data)).split("\n")[0]}`, emailText(body), { html: emailHtml(body) }),
+    sendPush(me.id, { title: pushText(fillTemplate(t.pushTitle, data)), body: pushText(fillTemplate(t.pushBody, data)).slice(0, 1000) }),
+  ]);
+  const parts = [
+    email ? `Preview emailed to ${me.email}.` : "The preview email couldn't be sent.",
+    push ? "Push sent." : "No push device is on for you.",
+  ];
+  return email || push ? { ok: parts.join(" ") } : { error: parts.join(" ") };
 }

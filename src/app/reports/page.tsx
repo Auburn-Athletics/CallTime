@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { features } from "@/lib/features";
 import Link from "next/link";
 import { Empty, PageHeader, PERSON_TYPE_LABEL, SegmentTabs, ShowTypeChip } from "@/components/ui";
@@ -12,7 +13,6 @@ import { ReleasedShifts } from "./released-shifts";
 import { LateClockIns } from "./late-clock-ins";
 import { LinkSelect } from "@/components/link-select";
 import { CheckAllEvents, CoverageDownload } from "./coverage-download";
-import { NotificationReadiness } from "./notification-readiness";
 import { ScheduledVsActual } from "./scheduled-vs-actual";
 
 export const metadata = { title: "Reports" };
@@ -29,7 +29,6 @@ const REPORTS = [
   { id: "releases", label: "Released Shifts" },
   { id: "lateclock", label: "Late Clock-Ins" },
   { id: "actual", label: "Scheduled vs. Actual" },
-  { id: "notifications", label: "Notifications" },
 ] as const;
 type Report = (typeof REPORTS)[number]["id"];
 
@@ -78,6 +77,8 @@ export default async function ReportsPage({
 }) {
   await requirePage("admin");
   const search = await searchParams;
+  // Notifications moved to Admin settings (Jake, 2026-10-20); old links still land there.
+  if (search.report === "notifications") redirect("/admin?section=notifications");
   // Late Clock-Ins and Late Availability go when the department turns off clocking in or due dates (Admin settings).
   const reports = REPORTS.filter(
     (r) => ((r.id !== "lateclock" && r.id !== "actual") || features().clockIn) && (r.id !== "late" || features().availabilityDue),
@@ -114,7 +115,7 @@ export default async function ReportsPage({
     return `/reports?${q}`;
   };
   const reportLinks = reports.map((r) => ({
-    href: r.id === "releases" || r.id === "notifications" ? `/reports?report=${r.id}` : link({ report: r.id }),
+    href: r.id === "releases" ? `/reports?report=${r.id}` : link({ report: r.id }),
     label: r.label,
     on: r.id === report,
   }));
@@ -207,13 +208,11 @@ export default async function ReportsPage({
             ? due
               ? `Availability due ${formatDay(`${due} 00:00:00`)}`
               : undefined
-            : report === "notifications"
-              ? "Who can get push and email"
-              : report === "releases"
-                ? isDay(search.from) || isDay(search.to)
-                  ? rangeTitle
-                  : "All time"
-                : rangeTitle
+            : report === "releases"
+              ? isDay(search.from) || isDay(search.to)
+                ? rangeTitle
+                : "All time"
+              : rangeTitle
         }
       />
 
@@ -245,7 +244,7 @@ export default async function ReportsPage({
         </div>
       )}
 
-      {!spanned && report !== "late" && report !== "releases" && report !== "notifications" && (
+      {!spanned && report !== "late" && report !== "releases" && (
         <form className="mb-6 flex flex-wrap items-end gap-2">
           <input type="hidden" name="report" value={report} />
           {report === "coverage" && <input type="hidden" name="span" value="timeline" />}
@@ -472,8 +471,6 @@ export default async function ReportsPage({
       {report === "late" && <LateAvailability dates={dueDates} month={dueMonth} />}
 
       {report === "lateclock" && <LateClockIns from={from} end={end} />}
-
-      {report === "notifications" && <NotificationReadiness />}
 
       {report === "actual" && <ScheduledVsActual from={from} end={end} />}
 

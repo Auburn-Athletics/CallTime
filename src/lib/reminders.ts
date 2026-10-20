@@ -23,6 +23,7 @@ export async function sendShiftReminders(now = nowLocal()) {
       startsAt: shifts.startsAt,
       endsAt: shifts.endsAt,
       title: events.title,
+      venue: events.venue,
       positionName: positions.name,
     })
     .from(shifts)
@@ -65,6 +66,8 @@ export async function sendShiftReminders(now = nowLocal()) {
     await notify(personId, kind, {
       subject: soon ? "Your shift starts in less than an hour" : "Your shift is coming up",
       text: `${s.title}, ${s.positionName}, starts ${when} (until ${formatTime(s.endsAt)}).`,
+      shifts: [{ title: s.title, position: s.positionName, startsAt: s.startsAt, endsAt: s.endsAt, venue: s.venue }],
+      starts: when,
     });
     count++;
   }

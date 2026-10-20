@@ -10,7 +10,7 @@ type NotifyChannel = keyof NotifyPrefs;
 type DeviceState = "checking" | "unsupported" | "blocked" | "off" | "on";
 
 /** The browser's push subscription for this device, and turning it on or off. */
-function usePushDevice(vapidKey: string) {
+export function usePushDevice(vapidKey: string) {
   const [state, setState] = useState<DeviceState>("checking");
   useEffect(() => {
     if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return setState("unsupported");

@@ -1,10 +1,11 @@
 import "server-only";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
-import { notificationOptOuts, notifications, people, type NotifyChannel, type NotifyEvent } from "@/db/schema";
+import { appSettings, notificationOptOuts, notifications, people, type NotifyChannel, type NotifyEvent } from "@/db/schema";
 import { sendEmail } from "@/lib/email";
 import { CHANNELS, EVENTS, type NotifyPrefs } from "@/lib/notify-options";
 import { sendPush } from "@/lib/push";
+import { emailHtml, emailText, fillTemplate, pushText, type TemplateShift, type Templates, withStarters } from "@/lib/notify-templates";
 import { nowLocal } from "@/lib/time";
 
 /** A person's notification settings: for each channel, the alerts that are on (all of them unless turned off). */
@@ -28,6 +29,29 @@ export async function setChannelPrefs(personId: number, channel: keyof NotifyPre
   });
 }
 
+const TEMPLATES_KEY = "notifyTemplates";
+let cached: { at: number; templates: Templates } | undefined;
+
+/** Admin settings › Notifications wording for each alert, over the starters. */
+export async function notifyTemplates(): Promise<Templates> {
+  if (cached && Date.now() - cached.at < 30_000) return cached.templates;
+  const db = await getDb();
+  const [row] = await db.select().from(appSettings).where(eq(appSettings.key, TEMPLATES_KEY));
+  let saved = null;
+  try {
+    saved = row ? JSON.parse(row.value) : null;
+  } catch {}
+  cached = { at: Date.now(), templates: withStarters(saved) };
+  return cached.templates;
+}
+
+export async function saveNotifyTemplates(templates: Templates) {
+  const db = await getDb();
+  const value = JSON.stringify(templates);
+  await db.insert(appSettings).values({ key: TEMPLATES_KEY, value }).onConflictDoUpdate({ target: appSettings.key, set: { value } });
+  cached = undefined;
+}
+
 const link = (path?: string) => (process.env.APP_URL && path ? `${process.env.APP_URL.replace(/\/$/, "")}${path}` : null);
 
 /**
@@ -35,7 +59,11 @@ const link = (path?: string) => (process.env.APP_URL && path ? `${process.env.AP
  * email and push for the channels where they have this alert on.
  * Returns which channels actually went out.
  */
-export async function notify(personId: number, event: NotifyEvent, message: { subject: string; text: string; path?: string }) {
+export async function notify(
+  personId: number,
+  event: NotifyEvent,
+  message: { subject: string; text: string; path?: string; shifts?: TemplateShift[]; sender?: string; starts?: string },
+) {
   const db = await getDb();
   const [person] = await db.select().from(people).where(eq(people.id, personId));
   if (!person?.active || !person.approved) return { email: false, push: false };
@@ -48,9 +76,27 @@ export async function notify(personId: number, event: NotifyEvent, message: { su
     .insert(notifications)
     .values({ personId, message: `${message.subject}\n${message.text}`, createdAt: nowLocal() })
     .returning();
+  // The department's wording for this alert (Admin settings › Notifications), filled in for this person.
+  const template = (await notifyTemplates())[event];
+  const fill = (text: string) =>
+    fillTemplate(text, {
+      firstName: person.firstName,
+      lastName: person.lastName,
+      sender: message.sender ?? "CallTime",
+      title: message.subject,
+      details: message.text,
+      link: url ?? "",
+      shifts: message.shifts,
+      starts: message.starts,
+    });
+  const body = fill(template.body);
   const [email, push] = await Promise.all([
-    wants("email") ? sendEmail(person.email, message.subject, url ? `${message.text}\n\nOpen the scheduler: ${url}` : message.text) : false,
-    wants("push") ? sendPush(personId, { title: message.subject, body: message.text, url: path }).then((n) => n > 0) : false,
+    wants("email") ? sendEmail(person.email, pushText(fill(template.subject)).split("\n")[0], emailText(body), { html: emailHtml(body) }) : false,
+    wants("push")
+      ? sendPush(personId, { title: pushText(fill(template.pushTitle)), body: pushText(fill(template.pushBody)).slice(0, 1000), url: path }).then(
+          (n) => n > 0,
+        )
+      : false,
   ]);
   if (email) await db.update(notifications).set({ emailedAt: nowLocal() }).where(eq(notifications.id, note.id));
   return { email, push };

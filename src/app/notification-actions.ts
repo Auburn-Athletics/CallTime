@@ -113,7 +113,7 @@ export async function emailPushSetupSteps(_prev: Result): Promise<Result> {
     "Android or computer: open CallTime, go to Profile > Notifications and turn on Push notification, then tap Allow.",
     "",
     "Then tap Send Me a Test to check it works. Do this on each phone or computer you want notifications on.",
-    ...(base ? ["", `Open your notification settings: ${base}/profile#notifications`] : []),
+    ...(base ? ["", `Or let CallTime walk you through it: ${base}/welcome`] : []),
   ].join("\n");
   let sent = 0;
   for (const p of to) if (await sendEmail(p.email, "Turn on CallTime notifications", text)) sent++;

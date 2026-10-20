@@ -35,6 +35,9 @@ import { dueMonths } from "@/lib/due-months";
 import { PermissionsList } from "./permissions";
 import { SlackForm } from "./social";
 import { slackStatus } from "@/lib/slack";
+import { notifyTemplates } from "@/lib/notify";
+import { NotificationReadiness } from "./notification-readiness";
+import { NotifyTemplates } from "./notify-templates";
 
 export const metadata = { title: "Admin settings" };
 
@@ -42,6 +45,7 @@ const SECTIONS = [
   { id: "customization", label: "Customization" },
   { id: "scheduling", label: "Scheduling" },
   { id: "time", label: "Time and Language" },
+  { id: "notifications", label: "Notifications" },
   { id: "integration", label: "Integration" },
   { id: "activity", label: "Activity" },
 ] as const;
@@ -50,7 +54,7 @@ type Section = (typeof SECTIONS)[number]["id"];
 /**
  * Administrators only. Buttons like the Schedule tab's split the page (Jake,
  * 2026-10-14): Customization (colors and logo), Scheduling (clock-in window,
- * hour limits, permissions), Time and Language (2026-10-15), Integration (Weather, Slack) and Activity.
+ * hour limits, permissions), Time and Language (2026-10-15), Notifications (2026-10-20), Integration (Weather, Slack) and Activity.
  */
 export default async function AdminSettingsPage({ searchParams }: { searchParams: Promise<{ section?: string }> }) {
   const me = await requirePage("admin");
@@ -58,7 +62,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
   const section: Section = SECTIONS.find((s) => s.id === (asked === "slack" ? "integration" : asked))?.id ?? "customization";
   return (
     <>
-      <PageHeader title="Admin settings" subtitle="Your department's look, scheduling rules, time and language, and integrations." />
+      <PageHeader title="Admin settings" subtitle="Your department's look, scheduling rules, time and language, notifications, and integrations." />
       <SegmentTabs
         label="Admin settings sections"
         items={SECTIONS.map((s) => ({ href: s.id === "customization" ? "/admin" : `/admin?section=${s.id}`, label: s.label, on: s.id === section }))}
@@ -66,6 +70,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
       {section === "customization" && <Customization me={me} />}
       {section === "scheduling" && <Scheduling meId={me.id} />}
       {section === "time" && <TimeSection />}
+      {section === "notifications" && <NotificationsSection />}
       {section === "integration" && <IntegrationSection />}
       {section === "activity" && <ActivitySection />}
     </>
@@ -367,6 +372,26 @@ async function TimeSection() {
       </p>
       <TimeLanguageForm prefs={timePrefs()} />
     </section>
+  );
+}
+
+/** Who can get email and push, and the wording of every alert (moved from Reports, Jake 2026-10-20). */
+async function NotificationsSection() {
+  const templates = await notifyTemplates();
+  return (
+    <>
+      <NotificationReadiness />
+      <section id="templates" className="card mt-6 mb-6 scroll-mt-4">
+        <div className="border-b border-slate-100 p-5 pb-3">
+          <h2 className="text-lg font-semibold">Message Templates</h2>
+          <p className="text-sm text-slate-500">
+            The wording of each email and push notification. Each person&apos;s name, their shifts and a link to CallTime are filled in when it&apos;s
+            sent.
+          </p>
+        </div>
+        <NotifyTemplates templates={templates} />
+      </section>
+    </>
   );
 }
 

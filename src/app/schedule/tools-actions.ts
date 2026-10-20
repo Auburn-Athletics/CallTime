@@ -8,6 +8,7 @@ import { events, people, positions, shifts, unavailability } from "@/db/schema";
 import { blockedDuring, coverage, eligibleByPosition, getEvent, listEvents } from "@/lib/data";
 import { audit } from "@/lib/audit";
 import { notify } from "@/lib/notify";
+import type { TemplateShift } from "@/lib/notify-templates";
 import { canManageGames, canSchedule, isAdmin, requireRole, type Viewer } from "@/lib/permissions";
 import { checkSchedule } from "@/lib/schedule-check";
 import { addDays, formatDay, formatShortDay, formatTime, nowLocal, toDate, weekStart } from "@/lib/time";
@@ -248,9 +249,10 @@ export async function publishSchedule(input: { from: string; to: string }) {
   const from = day.parse(input.from);
   const to = day.parse(input.to);
   // Only administrators publish (Jake, 2026-10-13).
-  const rows = await unpublished(from, to, await requireRole("admin"));
+  const v = await requireRole("admin");
+  const rows = await unpublished(from, to, v);
   const range = `${formatShortDay(`${from} 00:00:00`)} – ${formatShortDay(`${addDays(to, -1)} 00:00:00`)}`;
-  return publishRows(rows, `Your schedule for ${range} is posted`);
+  return publishRows(rows, `Your schedule for ${range} is posted`, v.name);
 }
 
 /**
@@ -264,13 +266,13 @@ export async function publishPosition(eventId: number, positionId: number) {
   if (!event) return { shifts: 0, people: 0, emailed: 0, openNotified: 0 };
   const first = dayKeyOf(event.shifts.reduce((m, s) => (s.startsAt < m ? s.startsAt : m), event.callTime));
   const rows = (await unpublished(first, addDays(first, 2), v)).filter((r) => r.eventId === eventId && r.positionId === positionId);
-  return publishRows(rows, `You're on the schedule: ${event.title}`);
+  return publishRows(rows, `You're on the schedule: ${event.title}`, v.name);
 }
 
 const dayKeyOf = (local: string) => local.slice(0, 10);
 
 /** Marks shifts published and tells each person on them, and everyone who could pick up the open ones. */
-async function publishRows(rows: Awaited<ReturnType<typeof unpublished>>, addedSubject: string) {
+async function publishRows(rows: Awaited<ReturnType<typeof unpublished>>, addedSubject: string, sender: string) {
   if (!rows.length) return { shifts: 0, people: 0, emailed: 0, openNotified: 0 };
   const db = await getDb();
   const now = nowLocal();
@@ -289,22 +291,39 @@ async function publishRows(rows: Awaited<ReturnType<typeof unpublished>>, addedS
   for (const r of rows) if (r.personId) byPerson.set(r.personId, [...(byPerson.get(r.personId) ?? []), r]);
   const line = (r: (typeof rows)[number]) =>
     `${formatDay(r.startsAt)}: ${r.title}, ${r.positionName}, ${formatTime(r.startsAt)} – ${formatTime(r.endsAt)}`;
+  const block = (r: (typeof rows)[number]) => ({ title: r.title, position: r.positionName, startsAt: r.startsAt, endsAt: r.endsAt, venue: r.venue });
 
   // Each person hears about new shifts ("schedule posted") and changed ones separately, by the ways they picked.
   let emailed = 0;
   for (const [personId, list] of byPerson) {
     const added = list.filter((r) => !r.everPublished);
     const changed = list.filter((r) => r.everPublished);
-    if (added.length && (await notify(personId, "published", { subject: addedSubject, text: added.map(line).join("\n") })).email) emailed++;
-    if (changed.length && (await notify(personId, "changed", { subject: "Your schedule changed", text: changed.map(line).join("\n") })).email)
+    if (
+      added.length &&
+      (await notify(personId, "published", { subject: addedSubject, text: added.map(line).join("\n"), shifts: added.map(block), sender })).email
+    )
+      emailed++;
+    if (
+      changed.length &&
+      (
+        await notify(personId, "changed", {
+          subject: "Your schedule changed",
+          text: changed.map(line).join("\n"),
+          shifts: changed.map(block),
+          sender,
+        })
+      ).email
+    )
       emailed++;
   }
   // Open shifts: everyone qualified for the position and free at that time hears about them.
   const offers = await openShiftOffers(rows.filter((r) => r.pickup && !r.personId));
-  for (const [personId, lines] of offers) {
+  for (const [personId, list] of offers) {
     const sent = await notify(personId, "pickup", {
       subject: "Open shifts you can pick up",
-      text: `${lines.join("\n")}\nPick one up from your dashboard or My schedule.`,
+      text: `${list.map((o) => o.line).join("\n")}\nPick one up from your dashboard or My schedule.`,
+      shifts: list.map((o) => o.shift),
+      sender,
     });
     if (sent.email) emailed++;
   }
@@ -318,7 +337,7 @@ async function publishRows(rows: Awaited<ReturnType<typeof unpublished>>, addedS
 
 /** Who to tell about newly published open shifts: per person, a line for each game and position they could pick up. */
 async function openShiftOffers(open: { eventId: number; positionId: number }[]) {
-  const out = new Map<number, string[]>();
+  const out = new Map<number, { line: string; shift: TemplateShift }[]>();
   for (const eventId of new Set(open.map((o) => o.eventId))) {
     const event = await getEvent(eventId);
     if (!event) continue;
@@ -328,9 +347,10 @@ async function openShiftOffers(open: { eventId: number; positionId: number }[]) 
       const spots = event.shifts.filter((s) => s.positionId === positionId && s.pickup && !s.personId);
       if (!spots.length) continue;
       const line = `${formatDay(event.startsAt)}: ${event.title}, ${spots[0].positionName}, ${formatTime(spots[0].startsAt)} – ${formatTime(spots[0].endsAt)} (${spots.length} open)`;
+      const shift = { title: event.title, position: spots[0].positionName, startsAt: spots[0].startsAt, endsAt: spots[0].endsAt, venue: event.venue };
       for (const p of eligible[positionId] ?? []) {
         if (onGame.has(p.id)) continue;
-        out.set(p.id, [...(out.get(p.id) ?? []), line]);
+        out.set(p.id, [...(out.get(p.id) ?? []), { line, shift }]);
       }
     }
   }
@@ -347,6 +367,7 @@ async function unpublished(from: string, to: string, v: Viewer) {
       startsAt: shifts.startsAt,
       endsAt: shifts.endsAt,
       title: events.title,
+      venue: events.venue,
       positionName: positions.name,
       showTypeId: events.showTypeId,
       positionId: shifts.positionId,

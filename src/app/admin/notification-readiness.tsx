@@ -52,7 +52,7 @@ export async function NotificationReadiness() {
       <section className="card">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4">
           <div>
-            <h2 className="font-semibold">Notifications</h2>
+            <h2 className="font-semibold">Who Can Get Notifications</h2>
             <p className="max-w-2xl text-sm text-slate-500">
               Push works on each phone or computer once the employee turns it on there, in Profile › Notifications. On iPhone they first add CallTime
               to their Home Screen (Share › Add to Home Screen) and open it from there. Employees can tap Send Me a Test to check.
