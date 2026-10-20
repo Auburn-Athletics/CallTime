@@ -13,6 +13,7 @@ import { LateClockIns } from "./late-clock-ins";
 import { LinkSelect } from "@/components/link-select";
 import { CheckAllEvents, CoverageDownload } from "./coverage-download";
 import { NotificationReadiness } from "./notification-readiness";
+import { ScheduledVsActual } from "./scheduled-vs-actual";
 
 export const metadata = { title: "Reports" };
 
@@ -27,6 +28,7 @@ const REPORTS = [
   { id: "late", label: "Late Availability" },
   { id: "releases", label: "Released Shifts" },
   { id: "lateclock", label: "Late Clock-Ins" },
+  { id: "actual", label: "Scheduled vs. Actual" },
   { id: "notifications", label: "Notifications" },
 ] as const;
 type Report = (typeof REPORTS)[number]["id"];
@@ -77,7 +79,9 @@ export default async function ReportsPage({
   await requirePage("admin");
   const search = await searchParams;
   // Late Clock-Ins and Late Availability go when the department turns off clocking in or due dates (Admin settings).
-  const reports = REPORTS.filter((r) => (r.id !== "lateclock" || features().clockIn) && (r.id !== "late" || features().availabilityDue));
+  const reports = REPORTS.filter(
+    (r) => ((r.id !== "lateclock" && r.id !== "actual") || features().clockIn) && (r.id !== "late" || features().availabilityDue),
+  );
   const report: Report = reports.some((r) => r.id === search.report) ? (search.report as Report) : "hours";
   const span: Span = SPANS.some((x) => x.id === search.span) ? (search.span as Span) : "week";
   const date = isDay(search.date) ? search.date! : today();
@@ -470,6 +474,8 @@ export default async function ReportsPage({
       {report === "lateclock" && <LateClockIns from={from} end={end} />}
 
       {report === "notifications" && <NotificationReadiness />}
+
+      {report === "actual" && <ScheduledVsActual from={from} end={end} />}
 
       {report === "releases" && <ReleasedShifts from={isDay(search.from) ? search.from : undefined} to={isDay(search.to) ? search.to : undefined} />}
 

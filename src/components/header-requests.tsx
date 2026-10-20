@@ -4,11 +4,12 @@ import Link from "next/link";
 import { features } from "@/lib/features";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { approveLeave, approvePickup, declinePickup, denyLeave } from "@/app/actions";
+import { approveSwap, declineSwap } from "@/app/swap-actions";
 import { Avatar } from "@/components/ui";
 import type { AdminRequests } from "@/lib/data";
 import { formatDay, formatShortDay, formatTime } from "@/lib/time";
 
-type Which = "releases" | "open" | "leave";
+type Which = "releases" | "open" | "leave" | "swaps";
 
 const name = (p: { firstName: string; lastName: string }) => `${p.firstName} ${p.lastName}`;
 const when = (local: string) => `${formatShortDay(local)} at ${formatTime(local)}`;
@@ -42,6 +43,11 @@ export function HeaderRequests({ data }: { data: AdminRequests }) {
             <path d="M10 4v12M4 10h12" />
           </HeaderButton>
         )}
+        {data.swaps.length > 0 && (
+          <HeaderButton label="Shift swaps" count={data.swaps.length} alert onClick={() => setWhich("swaps")}>
+            <path d="M5 7h10M12 4l3 3-3 3M15 13H5M8 10l-3 3 3 3" />
+          </HeaderButton>
+        )}
         <HeaderButton label="Leave requests" count={data.leave.length} alert={data.leave.length > 0} onClick={() => setWhich("leave")}>
           <rect x="3.5" y="5" width="13" height="11.5" rx="2" />
           <path d="M3.5 9h13M7 3v3.5M13 3v3.5" />
@@ -51,6 +57,7 @@ export function HeaderRequests({ data }: { data: AdminRequests }) {
         {which === "releases" && <Releases releases={data.releases} />}
         {which === "open" && <OpenRequests requests={data.open} />}
         {which === "leave" && <LeaveRequests leave={data.leave} />}
+        {which === "swaps" && <Swaps swaps={data.swaps} />}
       </RequestsDialog>
     </>
   );
@@ -107,6 +114,7 @@ const TITLES: Record<Which, { title: string; intro: string }> = {
   releases: { title: "Shift releases", intro: "Shifts employees have released. Approve a coworker who picked one up to move it to them." },
   open: { title: "Open shift requests", intro: "Employees asking to work an open shift." },
   leave: { title: "Leave requests", intro: "Time off waiting for a decision." },
+  swaps: { title: "Shift swaps", intro: "Trades both employees agreed to. Approve one to switch who works each shift." },
 };
 
 function RequestsDialog({ which, onClose, children }: { which: Which | null; onClose: () => void; children: React.ReactNode }) {
@@ -293,6 +301,64 @@ function OpenRequests({ requests }: { requests: AdminRequests["open"] }) {
                 </div>
               </div>
               <PickupButtons id={q.id} approve={approve} decline={decline} pending={pending} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+function Swaps({ swaps }: { swaps: AdminRequests["swaps"] }) {
+  const [approved, approve, approving] = useActionState(approveSwap, null);
+  const [declined, decline, declining] = useActionState(declineSwap, null);
+  const [last, setLast] = useState<"approve" | "decline" | null>(null);
+  const side = (p: AdminRequests["swaps"][number]["requester"], s: AdminRequests["swaps"][number]["from"]) => (
+    <div className="flex min-w-0 items-start gap-2.5">
+      <Avatar person={p} size={36} />
+      <div className="min-w-0 text-sm">
+        <p className="font-semibold">{name(p)} gives up</p>
+        <p className="text-slate-700">
+          {s.positionName} ·{" "}
+          <Link href={`/events/${s.eventId}`} className="hover:underline">
+            {s.title}
+          </Link>
+        </p>
+        <p className="text-slate-600">{shiftTimes(s)}</p>
+      </div>
+    </div>
+  );
+  return (
+    <>
+      <Message state={last === "approve" ? approved : last === "decline" ? declined : null} />
+      {swaps.length === 0 ? (
+        <Empty>No shift swaps waiting.</Empty>
+      ) : (
+        <ul className="space-y-3">
+          {swaps.map((s) => (
+            <li key={s.id} className="rounded-xl border border-slate-200 p-4">
+              <div className="grid gap-3 sm:grid-cols-2">
+                {side(s.requester, s.from)}
+                {side(s.partner, s.to)}
+              </div>
+              {s.note && <p className="mt-2 text-xs text-slate-600">&ldquo;{s.note}&rdquo;</p>}
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                <p className="text-xs text-slate-500">Asked {when(s.createdAt)}. Both agreed.</p>
+                <div className="flex gap-2">
+                  <form action={(f) => (setLast("decline"), decline(f))}>
+                    <input type="hidden" name="id" value={s.id} />
+                    <button className="btn-secondary px-3 py-1.5 text-sm" disabled={approving || declining}>
+                      Decline
+                    </button>
+                  </form>
+                  <form action={(f) => (setLast("approve"), approve(f))}>
+                    <input type="hidden" name="id" value={s.id} />
+                    <button className="btn-primary px-3 py-1.5 text-sm" disabled={approving || declining}>
+                      Approve
+                    </button>
+                  </form>
+                </div>
+              </div>
             </li>
           ))}
         </ul>

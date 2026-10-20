@@ -357,6 +357,36 @@ export const shiftHistory = pgTable(
   (t) => [index("shift_history_event").on(t.eventId, t.positionId)],
 );
 
+// Shift swaps (Jake, 2026-10-20): someone offers one of their shifts for a coworker's. The coworker
+// accepts ("asked" → "accepted"), then an administrator approves ("approved") and the two trade.
+// "declined" (by the coworker or an administrator) and "cancelled" (by the asker, or when a shift changes) end it.
+export const swapStatus = pgEnum("swap_status", ["asked", "accepted", "approved", "declined", "cancelled"]);
+export const shiftSwaps = pgTable(
+  "shift_swaps",
+  {
+    id: serial("id").primaryKey(),
+    requesterId: integer("requester_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    partnerId: integer("partner_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    // The asker's shift and the coworker's shift they'd trade it for.
+    fromShiftId: integer("from_shift_id")
+      .notNull()
+      .references(() => shifts.id, { onDelete: "cascade" }),
+    toShiftId: integer("to_shift_id")
+      .notNull()
+      .references(() => shifts.id, { onDelete: "cascade" }),
+    note: text("note"),
+    status: swapStatus("status").notNull().default("asked"),
+    createdAt: localTime("created_at").notNull(),
+    answeredAt: localTime("answered_at"),
+    decidedAt: localTime("decided_at"),
+  },
+  (t) => [index("shift_swaps_status").on(t.status)],
+);
+
 export const pickupRequests = pgTable(
   "pickup_requests",
   {

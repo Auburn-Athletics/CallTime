@@ -22,6 +22,7 @@ import {
   schedulerPositions,
   pickupRequests,
   shiftReleases,
+  shiftSwaps,
 } from "@/db/schema";
 import { addDays, formatDay, formatTime, nowLocal, today } from "@/lib/time";
 import { DEFAULT_PERIOD_START, PERIOD_DAYS, periodStartFor } from "@/lib/pay-period";
@@ -691,6 +692,25 @@ export async function seedSampleDepartment(db: Db) {
     pickup: true,
   });
   await db.insert(pickupRequests).values({ personId: quinn.id, eventId: soccer.id, positionId: pos["Camera"], createdAt: at });
+  // A shift swap Parker asked Taylor (the demo Employee) for: Parker takes Taylor's Volleyball graphics and
+  // Taylor takes Parker's Soccer graphics. Taylor accepts it on the dashboard, then an administrator approves.
+  const taylor = personRows[5];
+  const graphics = (eventId: number) => and(eq(shifts.eventId, eventId), eq(shifts.positionId, pos["Graphics"]));
+  const [soccerGraphics] = await db.update(shifts).set({ personId: parker.id }).where(graphics(soccer.id)).returning();
+  const [volleyballGraphics] = await db
+    .select()
+    .from(shifts)
+    .where(and(graphics(volleyball.id), eq(shifts.personId, taylor.id)));
+  if (soccerGraphics && volleyballGraphics) {
+    await db.insert(shiftSwaps).values({
+      requesterId: parker.id,
+      partnerId: taylor.id,
+      fromShiftId: soccerGraphics.id,
+      toShiftId: volleyballGraphics.id,
+      note: "I have a midterm review session that night",
+      createdAt: at,
+    });
+  }
   // Earlier releases for the Released Shifts report: one picked up, one taken back.
   const lastWeek = addDays(start, -6);
   await db.insert(shiftReleases).values([

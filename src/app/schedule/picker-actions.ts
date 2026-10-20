@@ -62,11 +62,11 @@ export type CrewPickerData = NonNullable<Awaited<ReturnType<typeof loadCrewPicke
 // The Activity log entries that can account for each kind of change.
 const ACTIONS_FOR: Record<string, string[]> = {
   created: ["game.created", "shift.added", "crew.saved", "games.imported", "schedule.imported", "games.copied", "coverage.posted"],
-  assigned: ["crew.saved", "schedule.imported", "games.copied"],
-  removed: ["crew.saved", "games.crew_cleared"],
+  assigned: ["crew.saved", "schedule.imported", "games.copied", "shift.swapped"],
+  removed: ["crew.saved", "games.crew_cleared", "shift.swapped"],
   times: ["crew.saved", "shift.times", "game.updated"],
   posted_open: ["crew.saved", "coverage.posted"],
-  published: ["schedule.published", "crew.saved"],
+  published: ["schedule.published", "crew.saved", "shift.swapped"],
   picked_up: ["shift.picked_up"],
   deleted: ["crew.saved", "shift.removed", "game.deleted", "games.deleted"],
 };

@@ -1370,11 +1370,16 @@ export type AdminRequests = {
   }[];
   /** Leave waiting for a decision, with how many shifts the person is on during it. */
   leave: { id: number; person: Who; startDay: string; endDay: string; notes: string | null; createdAt: string; shifts: LeaveRow["conflicts"] }[];
+  /** Shift swaps both employees agreed to, waiting for an administrator (Jake, 2026-10-20). */
+  swaps: { id: number; note: string | null; createdAt: string; requester: Who; partner: Who; from: SwapSide; to: SwapSide }[];
 };
+type SwapSide = { eventId: number; title: string; positionName: string; startsAt: string; endsAt: string };
 
 export async function adminRequests(now: string): Promise<AdminRequests> {
   const db = await getDb();
-  const [released, asks, leave, photos, openSpots] = await Promise.all([
+  // Loaded here rather than imported at the top: src/lib/swaps.ts uses this file.
+  const { openSwaps } = await import("@/lib/swaps");
+  const [released, asks, leave, photos, openSpots, swaps] = await Promise.all([
     releasedShifts(now),
     db
       .select({
@@ -1407,6 +1412,7 @@ export async function adminRequests(now: string): Promise<AdminRequests> {
       .innerJoin(positions, eq(positions.id, shifts.positionId))
       .where(and(eq(shifts.pickup, true), isNull(shifts.personId), isNotNull(shifts.publishedAt), gt(shifts.startsAt, now)))
       .orderBy(asc(shifts.startsAt), asc(shifts.id)),
+    openSwaps({ status: "accepted" }),
   ]);
   const photo = new Map(photos.map((p) => [p.personId, p.updatedAt]));
   const who = (id: number, firstName: string, lastName: string): Who => ({ id, firstName, lastName, photoVersion: photo.get(id) ?? null });
@@ -1451,6 +1457,20 @@ export async function adminRequests(now: string): Promise<AdminRequests> {
       createdAt: l.createdAt,
       shifts: l.conflicts,
     })),
+    swaps: swaps
+      .filter((s) => s.from.startsAt > now && s.to.startsAt > now)
+      .map((s) => {
+        const side = ({ eventId, title, positionName, startsAt, endsAt }: SwapSide) => ({ eventId, title, positionName, startsAt, endsAt });
+        return {
+          id: s.id,
+          note: s.note,
+          createdAt: s.createdAt,
+          requester: who(s.requester.id, s.requester.firstName, s.requester.lastName),
+          partner: who(s.partner.id, s.partner.firstName, s.partner.lastName),
+          from: side(s.from),
+          to: side(s.to),
+        };
+      }),
   };
 }
 

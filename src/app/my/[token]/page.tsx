@@ -10,6 +10,8 @@ import { viewer } from "@/lib/permissions";
 import { OpenShifts } from "@/components/open-shifts";
 import { RequestLeave } from "@/components/leave-request";
 import { ReleaseShift } from "@/components/release-shift";
+import { SwapRequests, SwapShift } from "@/components/swap-shift";
+import { swapItemsFor } from "@/lib/swaps";
 import { CrewList } from "@/components/crew-list";
 import {
   getPhoto,
@@ -43,10 +45,11 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
     getPhoto(person.id),
     notificationsFor(person.id, 1),
   ]);
-  const [clock, leave, offers] = await Promise.all([
+  const [clock, leave, offers, swaps] = await Promise.all([
     clockState(person.id, nowLocal()),
     listLeave({ personId: person.id }),
     openShiftsFor(person.id, nowLocal()),
+    swapItemsFor(person.id),
   ]);
   const myLeave = leave.filter((l) => l.endDay >= day);
   const typeById = new Map(showTypes.map((t) => [t.id, t]));
@@ -72,6 +75,7 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
         <LocationWatcher token={token} active={!!clock.open} />
       )}
       <OpenShifts offers={offers} token={token} />
+      <SwapRequests items={swaps} token={token} />
 
       {notes[0] && (
         <div className="mb-4 rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900" role="status">
@@ -113,7 +117,14 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
                   released={!!s.releasedAt}
                   token={token}
                   label={`${s.title} · ${s.positionName}`}
-                  extra={<CrewList shiftId={s.id} token={token} label={s.title} />}
+                  extra={
+                    <>
+                      {!s.releasedAt && (
+                        <SwapShift shiftId={s.id} token={token} label={`${s.title} · ${s.positionName} · ${formatDay(s.startsAt)}`} />
+                      )}
+                      <CrewList shiftId={s.id} token={token} label={s.title} />
+                    </>
+                  }
                 />
               ) : (
                 <div className="mt-3 flex">

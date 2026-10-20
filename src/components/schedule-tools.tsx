@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { copyGames, deleteGames, gamesInRange, publishPreview, publishSchedule, type ToolGame } from "@/app/schedule/tools-actions";
+import { copyGames, deleteGames, gamesInRange, publishPreview, publishSchedule, scheduleCheck, type ToolGame } from "@/app/schedule/tools-actions";
+import { CHECK_KINDS, type CheckIssue } from "@/lib/check-kinds";
 import { showColor } from "@/lib/show-colors";
 import { MONTHS, monthWeeks } from "./mini-calendar";
 import { dateLocale, formatTime } from "@/lib/time";
@@ -425,19 +426,153 @@ function CopyDialog({ dialogRef, start, types, open, onClose }: ToolProps) {
   );
 }
 
-function PublishDialog({
+type CheckResult = Awaited<ReturnType<typeof scheduleCheck>>;
+
+/** "Fri, Oct 23" from a day. */
+const shortDay = (d: string) =>
+  new Date(`${d}T12:00:00Z`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+
+/** The day after a day. */
+const nextDay = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * Check Schedule (Jake, 2026-10-20): before publishing, lists what to fix in the
+ * dates picked (unfilled spots, double-booked people, people scheduled when
+ * unavailable or over their weekly hours, not approved for the position, or
+ * with no pay rate), each linking to its game.
+ */
+function CheckDialog({
   dialogRef,
   from: initialFrom,
   to: initialTo,
   open,
   onClose,
+  onPublish,
 }: {
   dialogRef: React.RefObject<HTMLDialogElement | null>;
   from: string;
   to: string;
   open: boolean;
   onClose: () => void;
+  /** Administrators can go on to Publish from here, keeping the dates picked. */
+  onPublish?: (from: string, to: string) => void;
 }) {
+  const [from, setFrom] = useState(initialFrom);
+  const [last, setLast] = useState(initialTo);
+  const [result, setResult] = useState<CheckResult | null>(null);
+  const valid = !!from && !!last && last >= from;
+
+  useEffect(() => {
+    if (!open || !valid) return;
+    let stale = false;
+    setResult(null);
+    scheduleCheck({ from, to: nextDay(last) }).then((r) => !stale && setResult(r));
+    return () => {
+      stale = true;
+    };
+  }, [open, from, last, valid]);
+
+  const groups = CHECK_KINDS.map((k) => ({ ...k, items: result?.issues.filter((i) => i.kind === k.kind) ?? [] }));
+  return (
+    <Dialog dialogRef={dialogRef} title="Check Schedule" onClose={onClose}>
+      <div className="space-y-4 overflow-y-auto p-5">
+        <div className="flex flex-wrap gap-3">
+          <label className="text-sm">
+            <span className="label">Start date</span>
+            <input type="date" className="input" value={from} onChange={(e) => setFrom(e.target.value)} />
+          </label>
+          <label className="text-sm">
+            <span className="label">End date</span>
+            <input type="date" className="input" value={last} onChange={(e) => setLast(e.target.value)} />
+          </label>
+        </div>
+        {!valid ? (
+          <p className="text-sm text-slate-500">Pick a start date on or before the end date.</p>
+        ) : !result ? (
+          <p className="rounded-lg bg-slate-50 px-3 py-3 text-sm text-slate-500">Checking…</p>
+        ) : !result.issues.length ? (
+          <p className="rounded-lg bg-emerald-50 px-3 py-3 text-sm text-emerald-800" role="status">
+            All clear. {result.games} {result.games === 1 ? "game" : "games"} checked and nothing needs fixing
+            {result.unpublished ? `; ${result.unpublished} ${result.unpublished === 1 ? "shift is" : "shifts are"} ready to publish.` : "."}
+          </p>
+        ) : (
+          <>
+            <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900" role="status">
+              {result.issues.length} {result.issues.length === 1 ? "thing" : "things"} to look at in {result.games}{" "}
+              {result.games === 1 ? "game" : "games"}. Click one to open its game.
+            </p>
+            <div className="space-y-4">
+              {groups
+                .filter((g) => g.items.length)
+                .map((g) => (
+                  <section key={g.kind}>
+                    <h3 className="font-semibold">
+                      {g.label} <span className="font-normal text-slate-500">({g.items.length})</span>
+                    </h3>
+                    <p className="text-xs text-slate-500">{g.hint}</p>
+                    <ul className="mt-1.5 divide-y divide-slate-100 rounded-xl border border-slate-200 text-sm">
+                      {g.items.map((i, n) => (
+                        <li key={n}>
+                          <IssueRow issue={i} />
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ))}
+            </div>
+          </>
+        )}
+      </div>
+      <div className="flex justify-end gap-2 border-t border-slate-100 px-5 py-3">
+        <button type="button" className="btn-secondary" onClick={() => dialogRef.current?.close()}>
+          Close
+        </button>
+        {result && !result.unpublished && <p className="mr-auto self-center text-xs text-slate-500">Everything here is already published.</p>}
+        {onPublish && !!result?.unpublished && (
+          <button type="button" className="btn-primary" onClick={() => onPublish(from, last)}>
+            {result?.issues.length ? "Publish Anyway" : "Continue to Publish"}
+          </button>
+        )}
+      </div>
+    </Dialog>
+  );
+}
+
+function IssueRow({ issue }: { issue: CheckIssue }) {
+  const inner = (
+    <>
+      <span className="w-24 shrink-0 text-slate-500 tabular-nums">{shortDay(issue.when.slice(0, 10))}</span>
+      <span className="min-w-0 flex-1">{issue.text}</span>
+    </>
+  );
+  return issue.eventId ? (
+    <Link href={`/events/${issue.eventId}`} className="flex gap-3 px-3 py-2 hover:bg-slate-50">
+      {inner}
+      <span aria-hidden className="text-slate-400">
+        ›
+      </span>
+    </Link>
+  ) : (
+    <div className="flex gap-3 px-3 py-2">{inner}</div>
+  );
+}
+
+function PublishDialog({
+  dialogRef,
+  from: initialFrom,
+  to: initialTo,
+  open,
+  onClose,
+  onCheck,
+}: {
+  dialogRef: React.RefObject<HTMLDialogElement | null>;
+  from: string;
+  to: string;
+  open: boolean;
+  onClose: () => void;
+  onCheck: (from: string, to: string) => void;
+}) {
+  const [problems, setProblems] = useState<number | null>(null);
   const router = useRouter();
   const [from, setFrom] = useState(initialFrom);
   const [last, setLast] = useState(initialTo);
@@ -451,6 +586,7 @@ function PublishDialog({
     if (!open || !valid) return;
     let stale = false;
     publishPreview({ from, to: end }).then((p) => !stale && setPreview(p));
+    scheduleCheck({ from, to: end }).then((c) => !stale && setProblems(c.issues.length));
     return () => {
       stale = true;
     };
@@ -490,6 +626,14 @@ function PublishDialog({
             {preview.shifts === 0
               ? "Everything in these dates is already published."
               : `${preview.shifts} new or changed ${preview.shifts === 1 ? "shift" : "shifts"} · ${preview.people} ${preview.people === 1 ? "person" : "people"} to notify`}
+          </p>
+        )}
+        {valid && !result && !!problems && (
+          <p className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            {problems} {problems === 1 ? "thing" : "things"} to look at first, like unfilled spots or double-booked people.
+            <button type="button" className="font-semibold underline" onClick={() => onCheck(from, last)}>
+              See them
+            </button>
           </p>
         )}
         {result && (
@@ -543,9 +687,14 @@ export function ScheduleTools({
   canPublish: boolean;
 }) {
   const [menu, setMenu] = useState(false);
-  const [opened, setOpened] = useState<"delete" | "copy" | "publish" | null>(null);
+  const [opened, setOpened] = useState<"delete" | "copy" | "publish" | "check" | null>(null);
   const [round, setRound] = useState(0); // remounts a pop-up so it starts fresh each time
-  const refs = { delete: useRef<HTMLDialogElement>(null), copy: useRef<HTMLDialogElement>(null), publish: useRef<HTMLDialogElement>(null) };
+  const refs = {
+    delete: useRef<HTMLDialogElement>(null),
+    copy: useRef<HTMLDialogElement>(null),
+    publish: useRef<HTMLDialogElement>(null),
+    check: useRef<HTMLDialogElement>(null),
+  };
   const menuBox = useRef<HTMLDivElement>(null);
   const types = new Map(showTypes.map((t) => [t.id, t]));
 
@@ -560,15 +709,23 @@ export function ScheduleTools({
     return () => document.removeEventListener("mousedown", close);
   }, [menu]);
 
-  const show = (which: "delete" | "copy" | "publish") => {
+  // Dates carried from Check Schedule to Publish and back, so both look at the same days.
+  const [range, setRange] = useState<{ from: string; to: string } | null>(null);
+  const show = (which: "delete" | "copy" | "publish" | "check", dates: { from: string; to: string } | null = null) => {
     setMenu(false);
+    setRange(dates);
     setRound((r) => r + 1);
     setOpened(which);
   };
   const close = () => setOpened(null);
 
+  const lastDay = new Date(Date.parse(`${to}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+
   return (
     <>
+      <button type="button" className="btn-secondary" onClick={() => show("check")}>
+        Check Schedule
+      </button>
       {canPublish && (
         <button type="button" className="btn-primary relative" onClick={() => show("publish")}>
           Publish
@@ -642,10 +799,22 @@ export function ScheduleTools({
         <PublishDialog
           key={round}
           dialogRef={refs.publish}
-          from={from}
-          to={new Date(Date.parse(`${to}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10)}
+          from={range?.from ?? from}
+          to={range?.to ?? lastDay}
           open
           onClose={close}
+          onCheck={(f, t) => show("check", { from: f, to: t })}
+        />
+      )}
+      {opened === "check" && (
+        <CheckDialog
+          key={round}
+          dialogRef={refs.check}
+          from={range?.from ?? from}
+          to={range?.to ?? lastDay}
+          open
+          onClose={close}
+          onPublish={canPublish ? (f, t) => show("publish", { from: f, to: t }) : undefined}
         />
       )}
     </>

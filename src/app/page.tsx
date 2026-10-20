@@ -5,6 +5,8 @@ import { ClockCard } from "@/components/clock-card";
 import { ConfirmButton } from "@/components/confirm-button";
 import { OpenShifts } from "@/components/open-shifts";
 import { ReleaseShift } from "@/components/release-shift";
+import { SwapRequests, SwapShift } from "@/components/swap-shift";
+import { swapItemsFor } from "@/lib/swaps";
 import { CrewList } from "@/components/crew-list";
 import { EventCard } from "@/components/event-card";
 import { BirthdayBanner, BirthdayCalendar, daysInMonth } from "@/components/birthdays";
@@ -460,13 +462,14 @@ async function EmployeeHome({
   banner: React.ReactNode;
 }) {
   const weatherOn = await weatherEnabled();
-  const [all, slack, forecast, weather, birthdays, files] = await Promise.all([
+  const [all, slack, forecast, weather, birthdays, files, swaps] = await Promise.all([
     upcomingShiftsFor(me.id, day, { publishedOnly: true }),
     features().slack ? slackFeeds() : null,
     weatherOn ? loadForecast() : null,
     weatherOn ? GameDayWeather(day) : null,
     Birthdays(day, month, false),
     SharedFiles(false),
+    swapItemsFor(me.id),
   ]);
   const shifts = all.slice(0, 5);
   const now = nowLocal();
@@ -483,6 +486,7 @@ async function EmployeeHome({
       {banner}
       {features().clockIn && <ClockCard state={clock} />}
       <OpenShifts offers={offers} />
+      <SwapRequests items={swaps} />
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-sm font-semibold tracking-wide text-slate-500 uppercase">Upcoming shifts</h2>
         <Link href={`/my/${me.scheduleToken}`} className="text-sm font-medium text-brand hover:underline">
@@ -504,7 +508,12 @@ async function EmployeeHome({
                   shiftId={s.id}
                   released={!!s.releasedAt}
                   label={`${s.title} · ${s.positionName}`}
-                  extra={<CrewList shiftId={s.id} label={s.title} />}
+                  extra={
+                    <>
+                      {!s.releasedAt && <SwapShift shiftId={s.id} label={`${s.title} · ${s.positionName} · ${formatShortDay(s.startsAt)}`} />}
+                      <CrewList shiftId={s.id} label={s.title} />
+                    </>
+                  }
                 />
               ) : (
                 <div className="mt-3 flex">

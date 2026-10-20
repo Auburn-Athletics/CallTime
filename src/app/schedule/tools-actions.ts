@@ -8,7 +8,8 @@ import { events, people, positions, shifts, unavailability } from "@/db/schema";
 import { blockedDuring, coverage, eligibleByPosition, getEvent, listEvents } from "@/lib/data";
 import { audit } from "@/lib/audit";
 import { notify } from "@/lib/notify";
-import { canManageGames, canSchedule, requireRole, type Viewer } from "@/lib/permissions";
+import { canManageGames, canSchedule, isAdmin, requireRole, type Viewer } from "@/lib/permissions";
+import { checkSchedule } from "@/lib/schedule-check";
 import { addDays, formatDay, formatShortDay, formatTime, nowLocal, toDate, weekStart } from "@/lib/time";
 
 // The schedule's Tools menu: delete a day, week or month of games, or copy
@@ -227,6 +228,12 @@ async function isFree(personId: number, startsAt: string, endsAt: string) {
 }
 
 /** Unpublished shifts (new or changed since the last publish) in [from, to), and who they would notify. */
+/** Check Schedule (Jake, 2026-10-20): what to fix in [from, to) before publishing. Schedulers see their own show types. */
+export async function scheduleCheck(input: { from: string; to: string }) {
+  const v = await requireRole("scheduler");
+  return checkSchedule(day.parse(input.from), day.parse(input.to), isAdmin(v) ? undefined : v.showTypeIds);
+}
+
 export async function publishPreview(input: { from: string; to: string }) {
   const rows = await unpublished(day.parse(input.from), day.parse(input.to), await requireRole("admin"));
   return { shifts: rows.length, people: new Set(rows.map((r) => r.personId).filter(Boolean)).size };

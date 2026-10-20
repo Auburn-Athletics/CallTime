@@ -260,6 +260,13 @@
       "when": 1792442088197,
       "tag": "0036_wep_av_rate",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1792476079003,
+      "tag": "0037_shift_swaps",
+      "breakpoints": true
     }
   ]
 }
