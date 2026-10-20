@@ -14,7 +14,7 @@ import { listPeople } from "@/lib/data";
 import { isDemo } from "@/lib/demo-mode";
 import { sendEmail } from "@/lib/email";
 import { isAdmin, viewer } from "@/lib/permissions";
-import { sendPush } from "@/lib/push";
+import { sendPushReport } from "@/lib/push";
 
 type Result = { error?: string; ok?: string } | null;
 
@@ -79,15 +79,21 @@ export async function sendTestNotification(): Promise<Result> {
   if (isDemo()) return { ok: "The demo site doesn't send notifications. On your own site this sends you a test email and push." };
   const subject = "CallTime test notification";
   const text = "If you're reading this, CallTime can reach you here.";
-  const [email, devices] = await Promise.all([
+  const [email, push] = await Promise.all([
     sendEmail(person.email, subject, text),
-    sendPush(person.id, { title: subject, body: text, url: "/profile#notifications" }),
+    sendPushReport(person.id, { title: subject, body: text, url: "/profile#notifications" }),
   ]);
+  const devices = (n: number) => `${n} ${n === 1 ? "device" : "devices"}`;
   const parts = [
     email ? `Test email sent to ${person.email}.` : person.email ? "The test email couldn't be sent." : "There's no email address on your profile.",
-    devices ? `Push sent to ${devices} ${devices === 1 ? "device" : "devices"}.` : "No device has push turned on yet.",
+    !push.devices
+      ? "No device has push turned on yet."
+      : push.sent
+        ? `Push sent to ${devices(push.sent)}.`
+        : `Push couldn't be sent to your ${devices(push.devices)}.`,
+    ...push.failures,
   ];
-  return email || devices ? { ok: parts.join(" ") } : { error: parts.join(" ") };
+  return email && !push.failures.length ? { ok: parts.join(" ") } : { error: parts.join(" ") };
 }
 
 /** Reports › Notifications: emails each active employee without push the steps to turn it on. Administrators only. */

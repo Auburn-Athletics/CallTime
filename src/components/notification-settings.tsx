@@ -18,9 +18,19 @@ function usePushDevice(vapidKey: string) {
     navigator.serviceWorker
       .register("/sw.js")
       .then((reg) => reg.pushManager.getSubscription())
-      .then((sub) => setState(sub ? "on" : "off"))
+      .then(async (sub) => {
+        if (!sub) return setState("off");
+        // Made with other keys, it can't get CallTime's pushes: drop it so turning push on makes a new one.
+        if (!sameKey(sub, vapidKey)) {
+          await sub.unsubscribe();
+          return setState("off");
+        }
+        // Save it again in case the server lost it (removed after a failed push, or saved under someone else).
+        await savePushSubscription(sub.toJSON());
+        setState("on");
+      })
       .catch(() => setState("unsupported"));
-  }, []);
+  }, [vapidKey]);
 
   const enable = async () => {
     try {
@@ -28,9 +38,12 @@ function usePushDevice(vapidKey: string) {
       if (permission !== "granted") return (setState(permission === "denied" ? "blocked" : "off"), false);
       const reg = await navigator.serviceWorker.register("/sw.js");
       await navigator.serviceWorker.ready;
+      const old = await reg.pushManager.getSubscription();
+      if (old && !sameKey(old, vapidKey)) await old.unsubscribe();
       const sub =
-        (await reg.pushManager.getSubscription()) ??
-        (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(vapidKey) }));
+        old && sameKey(old, vapidKey)
+          ? old
+          : await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(vapidKey) });
       await savePushSubscription(sub.toJSON());
       setState("on");
       return true;
@@ -49,6 +62,15 @@ function usePushDevice(vapidKey: string) {
     setState("off");
   };
   return { state, enable, disable };
+}
+
+/** Whether a subscription was made with this VAPID public key (true when the browser doesn't say). */
+function sameKey(sub: PushSubscription, vapidKey: string) {
+  const key = sub.options?.applicationServerKey;
+  if (!key) return true;
+  const want = urlBase64ToUint8Array(vapidKey);
+  const have = new Uint8Array(key);
+  return have.length === want.length && have.every((b, i) => b === want[i]);
 }
 
 function urlBase64ToUint8Array(base64: string) {
