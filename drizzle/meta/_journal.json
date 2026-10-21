@@ -288,6 +288,13 @@
       "when": 1792557210180,
       "tag": "0040_passwords_passkeys",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1792561774005,
+      "tag": "0041_certifications",
+      "breakpoints": true
     }
   ]
 }

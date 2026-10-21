@@ -26,9 +26,13 @@ import {
   polls,
   pollChoices,
   pollVotes,
+  certifications,
+  positionCertifications,
+  personCertifications,
 } from "@/db/schema";
 import { addDays, formatDay, formatTime, nowLocal, today } from "@/lib/time";
 import { DEFAULT_PERIOD_START, PERIOD_DAYS, periodStartFor } from "@/lib/pay-period";
+import { expiresFrom } from "@/lib/cert-rules";
 
 /** "HH:MM" moved by a few minutes, within the day. */
 const addMinutes = (hm: string, m: number) => {
@@ -779,6 +783,39 @@ export async function seedSampleDepartment(db: Db) {
       endedAt: `${addDays(start, -15)} 08:30:00`,
     },
   ]);
+
+  // Certifications (Jake, 2026-10-21): Utility needs Rigging & Fall Protection. Quinn's runs out
+  // soon and Reese's just expired, so Staff › Certifications and Check Schedule have something to show.
+  const certRows = await db
+    .insert(certifications)
+    .values([
+      { name: "Rigging & Fall Protection", validMonths: 12, createdAt: nowLocal() },
+      { name: "CPR / First Aid", validMonths: 24, createdAt: nowLocal() },
+      { name: "Drone Pilot (FAA Part 107)", validMonths: 24, createdAt: nowLocal() },
+    ])
+    .returning();
+  const cert = Object.fromEntries(certRows.map((c) => [c.name, c]));
+  await db.insert(positionCertifications).values({ positionId: pos["Utility"], certificationId: cert["Rigging & Fall Protection"].id });
+  const who = (name: string) => personRows[ROSTER.findIndex((r) => r.name === name)].id;
+  const held: [string, string, string][] = [
+    ["Riley Carter", "Rigging & Fall Protection", addDays(start, -90)],
+    ["Morgan Hayes", "Rigging & Fall Protection", addDays(start, -200)],
+    ["Quinn Walker", "Rigging & Fall Protection", addDays(start, -353)],
+    ["Reese Adams", "Rigging & Fall Protection", addDays(start, -370)],
+    ["Alex Rivera", "CPR / First Aid", addDays(start, -400)],
+    ["Casey Brooks", "CPR / First Aid", addDays(start, -120)],
+    ["Taylor Nguyen", "Drone Pilot (FAA Part 107)", addDays(start, -150)],
+  ];
+  await db.insert(personCertifications).values(
+    held.map(([name, certName, earnedOn]) => ({
+      personId: who(name),
+      certificationId: cert[certName].id,
+      earnedOn,
+      expiresOn: expiresFrom(earnedOn, cert[certName].validMonths!),
+      note: certName === "Drone Pilot (FAA Part 107)" ? "Certificate #4410982" : null,
+      updatedAt: nowLocal(),
+    })),
+  );
 
   return { people: personRows.length, events: plan.length + 2 };
 }

@@ -4,8 +4,9 @@ import { getDb } from "@/db";
 import { unavailability } from "@/db/schema";
 import { blocks } from "@/lib/availability";
 import { listEvents, listPeople, listShowTypes, payRateLookup, slotsBetween } from "@/lib/data";
+import { listCertifications } from "@/lib/certifications";
 import { paysNothing } from "@/lib/pay";
-import { worksAt } from "@/lib/people";
+import { certCurrent, worksAt } from "@/lib/people";
 import { personLimit, weeklyLimits } from "@/lib/settings";
 import { addDays, formatShortDay, formatTime, hoursBetween, weekStart } from "@/lib/time";
 import type { CheckIssue } from "@/lib/check-kinds";
@@ -14,13 +15,13 @@ import type { CheckIssue } from "@/lib/check-kinds";
  * Check Schedule (Jake, 2026-10-20): what to fix before publishing the games
  * in [from, to): unfilled spots, double-booked people, people on a shift when
  * they're unavailable, over their weekly hours, not approved for the position,
- * or with no pay rate for it. `showTypeIds` narrows it to the show types a scheduler runs.
+ * without a current certification it needs, or with no pay rate for it. `showTypeIds` narrows it to the show types a scheduler runs.
  */
 export async function checkSchedule(from: string, to: string, showTypeIds?: Set<number>) {
   // Whole weeks, so hours from games just outside the dates still count toward the weekly limit.
   const weekFrom = weekStart(from);
   const weekTo = addDays(weekStart(addDays(to, -1)), 7);
-  const [allEvents, staff, limits, types, rateOf, slots, offDays] = await Promise.all([
+  const [allEvents, staff, limits, types, rateOf, slots, offDays, certs] = await Promise.all([
     listEvents(weekFrom, weekTo),
     listPeople({ includeInactive: true }),
     weeklyLimits(),
@@ -33,7 +34,13 @@ export async function checkSchedule(from: string, to: string, showTypeIds?: Set<
         .from(unavailability)
         .where(and(gte(unavailability.day, from), lte(unavailability.day, to))),
     ),
+    listCertifications(),
   ]);
+  const certNames = (positionId: number) =>
+    certs
+      .filter((c) => c.positionIds.includes(positionId))
+      .map((c) => c.name)
+      .join(", ");
   const person = new Map(staff.map((p) => [p.id, p]));
   const typeName = new Map(types.map((t) => [t.id, t.name]));
   const inRange = (at: string) => at >= `${from} 00:00:00` && at < `${to} 00:00:00`;
@@ -56,6 +63,8 @@ export async function checkSchedule(from: string, to: string, showTypeIds?: Set<
     const where = `${s.event.title}, ${s.positionName}`;
     if (s.who && !worksAt(s.who, s.positionId, s.event.showTypeId))
       issues.push({ kind: "qualified", eventId: s.eventId, when: s.startsAt, text: `${name}: ${where}` });
+    else if (s.who && !certCurrent(s.who, s.positionId, s.startsAt))
+      issues.push({ kind: "cert", eventId: s.eventId, when: s.startsAt, text: `${name}: ${where} (${certNames(s.positionId)})` });
     if (s.who && !paysNothing(s.who.type) && !rateOf(s.personId, s.positionId, typeName.get(s.event.showTypeId ?? -1)))
       issues.push({ kind: "rate", eventId: s.eventId, when: s.startsAt, text: `${name}: ${where}` });
     const days = new Set([s.startsAt.slice(0, 10), s.endsAt.slice(0, 10)]);

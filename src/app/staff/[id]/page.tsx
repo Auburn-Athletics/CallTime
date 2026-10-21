@@ -14,6 +14,8 @@ import { addDays, formatDay, timeSince, today } from "@/lib/time";
 import { AssignmentsSection, HourLimitSection, profileData, PscRateSection, ShiftSections } from "./profile-parts";
 import { isAdmin, requirePage, schedulerScope } from "@/lib/permissions";
 import { PermissionForm } from "@/app/admin/permissions";
+import { PersonCertifications } from "@/components/certifications";
+import { certsOfPerson, listCertifications, missingCertsOf } from "@/lib/certifications";
 
 export default async function PersonPage({ params }: { params: Promise<{ id: string }> }) {
   const me = await requirePage("scheduler");
@@ -23,7 +25,13 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   if (!person) notFound();
   const scope = admin ? await schedulerScope(person.id) : null;
   const day = today();
-  const [data, worked] = await Promise.all([profileData(person, day), hoursWorked(person.id, addDays(day, 1))]);
+  const [data, worked, certs, certTypes, missingCerts] = await Promise.all([
+    profileData(person, day),
+    hoursWorked(person.id, addDays(day, 1)),
+    certsOfPerson(person.id),
+    listCertifications(),
+    missingCertsOf(person.id),
+  ]);
   const futureOff = person.unavailable.filter((u) => u.day >= day);
   const history = admin ? await listAudit({ personId: person.id, limit: 25 }) : [];
   const h = await headers();
@@ -235,6 +243,16 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
         <div className="min-w-0 space-y-6 lg:col-span-2">
           <PscRateSection person={person} editable={admin} />
           {features().hourLimits && <HourLimitSection personId={person.id} data={data} editable={admin} />}
+          {(certTypes.length > 0 || certs.length > 0) && (
+            <PersonCertifications
+              personId={person.id}
+              rows={certs}
+              types={certTypes.map(({ id, name, validMonths }) => ({ id, name, validMonths }))}
+              missing={missingCerts}
+              day={day}
+              editable={admin}
+            />
+          )}
           <ShiftSections data={data} day={day} scheduleHref={`/schedule?view=list&person=${person.id}`} />
 
           <section className="card">

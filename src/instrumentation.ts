@@ -6,10 +6,12 @@ export async function register() {
   const { sendShiftReminders } = await import("@/lib/reminders");
   const { sendPollResults } = await import("@/lib/polls");
   const { sendWeekAhead } = await import("@/lib/week-ahead");
+  const { sendCertReminders } = await import("@/lib/certifications");
   const run = () => {
     sendShiftReminders().catch((e) => console.error("Shift reminders failed:", e));
     sendPollResults().catch((e) => console.error("Poll results failed:", e));
     sendWeekAhead().catch((e) => console.error("The Week Ahead failed:", e));
+    sendCertReminders().catch((e) => console.error("Certification reminders failed:", e));
   };
   setTimeout(run, 15_000);
   setInterval(run, 5 * 60_000);

@@ -91,7 +91,7 @@ type Context = Awaited<ReturnType<typeof swapContext>>;
  */
 function canTake(ctx: Context, personId: number, take: SwapShift, give: SwapShift) {
   const p = ctx.person.get(personId);
-  if (!p || !worksAt(p, take.positionId, take.showTypeId)) return false;
+  if (!p || !worksAt(p, take.positionId, take.showTypeId, take.startsAt)) return false;
   const days = new Set<string>();
   for (let d = take.startsAt.slice(0, 10); `${d} 00:00:00` < take.endsAt; d = addDays(d, 1)) days.add(d);
   if (ctx.offDays.some((u) => u.personId === personId && days.has(u.day))) return false;

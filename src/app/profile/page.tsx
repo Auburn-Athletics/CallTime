@@ -13,6 +13,8 @@ import { profileData, ShiftSections } from "@/app/staff/[id]/profile-parts";
 import { SignInSettings } from "@/components/sign-in-security";
 import { Appearance } from "@/components/appearance";
 import { signInMethods } from "@/lib/auth";
+import { PersonCertifications } from "@/components/certifications";
+import { certsOfPerson, missingCertsOf } from "@/lib/certifications";
 
 export const metadata = { title: "My profile" };
 
@@ -23,7 +25,14 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const { saved } = await searchParams;
   const day = today();
   const person = (await getPerson(me.id))!;
-  const [prefs, { publicKey }, data, signIn] = await Promise.all([notifyPrefs(me.id), vapidKeys(), profileData(person, day), signInMethods(me.id)]);
+  const [prefs, { publicKey }, data, signIn, certs, missingCerts] = await Promise.all([
+    notifyPrefs(me.id),
+    vapidKeys(),
+    profileData(person, day),
+    signInMethods(me.id),
+    certsOfPerson(me.id),
+    missingCertsOf(me.id),
+  ]);
 
   return (
     <>
@@ -81,6 +90,9 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
         </div>
 
         <div className="min-w-0 space-y-6 lg:col-span-2">
+          {(certs.length > 0 || missingCerts.length > 0) && (
+            <PersonCertifications personId={me.id} rows={certs} types={[]} missing={missingCerts} day={day} editable={false} mine />
+          )}
           <DownloadShifts day={day} joinedOn={me.joinedOn} />
           <ShiftSections data={data} day={day} scheduleHref={`/my/${me.scheduleToken}`} own />
         </div>

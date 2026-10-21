@@ -1,4 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
+import { sendCertReminders } from "@/lib/certifications";
 import { sendPollResults } from "@/lib/polls";
 import { sendShiftReminders } from "@/lib/reminders";
 import { sendWeekAhead } from "@/lib/week-ahead";
@@ -25,5 +26,10 @@ export async function GET(req: Request) {
       status: 401,
     });
   // Closed polls ride along: their results are emailed to the administrators once.
-  return Response.json({ sent: await sendShiftReminders(), pollResults: await sendPollResults(), weekAhead: await sendWeekAhead() });
+  return Response.json({
+    sent: await sendShiftReminders(),
+    pollResults: await sendPollResults(),
+    weekAhead: await sendWeekAhead(),
+    certifications: await sendCertReminders(),
+  });
 }

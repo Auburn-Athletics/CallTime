@@ -16,11 +16,13 @@ export const EVENTS: { id: NotifyEvent; label: string; adminOnly?: boolean }[] =
   { id: "shift24h", label: "My shift starts in 24 hours" },
   { id: "shift60m", label: "My shift starts in 60 minutes" },
   { id: "clockout", label: "I'm still clocked in after my shift ends" },
+  { id: "cert_expiring", label: "My certification is about to expire" },
   // Administrators only (Jake, 2026-10-21).
   { id: "released", label: "Someone releases a shift", adminOnly: true },
   { id: "pickup_asked", label: "Someone asks to pick up a shift", adminOnly: true },
   { id: "leave_asked", label: "Someone requests leave", adminOnly: true },
   { id: "poll_results", label: "A poll closes (the results)", adminOnly: true },
+  { id: "cert_expiring_admin", label: "Someone's certification is about to expire", adminOnly: true },
 ];
 
 /** The alerts someone can get: administrators also get the ones about requests waiting on them. */

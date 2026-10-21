@@ -540,7 +540,7 @@ export type Role = (typeof personRole.enumValues)[number];
 // How each person wants to hear about things. Everything is on by default; a
 // row here turns one alert off for one way of being notified.
 export const notifyChannel = pgEnum("notify_channel", ["sms", "email", "push"]);
-// The last four go to administrators only (Jake, 2026-10-21).
+// released, pickup_asked, leave_asked, poll_results and cert_expiring_admin go to administrators only (Jake, 2026-10-21).
 export const notifyEvent = pgEnum("notify_event", [
   "published",
   "changed",
@@ -552,6 +552,8 @@ export const notifyEvent = pgEnum("notify_event", [
   "pickup_asked",
   "leave_asked",
   "poll_results",
+  "cert_expiring",
+  "cert_expiring_admin",
 ]);
 
 export const notificationOptOuts = pgTable(
@@ -682,4 +684,56 @@ export const pollVotes = pgTable(
     votedAt: localTime("voted_at").notNull(),
   },
   (t) => [primaryKey({ columns: [t.pollId, t.personId] })],
+);
+
+// Certifications (Jake, 2026-10-21): licenses and trainings like an FAA drone license or
+// rigging safety. A position can require some; people without a current one aren't
+// offered that position, and they and the administrators are warned before one expires.
+export const certifications = pgTable("certifications", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull().unique(),
+  // How long one lasts from the day it's earned; empty means it never expires.
+  validMonths: integer("valid_months"),
+  createdAt: localTime("created_at").notNull(),
+});
+
+// The certifications someone needs, current, to work a position.
+export const positionCertifications = pgTable(
+  "position_certifications",
+  {
+    positionId: integer("position_id")
+      .notNull()
+      .references(() => positions.id, { onDelete: "cascade" }),
+    certificationId: integer("certification_id")
+      .notNull()
+      .references(() => certifications.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.positionId, t.certificationId] })],
+);
+
+// One person's certification: the latest one they've earned (a renewal replaces it).
+export const personCertifications = pgTable(
+  "person_certifications",
+  {
+    id: serial("id").primaryKey(),
+    personId: integer("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    certificationId: integer("certification_id")
+      .notNull()
+      .references(() => certifications.id, { onDelete: "cascade" }),
+    earnedOn: date("earned_on", { mode: "string" }),
+    // The last day it's good for; empty means it doesn't expire.
+    expiresOn: date("expires_on", { mode: "string" }),
+    note: text("note"),
+    // A photo or PDF of the card or certificate.
+    proofName: text("proof_name"),
+    proofType: text("proof_type"),
+    proof: bytea("proof"),
+    updatedAt: localTime("updated_at").notNull(),
+    // When the "expires soon" and "expired" alerts went out; cleared when the dates change.
+    warnedAt: localTime("warned_at"),
+    expiredNoticeAt: localTime("expired_notice_at"),
+  },
+  (t) => [uniqueIndex("person_certifications_person_cert").on(t.personId, t.certificationId)],
 );

@@ -32,6 +32,11 @@ export default function PrivacyPage() {
           limits, notes, your role, and when you joined.
         </li>
         <li>
+          <strong>Certifications, if your department tracks them:</strong> which certifications or licenses you hold (like a drone license), when you
+          earned them and when they expire, a note, and any photo or PDF of the card your administrators add. Administrators, schedulers and you can
+          see them.
+        </li>
+        <li>
           <strong>Scheduling and time:</strong> your shifts, whether you&rsquo;ve seen them, availability, leave requests and their reasons, shift
           releases and pickups, and clock-in, break and clock-out times with any notes. CallTime keeps a history of changes to shifts and an activity
           log of who changed what, so mistakes can be traced and fixed.
@@ -119,9 +124,10 @@ export default function PrivacyPage() {
 
       <h2>Security</h2>
       <p>
-        CallTime is served over an encrypted connection, signs you in with one-time codes instead of passwords, and limits what each role can see and
-        change. Your personal My schedule link and calendar feed show your schedule to anyone who has the link, so keep them to yourself. No system is
-        perfectly secure. If a breach affects your information, we will tell you and your department as the law requires.
+        CallTime is served over an encrypted connection, stores passwords only as salted hashes, supports Face ID and fingerprint sign-in that never
+        sends your face or fingerprint to us, and limits what each role can see and change. Your personal My schedule link and calendar feed show your
+        schedule to anyone who has the link, so keep them to yourself. No system is perfectly secure. If a breach affects your information, we will
+        tell you and your department as the law requires.
       </p>
 
       <h2>Children</h2>

@@ -4,6 +4,8 @@ import { getDb } from "@/db";
 import { appSettings, people } from "@/db/schema";
 import { listEvents, listLeave, listPeople, listShowTypes, releasedShifts, weekHours } from "@/lib/data";
 import { sendEmail } from "@/lib/email";
+import { certStatus } from "@/lib/cert-rules";
+import { certsNeedingRenewal, listCertifications } from "@/lib/certifications";
 import { features } from "@/lib/features";
 import { personLimit, weeklyLimits } from "@/lib/settings";
 import { addDays, formatDay, formatShortDay, formatTime, nowLocal, today, weekStart } from "@/lib/time";
@@ -69,13 +71,15 @@ type Section = { title: string; empty: string; rows: string[][]; head?: string[]
 export async function buildWeekAhead(from: string, days: number, appUrl = process.env.APP_URL) {
   const to = addDays(from, days);
   const now = nowLocal();
-  const [staff, limits, types, events, leave, released] = await Promise.all([
+  const [staff, limits, types, events, leave, released, certTypes, renew] = await Promise.all([
     listPeople(),
     weeklyLimits(),
     listShowTypes(),
     listEvents(from, to),
     listLeave({ status: "approved" }),
     releasedShifts(now),
+    listCertifications(),
+    certsNeedingRenewal(from, to),
   ]);
   const active = staff.filter((p) => p.active && p.approved && !p.removedAt);
   const typeName = new Map(types.map((t) => [t.id, t.name]));
@@ -134,6 +138,21 @@ export async function buildWeekAhead(from: string, days: number, appUrl = proces
       head: ["Name", "Days", "Note"],
       rows: onLeave.map((l) => [`${l.firstName} ${l.lastName}`, leaveDays(l), l.notes ?? ""]),
     },
+    // Only once the department tracks certifications (Staff › Certifications).
+    ...(certTypes.length
+      ? [
+          {
+            title: "Certifications to Renew",
+            empty: "No certifications expire before the next email.",
+            head: ["Name", "Certification", "Expires"],
+            rows: renew.map((r) => [
+              r.personName,
+              r.positions.length ? `${r.certName} (for ${r.positions.join(", ")})` : r.certName,
+              `${certStatus(r.expiresOn, from) === "expired" ? "Expired " : ""}${formatShortDay(`${r.expiresOn} 00:00:00`)}`,
+            ]),
+          },
+        ]
+      : []),
     {
       title: "Trainings",
       empty: "No trainings scheduled.",
@@ -196,7 +215,14 @@ ${link ? `<p style="margin:24px 0 0"><a href="${esc(link)}" style="background:#1
     subject: "The Week Ahead",
     text,
     html,
-    counts: { events: games.length, trainings: trainings.length, released: outstanding.length, leave: onLeave.length, close: close.length },
+    counts: {
+      events: games.length,
+      trainings: trainings.length,
+      released: outstanding.length,
+      leave: onLeave.length,
+      close: close.length,
+      certs: renew.length,
+    },
   };
 }
 

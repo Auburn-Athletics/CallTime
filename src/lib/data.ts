@@ -21,6 +21,8 @@ import {
   leaveRequests,
   pickupRequests,
   shiftReleases,
+  personCertifications,
+  positionCertifications,
   type Event,
   type Person,
   type Position,
@@ -31,7 +33,7 @@ import { blocks, occursOn } from "@/lib/availability";
 import { addDays, addMinutes, dayKey, formatTime, hoursBetween, weekStart } from "@/lib/time";
 import { breakSecondsOf, workedHours } from "@/lib/clock";
 import { autoClockOutOn, clockInEarlyMinutes, personLimit, weeklyLimits } from "@/lib/settings";
-import { worksAt } from "@/lib/people";
+import { type CertUntil, worksAt } from "@/lib/people";
 
 export type ShiftRow = {
   id: number;
@@ -61,6 +63,8 @@ export type PersonWithPositions = Person & {
   /** Show levels as "positionId:showTypeId" (see worksAt). */
   levelKeys: string[];
   photoVersion: string | null; // set when the person has a profile picture
+  /** When their certifications for each position that requires some run out (see certCurrent). */
+  certUntil: CertUntil;
 };
 
 // Positions are listed alphabetically, ignoring capitals, except that EIC - Field
@@ -96,12 +100,54 @@ export async function listPeople(opts: { includeInactive?: boolean; pendingOnly?
   const links = await db.select().from(personPositions);
   const levels = await db.select().from(personPositionShowTypes);
   const photos = await db.select({ personId: personPhotos.personId, updatedAt: personPhotos.updatedAt }).from(personPhotos);
+  const certs = await certUntilFor();
   return rows.map((p) => ({
     ...p,
+    certUntil: certs(p.id),
     photoVersion: photos.find((ph) => ph.personId === p.id)?.updatedAt ?? null,
     positionIds: links.filter((l) => l.personId === p.id).map((l) => l.positionId),
     ...levelsOf(levels.filter((l) => l.personId === p.id)),
   }));
+}
+
+/**
+ * Who has the certifications each position requires, and until when (Jake, 2026-10-21).
+ * Returns a lookup from person to their CertUntil.
+ */
+export async function certUntilFor(personId?: number) {
+  const db = await getDb();
+  const [required, held] = await Promise.all([
+    db.select().from(positionCertifications),
+    db
+      .select({
+        personId: personCertifications.personId,
+        certificationId: personCertifications.certificationId,
+        expiresOn: personCertifications.expiresOn,
+      })
+      .from(personCertifications)
+      .where(personId ? eq(personCertifications.personId, personId) : undefined),
+  ]);
+  const needs = new Map<number, number[]>();
+  for (const r of required) needs.set(r.positionId, [...(needs.get(r.positionId) ?? []), r.certificationId]);
+  const mine = new Map<number, Map<number, string | null>>();
+  for (const h of held) mine.set(h.personId, (mine.get(h.personId) ?? new Map()).set(h.certificationId, h.expiresOn));
+  return (id: number): CertUntil => {
+    const have = mine.get(id);
+    const out: CertUntil = {};
+    for (const [positionId, certIds] of needs) {
+      let until: string | null = null;
+      for (const c of certIds) {
+        if (!have?.has(c)) {
+          until = "";
+          break;
+        }
+        const exp = have.get(c)!;
+        if (exp && (until === null || exp < until)) until = exp;
+      }
+      out[positionId] = until;
+    }
+    return out;
+  };
 }
 
 /** A person's show levels as "positionId:showTypeId" keys, and the show types they cover. */
@@ -117,8 +163,10 @@ export async function getPerson(id: number) {
   const levels = await db.select().from(personPositionShowTypes).where(eq(personPositionShowTypes.personId, id));
   const [photo] = await db.select({ updatedAt: personPhotos.updatedAt }).from(personPhotos).where(eq(personPhotos.personId, id));
   const off = await db.select().from(unavailability).where(eq(unavailability.personId, id)).orderBy(asc(unavailability.day));
+  const certs = await certUntilFor(id);
   return {
     ...person,
+    certUntil: certs(id),
     positionIds: links.map((l) => l.positionId),
     positionRates: links.map((l) => ({
       positionId: l.positionId,
@@ -266,7 +314,7 @@ export async function eligibleByPosition(event: EventWithShifts): Promise<Record
       .filter((p) => {
         if (onThisPosition.has(p.id)) return true;
         const free = !offIds.has(p.id) && !busy.some((b) => b.personId === p.id);
-        return worksAt(p, positionId, event.showTypeId) && free;
+        return worksAt(p, positionId, event.showTypeId, dayKey(event.callTime)) && free;
       })
       .map(({ id, name, firstName, lastName, type, photoVersion }) => ({ id, name, firstName, lastName, type, photoVersion }));
   }
@@ -320,7 +368,10 @@ export async function lateByPosition(event: EventWithShifts): Promise<Record<num
   for (const positionId of new Set(event.shifts.map((s) => s.positionId))) {
     const onThisPosition = new Set(event.shifts.filter((s) => s.positionId === positionId).map((s) => s.personId));
     result[positionId] = roster
-      .filter((p) => freeAt.has(p.id) && !offAllDay.has(p.id) && !onThisPosition.has(p.id) && worksAt(p, positionId, event.showTypeId))
+      .filter(
+        (p) =>
+          freeAt.has(p.id) && !offAllDay.has(p.id) && !onThisPosition.has(p.id) && worksAt(p, positionId, event.showTypeId, dayKey(event.callTime)),
+      )
       .map(({ id, name, firstName, lastName, type, photoVersion }) => ({
         id,
         name,
@@ -352,7 +403,7 @@ export async function onShowByPosition(event: EventWithShifts): Promise<Record<n
       .filter((s) => !onThisPosition.has(s.personId))
       .flatMap((s) => {
         const p = roster.find((x) => x.id === s.personId);
-        if (!p || !worksAt(p, positionId, event.showTypeId)) return [];
+        if (!p || !worksAt(p, positionId, event.showTypeId, dayKey(event.callTime))) return [];
         const { id, name, firstName, lastName, type, photoVersion } = p;
         return [{ id, name, firstName, lastName, type, photoVersion, onPosition: s.positionName, shiftId: s.id }];
       })
@@ -1210,7 +1261,7 @@ export async function pickupCandidates(shift: PickupShift): Promise<PickupCandid
   const busy = new Set([...onGame, ...overlapping, ...off].map((r) => r.personId));
   for (const id of await blockedDuring(shift.startsAt, shift.endsAt)) busy.add(id);
 
-  const qualified = roster.filter((p) => !busy.has(p.id) && worksAt(p, shift.positionId, shift.showTypeId));
+  const qualified = roster.filter((p) => !busy.has(p.id) && worksAt(p, shift.positionId, shift.showTypeId, dayKey(shift.startsAt)));
   const hours = await weekHours(
     qualified.map((p) => p.id),
     dayKey(shift.startsAt),

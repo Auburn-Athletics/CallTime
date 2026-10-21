@@ -78,6 +78,12 @@ export const STARTER_TEMPLATES: Templates = {
     pushTitle: "{title}",
     pushBody: "{details}",
   },
+  cert_expiring: {
+    subject: "{title}",
+    body: `Hi {first_name},\n\n{details}\n\n${OPEN}`,
+    pushTitle: "{title}",
+    pushBody: "{details}",
+  },
   // To administrators (Jake, 2026-10-21).
   released: {
     subject: "{title}",
@@ -100,6 +106,12 @@ export const STARTER_TEMPLATES: Templates = {
   poll_results: {
     subject: "{title}",
     body: "Hi {first_name},\n\nThe poll has closed. Here are the results:\n\n{details}\n\n[Open the Dashboard]({link})",
+    pushTitle: "{title}",
+    pushBody: "{details}",
+  },
+  cert_expiring_admin: {
+    subject: "{title}",
+    body: "Hi {first_name},\n\nThese certifications need renewing:\n\n{details}\n\n[Open Certifications]({link})",
     pushTitle: "{title}",
     pushBody: "{details}",
   },
