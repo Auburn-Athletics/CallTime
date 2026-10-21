@@ -1,6 +1,6 @@
 "use server";
 
-import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, ne, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lt, ne, notInArray, or, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { features } from "@/lib/features";
 import { cookies } from "next/headers";
@@ -10,6 +10,7 @@ import { getDb, type Queryable } from "@/db";
 import {
   documents,
   events,
+  employeeTypes,
   people,
   personPhotos,
   personPositions,
@@ -46,12 +47,12 @@ import {
 import { parsePrefs, PREFS_COOKIE, type WidgetId } from "@/lib/dashboard-prefs";
 import { SHOW_TYPE_COLORS } from "@/lib/show-colors";
 import { parseRate } from "@/lib/money";
-import { RATE_FIELD, RATE_KINDS, startingHourly, type RateKind } from "@/lib/pay";
+import { rateField, rateKinds, startingHourly, type RateKind, BUILT_IN_RATES, isBuiltInRate } from "@/lib/pay";
 import { defaultCount } from "@/lib/positions";
 import { audit } from "@/lib/audit";
 import { isUniqueViolation } from "@/lib/db-errors";
 import { emailConfigured, sendEmail } from "@/lib/email";
-import { canManageGames, canSchedule, isAdmin, PermissionError, publishCheck, requireRole, viewer } from "@/lib/permissions";
+import { canManageGames, canSchedule, isAdmin, PermissionError, publishCheck, requireRole, viewer, requirePower } from "@/lib/permissions";
 import { notify, notifyAdmins } from "@/lib/notify";
 import { notifySchedulers } from "@/lib/scheduler-alerts";
 import { publishPosition } from "@/app/schedule/tools-actions";
@@ -100,7 +101,7 @@ async function needShift(shiftId: number) {
 
 /** Timesheets (approving, changing or deleting clock-ins) are for administrators only (Jake, 2026-10-13). */
 async function needPunches() {
-  await requireRole("admin");
+  await requirePower("timeClock");
 }
 
 const eventInput = z
@@ -706,6 +707,20 @@ const personInput = z
     p.type === "student" ? { ...p, graduationDate: `${graduationMonth}-01` } : { ...p, bannerId: null, graduationDate: null },
   );
 
+/**
+ * The person form's fields with their employee type (Staff › Employee Types): the picked
+ * type sets what they work like, so the student checks above follow the department's type.
+ */
+async function personFields(form: FormData) {
+  const raw: Record<string, unknown> = fields(form);
+  const db = await getDb();
+  const types = await db.select().from(employeeTypes).orderBy(asc(employeeTypes.sortOrder), asc(employeeTypes.id));
+  const pickedId = Number(raw.employeeTypeId);
+  const picked = types.find((t) => t.id === pickedId) ?? types.find((t) => t.worksLike === raw.type);
+  if (picked) raw.type = picked.worksLike;
+  return { ...personInput.parse(raw), employeeTypeId: picked?.id ?? null };
+}
+
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
 
@@ -758,6 +773,7 @@ async function saveQualifications(personId: number, form: FormData, db: Queryabl
             linearRateCents: null,
             footballRateCents: null,
             wepAvRateCents: null,
+            extraRates: null,
           };
         return {
           personId,
@@ -767,6 +783,7 @@ async function saveQualifications(personId: number, form: FormData, db: Queryabl
           linearRateCents: r?.linearRateCents ?? null,
           footballRateCents: r?.footballRateCents ?? null,
           wepAvRateCents: r?.wepAvRateCents ?? null,
+          extraRates: r?.extraRates ?? null,
         };
       }),
     );
@@ -782,7 +799,7 @@ async function saveQualifications(personId: number, form: FormData, db: Queryabl
 
 export async function createPerson(form: FormData) {
   await requireRole("admin");
-  const data = personInput.parse(fields(form));
+  const data = await personFields(form);
   if (!form.getAll("positionIds").length) throw new Error("Pick at least one position.");
   const db = await getDb();
   const person = await db.transaction(async (tx) => {
@@ -802,7 +819,7 @@ export async function createPerson(form: FormData) {
 export async function updatePerson(form: FormData) {
   await requireRole("admin");
   const personId = id.parse(form.get("id"));
-  const data = personInput.parse(fields(form));
+  const data = await personFields(form);
   const db = await getDb();
   await db.transaction(async (tx) => {
     await tx.update(people).set(data).where(eq(people.id, personId));
@@ -850,17 +867,32 @@ type RateColumns = {
   linearRateCents: number | null;
   footballRateCents: number | null;
   wepAvRateCents: number | null;
+  extraRates: Record<string, number> | null;
 };
 
-/** A position's rates from their boxes (see RATE_FIELD, plus a suffix); undefined if one isn't a dollar amount. */
+/** A position's rates from their boxes (see rateField, plus a suffix); undefined if one isn't a dollar amount. */
 function formRates(form: FormData, suffix = "", at?: number): RateColumns | undefined {
   const read = (k: RateKind) => {
-    const key = RATE_FIELD[k] + suffix;
+    const key = rateField(k) + suffix;
     return parseRate(String((at == null ? form.get(key) : form.getAll(key)[at]) ?? ""));
   };
-  const [hourly, vb, linear, football, wepav] = RATE_KINDS.map(read);
+  const [hourly, vb, linear, football, wepav] = BUILT_IN_RATES.map(read);
   if ([hourly, vb, linear, football, wepav].includes(undefined)) return undefined;
-  return { hourlyRateCents: hourly!, vbRateCents: vb!, linearRateCents: linear!, footballRateCents: football!, wepAvRateCents: wepav! };
+  // The department's own rate types (Payroll › Show Type Rates).
+  const extra: Record<string, number> = {};
+  for (const k of rateKinds().filter((k) => !isBuiltInRate(k))) {
+    const cents = read(k);
+    if (cents === undefined) return undefined;
+    if (cents != null) extra[k] = cents;
+  }
+  return {
+    hourlyRateCents: hourly!,
+    vbRateCents: vb!,
+    linearRateCents: linear!,
+    footballRateCents: football!,
+    wepAvRateCents: wepav!,
+    extraRates: Object.keys(extra).length ? extra : null,
+  };
 }
 
 /** An hourly-only position's student ("rate") and TES ("tes") hourly rates; undefined if one isn't a dollar amount. */
@@ -868,13 +900,21 @@ function formHourlyOnly(form: FormData): (RateColumns & { tesRateCents: number |
   const student = parseRate(String(form.get("rate") ?? ""));
   const tes = parseRate(String(form.get("tes") ?? ""));
   if (student === undefined || tes === undefined) return undefined;
-  return { hourlyRateCents: student, tesRateCents: tes, vbRateCents: null, linearRateCents: null, footballRateCents: null, wepAvRateCents: null };
+  return {
+    hourlyRateCents: student,
+    tesRateCents: tes,
+    vbRateCents: null,
+    linearRateCents: null,
+    footballRateCents: null,
+    wepAvRateCents: null,
+    extraRates: null,
+  };
 }
 
 /** Gives everyone approved for an hourly-only position its student or TES rate, by their type. */
 async function applyHourlyOnly(db: Queryable, positionId: number, rates: { hourlyRateCents: number | null; tesRateCents?: number | null }) {
   const tes = db.select({ id: people.id }).from(people).where(eq(people.type, "tes"));
-  const clear = { vbRateCents: null, linearRateCents: null, footballRateCents: null, wepAvRateCents: null };
+  const clear = { vbRateCents: null, linearRateCents: null, footballRateCents: null, wepAvRateCents: null, extraRates: null };
   const a = await db
     .update(personPositions)
     .set({ hourlyRateCents: rates.tesRateCents ?? rates.hourlyRateCents, ...clear })
@@ -893,7 +933,7 @@ async function applyHourlyOnly(db: Queryable, positionId: number, rates: { hourl
  * waits for a scheduler to approve it and set positions and show types.
  */
 export async function submitProfile(form: FormData) {
-  const data = personInput.parse(fields(form));
+  const data = await personFields(form);
   // On the join link every field is required, the picture and phone number too (Jake, 2026-10-14).
   if ((data.phone ?? "").replace(/\D/g, "").length < 10) throw new Error("Enter your phone number");
   const photo = form.get("photo");
@@ -1013,6 +1053,7 @@ export async function bulkAssign(_prev: { error?: string; ok?: string } | null, 
                   linearRateCents: position.linearRateCents,
                   footballRateCents: position.footballRateCents,
                   wepAvRateCents: position.wepAvRateCents,
+                  extraRates: position.extraRates,
                 },
           ),
         ),
@@ -1276,7 +1317,7 @@ export async function addPosition(_prev: { error?: string; ok?: string } | null,
   const rows = form
     .getAll("name")
     .map((v, i) => ({ name: String(v).trim(), i }))
-    .filter((r) => r.name || RATE_KINDS.some((k) => String(form.getAll(RATE_FIELD[k])[r.i] ?? "").trim()));
+    .filter((r) => r.name || rateKinds().some((k) => String(form.getAll(rateField(k))[r.i] ?? "").trim()));
   if (!rows.length) return { error: "Give the position a name." };
   const db = await getDb();
   const taken = new Set((await db.select({ name: positions.name }).from(positions)).map((p) => p.name.toLowerCase()));
@@ -1761,7 +1802,7 @@ async function declineRequests(reqs: PickupRequest[], why: string) {
  * Anyone else asking for that shift is told it went to someone else.
  */
 export async function approvePickup(_prev: ClockResult, form: FormData): Promise<ClockResult> {
-  await requireRole("admin");
+  await requirePower("requests");
   const db = await getDb();
   const [req] = await db
     .select()
@@ -1860,7 +1901,7 @@ export async function approvePickup(_prev: ClockResult, form: FormData): Promise
 
 /** An administrator turning down a pickup request. */
 export async function declinePickup(_prev: ClockResult, form: FormData): Promise<ClockResult> {
-  await requireRole("admin");
+  await requirePower("requests");
   const db = await getDb();
   const [req] = await db
     .select()
@@ -2097,7 +2138,7 @@ export async function takeBackShift(_prev: ClockResult, form: FormData): Promise
 /** A scheduler clocking someone in or out by hand from the Time Clock tab. */
 export async function clockForPerson(form: FormData) {
   // Clocking someone else in or out is for administrators only.
-  await requireRole("admin");
+  await requirePower("timeClock");
   await togglePunch(id.parse(form.get("personId")), "scheduler");
 }
 
@@ -2176,7 +2217,7 @@ export async function addClockTime(_prev: { error?: string; ok?: string } | null
     .safeParse(Object.fromEntries([...form.entries()].filter(([, v]) => v !== "")));
   if (!parsed.success) return { error: "Pick the employee, show type, position, and times." };
   const { personId, showTypeId, positionId, notes, onlyClockIn } = parsed.data;
-  await requireRole("admin");
+  await requirePower("timeClock");
   const clockIn = fromInputValue(parsed.data.clockIn);
   const clockOut = onlyClockIn || !parsed.data.clockOut ? null : fromInputValue(parsed.data.clockOut);
   if (!onlyClockIn && !clockOut) return { error: "Pick the clock-out time, or check Only clock in." };
@@ -2309,7 +2350,7 @@ export async function requestLeave(_prev: { error?: string; ok?: string } | null
 
 /** Approves leave: every day in it becomes unavailable for that person. */
 export async function approveLeave(form: FormData) {
-  await requireRole("admin");
+  await requirePower("leave");
   const leaveId = id.parse(form.get("id"));
   const db = await getDb();
   const [leave] = await db.select().from(leaveRequests).where(eq(leaveRequests.id, leaveId));
@@ -2332,7 +2373,7 @@ export async function approveLeave(form: FormData) {
 
 /** Denies leave, or takes back an approval (freeing the days it marked unavailable). */
 export async function denyLeave(form: FormData) {
-  await requireRole("admin");
+  await requirePower("leave");
   const leaveId = id.parse(form.get("id"));
   const db = await getDb();
   const leave = await db.transaction(async (tx) => {
@@ -2353,7 +2394,7 @@ export async function denyLeave(form: FormData) {
  * the position gets it too.
  */
 export async function setPositionRate(_prev: { error?: string; ok?: string } | null, form: FormData) {
-  await requireRole("admin");
+  await requirePower("payroll");
   const positionId = id.parse(form.get("positionId"));
   const db = await getDb();
   const [position] = await db.select().from(positions).where(eq(positions.id, positionId));
@@ -2589,7 +2630,7 @@ export async function signOut() {
 export async function updateMyProfile(form: FormData) {
   const me = await currentPerson();
   if (!me) redirect("/sign-in?next=/profile");
-  const { notes, joinedOn, ...data } = personInput.parse(fields(form));
+  const { notes, joinedOn, ...data } = await personFields(form);
   void notes;
   void joinedOn;
   const db = await getDb();

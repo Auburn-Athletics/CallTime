@@ -8,7 +8,7 @@ import { shifts, shiftSwaps } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import { personByScheduleToken } from "@/lib/data";
 import { notify } from "@/lib/notify";
-import { requireRole } from "@/lib/permissions";
+import { requirePower } from "@/lib/permissions";
 import { currentPerson } from "@/lib/session";
 import { canSwap, cancelSwapsFor, swapOptions, swapShift, type SwapShift } from "@/lib/swaps";
 import { formatDay, formatTime, nowLocal } from "@/lib/time";
@@ -154,7 +154,7 @@ export async function cancelSwap(_prev: Result, form: FormData): Promise<Result>
  * published, and both hear about it. Other open swaps for either shift end.
  */
 export async function approveSwap(_prev: Result, form: FormData): Promise<Result> {
-  const admin = await requireRole("admin");
+  const admin = await requirePower("requests");
   const swap = await loadSwap(id.safeParse(form.get("id")).data ?? 0);
   if (!swap || swap.status !== "accepted") return { error: "That swap was already handled." };
   const [from, to] = await Promise.all([swapShift(swap.fromShiftId), swapShift(swap.toShiftId)]);
@@ -207,7 +207,7 @@ export async function approveSwap(_prev: Result, form: FormData): Promise<Result
 
 /** An administrator turning down an accepted swap. */
 export async function declineSwap(_prev: Result, form: FormData): Promise<Result> {
-  const admin = await requireRole("admin");
+  const admin = await requirePower("requests");
   const swap = await loadSwap(id.safeParse(form.get("id")).data ?? 0);
   if (!swap || swap.status !== "accepted") return { error: "That swap was already handled." };
   const db = await getDb();

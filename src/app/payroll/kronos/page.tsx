@@ -1,9 +1,10 @@
 import { features } from "@/lib/features";
+import { typeLabel } from "@/lib/employee-types";
 import Link from "next/link";
-import { Empty, PERSON_TYPE_LABEL } from "@/components/ui";
+import { Empty } from "@/components/ui";
 import { money } from "@/lib/money";
 import { formatDay } from "@/lib/time";
-import { requirePage } from "@/lib/permissions";
+import { requirePagePower } from "@/lib/permissions";
 import { PayrollHeader, payrollWindow, Tile, type WindowSearch } from "../window";
 import { DOLLARS_PER_UNIT, kronosLines, type KronosLine } from "./lines";
 
@@ -15,7 +16,7 @@ const idOf = (l: Pick<KronosLine, "type" | "bannerId" | "employeeId">) =>
 
 /** Kronos: approved time sheets as Auburn's payroll needs them, in units (pay ÷ 25). */
 export default async function KronosPage({ searchParams }: { searchParams: Promise<WindowSearch> }) {
-  await requirePage("admin");
+  await requirePagePower("payroll");
   const { from, to, end } = payrollWindow(await searchParams);
   const lines = await kronosLines(from, end);
   const units = lines.reduce((n, l) => n + (l.units ?? 0), 0);
@@ -92,7 +93,7 @@ export default async function KronosPage({ searchParams }: { searchParams: Promi
                         <Link href={`/staff/${l.personId}`} className="hover:underline">
                           {l.lastName}, {l.firstName}
                         </Link>
-                        <span className="block text-xs font-normal text-slate-500">{l.type ? PERSON_TYPE_LABEL[l.type] : ""}</span>
+                        <span className="block text-xs font-normal text-slate-500">{l.type ? typeLabel(l.type, l.employeeTypeId) : ""}</span>
                       </td>
                       <td className="px-2 py-2 text-slate-600 tabular-nums">{idOf(l) ?? <span className="text-amber-700">Missing</span>}</td>
                       <td className="px-2 py-2 text-xs text-slate-600">

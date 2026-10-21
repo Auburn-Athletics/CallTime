@@ -1,6 +1,7 @@
 import { isAdmin, viewer } from "@/lib/permissions";
+import { typeLabel } from "@/lib/employee-types";
 import ExcelJS from "exceljs";
-import { PERSON_TYPE_LABEL } from "@/lib/people";
+
 import { graduationLabel, staffList } from "@/lib/staff-list";
 import { today } from "@/lib/time";
 
@@ -33,7 +34,7 @@ export async function GET(req: Request) {
     firstName: safe(p.firstName),
     phone: safe(p.phone),
     email: safe(p.email),
-    status: PERSON_TYPE_LABEL[p.type],
+    status: typeLabel(p.type, p.employeeTypeId),
     graduation: graduationLabel(p.graduationDate),
     bannerId: safe(p.bannerId),
   }));

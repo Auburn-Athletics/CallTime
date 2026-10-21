@@ -1,6 +1,7 @@
 import { ListSort } from "@/components/list-sort";
+import { typeLabel } from "@/lib/employee-types";
 import Link from "next/link";
-import { Avatar, Empty, PERSON_TYPE_LABEL } from "@/components/ui";
+import { Avatar, Empty } from "@/components/ui";
 import { repeatLabel } from "@/lib/availability";
 import { lateAvailability } from "@/lib/data";
 import { dateLocale, formatDay, formatShortDay, formatTime } from "@/lib/time";
@@ -92,7 +93,7 @@ async function Report({ due, month }: { due: string; month: string }) {
                         {r.lastName}, {r.firstName}
                       </span>
                       <span className="block text-xs text-slate-500">
-                        {PERSON_TYPE_LABEL[r.type]} · First late entry {when(r.first)}
+                        {typeLabel(r.type, r.employeeTypeId)} · First late entry {when(r.first)}
                       </span>
                     </span>
                     <span className="hidden text-right text-sm sm:block">

@@ -4,16 +4,18 @@ import { and, eq, isNull, ne } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { notifyEvent, people, personRole, schedulerPositions, schedulerShowTypes } from "@/db/schema";
+import { customRoles, notifyEvent, people, personRole, schedulerPositions, schedulerShowTypes } from "@/db/schema";
+import { isPower, powersLabel } from "@/lib/role-powers";
 import { audit } from "@/lib/audit";
 import { MAX_ADMINS } from "@/lib/plan";
-import { requireRole, ROLE_LABEL } from "@/lib/permissions";
+import { requireRole, ROLE_LABEL, requirePower } from "@/lib/permissions";
 import { normalizeHex } from "@/lib/colors";
 import { forgetTimePrefs } from "@/db";
 import { FEATURE_KEYS, type Features } from "@/lib/features";
 import { geocode, parseCoords, type Place } from "@/lib/geo";
 import { DATE_FORMATS, isZone, TIME_FORMATS } from "@/lib/regions";
 import {
+  DEFAULT_WEATHER_PLACE,
   AUTO_CLOCK_OUT_MILES,
   autoClockOut,
   BACKUP_CLOCK_OUT_MINUTES,
@@ -41,6 +43,19 @@ type Result = { error?: string; ok?: string } | null;
 const id = z.coerce.number().int().positive();
 
 /** The color of the tab bars: a preset or a typed hex code. */
+/** The department's name, shown with the logo and on the sign-in page. Empty clears it. */
+export async function saveDepartmentName(_prev: Result, form: FormData): Promise<Result> {
+  await requireRole("admin");
+  const name = String(form.get("name") ?? "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (name.length > 60) return { error: "Keep the department name to 60 characters or fewer." };
+  await setSettings({ departmentName: name || null });
+  await audit("settings.department_name", name ? `Named the department ${name}.` : "Removed the department name.");
+  revalidatePath("/", "layout");
+  return { ok: name ? `Saved. Your department is now ${name}.` : "Removed. CallTime shows its own name instead." };
+}
+
 export async function saveNavColor(_prev: Result, form: FormData): Promise<Result> {
   await requireRole("admin");
   const hex = normalizeHex(String(form.get("color") ?? ""));
@@ -134,7 +149,19 @@ export async function removeBackground(): Promise<void> {
 export async function savePermissions(_prev: Result, form: FormData): Promise<Result> {
   const me = await requireRole("admin");
   const personId = id.parse(form.get("personId"));
-  const role = z.enum(personRole.enumValues).parse(form.get("role"));
+  // A role the department added comes as "custom:<id>" and gives them the role it starts from (Jake, 2026-10-21).
+  const picked = String(form.get("role") ?? "");
+  const added = picked.startsWith("custom:")
+    ? await getDb().then((db) =>
+        db
+          .select()
+          .from(customRoles)
+          .where(eq(customRoles.id, Number(picked.slice(7)))),
+      )
+    : null;
+  if (added && !added[0]) return { error: "That role no longer exists. Reload the page and pick another." };
+  const customRoleId = added?.[0]?.id ?? null;
+  const role = added ? added[0].base : z.enum(personRole.enumValues).parse(picked);
   const active = form.get("active") === "on";
   const showTypeIds = [...new Set(form.getAll("showTypeIds").map((v) => id.parse(v)))];
   const positionIds = [...new Set(form.getAll("positionIds").map((v) => id.parse(v)))];
@@ -166,7 +193,7 @@ export async function savePermissions(_prev: Result, form: FormData): Promise<Re
   }
 
   await db.transaction(async (tx) => {
-    await tx.update(people).set({ role, active }).where(eq(people.id, personId));
+    await tx.update(people).set({ role, customRoleId, active }).where(eq(people.id, personId));
     await tx.delete(schedulerShowTypes).where(eq(schedulerShowTypes.personId, personId));
     await tx.delete(schedulerPositions).where(eq(schedulerPositions.personId, personId));
     if (role === "scheduler") {
@@ -175,7 +202,7 @@ export async function savePermissions(_prev: Result, form: FormData): Promise<Re
     }
   });
   const changes = [
-    person.role !== role && `role ${ROLE_LABEL[person.role]} → ${ROLE_LABEL[role]}`,
+    (person.role !== role || person.customRoleId !== customRoleId) && `role ${ROLE_LABEL[person.role]} → ${added?.[0]?.name ?? ROLE_LABEL[role]}`,
     person.active !== active && (active ? "account enabled" : "account disabled"),
     role === "scheduler" && `scheduler scope ${showTypeIds.length} show types, ${positionIds.length} positions`,
   ].filter(Boolean);
@@ -229,6 +256,28 @@ export async function saveWeather(form: FormData) {
   await setSettings({ weather: on ? null : "off" });
   await audit("settings.weather", `Turned Game Day Weather ${on ? "on" : "off"}.`);
   revalidatePath("/", "layout");
+}
+
+/** Admin settings › Integration › Weather: the city the forecast is for. Empty goes back to the default. */
+export async function saveWeatherPlace(_prev: Result, form: FormData): Promise<Result> {
+  await requireRole("admin");
+  if (form.get("reset") === "1") {
+    await setSettings({ weatherPlace: null });
+    await audit("settings.weather", `Set Game Day Weather back to ${DEFAULT_WEATHER_PLACE.name}.`);
+    revalidatePath("/", "layout");
+    return { ok: `Weather is for ${DEFAULT_WEATHER_PLACE.name} again.` };
+  }
+  const name = String(form.get("name") ?? "")
+    .trim()
+    .slice(0, 120);
+  const lat = Number(form.get("lat"));
+  const lng = Number(form.get("lng"));
+  if (!name || !form.get("lat") || !Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180)
+    return { error: "Start typing a city, then pick it from the list." };
+  await setSettings({ weatherPlace: JSON.stringify({ name, lat: Number(lat.toFixed(4)), lng: Number(lng.toFixed(4)) }) });
+  await audit("settings.weather", `Set Game Day Weather to ${name}.`);
+  revalidatePath("/", "layout");
+  return { ok: `Saved. Weather is now for ${name}.` };
 }
 
 /** Admin settings › Clock-In Window: how many minutes before a shift crew can clock in. */
@@ -300,7 +349,7 @@ export async function saveWeeklyLimits(_prev: Result, form: FormData): Promise<R
 
 /** Payroll › Pay Period: the first day of any pay period; every period is the 14 days from there. */
 export async function savePayPeriodStart(_prev: Result, form: FormData): Promise<Result> {
-  await requireRole("admin");
+  await requirePower("payroll");
   const day = String(form.get("start") ?? "").trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return { error: "Pick the first day of a pay period." };
   await setSettings({ payPeriodStart: day });
@@ -489,4 +538,81 @@ export async function saveSchedulerAlert(personId: number | "all", on: boolean):
   await audit("settings.scheduler_alerts", `Turned release and pickup emails ${on ? "on" : "off"} for ${who}.`);
   revalidatePath("/admin");
   return { ids: [...current] };
+}
+
+const roleInput = z.object({
+  name: z
+    .string()
+    .transform((v) => v.replace(/\s+/g, " ").trim())
+    .pipe(z.string().min(1, "Give the role a name.").max(40, "Keep the name to 40 characters or fewer.")),
+  base: z.enum(["employee", "scheduler"], { message: "Pick what the role starts from." }),
+});
+
+/** A role's name, starting role and jobs from the Roles card; jobs only count on a role built on Scheduler. */
+function readRole(form: FormData) {
+  const parsed = roleInput.safeParse({ name: form.get("name") ?? "", base: form.get("base") });
+  if (!parsed.success) return { error: parsed.error.issues[0].message } as const;
+  const powers = parsed.data.base === "scheduler" ? [...new Set(form.getAll("powers").map(String).filter(isPower))] : [];
+  return { ...parsed.data, powers } as const;
+}
+
+/** A role name that's already a built-in role or another added one, ignoring case. */
+async function roleNameTaken(name: string, exceptId?: number) {
+  const builtIn = Object.values(ROLE_LABEL).some((l) => l.toLowerCase() === name.toLowerCase());
+  if (builtIn) return true;
+  const db = await getDb();
+  const rows = await db.select().from(customRoles);
+  return rows.some((r) => r.id !== exceptId && r.name.toLowerCase() === name.toLowerCase());
+}
+
+/** Admin settings › Scheduling › Roles › Add Role (Jake, 2026-10-21). */
+export async function addRole(_prev: Result, form: FormData): Promise<Result> {
+  await requireRole("admin");
+  const role = readRole(form);
+  if ("error" in role) return { error: role.error };
+  if (await roleNameTaken(role.name)) return { error: `There's already a role called ${role.name}.` };
+  const db = await getDb();
+  await db.insert(customRoles).values(role);
+  await audit("settings.roles", `Added the ${role.name} role (${ROLE_LABEL[role.base]}: ${powersLabel(role.powers)}).`);
+  revalidatePath("/", "layout");
+  return { ok: `Added ${role.name}. Give it to people in Permissions below.` };
+}
+
+/** Changes an added role. Everyone who has it moves with it when what it starts from changes. */
+export async function saveRole(_prev: Result, form: FormData): Promise<Result> {
+  await requireRole("admin");
+  const roleId = id.safeParse(form.get("id"));
+  const role = readRole(form);
+  if (!roleId.success) return { error: "That role no longer exists." };
+  if ("error" in role) return { error: role.error };
+  if (await roleNameTaken(role.name, roleId.data)) return { error: `There's already a role called ${role.name}.` };
+  const db = await getDb();
+  const [before] = await db.select().from(customRoles).where(eq(customRoles.id, roleId.data));
+  if (!before) return { error: "That role no longer exists." };
+  await db.transaction(async (tx) => {
+    await tx.update(customRoles).set(role).where(eq(customRoles.id, roleId.data));
+    if (role.base !== before.base) {
+      // Administrators who still had it keep being administrators.
+      await tx
+        .update(people)
+        .set({ role: role.base })
+        .where(and(eq(people.customRoleId, roleId.data), ne(people.role, "admin")));
+    }
+  });
+  await audit("settings.roles", `Changed the ${role.name} role (${ROLE_LABEL[role.base]}: ${powersLabel(role.powers)}).`);
+  revalidatePath("/", "layout");
+  return { ok: `Saved ${role.name}.` };
+}
+
+/** Deletes an added role; anyone who had it keeps the role it started from. */
+export async function deleteRole(_prev: Result, form: FormData): Promise<Result> {
+  await requireRole("admin");
+  const roleId = id.safeParse(form.get("id"));
+  if (!roleId.success) return { error: "That role no longer exists." };
+  const db = await getDb();
+  const [gone] = await db.delete(customRoles).where(eq(customRoles.id, roleId.data)).returning();
+  if (!gone) return { error: "That role no longer exists." };
+  await audit("settings.roles", `Deleted the ${gone.name} role.`);
+  revalidatePath("/", "layout");
+  return { ok: `Deleted ${gone.name}. Anyone who had it is now a ${ROLE_LABEL[gone.base]}.` };
 }

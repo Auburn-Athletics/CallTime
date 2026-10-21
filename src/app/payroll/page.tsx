@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { Empty, PERSON_TYPE_LABEL } from "@/components/ui";
+import { typeLabel } from "@/lib/employee-types";
+import { Empty } from "@/components/ui";
 import { scheduledHours, type ScheduledRow } from "@/lib/data";
 import { showColor } from "@/lib/show-colors";
 import { formatDay, formatTime } from "@/lib/time";
 import { PayrollHeader, payrollWindow, Tile, type WindowSearch } from "./window";
-import { requirePage } from "@/lib/permissions";
+import { requirePagePower } from "@/lib/permissions";
 
 export const metadata = { title: "Payroll · Scheduled Hours" };
 
@@ -15,7 +16,7 @@ const h = (n: number) => n.toFixed(2);
  * and positions, totaled by employee and by show type and position.
  */
 export default async function ScheduledHoursPage({ searchParams }: { searchParams: Promise<WindowSearch> }) {
-  await requirePage("admin");
+  await requirePagePower("payroll");
   const { from, to, end } = payrollWindow(await searchParams);
   const rows = await scheduledHours(from, end);
   const total = rows.reduce((n, r) => n + r.hours, 0);
@@ -101,7 +102,7 @@ export default async function ScheduledHoursPage({ searchParams }: { searchParam
                           {p.lastName}, {p.firstName}
                         </Link>
                       </td>
-                      <td className="px-2 py-2 text-slate-600">{PERSON_TYPE_LABEL[p.type]}</td>
+                      <td className="px-2 py-2 text-slate-600">{typeLabel(p.type, p.employeeTypeId)}</td>
                       <td className="px-2 py-2 text-xs text-slate-600">
                         {[...parts].map(([k, v]) => (
                           <span key={k} className="block">

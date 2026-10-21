@@ -1,7 +1,9 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
-import { inArray } from "drizzle-orm";
+import { asc, inArray } from "drizzle-orm";
+import { setEmployeeTypes } from "@/lib/employee-types";
+import { setPayConfig } from "@/lib/pay";
 import { DEFAULT_TIME_PREFS, setTimePrefs } from "@/lib/time";
 import { FEATURE_KEYS, setFeatures } from "@/lib/features";
 import * as schema from "./schema";
@@ -107,7 +109,18 @@ async function refreshTimePrefs(db: Db) {
   if (Date.now() - (prefsState.timePrefsAt ?? 0) < 30_000) return;
   prefsState.timePrefsLoading ??= (async () => {
     try {
-      const rows = await db.select().from(schema.appSettings).where(inArray(schema.appSettings.key, TIME_KEYS));
+      const [rows, types, rateTypes, shows] = await Promise.all([
+        db.select().from(schema.appSettings).where(inArray(schema.appSettings.key, TIME_KEYS)),
+        // Employee types and rate types (Jake, 2026-10-21) are named by the department, so they come along too.
+        db.select().from(schema.employeeTypes).orderBy(asc(schema.employeeTypes.sortOrder), asc(schema.employeeTypes.id)),
+        db.select().from(schema.rateTypes).orderBy(asc(schema.rateTypes.sortOrder), asc(schema.rateTypes.key)),
+        db.select({ name: schema.showTypes.name, rateKey: schema.showTypes.rateKey }).from(schema.showTypes),
+      ]);
+      setEmployeeTypes(types.map((t) => ({ id: t.id, name: t.name, worksLike: t.worksLike })));
+      setPayConfig({
+        types: rateTypes.map((t) => ({ key: t.key, name: t.name, perHour: t.perHour })),
+        showTypes: Object.fromEntries(shows.filter((s) => s.rateKey).map((s) => [s.name.trim().toLowerCase(), s.rateKey!])),
+      });
       const v = Object.fromEntries(rows.map((r) => [r.key, r.value]));
       setTimePrefs({
         country: v.country || DEFAULT_TIME_PREFS.country,

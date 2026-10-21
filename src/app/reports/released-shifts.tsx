@@ -1,6 +1,7 @@
 import { ListSort } from "@/components/list-sort";
+import { typeLabel } from "@/lib/employee-types";
 import Link from "next/link";
-import { Avatar, Empty, PERSON_TYPE_LABEL } from "@/components/ui";
+import { Avatar, Empty } from "@/components/ui";
 import { releaseHistory, type ReleaseHistoryRow } from "@/lib/data";
 import { formatShortDay, formatTime } from "@/lib/time";
 
@@ -68,7 +69,7 @@ export async function ReleasedShifts({ from, to }: { from?: string; to?: string 
                         {r.lastName}, {r.firstName}
                       </span>
                       <span className="block text-xs text-slate-500">
-                        {PERSON_TYPE_LABEL[r.type]} · {r.pickedUp} picked up · {r.takenBack} taken back
+                        {typeLabel(r.type, r.employeeTypeId)} · {r.pickedUp} picked up · {r.takenBack} taken back
                       </span>
                     </span>
                     <span className="text-right">

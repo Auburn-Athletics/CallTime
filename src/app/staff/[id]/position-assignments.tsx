@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { savePositionAssignments } from "@/app/actions";
-import { ownRateName, perHour, RATE_FIELD, rateKindLabel, RATE_KINDS, type RateKind, type RateSet } from "@/lib/pay";
+import { perHour, rateField, rateKindLabel, rateKinds, type RateKind, type RateSet } from "@/lib/pay";
 import { showColor } from "@/lib/show-colors";
 
 type ShowLevel = {
@@ -81,8 +81,8 @@ export function PositionAssignments({
   // Rate boxes keyed "<kind>-<position>", e.g. "linear-12".
   const [rateText, setRateText] = useState<Record<string, string>>(() => {
     const out: Record<string, string> = {};
-    for (const p of positions) for (const k of RATE_KINDS) out[`${k}-${p.id}`] = dollars(p.rates[k]);
-    for (const r of rates) for (const k of RATE_KINDS) out[`${k}-${r.positionId}`] = dollars(r.rates[k]);
+    for (const p of positions) for (const k of rateKinds()) out[`${k}-${p.id}`] = dollars(p.rates[k]);
+    for (const r of rates) for (const k of rateKinds()) out[`${k}-${r.positionId}`] = dollars(r.rates[k]);
     return out;
   });
   const [open, setOpen] = useState(new Set<number>());
@@ -189,8 +189,8 @@ export function PositionAssignments({
       {[...picked].map((p) => (
         <span key={p}>
           <input type="hidden" name="positionIds" value={p} />
-          {RATE_KINDS.map((k) => (
-            <input key={k} type="hidden" name={`${RATE_FIELD[k]}-${p}`} value={rateText[`${k}-${p}`] ?? ""} />
+          {rateKinds().map((k) => (
+            <input key={k} type="hidden" name={`${rateField(k)}-${p}`} value={rateText[`${k}-${p}`] ?? ""} />
           ))}
         </span>
       ))}
@@ -298,9 +298,8 @@ export function PositionAssignments({
           </span>
         ) : null}
         <span className="basis-full text-xs text-slate-500">
-          They can be crewed in a position only on its checked show levels. Linear and football show types pay their own rate per game; videoboard
-          show types pay the VB rate per hour, {ownRateName()} the {ownRateName()} rate per hour, and the rest the Digital rate per hour. Show types
-          with the same kind of pay share one rate.
+          They can be crewed in a position only on its checked show levels. Each show type pays one rate type, picked on Payroll › Show Type Rates.
+          Show types that pay the same rate type share one rate.
         </span>
       </div>
     </form>

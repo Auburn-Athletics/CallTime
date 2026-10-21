@@ -1,4 +1,4 @@
-import { isAdmin, viewer } from "@/lib/permissions";
+import { viewer, can } from "@/lib/permissions";
 import { approvedRows } from "../approved-rows";
 
 const cell = (v: string | number | null) => {
@@ -8,7 +8,7 @@ const cell = (v: string | number | null) => {
 
 /** Approved clock-ins as a spreadsheet for payroll (one row per clock-in). */
 export async function GET(req: Request) {
-  if (!isAdmin(await viewer())) return new Response("Only administrators can download this.", { status: 403 });
+  if (!can(await viewer(), "timeClock")) return new Response("Only administrators can download this.", { status: 403 });
   const { from, to, rows } = await approvedRows(new URL(req.url).searchParams);
   const lines = [
     [

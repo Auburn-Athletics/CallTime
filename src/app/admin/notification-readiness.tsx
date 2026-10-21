@@ -1,7 +1,8 @@
 import { sql } from "drizzle-orm";
+import { typeLabel } from "@/lib/employee-types";
 import { getDb } from "@/db";
 import { notificationOptOuts, pushSubscriptions } from "@/db/schema";
-import { Avatar, PERSON_TYPE_LABEL } from "@/components/ui";
+import { Avatar } from "@/components/ui";
 import { listPeople } from "@/lib/data";
 import { emailConfigured } from "@/lib/email";
 import { eventsFor } from "@/lib/notify-options";
@@ -79,14 +80,20 @@ export async function NotificationReadiness() {
                       <Avatar person={r.p} size={28} />
                       <span>
                         <span className="block font-medium">{r.p.name}</span>
-                        <span className="block text-xs text-slate-500">{r.p.type ? PERSON_TYPE_LABEL[r.p.type] : ""}</span>
+                        <span className="block text-xs text-slate-500">{r.p.type ? typeLabel(r.p.type, r.p.employeeTypeId) : ""}</span>
                       </span>
                     </span>
                   </td>
                   <td className="px-4 py-2">
                     <Status
                       ok={r.push}
-                      text={r.push ? `On · ${r.pushAlerts} of ${eventsFor(r.p.role === "admin").length} alerts` : r.devices ? "Alerts all turned off" : "Not turned on"}
+                      text={
+                        r.push
+                          ? `On · ${r.pushAlerts} of ${eventsFor(r.p.role === "admin").length} alerts`
+                          : r.devices
+                            ? "Alerts all turned off"
+                            : "Not turned on"
+                      }
                     />
                   </td>
                   <td className="px-4 py-2 tabular-nums" data-sort-value={r.devices}>
@@ -95,7 +102,13 @@ export async function NotificationReadiness() {
                   <td className="px-4 py-2">
                     <Status
                       ok={r.email}
-                      text={!r.p.email ? "No email address" : r.email ? `On · ${r.emailAlerts} of ${eventsFor(r.p.role === "admin").length} alerts` : "Alerts all turned off"}
+                      text={
+                        !r.p.email
+                          ? "No email address"
+                          : r.email
+                            ? `On · ${r.emailAlerts} of ${eventsFor(r.p.role === "admin").length} alerts`
+                            : "Alerts all turned off"
+                      }
                     />
                   </td>
                 </tr>

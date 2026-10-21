@@ -6,12 +6,21 @@ import type { Role } from "@/db/schema";
 import type { Branding } from "@/lib/settings";
 
 /** `color` is the tab's own color: its icon tile and the bar beside it when it's open (Jake, 2026-10-14). */
-type Item = { href: string; label: string; short?: string; icon: string; color: string; min: Role };
+/** `power`: an administrator tab that an added role with that job also gets (Admin settings › Roles). */
+type Item = { href: string; label: string; short?: string; icon: string; color: string; min: Role; power?: string };
 
 const ITEMS: Item[] = [
   { href: "/", label: "Dashboard", short: "Home", icon: "M3 12l9-8 9 8M5 10v10h5v-6h4v6h5V10", color: "#f97316", min: "scheduler" },
   { href: "/schedule", label: "Schedule", icon: "M4 6h16M4 6v14h16V6M8 3v6M16 3v6M4 11h16", color: "#38bdf8", min: "scheduler" },
-  { href: "/time-clock", label: "Time Clock", short: "Clock", icon: "M12 7v5l3 2M12 21a9 9 0 100-18 9 9 0 000 18", color: "#facc15", min: "admin" },
+  {
+    href: "/time-clock",
+    label: "Time Clock",
+    short: "Clock",
+    icon: "M12 7v5l3 2M12 21a9 9 0 100-18 9 9 0 000 18",
+    color: "#facc15",
+    min: "admin",
+    power: "timeClock",
+  },
   // An airplane, for vacation (Jake, 2026-10-14).
   {
     href: "/leave",
@@ -41,8 +50,9 @@ const ITEMS: Item[] = [
     icon: "M12 3v18M16.5 7.5c0-1.7-2-3-4.5-3s-4.5 1.3-4.5 3 2 2.6 4.5 3 4.5 1.3 4.5 3-2 3-4.5 3-4.5-1.3-4.5-3",
     color: "#a3e635",
     min: "admin",
+    power: "payroll",
   },
-  { href: "/reports", label: "Reports", icon: "M5 20V10M12 20V4M19 20v-7", color: "#e879f9", min: "admin" },
+  { href: "/reports", label: "Reports", icon: "M5 20V10M12 20V4M19 20v-7", color: "#e879f9", min: "admin", power: "payroll" },
 ];
 
 const RANK: Record<Role, number> = { employee: 0, scheduler: 1, admin: 2 };
@@ -54,7 +64,7 @@ const employeeItems = (token: string): Item[] => [
   { href: `/my/${token}/availability`, label: "Availability", short: "Avail.", icon: ITEMS[4].icon, color: ITEMS[4].color, min: "employee" },
 ];
 
-export type NavViewer = { role: Role; scheduleToken: string } | null;
+export type NavViewer = { role: Role; scheduleToken: string; powers?: string[] } | null;
 
 function Icon({ d, className = "h-5 w-5" }: { d: string; className?: string }) {
   return (
@@ -103,7 +113,9 @@ export function Nav({
   if (!me || pathname.startsWith("/join") || pathname.startsWith("/sign-in")) return null;
   if (pathname.startsWith("/my/") && !pathname.startsWith(`/my/${me.scheduleToken}`)) return null;
   const items =
-    me.role === "employee" ? employeeItems(me.scheduleToken) : ITEMS.filter((i) => RANK[me.role] >= RANK[i.min] && !hidden.includes(i.href));
+    me.role === "employee"
+      ? employeeItems(me.scheduleToken)
+      : ITEMS.filter((i) => (RANK[me.role] >= RANK[i.min] || (!!i.power && !!me.powers?.includes(i.power))) && !hidden.includes(i.href));
   const active = (href: string) =>
     href === "/" || href === `/my/${me.scheduleToken}`
       ? pathname === href
@@ -117,7 +129,7 @@ export function Nav({
         {/* The tabs stay on screen while the page scrolls (Jake, 2026-10-16). */}
         <div className="sticky top-0 flex max-h-screen flex-col overflow-y-auto py-6">
           <Link href={items[0].href} className="mb-8 flex justify-center px-3 text-center text-lg font-semibold tracking-tight">
-            <Brand logoUrl={branding.logoUrl} />
+            <Brand logoUrl={branding.logoUrl} name={branding.departmentName} withName />
           </Link>
           <nav className="flex flex-col gap-1">
             {items.map((item) => {
@@ -186,7 +198,30 @@ function Badge({ n, className = "" }: { n?: number; className?: string }) {
 }
 
 /** The department logo when one is set, else the app name. */
-export function Brand({ logoUrl, className = "max-h-12" }: { logoUrl: string | null; className?: string }) {
+/**
+ * The logo, or the department's name (else "CallTime") when there's no logo.
+ * `withName` also writes the name under a logo, for the sidebar and sign-in page.
+ */
+export function Brand({
+  logoUrl,
+  name = null,
+  withName = false,
+  className = "max-h-12",
+}: {
+  logoUrl: string | null;
+  name?: string | null;
+  withName?: boolean;
+  className?: string;
+}) {
+  const label = name || "CallTime";
+  if (!logoUrl) return <>{label}</>;
   // eslint-disable-next-line @next/next/no-img-element
-  return logoUrl ? <img src={logoUrl} alt="CallTime" className={`w-auto max-w-full object-contain ${className}`} /> : <>CallTime</>;
+  const img = <img src={logoUrl} alt={label} className={`w-auto max-w-full object-contain ${className}`} />;
+  if (!withName || !name) return img;
+  return (
+    <span className="flex flex-col items-center gap-2">
+      {img}
+      <span className="text-sm leading-snug font-semibold">{name}</span>
+    </span>
+  );
 }

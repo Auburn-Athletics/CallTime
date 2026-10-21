@@ -1,8 +1,9 @@
 import Link from "next/link";
+import { typeLabel } from "@/lib/employee-types";
 import { redirect } from "next/navigation";
 import { updateMyProfile } from "@/app/actions";
 import { ProfileFields } from "@/components/person-form";
-import { Avatar, PERSON_TYPE_LABEL } from "@/components/ui";
+import { Avatar } from "@/components/ui";
 import { NotificationSettings } from "@/components/notification-settings";
 import { notifyPrefs } from "@/lib/notify";
 import { vapidKeys } from "@/lib/push";
@@ -45,7 +46,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             <h1 className="text-2xl font-semibold tracking-tight">
               {me.lastName}, {me.firstName}
             </h1>
-            <p className="mt-1 text-sm text-white/80">{PERSON_TYPE_LABEL[me.type]}</p>
+            <p className="mt-1 text-sm text-white/80">{typeLabel(me.type, me.employeeTypeId)}</p>
           </div>
           <Link href={`/my/${me.scheduleToken}`} className="rounded-lg bg-white/15 px-3 py-2 text-sm font-medium hover:bg-white/25">
             My schedule

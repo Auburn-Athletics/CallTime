@@ -1,11 +1,11 @@
-import { isAdmin, viewer } from "@/lib/permissions";
+import { viewer, can } from "@/lib/permissions";
 import { csvResponse } from "../csv";
 import { payrollWindow } from "../window";
 import { kronosLines } from "../kronos/lines";
 
 /** Approved time sheets for Kronos, one row per clock-in, in units (pay ÷ 25). */
 export async function GET(req: Request) {
-  if (!isAdmin(await viewer())) return new Response("Only administrators can download this.", { status: 403 });
+  if (!can(await viewer(), "payroll")) return new Response("Only administrators can download this.", { status: 403 });
   const q = new URL(req.url).searchParams;
   const { from, to, end } = payrollWindow({ from: q.get("from"), to: q.get("to") });
   const lines = await kronosLines(from, end);

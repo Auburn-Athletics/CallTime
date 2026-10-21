@@ -175,6 +175,7 @@ export async function getPerson(id: number) {
       linearRateCents: l.linearRateCents,
       footballRateCents: l.footballRateCents,
       wepAvRateCents: l.wepAvRateCents,
+      extraRates: l.extraRates,
     })),
     ...levelsOf(levels),
     photoVersion: photo?.updatedAt ?? null,
@@ -447,6 +448,7 @@ export type HoursRow = {
   personId: number;
   name: string;
   type: Person["type"];
+  employeeTypeId: Person["employeeTypeId"];
   shifts: number;
   hours: number;
 };
@@ -459,6 +461,7 @@ export async function hoursReport(fromDay: string, toDay: string) {
       personId: people.id,
       name: people.name,
       type: people.type,
+      employeeTypeId: people.employeeTypeId,
       title: events.title,
       positionName: positions.name,
       startsAt: shifts.startsAt,
@@ -473,7 +476,7 @@ export async function hoursReport(fromDay: string, toDay: string) {
 
   const totals = new Map<number, HoursRow>();
   for (const r of rows) {
-    const t = totals.get(r.personId) ?? { personId: r.personId, name: r.name, type: r.type, shifts: 0, hours: 0 };
+    const t = totals.get(r.personId) ?? { personId: r.personId, name: r.name, type: r.type, employeeTypeId: r.employeeTypeId, shifts: 0, hours: 0 };
     t.shifts += 1;
     t.hours += hoursBetween(r.startsAt, r.endsAt);
     totals.set(r.personId, t);
@@ -900,6 +903,7 @@ export type ScheduledRow = {
   firstName: string;
   lastName: string;
   type: Person["type"];
+  employeeTypeId: Person["employeeTypeId"];
   eventId: number;
   title: string;
   showTypeId: number | null;
@@ -927,6 +931,7 @@ export async function scheduledHours(fromDay: string, toDay: string): Promise<Sc
       firstName: people.firstName,
       lastName: people.lastName,
       type: people.type,
+      employeeTypeId: people.employeeTypeId,
       eventId: events.id,
       title: events.title,
       showTypeId: events.showTypeId,
@@ -976,6 +981,7 @@ export async function positionRates() {
         linearRateCents: personPositions.linearRateCents,
         footballRateCents: personPositions.footballRateCents,
         wepAvRateCents: personPositions.wepAvRateCents,
+        extraRates: personPositions.extraRates,
       })
       .from(personPositions)
       .innerJoin(people, eq(people.id, personPositions.personId))
@@ -1530,6 +1536,7 @@ export type LateAvailabilityRow = {
   firstName: string;
   lastName: string;
   type: Person["type"];
+  employeeTypeId: Person["employeeTypeId"];
   photoVersion: string | null;
   /** When they first put in availability after the due date. */
   first: string;
@@ -1563,6 +1570,7 @@ export async function lateAvailability(due: string, month?: string): Promise<Lat
       firstName: people.firstName,
       lastName: people.lastName,
       type: people.type,
+      employeeTypeId: people.employeeTypeId,
       photoVersion: personPhotos.updatedAt,
     })
     .from(availabilitySlots)
@@ -1606,6 +1614,7 @@ export type ReleaseHistoryRow = {
   firstName: string;
   lastName: string;
   type: Person["type"];
+  employeeTypeId: Person["employeeTypeId"];
   photoVersion: string | null;
   pickedUp: number;
   takenBack: number;
@@ -1635,6 +1644,7 @@ export async function releaseHistory(fromDay?: string, toDay?: string): Promise<
       firstName: people.firstName,
       lastName: people.lastName,
       type: people.type,
+      employeeTypeId: people.employeeTypeId,
       photoVersion: personPhotos.updatedAt,
       pickerFirst: picker.firstName,
       pickerLast: picker.lastName,

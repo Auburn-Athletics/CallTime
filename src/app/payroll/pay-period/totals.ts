@@ -1,7 +1,7 @@
 import "server-only";
 import { workedHours } from "@/lib/clock";
 import { listPeople, listShowTypes, payRateLookup, punchesBetween, scheduledHours } from "@/lib/data";
-import { payBasis, payFor, paysNothing } from "@/lib/pay";
+import { hourlyType, payBasis, payFor, paysNothing } from "@/lib/pay";
 import type { PersonType } from "@/db/schema";
 import { DOLLARS_PER_UNIT } from "../kronos/lines";
 import { features } from "@/lib/features";
@@ -21,6 +21,7 @@ export type PeriodLine = {
   lastName: string;
   firstName: string;
   type: PersonType | null;
+  employeeTypeId: number | null;
   bannerId: string | null;
   employeeId: string | null;
   day: string;
@@ -38,6 +39,7 @@ export type PeriodPerson = {
   lastName: string;
   firstName: string;
   type: PersonType | null;
+  employeeTypeId: number | null;
   bannerId: string | null;
   employeeId: string | null;
   linear: { games: number; pay: number };
@@ -80,18 +82,28 @@ export async function periodTotals(from: string, end: string) {
   const lines: PeriodLine[] = [];
   const who = (personId: number, firstName: string, lastName: string) => {
     const p = byId.get(personId);
-    return { personId, firstName, lastName, type: p?.type ?? null, bannerId: p?.bannerId ?? null, employeeId: p?.employeeId ?? null };
+    return {
+      personId,
+      firstName,
+      lastName,
+      type: p?.type ?? null,
+      employeeTypeId: p?.employeeTypeId ?? null,
+      bannerId: p?.bannerId ?? null,
+      employeeId: p?.employeeId ?? null,
+    };
   };
   for (const s of scheduled) {
+    // Rates paid per game come from the schedule (Payroll › Show Type Rates); Linear and Football get their own columns.
     const basis = payBasis(s.showTypeName);
-    const flat = basis === "linear" || basis === "football";
+    const flat = !hourlyType(basis);
+    const column = basis === "linear" || basis === "football" ? basis : null;
     // With no clocking in, every published shift pays its flat rate.
     if ((!flat && clockIn) || !s.published || paysNothing(s.type)) continue;
     const rate = rateOf(s.personId, s.positionId, s.showTypeName);
     lines.push({
       ...who(s.personId, s.firstName, s.lastName),
       day: s.startsAt.slice(0, 10),
-      source: isOwn(s.showTypeName) ? "own" : flat ? basis : "timesheet",
+      source: isOwn(s.showTypeName) ? "own" : flat && column ? column : "timesheet",
       title: s.title,
       showTypeName: s.showTypeName,
       positionName: s.positionName,
@@ -101,7 +113,7 @@ export async function periodTotals(from: string, end: string) {
   }
   for (const p of [...punches].reverse()) {
     const basis = payBasis(p.showTypeName);
-    if (basis === "linear" || basis === "football" || paysNothing(byId.get(p.personId)?.type)) continue;
+    if (!hourlyType(basis) || paysNothing(byId.get(p.personId)?.type)) continue;
     const own = isOwn(p.showTypeName);
     const rate = rateOf(p.personId, p.positionId, p.showTypeName);
     const hours = workedHours(p, p.clockOut!);
@@ -125,6 +137,7 @@ export async function periodTotals(from: string, end: string) {
       lastName: l.lastName,
       firstName: l.firstName,
       type: l.type,
+      employeeTypeId: l.employeeTypeId,
       bannerId: l.bannerId,
       employeeId: l.employeeId,
       linear: { games: 0, pay: 0 },

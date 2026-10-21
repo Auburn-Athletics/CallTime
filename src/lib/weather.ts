@@ -4,11 +4,12 @@ import "server-only";
 // Weather Service: free, no key, and allowed for commercial use. It covers the
 // US only, about 7 days ahead (hourly for about 6½).
 //
-// The place is Auburn, Alabama unless WEATHER_LAT and WEATHER_LON are set.
+// The place is picked in Admin settings › Integration (Jake, 2026-10-21); until
+// then it's Auburn, Alabama, or WEATHER_LAT and WEATHER_LON when they're set.
+
+import { weatherPlace } from "@/lib/settings";
 
 const BASE = process.env.WEATHER_API_BASE ?? "https://api.weather.gov";
-const LAT = Number(process.env.WEATHER_LAT) || 32.6025;
-const LON = Number(process.env.WEATHER_LON) || -85.4898;
 // The Weather Service asks every app to name itself.
 const HEADERS = { "User-Agent": "CrewScheduler (crewscheduler-one.vercel.app)", Accept: "application/geo+json" };
 
@@ -36,7 +37,12 @@ async function get<T>(url: string, revalidate: number): Promise<T> {
 /** The forecast for the department's place, or null when the Weather Service can't be reached. Kept 30 minutes. */
 export async function loadForecast(): Promise<Forecast | null> {
   try {
-    const point = await get<{ properties: { forecast: string; forecastHourly: string } }>(`${BASE}/points/${LAT},${LON}`, 86_400);
+    // The Weather Service takes at most four decimal places.
+    const { lat, lng } = await weatherPlace();
+    const point = await get<{ properties: { forecast: string; forecastHourly: string } }>(
+      `${BASE}/points/${lat.toFixed(4)},${lng.toFixed(4)}`,
+      86_400,
+    );
     const [daily, hourly] = await Promise.all([
       get<{ properties: { periods: Period[] } }>(point.properties.forecast, 1800),
       get<{ properties: { periods: Period[] } }>(point.properties.forecastHourly, 1800),

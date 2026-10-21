@@ -7,6 +7,7 @@ const TABS = [
   { href: "/staff", label: "Employees" },
   { href: "/staff/show-types", label: "Show Types" },
   { href: "/staff/positions", label: "Positions" },
+  { href: "/staff/employee-types", label: "Employee Types" },
   { href: "/staff/certifications", label: "Certifications" },
 ];
 

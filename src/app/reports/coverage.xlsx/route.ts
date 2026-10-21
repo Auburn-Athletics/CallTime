@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 import { coverage, getEvents, listShowTypes } from "@/lib/data";
-import { isAdmin, viewer } from "@/lib/permissions";
+import { viewer, can } from "@/lib/permissions";
 import { formatTime } from "@/lib/time";
 
 const STATUS: Record<string, string> = { confirmed: "Confirmed", offered: "Offered", open: "Open", declined: "Declined" };
@@ -12,7 +12,7 @@ const asDate = (at: string) => new Date(`${at.slice(0, 10)}T00:00:00Z`);
  * second sheet with every spot on them and who's in it.
  */
 export async function GET(req: Request) {
-  if (!isAdmin(await viewer())) return new Response("Only administrators can download this.", { status: 403 });
+  if (!can(await viewer(), "payroll")) return new Response("Only administrators can download this.", { status: 403 });
   const ids = [
     ...new Set(
       new URL(req.url).searchParams

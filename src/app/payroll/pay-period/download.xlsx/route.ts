@@ -1,5 +1,5 @@
 import ExcelJS from "exceljs";
-import { isAdmin, viewer } from "@/lib/permissions";
+import { viewer, can } from "@/lib/permissions";
 import { DOLLARS_PER_UNIT } from "../../kronos/lines";
 import { periodFromUrl } from "../period-from-url";
 import { otherLabel } from "../totals";
@@ -8,7 +8,7 @@ const MONEY = '"$"#,##0.00';
 
 /** Payroll › Pay Period as Excel: totals per employee (units worked out by formula) and every line behind them. */
 export async function GET(req: Request) {
-  if (!isAdmin(await viewer())) return new Response("Only administrators can download this.", { status: 403 });
+  if (!can(await viewer(), "payroll")) return new Response("Only administrators can download this.", { status: 403 });
   const { from, to, rows, lines, ownTypes } = await periodFromUrl(req);
   const book = new ExcelJS.Workbook();
 

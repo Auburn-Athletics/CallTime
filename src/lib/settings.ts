@@ -13,6 +13,8 @@ export { NAV_COLOR_CHOICES } from "@/lib/colors";
 // logo for the top left. The logo is stored base64-encoded in app_settings.
 
 export type Branding = {
+  /** The department's name (Admin settings › Customization, Jake 2026-10-21); null shows "CallTime". */
+  departmentName: string | null;
   navColor: string;
   navText: string;
   topColor: string | null;
@@ -33,12 +35,13 @@ export async function getBranding(): Promise<Branding> {
   const rows = await db
     .select()
     .from(appSettings)
-    .where(inArray(appSettings.key, ["navColor", "topColor", "logoVersion", "bgVersion", "bgFade", "bgFit"]));
+    .where(inArray(appSettings.key, ["departmentName", "navColor", "topColor", "logoVersion", "bgVersion", "bgFade", "bgFit"]));
   const get = (k: string) => rows.find((r) => r.key === k)?.value;
   const navColor = normalizeHex(get("navColor") ?? "") ?? DEFAULT_NAV_COLOR;
   const topColor = normalizeHex(get("topColor") ?? "");
   const version = get("logoVersion");
   return {
+    departmentName: get("departmentName")?.trim() || null,
     navColor,
     navText: textOn(navColor),
     topColor,
@@ -48,6 +51,16 @@ export async function getBranding(): Promise<Branding> {
       ? { url: `/brand/background?v=${get("bgVersion")}`, faded: get("bgFade") !== "off", fit: get("bgFit") === "center" ? "center" : "fill" }
       : null,
   };
+}
+
+/** The department's name, or null when none is set. */
+export async function departmentName() {
+  const db = await getDb();
+  const [row] = await db
+    .select()
+    .from(appSettings)
+    .where(inArray(appSettings.key, ["departmentName"]));
+  return row?.value.trim() || null;
 }
 
 /** The logo ("logo") or background picture ("bg"), stored base64-encoded with its type. */
@@ -119,6 +132,29 @@ export async function clockInEarlyMinutes(): Promise<number> {
 }
 
 /** Whether the Dashboard shows Game Day Weather (Admin settings › Integration, Jake 2026-10-15). On unless turned off. */
+/** Where Game Day Weather is for (Admin settings › Integration, Jake 2026-10-21). */
+export type WeatherPlace = { name: string; lat: number; lng: number };
+
+/** Auburn, Alabama, unless WEATHER_LAT and WEATHER_LON say otherwise. */
+export const DEFAULT_WEATHER_PLACE: WeatherPlace = {
+  name: process.env.WEATHER_PLACE_NAME ?? (process.env.WEATHER_LAT ? "Your area" : "Auburn, Alabama"),
+  lat: Number(process.env.WEATHER_LAT) || 32.6025,
+  lng: Number(process.env.WEATHER_LON) || -85.4898,
+};
+
+export async function weatherPlace(): Promise<WeatherPlace> {
+  const db = await getDb();
+  const [row] = await db
+    .select()
+    .from(appSettings)
+    .where(inArray(appSettings.key, ["weatherPlace"]));
+  try {
+    const p = row && (JSON.parse(row.value) as WeatherPlace);
+    if (p && typeof p.name === "string" && Number.isFinite(p.lat) && Number.isFinite(p.lng)) return p;
+  } catch {}
+  return DEFAULT_WEATHER_PLACE;
+}
+
 export async function weatherEnabled(): Promise<boolean> {
   const db = await getDb();
   const [row] = await db

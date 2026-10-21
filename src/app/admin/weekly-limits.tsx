@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import type { WeeklyLimits } from "@/lib/settings";
 import { saveWeeklyLimits } from "./actions";
+import { employeeTypeList } from "@/lib/employee-types";
 
 const KINDS = [
   { id: "student", label: "Students" },
@@ -10,6 +11,13 @@ const KINDS = [
   { id: "full_time", label: "Full-time" },
   { id: "psc", label: "PSC" },
 ] as const;
+
+/** The department's employee types that work like this kind (Staff › Employee Types), else the kind's own name. */
+const labelFor = (kind: string, fallback: string) =>
+  employeeTypeList()
+    .filter((t) => t.worksLike === kind)
+    .map((t) => t.name)
+    .join(", ") || fallback;
 
 /** Admin settings › Weekly hour limits: one box per kind of employee. */
 export function WeeklyLimitsForm({ limits }: { limits: WeeklyLimits }) {
@@ -19,7 +27,7 @@ export function WeeklyLimitsForm({ limits }: { limits: WeeklyLimits }) {
       <div className="grid gap-3 sm:grid-cols-4">
         {KINDS.map((k) => (
           <label key={k.id} className="block text-sm">
-            <span className="label">{k.label}</span>
+            <span className="label">{labelFor(k.id, k.label)}</span>
             <span className="relative block">
               <input
                 name={k.id}

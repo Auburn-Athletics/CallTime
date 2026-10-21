@@ -42,6 +42,7 @@ const TABS = [
   { href: "/payroll/time-card", label: "Time Card" },
   { href: "/payroll/kronos", label: "Kronos" },
   { href: "/payroll/pay-period", label: "Pay Period" },
+  { href: "/payroll/show-type-rates", label: "Show Type Rates" },
 ];
 
 /** Payroll's title, its sections, and the date window the hours sections use. */

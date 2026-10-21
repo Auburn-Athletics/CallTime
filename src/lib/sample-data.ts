@@ -5,6 +5,8 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import {
+  employeeTypes,
+  rateTypes,
   documents,
   events,
   people,
@@ -98,6 +100,20 @@ const ROSTER: { name: string; type: "full_time" | "tes" | "student"; positions: 
 
 /** Fills an empty database with the sample department. Returns how many people and games it added. */
 export async function seedSampleDepartment(db: Db) {
+  // The built-in employee types and rate types (Jake, 2026-10-21), as a new department starts with.
+  await db.insert(employeeTypes).values([
+    { name: "Student", worksLike: "student", sortOrder: 0 },
+    { name: "TES", worksLike: "tes", sortOrder: 1 },
+    { name: "PSC", worksLike: "psc", sortOrder: 2 },
+    { name: "Full-time", worksLike: "full_time", sortOrder: 3 },
+  ]);
+  await db.insert(rateTypes).values([
+    { key: "hourly", perHour: true, sortOrder: 0 },
+    { key: "vb", perHour: true, sortOrder: 1 },
+    { key: "linear", perHour: false, sortOrder: 2 },
+    { key: "football", perHour: false, sortOrder: 3 },
+    { key: "wepav", perHour: true, sortOrder: 4 },
+  ]);
   const posRows = await db
     .insert(positions)
     .values(
@@ -815,6 +831,10 @@ export async function seedSampleDepartment(db: Db) {
       note: certName === "Drone Pilot (FAA Part 107)" ? "Certificate #4410982" : null,
       updatedAt: nowLocal(),
     })),
+  );
+
+  await db.execute(
+    sql`update people set employee_type_id = et.id from employee_types et where et.works_like = people.type and people.employee_type_id is null`,
   );
 
   return { people: personRows.length, events: plan.length + 2 };

@@ -1,6 +1,6 @@
 import "server-only";
 import { listPeople, payRateLookup, punchesBetween, scheduledHours } from "@/lib/data";
-import { ownRateName, payFor, paysNothing, type RateKind } from "@/lib/pay";
+import { hourlyType, payFor, paysNothing, rateName, type RateKind } from "@/lib/pay";
 import { workedHours } from "@/lib/clock";
 import { features } from "@/lib/features";
 import type { PersonType } from "@/db/schema";
@@ -11,13 +11,8 @@ import type { PersonType } from "@/db/schema";
  */
 export const DOLLARS_PER_UNIT = 25;
 
-export const PAY_CODE: Record<RateKind, string> = {
-  linear: "Linear",
-  football: "Football",
-  hourly: "Digital hourly",
-  vb: "VB hourly",
-  wepav: `${ownRateName()} hourly`,
-};
+/** The pay code for a rate type: "Linear", "Football", "Digital hourly", "VB hourly", "WEP-AV hourly", or the department's own. */
+export const payCode = (kind: RateKind) => `${rateName(kind)}${hourlyType(kind) ? " hourly" : ""}`;
 
 export type KronosLine = {
   punchId: number;
@@ -25,6 +20,7 @@ export type KronosLine = {
   firstName: string;
   lastName: string;
   type: PersonType | null;
+  employeeTypeId: number | null;
   bannerId: string | null;
   employeeId: string | null;
   day: string;
@@ -66,13 +62,14 @@ export async function kronosLines(from: string, end: string): Promise<KronosLine
       firstName: p.firstName,
       lastName: p.lastName,
       type: person?.type ?? null,
+      employeeTypeId: person?.employeeTypeId ?? null,
       bannerId: person?.bannerId ?? null,
       employeeId: person?.employeeId ?? null,
       day: p.clockIn.slice(0, 10),
       title: p.title,
       showTypeName: p.showTypeName,
       positionName: p.positionName,
-      payCode: rate ? (rate.plain ? (p.positionName ?? "Hourly") : PAY_CODE[rate.basis]) : "No rate set",
+      payCode: rate ? (rate.plain ? (p.positionName ?? "Hourly") : payCode(rate.basis)) : "No rate set",
       units: pay == null ? null : Math.round((pay / 100 / DOLLARS_PER_UNIT) * 100) / 100,
       hours: Math.round(worked * 100) / 100,
       rateCents: rate?.cents ?? null,
@@ -98,13 +95,14 @@ async function shiftLines(from: string, end: string): Promise<KronosLine[]> {
         firstName: s.firstName,
         lastName: s.lastName,
         type: person?.type ?? null,
+        employeeTypeId: person?.employeeTypeId ?? null,
         bannerId: person?.bannerId ?? null,
         employeeId: person?.employeeId ?? null,
         day: s.startsAt.slice(0, 10),
         title: s.title,
         showTypeName: s.showTypeName,
         positionName: s.positionName,
-        payCode: rate ? (rate.plain ? s.positionName : PAY_CODE[rate.basis].replace(" hourly", "")) : "No rate set",
+        payCode: rate ? (rate.plain ? s.positionName : payCode(rate.basis).replace(" hourly", "")) : "No rate set",
         units: pay == null ? null : Math.round((pay / 100 / DOLLARS_PER_UNIT) * 100) / 100,
         hours: Math.round(s.hours * 100) / 100,
         rateCents: rate?.cents ?? null,

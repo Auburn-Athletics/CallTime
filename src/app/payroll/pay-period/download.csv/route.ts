@@ -1,4 +1,4 @@
-import { isAdmin, viewer } from "@/lib/permissions";
+import { viewer, can } from "@/lib/permissions";
 import { csvResponse } from "../../csv";
 import { periodFromUrl } from "../period-from-url";
 import { otherLabel } from "../totals";
@@ -7,7 +7,7 @@ const dollars = (cents: number) => (cents / 100).toFixed(2);
 
 /** Payroll › Pay Period as CSV: one row per employee, linear + football + time sheets ÷ 25, then each own-units show type. */
 export async function GET(req: Request) {
-  if (!isAdmin(await viewer())) return new Response("Only administrators can download this.", { status: 403 });
+  if (!can(await viewer(), "payroll")) return new Response("Only administrators can download this.", { status: 403 });
   const { from, to, rows, totals, ownTypes } = await periodFromUrl(req);
   return csvResponse(
     [

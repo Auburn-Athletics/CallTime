@@ -1,4 +1,5 @@
 import { features } from "@/lib/features";
+import { typeLabel } from "@/lib/employee-types";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
@@ -7,12 +8,12 @@ import { deleteMessage, TrashIcon } from "@/components/delete-person";
 import { ActivityList } from "@/components/activity-list";
 import { ConfirmButton } from "@/components/confirm-button";
 import { listAudit } from "@/lib/audit";
-import { Avatar, Empty, PERSON_TYPE_LABEL, SegmentTabs } from "@/components/ui";
+import { Avatar, Empty, SegmentTabs } from "@/components/ui";
 import { getPerson, hoursWorked } from "@/lib/data";
 import { graduationLabel } from "@/lib/staff-list";
 import { addDays, formatDay, timeSince, today } from "@/lib/time";
 import { AssignmentsSection, HourLimitSection, profileData, PscRateSection, ShiftSections } from "./profile-parts";
-import { isAdmin, requirePage, schedulerScope } from "@/lib/permissions";
+import { isAdmin, listCustomRoles, requirePage, schedulerScope } from "@/lib/permissions";
 import { PermissionForm } from "@/app/admin/permissions";
 import { PersonCertifications } from "@/components/certifications";
 import { certsOfPerson, listCertifications, missingCertsOf } from "@/lib/certifications";
@@ -24,6 +25,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   const person = await getPerson(Number(id));
   if (!person) notFound();
   const scope = admin ? await schedulerScope(person.id) : null;
+  const roles = admin ? await listCustomRoles() : [];
   const day = today();
   const [data, worked, certs, certTypes, missingCerts] = await Promise.all([
     profileData(person, day),
@@ -39,7 +41,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
 
   const details: [string, React.ReactNode][] = [
     ["Full name", `${person.lastName}, ${person.firstName}`],
-    ["Employee status", PERSON_TYPE_LABEL[person.type]],
+    ["Employee status", typeLabel(person.type, person.employeeTypeId)],
     [
       "Phone",
       person.phone ? (
@@ -76,7 +78,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
               {person.lastName}, {person.firstName}
             </h1>
             <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-white/80">
-              {PERSON_TYPE_LABEL[person.type]}
+              {typeLabel(person.type, person.employeeTypeId)}
               {!person.active && <span className="rounded-full bg-red-500/90 px-2 py-0.5 text-xs font-medium text-white">Account disabled</span>}
               {!person.approved && <span className="rounded-full bg-amber-400 px-2 py-0.5 text-xs font-medium text-amber-950">Needs approval</span>}
             </p>
@@ -229,6 +231,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
               </div>
               <PermissionForm
                 person={{ ...person, role: person.role, showTypeIds: scope.showTypeIds, positionIds: scope.positionIds }}
+                roles={roles}
                 isMe={person.id === me.id}
                 showTypes={data.levels.map((t) => ({ id: t.id, name: t.name, color: t.color }))}
                 positions={data.positionRows.map((p) => ({ id: p.id, name: p.name }))}

@@ -6,6 +6,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
@@ -28,6 +29,37 @@ const bytea = customType<{ data: Uint8Array }>({ dataType: () => "bytea" });
 // types and positions in their scheduler scope. Administrator: everything.
 export const personRole = pgEnum("person_role", ["employee", "scheduler", "admin"]);
 
+// Employee types (Staff › Employee Types, Jake 2026-10-21): the department's own names, each working like one of
+// the four built-in kinds (people.type), which still decides pay, hour limits and the student fields.
+export const employeeTypes = pgTable("employee_types", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull().unique(),
+  worksLike: personType("works_like").notNull(),
+  sortOrder: integer("sort_order").notNull().default(0),
+});
+
+// Roles the department adds (Admin settings › Scheduling › Roles, Jake 2026-10-21): a name, the built-in role it
+// starts from (employee or scheduler), and the administrator jobs it may also do (src/lib/role-powers.ts).
+export const customRoles = pgTable("custom_roles", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull().unique(),
+  base: personRole("base").notNull(),
+  powers: text("powers")
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
+});
+
+// Rate types (Payroll › Show Type Rates, Jake 2026-10-21). The five built-in keys are hourly (Digital), vb,
+// linear, football and wepav; the department's own are "c1", "c2"… and keep their amounts in extra_rates.
+// A null name keeps the built-in name.
+export const rateTypes = pgTable("rate_types", {
+  key: text("key").primaryKey(),
+  name: text("name"),
+  perHour: boolean("per_hour").notNull(),
+  sortOrder: integer("sort_order").notNull().default(0),
+});
+
 export const shiftStatus = pgEnum("shift_status", ["open", "offered", "confirmed", "declined"]);
 
 // How an event is produced, e.g. "Linear broadcast" or "Football videoboard".
@@ -40,6 +72,8 @@ export const showTypes = pgTable("show_types", {
   // Its pay gets its own Units and Adjusted Unit columns in Payroll › Pay Period instead of
   // counting with the rest (Jake, 2026-10-19: Auburn's WEP-AV; Special events on the demo).
   ownUnits: boolean("own_units").notNull().default(false),
+  // The rate type it pays (Payroll › Show Type Rates). Null picks one by its name (src/lib/pay.ts payBasis).
+  rateKey: text("rate_key"),
 });
 
 export const people = pgTable(
@@ -62,11 +96,15 @@ export const people = pgTable(
     // who worked here before the app existed.
     joinedOn: date("joined_on", { mode: "string" }).notNull().defaultNow(),
     type: personType("type").notNull().default("full_time"),
+    // Their employee type by the department's name for it; type above is what that works like.
+    employeeTypeId: integer("employee_type_id").references(() => employeeTypes.id, { onDelete: "set null" }),
     active: boolean("active").notNull().default(true),
     // False for profiles new hires created themselves until a scheduler approves them.
     approved: boolean("approved").notNull().default(true),
     notes: text("notes"),
     role: personRole("role").notNull().default("employee"),
+    // A role the department added; role above is the built-in one it starts from.
+    customRoleId: integer("custom_role_id").references(() => customRoles.id, { onDelete: "set null" }),
     // Most hours they can be scheduled in a week (0–29), set on their profile.
     // Empty means the department default for their type (Admin settings).
     weeklyHourLimit: integer("weekly_hour_limit"),
@@ -116,6 +154,8 @@ export const positions = pgTable("positions", {
   // show type: hourly_rate_cents for students and tes_rate_cents for TES.
   hourlyOnly: boolean("hourly_only").notNull().default(false),
   tesRateCents: integer("tes_rate_cents"),
+  // Amounts for the department's own rate types, in cents, by rate type key.
+  extraRates: jsonb("extra_rates").$type<Record<string, number>>(),
 });
 
 // Which positions a person is qualified to work.
@@ -134,6 +174,7 @@ export const personPositions = pgTable(
     linearRateCents: integer("linear_rate_cents"),
     footballRateCents: integer("football_rate_cents"),
     wepAvRateCents: integer("wep_av_rate_cents"),
+    extraRates: jsonb("extra_rates").$type<Record<string, number>>(),
   },
   (t) => [primaryKey({ columns: [t.personId, t.positionId] })],
 );

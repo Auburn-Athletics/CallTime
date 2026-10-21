@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Avatar, Empty, PERSON_TYPE_LABEL } from "@/components/ui";
+import { typeLabel } from "@/lib/employee-types";
+import { Avatar, Empty } from "@/components/ui";
 import { listPeople, punchesBetween, scheduledHours } from "@/lib/data";
 import { workedHours } from "@/lib/clock";
 import { features } from "@/lib/features";
@@ -112,7 +113,7 @@ export async function ScheduledVsActual({ from, end }: { from: string; end: stri
                         <Avatar person={p} size={28} />
                         <span>
                           <span className="block font-medium">{p.name}</span>
-                          <span className="block text-xs text-slate-500">{p.type ? PERSON_TYPE_LABEL[p.type] : ""}</span>
+                          <span className="block text-xs text-slate-500">{p.type ? typeLabel(p.type, p.employeeTypeId) : ""}</span>
                         </span>
                       </Link>
                     </td>

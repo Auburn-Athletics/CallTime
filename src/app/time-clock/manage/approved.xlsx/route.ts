@@ -1,5 +1,5 @@
 import ExcelJS from "exceljs";
-import { isAdmin, viewer } from "@/lib/permissions";
+import { viewer, can } from "@/lib/permissions";
 import { approvedRows } from "../approved-rows";
 
 const MONEY = '"$"#,##0.00';
@@ -12,7 +12,7 @@ const asDate = (local: string) => new Date(`${local.replace(" ", "T")}:00Z`);
  * clock-ins with real numbers, dates and totals, plus a sheet totalled per person.
  */
 export async function GET(req: Request) {
-  if (!isAdmin(await viewer())) return new Response("Only administrators can download this.", { status: 403 });
+  if (!can(await viewer(), "timeClock")) return new Response("Only administrators can download this.", { status: 403 });
   const { from, to, rows } = await approvedRows(new URL(req.url).searchParams);
   const book = new ExcelJS.Workbook();
 

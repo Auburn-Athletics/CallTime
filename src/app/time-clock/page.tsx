@@ -6,7 +6,7 @@ import { Avatar, Empty } from "@/components/ui";
 import { listEvents, listPeople, punchesFor } from "@/lib/data";
 import { hours, lateBy, punchLabel, PunchTable } from "./punch-table";
 import { addDays, formatDay, formatTime, nowLocal, today } from "@/lib/time";
-import { requirePage } from "@/lib/permissions";
+import { requirePagePower } from "@/lib/permissions";
 import { forgotClockOut } from "@/lib/clock";
 import { PersonSelect } from "@/components/person-select";
 
@@ -19,7 +19,7 @@ const isDay = (v?: string) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
  * be and isn't, and each punch with its times (schedulers can fix them).
  */
 export default async function TimeClockPage({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
-  await requirePage("admin");
+  await requirePagePower("timeClock");
   const { date: picked } = await searchParams;
   const now = nowLocal();
   const day = isDay(picked) ? picked! : today();

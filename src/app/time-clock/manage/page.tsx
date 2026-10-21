@@ -2,7 +2,7 @@ import { Empty } from "@/components/ui";
 import { listPeople, listShowTypes, punchesBetween } from "@/lib/data";
 import { addDays, today } from "@/lib/time";
 import { TimeSheet } from "./time-sheet";
-import { canSchedule, isAdmin, requirePage } from "@/lib/permissions";
+import { can, requirePagePower } from "@/lib/permissions";
 import { PersonSelect } from "@/components/person-select";
 
 export const metadata = { title: "Manage Time Sheets" };
@@ -16,7 +16,7 @@ type Search = { from?: string; to?: string; person?: string; show?: string; stat
  * filtered by dates, approval, employee, and show type.
  */
 export default async function ManageTimeSheetsPage({ searchParams }: { searchParams: Promise<Search> }) {
-  const viewer = await requirePage("admin");
+  const viewer = await requirePagePower("timeClock");
   const search = await searchParams;
   let from = isDay(search.from) ? search.from! : addDays(today(), -6);
   let to = isDay(search.to) ? search.to! : today();
@@ -34,8 +34,8 @@ export default async function ManageTimeSheetsPage({ searchParams }: { searchPar
     listPeople({ includeInactive: true }),
     listShowTypes(),
   ]);
-  // Schedulers see (and approve) only clock-outs for their show types and positions.
-  const punches = all.filter((p) => (!showId || p.showTypeId === showId) && canSchedule(viewer, p.showTypeId, p.positionId));
+  // Administrators, and added roles with Time Clock (Jake, 2026-10-21), see every clock-out.
+  const punches = all.filter((p) => !showId || p.showTypeId === showId);
   const csv = new URLSearchParams({ from, to, ...(personId ? { person: String(personId) } : {}), ...(showId ? { show: String(showId) } : {}) });
 
   return (
@@ -79,7 +79,7 @@ export default async function ManageTimeSheetsPage({ searchParams }: { searchPar
           </select>
         </label>
         <button className="btn-secondary">Show</button>
-        {isAdmin(viewer) && (
+        {can(viewer, "timeClock") && (
           <a href={`/time-clock/manage/approved.csv?${csv}`} className="ml-auto text-sm font-medium text-brand hover:underline">
             Download approved hours (CSV)
           </a>

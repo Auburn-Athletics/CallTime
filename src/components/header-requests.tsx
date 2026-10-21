@@ -29,15 +29,23 @@ const leaveDays = (l: { startDay: string; endDay: string }) => {
  * how many are waiting and opens a pop-up to approve them. Open shift
  * requests only appear when someone has asked for one.
  */
-export function HeaderRequests({ data }: { data: AdminRequests }) {
+export function HeaderRequests({
+  data,
+  kinds = { shifts: true, leave: true },
+}: {
+  data: AdminRequests;
+  kinds?: { shifts: boolean; leave: boolean };
+}) {
   const [which, setWhich] = useState<Which | null>(null);
   const waitingPickups = data.releases.filter((r) => r.requests.length).length;
   return (
     <>
       <div className="flex items-center gap-1.5 sm:gap-2">
-        <HeaderButton label="Shift releases" count={data.releases.length} alert={waitingPickups > 0} onClick={() => setWhich("releases")}>
-          <path d="M4 7h11l-3-3M16 13H5l3 3" />
-        </HeaderButton>
+        {kinds.shifts && (
+          <HeaderButton label="Shift releases" count={data.releases.length} alert={waitingPickups > 0} onClick={() => setWhich("releases")}>
+            <path d="M4 7h11l-3-3M16 13H5l3 3" />
+          </HeaderButton>
+        )}
         {data.open.length > 0 && (
           <HeaderButton label="Open shift requests" count={data.open.length} alert onClick={() => setWhich("open")}>
             <path d="M10 4v12M4 10h12" />
@@ -48,10 +56,12 @@ export function HeaderRequests({ data }: { data: AdminRequests }) {
             <path d="M5 7h10M12 4l3 3-3 3M15 13H5M8 10l-3 3 3 3" />
           </HeaderButton>
         )}
-        <HeaderButton label="Leave requests" count={data.leave.length} alert={data.leave.length > 0} onClick={() => setWhich("leave")}>
-          <rect x="3.5" y="5" width="13" height="11.5" rx="2" />
-          <path d="M3.5 9h13M7 3v3.5M13 3v3.5" />
-        </HeaderButton>
+        {kinds.leave && (
+          <HeaderButton label="Leave requests" count={data.leave.length} alert={data.leave.length > 0} onClick={() => setWhich("leave")}>
+            <rect x="3.5" y="5" width="13" height="11.5" rx="2" />
+            <path d="M3.5 9h13M7 3v3.5M13 3v3.5" />
+          </HeaderButton>
+        )}
       </div>
       <RequestsDialog which={which} onClose={() => setWhich(null)}>
         {which === "releases" && <Releases releases={data.releases} />}

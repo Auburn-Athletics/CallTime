@@ -1,6 +1,7 @@
 import Link from "next/link";
+import { typeLabel } from "@/lib/employee-types";
 import { headers } from "next/headers";
-import { Avatar, Empty, PageHeader, PERSON_TYPE_LABEL } from "@/components/ui";
+import { Avatar, Empty, PageHeader } from "@/components/ui";
 import { graduationLabel, STAFF_LISTS as LISTS, staffList, type StaffList as List, type StaffSearch } from "@/lib/staff-list";
 import { showColor } from "@/lib/show-colors";
 import { ExportMenu } from "./export-menu";
@@ -247,7 +248,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                         </td>
                         <td className="md:px-4 md:py-2.5">
                           <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
-                            {PERSON_TYPE_LABEL[p.type]}
+                            {typeLabel(p.type, p.employeeTypeId)}
                           </span>
                         </td>
                         <td className="text-slate-600 md:px-4 md:py-2.5">

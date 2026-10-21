@@ -1,12 +1,13 @@
 import { redirect } from "next/navigation";
+import { typeLabel } from "@/lib/employee-types";
 import { features } from "@/lib/features";
 import Link from "next/link";
-import { Empty, PageHeader, PERSON_TYPE_LABEL, SegmentTabs, ShowTypeChip } from "@/components/ui";
+import { Empty, PageHeader, SegmentTabs, ShowTypeChip } from "@/components/ui";
 import { coverage, hoursReport, listEvents, listPeople, listShowTypes } from "@/lib/data";
 import { graduationTerm } from "@/lib/people";
 import { showColor } from "@/lib/show-colors";
 import { addDays, dateLocale, formatDay, formatShortDay, hoursBetween, toDate, today, weekStart } from "@/lib/time";
-import { requirePage } from "@/lib/permissions";
+import { requirePagePower } from "@/lib/permissions";
 import { availabilityDueDates } from "@/lib/settings";
 import { defaultDueMonth, LateAvailability } from "./late-availability";
 import { ReleasedShifts } from "./released-shifts";
@@ -75,7 +76,7 @@ export default async function ReportsPage({
     month?: string;
   }>;
 }) {
-  await requirePage("admin");
+  await requirePagePower("payroll");
   const search = await searchParams;
   // Notifications moved to Admin settings (Jake, 2026-10-20); old links still land there.
   if (search.report === "notifications") redirect("/admin?section=notifications");
@@ -156,8 +157,10 @@ export default async function ReportsPage({
   for (const t of totals) {
     const g = gradOf.get(t.personId);
     // Full-time staff get their own row (Jake, 2026-10-14).
-    const key = g ? g : t.type === "tes" ? "~tes" : t.type === "psc" ? "~psc" : t.type === "full_time" ? "~~full" : "~~~blank";
-    const label = g ? graduationTerm(g) : t.type === "tes" ? "TES" : t.type === "psc" ? "PSC" : t.type === "full_time" ? "Full-time" : "Blank";
+    // Everyone else by their employee type (Staff › Employee Types), full-time after the rest.
+    const named = typeLabel(t.type, t.employeeTypeId);
+    const key = g ? g : !named ? "~~~blank" : t.type === "full_time" ? `~~${named}` : `~${named}`;
+    const label = g ? graduationTerm(g) : named || "Blank";
     const row = groups.get(key) ?? { key, label, people: [], shifts: 0, hours: 0 };
     row.people.push(t.name);
     row.shifts += t.shifts;
@@ -293,7 +296,7 @@ export default async function ReportsPage({
                         {t.name}
                       </Link>
                     </td>
-                    <td className="hidden px-4 py-2 text-slate-500 sm:table-cell">{PERSON_TYPE_LABEL[t.type]}</td>
+                    <td className="hidden px-4 py-2 text-slate-500 sm:table-cell">{typeLabel(t.type, t.employeeTypeId)}</td>
                     <td className="px-4 py-2 text-right tabular-nums">{t.shifts}</td>
                     <td className="px-4 py-2 text-right font-medium tabular-nums">{t.hours.toFixed(1)}</td>
                   </tr>

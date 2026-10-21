@@ -27,15 +27,20 @@ type Me = { id: number; firstName: string; lastName: string; photoVersion: strin
 export function AccountMenu({
   me,
   logoUrl,
+  departmentName = null,
   navColor,
   navText,
   topColor,
   topText,
   requests,
+  requestKinds,
 }: {
   me: Me | null;
   requests?: AdminRequests | null;
+  /** Which buttons to show: shift requests, leave, or both (administrators get both). */
+  requestKinds?: { shifts: boolean; leave: boolean };
   logoUrl: string | null;
+  departmentName?: string | null;
   navColor: string;
   navText: string;
   topColor: string | null;
@@ -96,10 +101,10 @@ export function AccountMenu({
         style={logoUrl ? { background: navColor } : undefined}
         className={`min-w-0 text-base font-semibold tracking-tight md:invisible ${topColor ? "" : "md:text-brand"} ${logoUrl ? "rounded-lg px-2.5 py-1.5" : ""}`}
       >
-        <Brand logoUrl={logoUrl} className="max-h-8" />
+        <Brand logoUrl={logoUrl} name={departmentName} className="max-h-8" />
       </Link>
       <div className="flex items-center gap-2 sm:gap-3">
-        {requests && pathname === "/" && <HeaderRequests data={requests} />}
+        {requests && pathname === "/" && <HeaderRequests data={requests} kinds={requestKinds} />}
         <button
           type="button"
           onClick={() => setOpen(!open)}

@@ -1,8 +1,9 @@
 import Link from "next/link";
+import { typeLabel } from "@/lib/employee-types";
 import { Fragment } from "react";
-import { Empty, PERSON_TYPE_LABEL } from "@/components/ui";
+import { Empty } from "@/components/ui";
 import { money } from "@/lib/money";
-import { requirePage } from "@/lib/permissions";
+import { requirePagePower } from "@/lib/permissions";
 import { payPeriodStart } from "@/lib/settings";
 import { addDays, formatDay, today } from "@/lib/time";
 import { DOLLARS_PER_UNIT } from "../kronos/lines";
@@ -20,7 +21,7 @@ const n2 = (n: number) => n.toFixed(2);
  * confirmed time sheets added together and ÷ 25, two weeks at a time.
  */
 export default async function PayPeriodPage({ searchParams }: { searchParams: Promise<{ start?: string }> }) {
-  await requirePage("admin");
+  await requirePagePower("payroll");
   const anchor = await payPeriodStart(DEFAULT_PERIOD_START);
   const { from, to, end } = pickPeriod((await searchParams).start, anchor);
   const { lines, rows, totals, ownTypes } = await periodTotals(from, end);
@@ -135,7 +136,7 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
                         <Link href={`/staff/${r.personId}`} className="hover:underline">
                           {r.lastName}, {r.firstName}
                         </Link>
-                        <span className="block text-xs font-normal text-slate-500">{r.type ? PERSON_TYPE_LABEL[r.type] : ""}</span>
+                        <span className="block text-xs font-normal text-slate-500">{r.type ? typeLabel(r.type, r.employeeTypeId) : ""}</span>
                         {r.unpriced > 0 && (
                           <span className="block text-xs font-normal text-amber-700">
                             {r.unpriced} {r.unpriced === 1 ? "line has" : "lines have"} no rate

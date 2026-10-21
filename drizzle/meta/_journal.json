@@ -295,6 +295,13 @@
       "when": 1792561774005,
       "tag": "0041_certifications",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1792589644167,
+      "tag": "0042_custom_types",
+      "breakpoints": true
     }
   ]
 }

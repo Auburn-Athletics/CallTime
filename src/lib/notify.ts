@@ -7,6 +7,7 @@ import { CHANNELS, EVENTS, type NotifyPrefs } from "@/lib/notify-options";
 import { sendPush } from "@/lib/push";
 import { emailHtml, emailText, fillTemplate, pushText, type TemplateShift, type Templates, withStarters } from "@/lib/notify-templates";
 import { nowLocal } from "@/lib/time";
+import { departmentName } from "@/lib/settings";
 
 /** A person's notification settings: for each channel, the alerts that are on (all of them unless turned off). */
 export async function notifyPrefs(personId: number): Promise<NotifyPrefs> {
@@ -77,12 +78,12 @@ export async function notify(
     .values({ personId, message: `${message.subject}\n${message.text}`, createdAt: nowLocal() })
     .returning();
   // The department's wording for this alert (Admin settings › Notifications), filled in for this person.
-  const template = (await notifyTemplates())[event];
+  const [template, department] = await Promise.all([notifyTemplates().then((t) => t[event]), departmentName()]);
   const fill = (text: string) =>
     fillTemplate(text, {
       firstName: person.firstName,
       lastName: person.lastName,
-      sender: message.sender ?? "CallTime",
+      sender: message.sender ?? department ?? "CallTime",
       title: message.subject,
       details: message.text,
       link: url ?? "",

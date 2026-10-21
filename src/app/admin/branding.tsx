@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { Brand } from "@/components/nav";
 import { normalizeHex, textOn } from "@/lib/colors";
-import { removeBackground, removeLogo, saveBackground, saveLogo, saveNavColor, saveTopColor } from "./actions";
+import { removeBackground, removeLogo, saveBackground, saveDepartmentName, saveLogo, saveNavColor, saveTopColor } from "./actions";
 
 function Message({ state }: { state: { error?: string; ok?: string } | null }) {
   if (state?.error)
@@ -54,6 +54,25 @@ function TopPreview({ color, initials }: { color: string | null; initials: strin
         <div className="h-2 w-24 rounded bg-slate-200" />
       </div>
     </div>
+  );
+}
+
+/** Admin settings › Customization › Department Name. */
+export function DepartmentNameForm({ current }: { current: string | null }) {
+  const [state, action, saving] = useActionState(saveDepartmentName, null);
+  return (
+    <form action={action} className="space-y-3">
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="block min-w-0 flex-1 text-sm sm:max-w-md">
+          <span className="label">Department name</span>
+          <input name="name" defaultValue={current ?? ""} maxLength={60} className="input w-full" placeholder="Auburn Sports Production" />
+        </label>
+        <button className="btn-primary" disabled={saving}>
+          {saving ? "Saving…" : "Save Name"}
+        </button>
+      </div>
+      <Message state={state} />
+    </form>
   );
 }
 

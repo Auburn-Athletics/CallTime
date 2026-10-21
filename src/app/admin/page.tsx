@@ -7,8 +7,10 @@ import { PageHeader, SegmentTabs } from "@/components/ui";
 import { listAudit } from "@/lib/audit";
 import { getDb } from "@/db";
 import { schedulerPositions, schedulerShowTypes } from "@/db/schema";
+import type { CustomRole } from "@/lib/role-powers";
+import { RolesCard } from "./roles";
 import { listPeople, listPositions, listShowTypes } from "@/lib/data";
-import { requirePage, ROLE_LABEL } from "@/lib/permissions";
+import { listCustomRoles, requirePage } from "@/lib/permissions";
 import {
   AUTO_CLOCK_OUT_MILES,
   autoClockOut,
@@ -22,9 +24,12 @@ import {
   getBranding,
   type Background,
   NAV_COLOR_CHOICES,
+  DEFAULT_WEATHER_PLACE,
   weatherEnabled,
+  weatherPlace,
   weeklyLimits,
 } from "@/lib/settings";
+import { WeatherPlaceForm } from "./weather-place";
 import { saveAutoClockOutMiles, saveBackgroundLook, saveBackupClockOut, saveClockInEarly, saveFeature, saveWeather } from "./actions";
 import { WorkPlaces } from "./work-places";
 
@@ -33,7 +38,7 @@ import { WeeklyLimitsForm } from "./weekly-limits";
 import { AvailabilityDueForm } from "./availability-due";
 import { TimeLanguageForm } from "./time-language";
 import { timePrefs } from "@/lib/time";
-import { BackgroundForm, ColorForm, LogoForm } from "./branding";
+import { BackgroundForm, ColorForm, DepartmentNameForm, LogoForm } from "./branding";
 import { FeatureHeader, Toggle } from "./toggle";
 import { SchedulerAlerts } from "./scheduler-alerts";
 import { MAX_ADMINS } from "@/lib/plan";
@@ -91,6 +96,15 @@ async function Customization({ me }: { me: { firstName: string; lastName: string
   const branding = await getBranding();
   return (
     <>
+      <section id="department-name" className="card mb-6 scroll-mt-4 p-5">
+        <h2 className="text-lg font-semibold">Department Name</h2>
+        <p className="mb-4 text-sm text-slate-500">
+          Shown under the logo in the sidebar and on the sign-in page, in place of &ldquo;CallTime&rdquo; when there&apos;s no logo, and as the sender
+          of alerts that don&apos;t come from a person.
+        </p>
+        <DepartmentNameForm current={branding.departmentName} />
+      </section>
+
       <section className="card mb-6 p-5">
         <h2 className="text-lg font-semibold">Header color</h2>
         <p className="mb-4 text-sm text-slate-500">
@@ -190,20 +204,22 @@ function BackgroundPreview({ background }: { background: Background | null }) {
 
 async function Scheduling({ meId }: { meId: number }) {
   const db = await getDb();
-  const [backup, auto, early, due, limits, staff, showTypes, positions, scopeShows, scopePositions, publishRules, alertIds] = await Promise.all([
-    backupClockOutMinutes(),
-    autoClockOut(),
-    clockInEarlyMinutes(),
-    availabilityDueDates(),
-    weeklyLimits(),
-    listPeople({ includeInactive: true }),
-    listShowTypes(),
-    listPositions(),
-    db.select().from(schedulerShowTypes),
-    db.select().from(schedulerPositions),
-    schedulerPublish(),
-    schedulerAlertIds(),
-  ]);
+  const [backup, auto, early, due, limits, staff, showTypes, positions, scopeShows, scopePositions, publishRules, alertIds, roles] =
+    await Promise.all([
+      backupClockOutMinutes(),
+      autoClockOut(),
+      clockInEarlyMinutes(),
+      availabilityDueDates(),
+      weeklyLimits(),
+      listPeople({ includeInactive: true }),
+      listShowTypes(),
+      listPositions(),
+      db.select().from(schedulerShowTypes),
+      db.select().from(schedulerPositions),
+      schedulerPublish(),
+      schedulerAlertIds(),
+      listCustomRoles(),
+    ]);
   const people = staff
     .filter((p) => !p.removedAt)
     .map((p) => ({
@@ -212,6 +228,7 @@ async function Scheduling({ meId }: { meId: number }) {
       lastName: p.lastName,
       photoVersion: p.photoVersion,
       role: p.role,
+      customRoleId: p.customRoleId,
       active: p.active,
       showTypeIds: scopeShows.filter((s) => s.personId === p.id).map((s) => s.showTypeId),
       positionIds: scopePositions.filter((s) => s.personId === p.id).map((s) => s.positionId),
@@ -356,7 +373,18 @@ async function Scheduling({ meId }: { meId: number }) {
         />
       </section>
 
-      <PermissionsSection meId={meId} people={people} showTypes={showTypes} positions={positions} />
+      <section id="roles" className="card mb-6 scroll-mt-4 p-5">
+        <h2 className="text-lg font-semibold">Roles</h2>
+        <p className="mb-4 text-sm text-slate-500">
+          The three built-in roles, and roles your department adds. A role built on Scheduler can also do the administrator jobs you pick for it.
+        </p>
+        <RolesCard
+          roles={roles}
+          counts={Object.fromEntries(roles.map((r) => [r.id, people.filter((p) => p.customRoleId === r.id && p.role === r.base).length]))}
+        />
+      </section>
+
+      <PermissionsSection meId={meId} people={people} showTypes={showTypes} positions={positions} roles={roles} />
     </>
   );
 }
@@ -384,11 +412,13 @@ function PermissionsSection({
   people,
   showTypes,
   positions,
+  roles,
 }: {
   meId: number;
   people: React.ComponentProps<typeof PermissionsList>["people"];
   showTypes: Awaited<ReturnType<typeof listShowTypes>>;
   positions: Awaited<ReturnType<typeof listPositions>>;
+  roles: CustomRole[];
 }) {
   const admins = people.filter((p) => p.role === "admin" && p.active).length;
   return (
@@ -400,31 +430,13 @@ function PermissionsSection({
             {admins} of {MAX_ADMINS} administrators
           </p>
         </div>
-        <dl className="mt-2 mb-4 grid gap-2 text-sm sm:grid-cols-3">
-          <div className="rounded-lg bg-slate-50 p-3">
-            <dt className="font-semibold">{ROLE_LABEL.employee}</dt>
-            <dd className="text-slate-600">Updates their profile, views their schedule, and sets their availability.</dd>
-          </div>
-          <div className="rounded-lg bg-slate-50 p-3">
-            <dt className="font-semibold">{ROLE_LABEL.scheduler}</dt>
-            <dd className="text-slate-600">
-              Everything an employee can, plus adding games and picking crew for the show types and positions you pick. Clocks in for Office Hours and
-              training.
-            </dd>
-          </div>
-          <div className="rounded-lg bg-slate-50 p-3">
-            <dt className="font-semibold">{ROLE_LABEL.admin}</dt>
-            <dd className="text-slate-600">
-              Full rights to everything: publishing, the time clock and timesheets, leave approval, positions and show types, payroll, reports, staff,
-              and accounts.
-            </dd>
-          </div>
-        </dl>
+        <p className="mt-1 mb-4 text-sm text-slate-500">Tap someone to change their role. What each role can do is in Roles above.</p>
         <PermissionsList
           meId={meId}
           people={people}
           showTypes={showTypes.map((t) => ({ id: t.id, name: t.name, color: t.color }))}
           positions={positions.map((p) => ({ id: p.id, name: p.name }))}
+          roles={roles}
         />
       </section>
     </>
@@ -475,7 +487,7 @@ async function NotificationsSection() {
 }
 
 async function IntegrationSection() {
-  const [slack, weather] = await Promise.all([slackStatus(), weatherEnabled()]);
+  const [slack, weather, place] = await Promise.all([slackStatus(), weatherEnabled(), weatherPlace()]);
   return (
     <>
       <section id="weather" className="card mb-6 scroll-mt-4 p-5">
@@ -499,6 +511,11 @@ async function IntegrationSection() {
             </button>
           </form>
         </div>
+        {weather && (
+          <div className="mt-4 border-t border-slate-100 pt-4">
+            <WeatherPlaceForm current={place.name} isDefault={place === DEFAULT_WEATHER_PLACE} />
+          </div>
+        )}
       </section>
       <SlackCard slack={slack} />
     </>
