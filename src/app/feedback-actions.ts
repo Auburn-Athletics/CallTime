@@ -1,6 +1,8 @@
 "use server";
 
 import { z } from "zod";
+import { getDb } from "@/db";
+import { feedback } from "@/db/schema";
 import { sendEmail } from "@/lib/email";
 import { emailSender } from "@/lib/settings";
 import { isDemo } from "@/lib/demo-mode";
@@ -38,6 +40,11 @@ export async function sendFeedback(_prev: FeedbackResult, form: FormData): Promi
     kind === "feature" ? "Feature request:" : "Feedback:",
     message,
   ].join("\n");
+  // Kept for the Wednesday "What Changed This Week" email. A failed save never stops the email.
+  if (!isDemo())
+    await getDb()
+      .then((db) => db.insert(feedback).values({ kind, name, message, personId: me.id, sentAt: at }))
+      .catch((e) => console.error("Saving feedback failed:", e));
   const subject = `CallTime ${label.toLowerCase()} from ${name}`;
   const sent = await sendEmail(FEEDBACK_TO, subject, text, { replyTo: me.email ?? undefined, evenInDemo: true });
   // A copy for the department's own administrator, when one is set (Admin settings › Notifications, Jake 2026-10-21).
