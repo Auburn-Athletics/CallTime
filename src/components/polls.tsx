@@ -8,20 +8,33 @@ import { formatDay, formatTime, toInputValue } from "@/lib/time";
 const at = (local: string) => `${formatDay(local)} at ${formatTime(local)}`;
 
 /**
- * Dashboard polls (Jake, 2026-10-21). Everyone votes in the open ones (and can
- * change their vote until it closes). Administrators also start polls, see the
- * counts as they come in, and get the results by email when a poll closes.
+ * Dashboard polls (Jake, 2026-10-21). Everyone votes in the open ones that ask
+ * them (and can change their vote until it closes). Administrators and
+ * schedulers also start polls, for everyone or chosen positions, see the counts
+ * of the ones they run, and get the results by email when a poll closes.
  */
-export function Polls({ polls, admin, now, token }: { polls: Poll[]; admin: boolean; now: string; token?: string }) {
+export function Polls({
+  polls,
+  canStart = false,
+  positions = [],
+  now,
+  token,
+}: {
+  polls: Poll[];
+  canStart?: boolean;
+  positions?: { id: number; name: string }[];
+  now: string;
+  token?: string;
+}) {
   const [creating, setCreating] = useState(0);
-  if (!admin && !polls.length) return null;
+  if (!canStart && !polls.length) return null;
   return (
     <section className="mb-6" aria-labelledby="polls-title">
       <div className="mb-3 flex items-center justify-between gap-3">
         <h2 id="polls-title" className="text-sm font-semibold tracking-wide text-slate-500 uppercase">
           Polls
         </h2>
-        {admin && (
+        {canStart && (
           <button type="button" className="btn-secondary" onClick={() => setCreating((n) => n + 1)}>
             New Poll
           </button>
@@ -31,24 +44,26 @@ export function Polls({ polls, admin, now, token }: { polls: Poll[]; admin: bool
         <ul className="grid gap-3 md:grid-cols-2">
           {polls.map((p) => (
             <li key={p.id}>
-              <PollCard poll={p} admin={admin} token={token} />
+              <PollCard poll={p} token={token} />
             </li>
           ))}
         </ul>
       ) : (
-        <p className="card p-4 text-sm text-slate-500">No polls right now. Start one to ask everyone a question.</p>
+        <p className="card p-4 text-sm text-slate-500">No polls right now. Start one to ask everyone, or just some positions, a question.</p>
       )}
-      {creating > 0 && <NewPollDialog key={creating} now={now} />}
+      {creating > 0 && <NewPollDialog key={creating} now={now} positions={positions} />}
     </section>
   );
 }
 
-function PollCard({ poll, admin, token }: { poll: Poll; admin: boolean; token?: string }) {
+function PollCard({ poll, token }: { poll: Poll; token?: string }) {
+  const admin = poll.manage;
   const [picked, setPicked] = useState(poll.myChoiceId);
   const [message, setMessage] = useState<{ ok?: string; error?: string } | null>(null);
   const [pending, start] = useTransition();
   const [showVoters, setShowVoters] = useState(false);
   const open = poll.state === "open";
+  const voting = poll.canVote;
   const run = (fn: () => Promise<{ ok?: string; error?: string }>) =>
     start(async () => {
       setMessage(await fn());
@@ -76,10 +91,11 @@ function PollCard({ poll, admin, token }: { poll: Poll; admin: boolean; token?: 
           : poll.state === "upcoming"
             ? `Opens ${at(poll.opensAt)} · closes ${at(poll.closesAt)}`
             : `Closed ${at(poll.closesAt)}`}
+        {admin && ` · For ${poll.audience === "Everyone" ? "everyone" : poll.audience}`}
         {admin && poll.anonymous && " · Anonymous"}
       </p>
 
-      {open && (
+      {voting && (
         <div className="mt-3 space-y-1.5" role="radiogroup" aria-label={poll.question}>
           {poll.choices.map((c) => (
             <button
@@ -112,7 +128,7 @@ function PollCard({ poll, admin, token }: { poll: Poll; admin: boolean; token?: 
         <div className="mt-3 border-t border-slate-100 pt-3">
           <p className="mb-2 text-xs font-medium text-slate-500">
             {poll.totalVotes} {poll.totalVotes === 1 ? "vote" : "votes"}
-            {open ? " so far. Only administrators see this; the results are emailed to you when it closes." : ""}
+            {open ? " so far. Only the people running this poll see the counts; the results are emailed to you when it closes." : ""}
           </p>
           <ul className="space-y-2">
             {poll.choices.map((c) => {
@@ -149,7 +165,7 @@ function PollCard({ poll, admin, token }: { poll: Poll; admin: boolean; token?: 
                 type="button"
                 className="btn-secondary text-sm"
                 disabled={pending}
-                onClick={() => confirm("Close this poll now and email the results to the administrators?") && run(() => closePollNow(poll.id))}
+                onClick={() => confirm("Close this poll now and email the results?") && run(() => closePollNow(poll.id))}
               >
                 Close Now
               </button>
@@ -163,7 +179,7 @@ function PollCard({ poll, admin, token }: { poll: Poll; admin: boolean; token?: 
               Delete
             </button>
           </span>
-          {message && !open && (
+          {message && !voting && (
             <p className={`w-full text-sm ${message.error ? "text-red-700" : "text-emerald-700"}`} role="status">
               {message.error ?? message.ok}
             </p>
@@ -174,7 +190,7 @@ function PollCard({ poll, admin, token }: { poll: Poll; admin: boolean; token?: 
   );
 }
 
-function NewPollDialog({ now }: { now: string }) {
+function NewPollDialog({ now, positions }: { now: string; positions: { id: number; name: string }[] }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [question, setQuestion] = useState("");
   const [choices, setChoices] = useState(["", ""]);
@@ -185,12 +201,15 @@ function NewPollDialog({ now }: { now: string }) {
     return `${d.toISOString().slice(0, 10)}T17:00`;
   });
   const [anonymous, setAnonymous] = useState(false);
+  const [everyone, setEveryone] = useState(true);
+  const [picked, setPicked] = useState<number[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
   const save = () =>
     start(async () => {
-      const r = await createPoll({ question, choices, opensAt, closesAt, anonymous });
+      if (!everyone && !picked.length) return setError("Pick at least one position, or send it to everyone.");
+      const r = await createPoll({ question, choices, opensAt, closesAt, anonymous, positionIds: everyone ? [] : picked });
       if (r.error) setError(r.error);
       else dialog.current?.close();
     });
@@ -270,15 +289,44 @@ function NewPollDialog({ now }: { now: string }) {
               <input type="datetime-local" className="input" value={closesAt} onChange={(e) => setClosesAt(e.target.value)} />
             </label>
           </div>
+          <fieldset>
+            <legend className="label">Who gets it</legend>
+            <div className="flex flex-wrap gap-4">
+              <label className="flex items-center gap-2">
+                <input type="radio" name="poll-audience" checked={everyone} onChange={() => setEveryone(true)} />
+                All Employees
+              </label>
+              <label className="flex items-center gap-2">
+                <input type="radio" name="poll-audience" checked={!everyone} onChange={() => setEveryone(false)} />
+                Chosen Positions
+              </label>
+            </div>
+            {!everyone && (
+              <div className="mt-2 grid max-h-48 gap-1.5 overflow-y-auto rounded-lg border border-slate-200 p-3 sm:grid-cols-2">
+                {positions.map((p) => (
+                  <label key={p.id} className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={picked.includes(p.id)}
+                      onChange={(e) => setPicked(e.target.checked ? [...picked, p.id] : picked.filter((x) => x !== p.id))}
+                    />
+                    {p.name}
+                  </label>
+                ))}
+              </div>
+            )}
+            {!everyone && <p className="mt-1 text-xs text-slate-500">Only people qualified for these positions see it and vote.</p>}
+          </fieldset>
           <label className="flex items-start gap-3">
             <input type="checkbox" className="mt-0.5" checked={anonymous} onChange={(e) => setAnonymous(e.target.checked)} />
             <span>
               <span className="font-medium">Anonymous</span>
-              <span className="block text-slate-500">Administrators see only the counts, not who picked what.</span>
+              <span className="block text-slate-500">You see only the counts, not who picked what.</span>
             </span>
           </label>
           <p className="rounded-lg bg-slate-50 p-3 text-slate-600">
-            Everyone sees it on their Dashboard while it&apos;s open. When it closes, the results are emailed to the administrators once.
+            {everyone ? "Everyone sees" : "The people in those positions see"} it on their Dashboard while it&apos;s open. When it closes, the results
+            are emailed once to the administrators and to you.
           </p>
           {error && (
             <p className="text-red-700" role="alert">

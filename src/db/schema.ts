@@ -696,6 +696,8 @@ export const polls = pgTable("polls", {
   question: text("question").notNull(),
   // Hides who picked what from administrators: only the counts show.
   anonymous: boolean("anonymous").notNull().default(false),
+  // Who it asks (Jake, 2026-10-21): null is every employee, otherwise the people qualified for these positions.
+  positionIds: integer("position_ids").array(),
   opensAt: localTime("opens_at").notNull(),
   closesAt: localTime("closes_at").notNull(),
   createdById: integer("created_by_id").references(() => people.id, { onDelete: "set null" }),

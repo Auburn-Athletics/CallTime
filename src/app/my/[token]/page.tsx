@@ -54,7 +54,7 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
     openShiftsFor(person.id, nowLocal()),
     swapItemsFor(person.id),
     // Voting only here; administrators manage polls from the Dashboard.
-    person.active ? pollsFor(person.id, false) : [],
+    person.active ? pollsFor(person.id, "employee") : [],
   ]);
   const myLeave = leave.filter((l) => l.endDay >= day);
   const typeById = new Map(showTypes.map((t) => [t.id, t]));
@@ -85,7 +85,7 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
       )}
       <OpenShifts offers={offers} token={token} />
       <SwapRequests items={swaps} token={token} />
-      <Polls polls={polls} admin={false} now={now} token={token} />
+      <Polls polls={polls} now={now} token={token} />
 
       {notes[0] && (
         <div className="mb-4 rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900" role="status">

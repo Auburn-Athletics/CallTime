@@ -309,6 +309,13 @@
       "when": 1792596000000,
       "tag": "0043_default_crew",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1792610000000,
+      "tag": "0044_poll_audience",
+      "breakpoints": true
     }
   ]
 }

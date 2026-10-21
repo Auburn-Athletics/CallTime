@@ -39,7 +39,7 @@ describe("polls", () => {
         anonymous: false,
       }),
     ).rejects.toThrow();
-    expect(await lib.pollsFor(d.ann.id, false)).toEqual([]);
+    expect(await lib.pollsFor(d.ann.id, "employee")).toEqual([]);
 
     await signInAs(d.admin.id);
     expect(
@@ -64,7 +64,7 @@ describe("polls", () => {
         })
       ).ok,
     ).toBeTruthy();
-    const [poll] = await lib.pollsFor(d.ann.id, false);
+    const [poll] = await lib.pollsFor(d.ann.id, "employee");
     expect(poll.choices.map((c) => c.label)).toEqual(["Mon", "Tue"]);
     const [mon, tue] = poll.choices;
 
@@ -77,11 +77,11 @@ describe("polls", () => {
     await signInAs(null);
     expect((await polls.votePoll({ pollId: poll.id, choiceId: mon.id, token: d.cal.scheduleToken! })).ok).toBeTruthy();
 
-    const mine = (await lib.pollsFor(d.ann.id, false))[0];
+    const mine = (await lib.pollsFor(d.ann.id, "employee"))[0];
     expect(mine.myChoiceId).toBe(tue.id);
     expect(mine.totalVotes).toBe(0);
     expect(mine.choices.every((c) => c.votes === 0 && !c.voters.length)).toBe(true);
-    const admin = (await lib.pollsFor(d.admin.id, true))[0];
+    const admin = (await lib.pollsFor(d.admin.id, "admin"))[0];
     expect(admin.totalVotes).toBe(3);
     expect(admin.choices.map((c) => [c.label, c.votes, c.voters])).toEqual([
       ["Mon", 1, ["Cal Tester"]],
@@ -103,8 +103,8 @@ describe("polls", () => {
     expect((await polls.closePollNow(poll.id)).error).toBeTruthy();
     await signInAs(d.ann.id);
     expect((await polls.votePoll({ pollId: poll.id, choiceId: mon.id })).error).toMatch(/closed/);
-    expect(await lib.pollsFor(d.ann.id, false)).toEqual([]);
-    expect((await lib.pollsFor(d.admin.id, true))[0].state).toBe("closed");
+    expect(await lib.pollsFor(d.ann.id, "employee")).toEqual([]);
+    expect((await lib.pollsFor(d.admin.id, "admin"))[0].state).toBe("closed");
   });
 
   it("keeps names out of an anonymous poll's results", async () => {
@@ -117,10 +117,10 @@ describe("polls", () => {
       closesAt: time.toInputValue(`${time.addDays(now.slice(0, 10), 1)} 12:00:00`),
       anonymous: true,
     });
-    const poll = (await lib.pollsFor(d.ann.id, false)).find((p) => p.question === "Rate the new headsets")!;
+    const poll = (await lib.pollsFor(d.ann.id, "employee")).find((p) => p.question === "Rate the new headsets")!;
     await signInAs(d.ann.id);
     await polls.votePoll({ pollId: poll.id, choiceId: poll.choices[0].id });
-    expect((await lib.pollsFor(d.admin.id, true)).find((p) => p.id === poll.id)!.choices[0]).toMatchObject({ votes: 1, voters: [] });
+    expect((await lib.pollsFor(d.admin.id, "admin")).find((p) => p.id === poll.id)!.choices[0]).toMatchObject({ votes: 1, voters: [] });
     const results = await lib.pollResultsText(poll.id);
     expect(results!.text).toContain("Good: 1 vote (100%)");
     expect(results!.text).not.toContain("Ann");
@@ -165,5 +165,36 @@ describe("administrator alerts", () => {
     await signInAs(d.ben.id);
     expect((await actions.pickUpShift(null, form({ released: "1", shiftId })))?.ok).toBeTruthy();
     expect((await alertsFor(d.admin.id))[0]).toMatch(/^Ben Tester asked to pick up/);
+  });
+});
+
+describe("polls for positions", () => {
+  it("lets a scheduler ask chosen positions, and only those people see and vote", async () => {
+    const now = time.nowLocal();
+    const closes = time.toInputValue(`${time.addDays(now.slice(0, 10), 2)} 17:00:00`);
+    await signInAs(d.sched.id);
+    const r = await polls.createPoll({
+      question: "Which training night?",
+      choices: ["Wed", "Thu"],
+      opensAt: time.toInputValue(now),
+      closesAt: closes,
+      anonymous: false,
+      positionIds: [d.office.id],
+    });
+    expect(r.ok).toBeTruthy();
+    const mine = (await lib.pollsFor(d.sched.id, "scheduler")).find((p) => p.question === "Which training night?")!;
+    expect(mine).toMatchObject({ manage: true, canVote: true, audience: expect.any(String) });
+
+    // Ann works camera, not the office position: she never sees it and can't vote.
+    await signInAs(d.ann.id);
+    expect((await lib.pollsFor(d.ann.id, "employee")).some((p) => p.question === "Which training night?")).toBe(false);
+    expect((await polls.votePoll({ pollId: mine.id, choiceId: mine.choices[0].id })).error).toBeTruthy();
+
+    // The administrator runs it too; the scheduler can close it.
+    expect((await lib.pollsFor(d.admin.id, "admin")).find((p) => p.id === mine.id)?.manage).toBe(true);
+    await signInAs(d.sched.id);
+    expect((await polls.votePoll({ pollId: mine.id, choiceId: mine.choices[1].id })).ok).toBeTruthy();
+    expect((await polls.closePollNow(mine.id)).ok).toBeTruthy();
+    expect((await lib.pollResultsText(mine.id))!.text).toMatch(/Thu: 1 vote/);
   });
 });

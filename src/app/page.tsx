@@ -49,12 +49,14 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     clockState(viewer.id, nowLocal()),
     openShiftsFor(viewer.id, nowLocal()),
     birthdaysWithin(day, 1),
-    pollsFor(viewer.id, isAdmin(viewer)),
+    pollsFor(viewer.id, isAdmin(viewer) ? "admin" : viewer.role === "scheduler" ? "scheduler" : "employee"),
     isDemo() ? null : signInMethods(viewer.id),
   ]);
   // A poll that closed since the last reminder run gets its results out now, after the page is sent.
   after(() => sendPollResults().catch((e) => console.error("Poll results failed:", e)));
-  const pollsPanel = <Polls polls={polls} admin={isAdmin(viewer)} now={nowLocal()} />;
+  const canPoll = isAdmin(viewer) || viewer.role === "scheduler";
+  const pollPositions = canPoll ? (await listPositions()).map((p) => ({ id: p.id, name: p.name })) : [];
+  const pollsPanel = <Polls polls={polls} canStart={canPoll} positions={pollPositions} now={nowLocal()} />;
   const banner = (
     <>
       {/* People who signed in before passwords existed (Jake, 2026-10-21) get asked here instead. */}
