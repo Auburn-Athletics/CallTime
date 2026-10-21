@@ -9,7 +9,10 @@ export default function TermsPage() {
       <p>
         These terms apply to anyone who uses CallTime, its sign-in and sign-up pages, or the CallTime website. CallTime is made and run by{" "}
         {OPERATOR.name} (&ldquo;we&rdquo;). By using CallTime you agree to these terms and to our <a href="/privacy">Privacy Policy</a>. If a
-        department has a separate written agreement with us, that agreement wins where the two differ.
+        department has a separate written agreement or purchase order with us, that agreement wins where the two differ. For public colleges and
+        universities, our Public Institution Addendum (available on request at <a href={`mailto:${OPERATOR.email}`}>{OPERATOR.email}</a>) controls
+        over these terms. Individual users don&rsquo;t agree to anything on behalf of their school by using CallTime; a school is bound only by an
+        agreement or purchase order it signs or issues.
       </p>
 
       <h2>Your account</h2>
@@ -50,7 +53,8 @@ export default function TermsPage() {
       <h2>Payments and refunds</h2>
       <p>
         CallTime does not take payments on this website or in the app, and staff never pay to use it. If a department buys a paid plan, the price,
-        billing and any refunds are set out in its written agreement with us.
+        billing and any refunds are set out in its written agreement or purchase order. Paid plans don&rsquo;t renew automatically: a plan renews only
+        when the department issues a new purchase order or signs a renewal. Pilots are free and never turn into a paid plan on their own.
       </p>
 
       <h2>The demo site</h2>
@@ -77,11 +81,21 @@ export default function TermsPage() {
         stay as described in our <a href="/privacy">Privacy Policy</a>.
       </p>
 
-      <h2>Governing law</h2>
-      <p>These terms are governed by the laws of the State of Alabama and applicable U.S. federal law.</p>
+      <h2>Governing law and disputes</h2>
+      <p>
+        If your department is part of a public college or university, the Public Institution Addendum controls: these terms are governed by the laws
+        of your school&rsquo;s state, any dispute goes to the courts or claims process that state requires, nothing here requires binding arbitration,
+        your school does not indemnify or hold us harmless, and nothing here waives any immunity your school or state has. Otherwise, these terms are
+        governed by the laws of the State of Alabama and applicable U.S. federal law, and we&rsquo;ll first try to resolve any dispute by talking it
+        through.
+      </p>
 
       <h2>Changes to these terms</h2>
-      <p>If we change these terms, we&rsquo;ll update the date at the top. Using CallTime after a change means you accept the updated terms.</p>
+      <p>
+        If we change these terms, we&rsquo;ll update the date at the top. Using CallTime after a change means you accept the updated terms. Changes
+        don&rsquo;t alter a signed agreement, purchase order or Public Institution Addendum during its current term unless the school agrees in
+        writing.
+      </p>
     </LegalPage>
   );
 }
