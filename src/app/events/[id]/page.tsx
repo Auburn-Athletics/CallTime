@@ -28,10 +28,11 @@ import {
   weekHours,
 } from "@/lib/data";
 import { dayKey, formatDay, formatTime, nowLocal, toInputValue } from "@/lib/time";
-import { canManageGames, canSchedule, isAdmin, requirePage } from "@/lib/permissions";
+import { canManageGames, canSchedule, publishCheck, requirePage } from "@/lib/permissions";
 
 export default async function EventPage({ params }: { params: Promise<{ id: string }> }) {
   const viewer = await requirePage("scheduler");
+  const mayPublish = await publishCheck(viewer);
   const { id } = await params;
   const opened = await getEvent(Number(id));
   if (!opened) notFound();
@@ -143,7 +144,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
                       assignedIds={assignedIds}
                       openCount={posted.length}
                       hours={hours}
-                      canPublish={isAdmin(viewer)}
+                      canPublish={mayPublish(crew.showTypeId, g.positionId)}
                       callTime={rows[0]?.startsAt ?? crew.callTime}
                       endTime={rows[0]?.endsAt ?? crew.endsAt}
                     />

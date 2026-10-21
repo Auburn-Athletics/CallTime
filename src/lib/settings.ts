@@ -218,3 +218,32 @@ export async function backupClockOutMinutes(): Promise<number | null> {
   const n = Number(row.value);
   return (BACKUP_CLOCK_OUT_MINUTES as readonly number[]).includes(n) ? n : null;
 }
+
+/**
+ * What schedulers may publish (Admin settings › Scheduling, Jake 2026-10-21), always only within the
+ * show types and positions they schedule. showTypeIds null means the starting choice: every training
+ * show type (one with "train" in its name). hourlyOnly covers Office Hours and other clock-in-anytime positions.
+ */
+export type SchedulerPublish = { showTypeIds: number[] | null; hourlyOnly: boolean };
+const SCHEDULER_PUBLISH_KEY = "schedulerPublish";
+
+export async function schedulerPublish(): Promise<SchedulerPublish> {
+  const db = await getDb();
+  const [row] = await db
+    .select()
+    .from(appSettings)
+    .where(inArray(appSettings.key, [SCHEDULER_PUBLISH_KEY]));
+  try {
+    const saved = row ? (JSON.parse(row.value) as Partial<SchedulerPublish>) : {};
+    return {
+      showTypeIds: Array.isArray(saved.showTypeIds) ? saved.showTypeIds.filter(Number.isInteger) : null,
+      hourlyOnly: saved.hourlyOnly ?? true,
+    };
+  } catch {
+    return { showTypeIds: null, hourlyOnly: true };
+  }
+}
+
+export async function setSchedulerPublish(rules: { showTypeIds: number[]; hourlyOnly: boolean }) {
+  await setSettings({ [SCHEDULER_PUBLISH_KEY]: JSON.stringify(rules) });
+}

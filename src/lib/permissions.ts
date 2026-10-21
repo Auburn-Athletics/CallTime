@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { getDb } from "@/db";
 import { schedulerPositions, schedulerShowTypes, type Role } from "@/db/schema";
 import { currentPerson } from "@/lib/session";
+import { listPositions, listShowTypes } from "@/lib/data";
+import { schedulerPublish } from "@/lib/settings";
 
 // Who may do what:
 // - Employee: their own profile, schedule (My schedule) and availability.
@@ -11,6 +13,7 @@ import { currentPerson } from "@/lib/session";
 //   show types and positions in their scope. A show type in scope covers all
 //   of its positions; a position in scope covers it in every show type.
 // - Administrator: everything, including payroll, staff, show types and roles.
+// - Publishing: administrators; schedulers what Admin settings allows (publishCheck).
 
 export type Viewer = NonNullable<Awaited<ReturnType<typeof currentPerson>>> & { showTypeIds: Set<number>; positionIds: Set<number> };
 
@@ -75,4 +78,19 @@ export async function requireRole(role: Role): Promise<Viewer> {
   const v = await viewer();
   if (!v || !atLeast(v, role)) throw new PermissionError();
   return v;
+}
+
+/**
+ * Who may publish what: administrators publish everything; schedulers publish what Admin settings ›
+ * Scheduling › Scheduler Publishing allows (to start, trainings and Office Hours; Jake, 2026-10-21),
+ * and only within what they schedule. Returns a check for one shift's show type and position.
+ */
+export async function publishCheck(v: Viewer | null): Promise<(showTypeId: number | null, positionId: number) => boolean> {
+  if (isAdmin(v)) return () => true;
+  if (v?.role !== "scheduler") return () => false;
+  const [types, positions, rules] = await Promise.all([listShowTypes(), listPositions(), schedulerPublish()]);
+  const allowedTypes = new Set(rules.showTypeIds ?? types.filter((t) => /train/i.test(t.name)).map((t) => t.id));
+  const hourly = new Set(rules.hourlyOnly ? positions.filter((p) => p.hourlyOnly).map((p) => p.id) : []);
+  return (showTypeId, positionId) =>
+    canSchedule(v, showTypeId, positionId) && ((showTypeId != null && allowedTypes.has(showTypeId)) || hourly.has(positionId));
 }

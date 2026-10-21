@@ -1,3 +1,4 @@
+import { SchedulerPublishForm } from "./scheduler-publish";
 import Link from "next/link";
 import { ActivityList } from "@/components/activity-list";
 import { PageHeader, SegmentTabs } from "@/components/ui";
@@ -12,6 +13,7 @@ import {
   BACKUP_CLOCK_OUT_MINUTES,
   backupClockOutMinutes,
   availabilityDueDates,
+  schedulerPublish,
   CLOCK_IN_EARLY_CHOICES,
   clockInEarlyMinutes,
   getBranding,
@@ -180,7 +182,7 @@ function BackgroundPreview({ background }: { background: Background | null }) {
 
 async function Scheduling({ meId }: { meId: number }) {
   const db = await getDb();
-  const [backup, auto, early, due, limits, staff, showTypes, positions, scopeShows, scopePositions] = await Promise.all([
+  const [backup, auto, early, due, limits, staff, showTypes, positions, scopeShows, scopePositions, publishRules] = await Promise.all([
     backupClockOutMinutes(),
     autoClockOut(),
     clockInEarlyMinutes(),
@@ -191,6 +193,7 @@ async function Scheduling({ meId }: { meId: number }) {
     listPositions(),
     db.select().from(schedulerShowTypes),
     db.select().from(schedulerPositions),
+    schedulerPublish(),
   ]);
   const people = staff
     .filter((p) => !p.removedAt)
@@ -290,6 +293,19 @@ async function Scheduling({ meId }: { meId: number }) {
             <WeeklyLimitsForm limits={limits} />
           </div>
         )}
+      </section>
+
+      <section id="scheduler-publishing" className="card mb-6 scroll-mt-4 p-5">
+        <h2 className="font-semibold">Scheduler Publishing</h2>
+        <p className="mb-4 text-sm text-slate-500">
+          What schedulers can publish themselves, and only in the show types and positions they schedule. Everything else waits for an administrator
+          to publish.
+        </p>
+        <SchedulerPublishForm
+          showTypes={showTypes.map(({ id, name }) => ({ id, name }))}
+          checked={publishRules.showTypeIds ?? showTypes.filter((t) => /train/i.test(t.name)).map((t) => t.id)}
+          hourlyOnly={publishRules.hourlyOnly}
+        />
       </section>
 
       <PermissionsSection meId={meId} people={people} showTypes={showTypes} positions={positions} />

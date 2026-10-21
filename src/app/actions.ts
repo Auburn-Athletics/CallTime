@@ -51,7 +51,7 @@ import { defaultCount } from "@/lib/positions";
 import { audit } from "@/lib/audit";
 import { isUniqueViolation } from "@/lib/db-errors";
 import { emailConfigured, sendEmail } from "@/lib/email";
-import { canManageGames, canSchedule, isAdmin, PermissionError, requireRole, viewer } from "@/lib/permissions";
+import { canManageGames, canSchedule, isAdmin, PermissionError, publishCheck, requireRole, viewer } from "@/lib/permissions";
 import { notify, notifyAdmins } from "@/lib/notify";
 import { publishPosition } from "@/app/schedule/tools-actions";
 import { currentPerson } from "@/lib/session";
@@ -433,13 +433,15 @@ export async function setPositionCrew(form: FormData) {
  */
 export async function saveCrew(_prev: { ok?: string; error?: string } | null, form: FormData): Promise<{ ok?: string; error?: string }> {
   const publish = form.get("intent") === "publish";
-  // Only administrators publish (Jake, 2026-10-13); schedulers save, and an admin publishes.
-  const admin = isAdmin(await viewer());
-  if (publish && !admin) return { error: "Only administrators can publish. Use Update to save the crew." };
+  // Administrators publish; schedulers what Admin settings › Scheduler Publishing allows (Jake, 2026-10-21).
+  const v = await viewer();
+  const event = await getEvent(id.parse(form.get("eventId")));
+  const mayPublish = !!event && (await publishCheck(v))(event.showTypeId, id.parse(form.get("positionId")));
+  if (publish && !mayPublish) return { error: "Only administrators can publish games. Use Update to save the crew." };
   const saved = await applyCrew(form);
   if (!saved) return { error: "That game is gone. Go back and refresh." };
   if (!publish)
-    return { ok: admin ? "Updated. Publish when you're ready to notify them." : "Updated. An administrator will publish it and notify them." };
+    return { ok: mayPublish ? "Updated. Publish when you're ready to notify them." : "Updated. An administrator will publish it and notify them." };
   const r = await publishPosition(saved.eventId, saved.positionId);
   if (!r.shifts) return { ok: "Updated. Everything here was already published." };
   const told = r.people + r.openNotified;

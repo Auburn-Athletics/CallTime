@@ -18,6 +18,7 @@ import {
   BACKUP_CLOCK_OUT_MINUTES,
   availabilityDueDates,
   CLOCK_IN_EARLY_CHOICES,
+  setSchedulerPublish,
   setSettings,
   setWeeklyLimits,
   type WeeklyLimits,
@@ -28,6 +29,7 @@ import { EVENTS } from "@/lib/notify-options";
 import { emailHtml, emailText, fillTemplate, pushText, sampleData, STARTER_TEMPLATES } from "@/lib/notify-templates";
 import { sendEmail } from "@/lib/email";
 import { sendPush } from "@/lib/push";
+import { listShowTypes } from "@/lib/data";
 import { isDemo } from "@/lib/demo-mode";
 
 type Result = { error?: string; ok?: string } | null;
@@ -423,4 +425,15 @@ export async function sendNotifyTemplatePreview(input: unknown): Promise<Result>
     push ? "Push sent." : "No push device is on for you.",
   ];
   return email || push ? { ok: parts.join(" ") } : { error: parts.join(" ") };
+}
+
+/** Admin settings › Scheduling › Scheduler Publishing: the show types (and Office Hours) schedulers may publish. */
+export async function saveSchedulerPublish(_prev: Result, form: FormData): Promise<Result> {
+  await requireRole("admin");
+  const known = new Set((await listShowTypes()).map((t) => t.id));
+  const showTypeIds = [...new Set(form.getAll("showTypeIds").map(Number))].filter((id) => known.has(id));
+  await setSchedulerPublish({ showTypeIds, hourlyOnly: form.get("hourlyOnly") === "on" });
+  await audit("settings.scheduler_publish", "Changed what schedulers can publish.");
+  revalidatePath("/", "layout");
+  return { ok: "Saved." };
 }

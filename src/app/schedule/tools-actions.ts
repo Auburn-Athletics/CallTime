@@ -9,7 +9,7 @@ import { blockedDuring, coverage, eligibleByPosition, getEvent, listEvents } fro
 import { audit } from "@/lib/audit";
 import { notify } from "@/lib/notify";
 import type { TemplateShift } from "@/lib/notify-templates";
-import { canManageGames, canSchedule, isAdmin, requireRole, type Viewer } from "@/lib/permissions";
+import { canManageGames, isAdmin, publishCheck, requireRole, type Viewer } from "@/lib/permissions";
 import { checkSchedule } from "@/lib/schedule-check";
 import { addDays, formatDay, formatShortDay, formatTime, nowLocal, toDate, weekStart } from "@/lib/time";
 
@@ -228,7 +228,6 @@ async function isFree(personId: number, startsAt: string, endsAt: string) {
   return !busy;
 }
 
-/** Unpublished shifts (new or changed since the last publish) in [from, to), and who they would notify. */
 /** Check Schedule (Jake, 2026-10-20): what to fix in [from, to) before publishing. Schedulers see their own show types. */
 export async function scheduleCheck(input: { from: string; to: string }) {
   const v = await requireRole("scheduler");
@@ -236,8 +235,9 @@ export async function scheduleCheck(input: { from: string; to: string }) {
 }
 
 export async function publishPreview(input: { from: string; to: string }) {
-  const rows = await unpublished(day.parse(input.from), day.parse(input.to), await requireRole("admin"));
-  return { shifts: rows.length, people: new Set(rows.map((r) => r.personId).filter(Boolean)).size };
+  const v = await requireRole("scheduler");
+  const rows = await unpublished(day.parse(input.from), day.parse(input.to), v);
+  return { shifts: rows.length, people: new Set(rows.map((r) => r.personId).filter(Boolean)).size, limited: !isAdmin(v) };
 }
 
 /**
@@ -248,8 +248,8 @@ export async function publishPreview(input: { from: string; to: string }) {
 export async function publishSchedule(input: { from: string; to: string }) {
   const from = day.parse(input.from);
   const to = day.parse(input.to);
-  // Only administrators publish (Jake, 2026-10-13).
-  const v = await requireRole("admin");
+  // Administrators publish everything; schedulers only their trainings and Office Hours (Jake, 2026-10-21).
+  const v = await requireRole("scheduler");
   const rows = await unpublished(from, to, v);
   const range = `${formatShortDay(`${from} 00:00:00`)} – ${formatShortDay(`${addDays(to, -1)} 00:00:00`)}`;
   return publishRows(rows, `Your schedule for ${range} is posted`, v.name);
@@ -261,7 +261,7 @@ export async function publishSchedule(input: { from: string; to: string }) {
  * who could pick them up.
  */
 export async function publishPosition(eventId: number, positionId: number) {
-  const v = await requireRole("admin");
+  const v = await requireRole("scheduler");
   const event = await getEvent(eventId);
   if (!event) return { shifts: 0, people: 0, emailed: 0, openNotified: 0 };
   const first = dayKeyOf(event.shifts.reduce((m, s) => (s.startsAt < m ? s.startsAt : m), event.callTime));
@@ -357,7 +357,7 @@ async function openShiftOffers(open: { eventId: number; positionId: number }[]) 
   return out;
 }
 
-/** Unpublished shifts in [from, to) that this person may publish (a scheduler: their show types and positions). */
+/** Unpublished shifts in [from, to) that this person may publish (a scheduler: their trainings and Office Hours). */
 async function unpublished(from: string, to: string, v: Viewer) {
   const db = await getDb();
   const rows = await db
@@ -383,7 +383,8 @@ async function unpublished(from: string, to: string, v: Viewer) {
     .leftJoin(people, eq(people.id, shifts.personId))
     .where(and(isNull(shifts.publishedAt), gte(shifts.startsAt, `${from} 00:00:00`), lt(shifts.startsAt, `${to} 00:00:00`)))
     .orderBy(asc(shifts.startsAt));
-  return rows.filter((r) => canSchedule(v, r.showTypeId, r.positionId));
+  const may = await publishCheck(v);
+  return rows.filter((r) => may(r.showTypeId, r.positionId));
 }
 
 async function needGames(eventIds: number[]) {

@@ -576,7 +576,7 @@ function PublishDialog({
   const router = useRouter();
   const [from, setFrom] = useState(initialFrom);
   const [last, setLast] = useState(initialTo);
-  const [preview, setPreview] = useState<{ shifts: number; people: number } | null>(null);
+  const [preview, setPreview] = useState<{ shifts: number; people: number; limited: boolean } | null>(null);
   const [result, setResult] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const valid = !!from && !!last && last >= from;
@@ -611,6 +611,11 @@ function PublishDialog({
         <p className="text-sm text-slate-600">
           Publishing finalizes these dates. The crew see their shifts on their My schedule page and get a notification listing what is new or changed.
         </p>
+        {preview?.limited && (
+          <p className="rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900">
+            As a scheduler, you publish only what Admin settings allows (to start, trainings and Office Hours). An administrator publishes the rest.
+          </p>
+        )}
         <div className="flex flex-wrap gap-3">
           <label className="text-sm">
             <span className="label">Start date</span>

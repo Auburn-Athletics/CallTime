@@ -1,7 +1,7 @@
 "use server";
 
 import { eligibleByPosition, getEvent, lateByPosition, listPeople, listShowTypes, onShowByPosition, weekHours } from "@/lib/data";
-import { canManageGames, canSchedule, isAdmin, requireRole } from "@/lib/permissions";
+import { canManageGames, canSchedule, publishCheck, requireRole } from "@/lib/permissions";
 import { payBasis, rateKindLabel } from "@/lib/pay";
 import { audit } from "@/lib/audit";
 import { personLimit, weeklyLimits } from "@/lib/settings";
@@ -51,7 +51,7 @@ export async function loadCrewPicker(eventId: number, positionId: number) {
     assignedIds: shifts.filter((s) => s.personId).map((s) => s.personId!),
     openCount: posted.length,
     hours,
-    canPublish: isAdmin(viewer),
+    canPublish: (await publishCheck(viewer))(event.showTypeId, positionId),
     callTime: rows[0]?.startsAt ?? event.callTime,
     endTime: rows[0]?.endsAt ?? event.endsAt,
   };
