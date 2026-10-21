@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 import { viewer, can } from "@/lib/permissions";
-import { DOLLARS_PER_UNIT } from "../../kronos/lines";
+import { rules } from "@/lib/rules";
 import { periodFromUrl } from "../period-from-url";
 import { otherLabel } from "../totals";
 
@@ -25,7 +25,7 @@ export async function GET(req: Request) {
     { header: `${otherLabel().one} hours`, key: "hours", width: 15, style: { numFmt: "0.00" } },
     { header: otherLabel().many, key: "timesheets", width: 12, style: { numFmt: MONEY } },
     { header: "Total", key: "total", width: 12, style: { numFmt: MONEY } },
-    { header: `Units (÷ ${DOLLARS_PER_UNIT})`, key: "units", width: 12, style: { numFmt: "0.00" } },
+    { header: `Units (÷ $${rules().unitDollars})`, key: "units", width: 12, style: { numFmt: "0.00" } },
     { header: "Adjusted Unit", key: "adjusted", width: 13, style: { numFmt: "0.00" } },
     // Each show type with its own units (Auburn's WEP-AV): its pay, units and adjusted units, outside the total.
     ...ownTypes.flatMap((t, i) => [
@@ -52,7 +52,7 @@ export async function GET(req: Request) {
       hours: Math.round(r.timesheets.hours * 100) / 100,
       timesheets: r.timesheets.pay / 100,
       total: { formula: `F${n}+H${n}+J${n}`, result: r.totalCents / 100 },
-      units: { formula: `ROUND(K${n}/${DOLLARS_PER_UNIT},2)`, result: r.units },
+      units: { formula: `ROUND(K${n}/${rules().unitDollars},2)`, result: r.units },
       adjusted: { formula: adjusted(`L${n}`), result: r.adjustedUnits },
       ...Object.fromEntries(
         ownTypes.flatMap((t, i) => {
@@ -60,7 +60,7 @@ export async function GET(req: Request) {
           return [
             [`ownHours${i}`, Math.round(o.hours * 100) / 100],
             [`ownPay${i}`, o.pay / 100],
-            [`ownUnits${i}`, { formula: `ROUND(${col(`ownPay${i}`)}${n}/${DOLLARS_PER_UNIT},2)`, result: o.units }],
+            [`ownUnits${i}`, { formula: `ROUND(${col(`ownPay${i}`)}${n}/${rules().unitDollars},2)`, result: o.units }],
             [`ownAdjusted${i}`, { formula: adjusted(`${col(`ownUnits${i}`)}${n}`), result: o.adjustedUnits }],
           ];
         }),

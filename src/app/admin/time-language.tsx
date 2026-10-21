@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { DATE_FORMATS, regionOf, REGIONS, TIME_FORMATS } from "@/lib/regions";
-import type { TimePrefs } from "@/lib/time";
+import { WEEKDAY_LONG, type TimePrefs } from "@/lib/time";
 import { saveTimeLanguage } from "./actions";
 
 /** Admin settings › Time and Language: country, time zone, date and time format. */
@@ -63,6 +63,17 @@ export function TimeLanguageForm({ prefs }: { prefs: TimePrefs }) {
               </option>
             ))}
           </select>
+        </label>
+        <label className="block text-sm">
+          <span className="label">Weeks start on</span>
+          <select name="weekStartsOn" defaultValue={prefs.weekStartsOn ?? 0} className="input">
+            {WEEKDAY_LONG.map((d, i) => (
+              <option key={d} value={i}>
+                {d}
+              </option>
+            ))}
+          </select>
+          <span className="mt-1 block text-xs text-slate-500">Used by the schedule&apos;s week and month views, weekly hour limits and reports.</span>
         </label>
       </div>
       <div className="flex flex-wrap items-center gap-3">

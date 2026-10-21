@@ -16,6 +16,7 @@ export function EditPosition({
   tesCents = null,
   showTypes = [],
   uses = [],
+  defaultCount = 1,
 }: {
   id: number;
   name: string;
@@ -27,6 +28,8 @@ export function EditPosition({
   showTypes?: { id: number; name: string }[];
   /** The show types that use it now, and how many a game needs. */
   uses?: { showTypeId: number; count: number }[];
+  /** How many a show type starts with when this position is added to it. */
+  defaultCount?: number;
 }) {
   const [editing, setEditing] = useState(false);
   const [single, setSingle] = useState(hourlyOnly);
@@ -64,6 +67,11 @@ export function EditPosition({
       <label className="block text-sm">
         <span className="label">Position name</span>
         <input name="name" required maxLength={60} defaultValue={name} autoFocus className="input py-1" />
+      </label>
+      <label className="block text-sm">
+        <span className="label">Default crew size</span>
+        <input name="defaultCount" type="number" min={1} max={30} defaultValue={defaultCount} className="input w-24 py-1" />
+        <span className="mt-0.5 block text-xs text-slate-500">How many a show type starts with when this position is added to it.</span>
       </label>
       <label className="flex items-center gap-2 text-xs text-slate-600">
         <input type="checkbox" name="hourlyOnly" checked={single} onChange={(e) => setSingle(e.target.checked)} className="h-4 w-4 accent-brand" />

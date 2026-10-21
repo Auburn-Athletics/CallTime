@@ -1,4 +1,5 @@
 import "server-only";
+import { rules } from "@/lib/rules";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { appSettings, people } from "@/db/schema";
@@ -25,8 +26,6 @@ export const WEEK_AHEAD_CHOICES = [
 ] as const;
 export type WeekAheadChoice = (typeof WEEK_AHEAD_CHOICES)[number]["id"];
 export const DEFAULT_WEEK_AHEAD: WeekAheadChoice = "weekly";
-/** Sent Mondays from this hour on (department time), with the reminder run that follows. */
-export const SEND_HOUR = 7;
 /** Hours under the weekly limit that count as "close". */
 const CLOSE_HOURS = 3;
 
@@ -226,22 +225,24 @@ ${link ? `<p style="margin:24px 0 0"><a href="${esc(link)}" style="background:#1
   };
 }
 
-/** Whether this administrator's copy is due on `monday`, given when they last got one. */
+/** Whether this administrator's copy is due on `monday` (the send day, Monday unless picked), given when they last got one. */
 export function isDue(choice: WeekAheadChoice, monday: string, lastSent: string | null) {
   if (choice === "off") return false;
   if (lastSent && lastSent >= monday) return false;
   if (choice === "weekly") return true;
   if (choice === "biweekly") return !lastSent || lastSent <= addDays(monday, -14);
-  return Number(monday.slice(8, 10)) <= 7; // monthly: the first Monday of the month
+  return Number(monday.slice(8, 10)) <= 7; // monthly: the first send day of the month
 }
 
 /**
- * Sends each administrator their copy when it's due: Mondays from 7 AM, with the shift reminders
+ * Sends each administrator their copy when it's due: Mondays from 7 AM unless the department picks
+ * another day and hour (Admin settings › Notifications, Jake 2026-10-21), with the shift reminders
  * (cron every 5 minutes). Claiming the "sent" row first means two runs at once can't both send it.
  */
 export async function sendWeekAhead(now = nowLocal()) {
   const day = now.slice(0, 10);
-  if (new Date(`${day}T00:00:00Z`).getUTCDay() !== 1 || Number(now.slice(11, 13)) < SEND_HOUR) return 0;
+  const { weekAheadDay, weekAheadHour } = rules();
+  if (new Date(`${day}T00:00:00Z`).getUTCDay() !== weekAheadDay || Number(now.slice(11, 13)) < weekAheadHour) return 0;
   const db = await getDb();
   const admins = await db
     .select({ id: people.id, email: people.email })
@@ -284,7 +285,7 @@ export async function sendWeekAheadPreview(personId: number, email: string | nul
   const monday = (() => {
     const t = today();
     const d = new Date(`${t}T00:00:00Z`).getUTCDay();
-    return addDays(t, d === 1 ? 0 : (8 - d) % 7);
+    return addDays(t, (rules().weekAheadDay - d + 7) % 7);
   })();
   const built = await buildWeekAhead(monday, daysCovered(choice === "off" ? "weekly" : choice, monday));
   return { sent: await sendEmail(email, `${built.subject} (preview)`, built.text, { html: built.html }), built };

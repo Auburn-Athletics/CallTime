@@ -14,6 +14,53 @@ export const SHOW_COLOR_CLASSES: Record<ShowTypeColor, { dot: string; chip: stri
   slate: { dot: "bg-slate-400", chip: "bg-slate-100 text-slate-700 ring-slate-200", edge: "border-l-slate-300" },
 };
 
-export function showColor(color: string | null | undefined) {
-  return SHOW_COLOR_CLASSES[(color as ShowTypeColor) in SHOW_COLOR_CLASSES ? (color as ShowTypeColor) : "slate"];
+/** The preset hex for each, for the custom color picker's starting point. */
+export const SHOW_COLOR_HEX: Record<ShowTypeColor, string> = {
+  blue: "#3b82f6",
+  violet: "#8b5cf6",
+  orange: "#f97316",
+  emerald: "#10b981",
+  rose: "#f43f5e",
+  amber: "#f59e0b",
+  teal: "#14b8a6",
+  slate: "#94a3b8",
+};
+
+// A department can also pick any color (Jake, 2026-10-21), stored as "#rrggbb". Those get classes named after
+// the color, defined by showColorCss() in a <style> the root layout writes, so every place a show type's color
+// shows keeps working through showColor().
+export const isHexColor = (c: unknown): c is string => typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c);
+
+/** A show type color from a form: a preset name or a "#rrggbb" color; anything else is slate. */
+export const parseShowColor = (raw: unknown): string =>
+  isHexColor(raw) ? raw.toLowerCase() : SHOW_TYPE_COLORS.includes(raw as ShowTypeColor) ? (raw as string) : "slate";
+
+export function showColor(color: string | null | undefined): { dot: string; chip: string; edge: string } {
+  if (isHexColor(color)) {
+    const k = color.slice(1).toLowerCase();
+    return { dot: `show-dot-${k}`, chip: `show-chip-${k}`, edge: `show-edge-${k}` };
+  }
+  return SHOW_COLOR_CLASSES[color && color in SHOW_COLOR_CLASSES ? (color as ShowTypeColor) : "slate"];
+}
+
+/** The CSS for the custom colors in use: a solid dot and edge, and a light chip (a dark one in dark mode). */
+export function showColorCss(colors: string[]) {
+  return [...new Set(colors.filter(isHexColor).map((c) => c.slice(1).toLowerCase()))]
+    .map((k) => {
+      const c = `#${k}`;
+      return [
+        `.show-dot-${k}{background-color:${c}}`,
+        `.show-edge-${k}{border-left-color:${c}}`,
+        `.show-chip-${k}{background-color:color-mix(in srgb,${c} 12%,white);color:color-mix(in srgb,${c} 55%,black);--tw-ring-color:color-mix(in srgb,${c} 35%,white)}`,
+        `html[data-theme=dark] .show-chip-${k}{background-color:color-mix(in srgb,${c} 22%,#0f172a);color:color-mix(in srgb,${c} 45%,white);--tw-ring-color:color-mix(in srgb,${c} 45%,#0f172a)}`,
+      ].join("");
+    })
+    .join("");
+}
+
+const holder = globalThis as unknown as { __SHOW_HEX?: string[] };
+/** The custom colors show types use now, loaded with the time settings (src/db/index.ts). */
+export const customShowColors = () => holder.__SHOW_HEX ?? [];
+export function setCustomShowColors(colors: string[]) {
+  holder.__SHOW_HEX = colors.filter(isHexColor);
 }

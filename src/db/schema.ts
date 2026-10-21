@@ -156,6 +156,8 @@ export const positions = pgTable("positions", {
   tesRateCents: integer("tes_rate_cents"),
   // Amounts for the department's own rate types, in cents, by rate type key.
   extraRates: jsonb("extra_rates").$type<Record<string, number>>(),
+  // How many a show type starts with when this position is added to it (Jake, 2026-10-21); null = 1.
+  defaultCount: integer("default_count"),
 });
 
 // Which positions a person is qualified to work.

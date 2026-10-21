@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { clockIn, clockOut, takeBreak } from "@/app/actions";
 import type { ClockState } from "@/lib/data";
-import { formatShortDay, formatTime } from "@/lib/time";
+import { formatDay, formatShortDay, formatTime } from "@/lib/time";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const clock = (s: number) => `${Math.floor(s / 3600)}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`;
@@ -188,7 +188,9 @@ function ClockInStep({ state, token }: { state: ClockState; token?: string }) {
             Clock in
           </button>
           <p className="mt-2 text-center text-sm text-slate-500">
-            Clock in opens at {formatTime(shift.opensAt)}, {shift.earlyMinutes} minutes before your shift.
+            {shift.earlyMinutes === null
+              ? `Clock in opens on ${formatDay(shift.startsAt)}, the day of your shift.`
+              : `Clock in opens at ${formatTime(shift.opensAt)}, ${shift.earlyMinutes} minutes before your shift.`}
           </p>
         </>
       )}

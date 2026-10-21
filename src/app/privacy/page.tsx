@@ -58,7 +58,8 @@ export default function PrivacyPage() {
           CallTime never sees them. A cookie keeps you signed in (see <a href="/cookies">Cookies</a>).
         </li>
         <li>
-          <strong>Feedback you send:</strong> the message and any pictures you attach to Leave Feedback or Request a Feature.
+          <strong>Feedback you send:</strong> the message and any pictures you attach to Leave Feedback or Request a Feature. It goes to CallTime, and
+          to your department&apos;s administrator too if they asked for a copy.
         </li>
         <li>
           <strong>Request a Demo form:</strong> your name, email, school or company, and, if you choose, a phone number and message. To stop spam, the

@@ -6,6 +6,8 @@ import { setEmployeeTypes } from "@/lib/employee-types";
 import { setPayConfig } from "@/lib/pay";
 import { DEFAULT_TIME_PREFS, setTimePrefs } from "@/lib/time";
 import { FEATURE_KEYS, setFeatures } from "@/lib/features";
+import { parseRules, RULE_KEYS, setRules } from "@/lib/rules";
+import { setCustomShowColors } from "@/lib/show-colors";
 import * as schema from "./schema";
 
 export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
@@ -99,8 +101,8 @@ export async function getDb(): Promise<Db> {
 // The department's time zone and date and time formats (Admin settings ›
 // Time and Language) are read here, at most every 30 seconds, so the time
 // helpers in src/lib/time.ts have them before any page, action or job uses them.
-// The on/off parts of the app (src/lib/features.ts) come along with them.
-const TIME_KEYS = ["country", "timeZone", "dateFormat", "timeFormat", ...Object.values(FEATURE_KEYS)];
+// The on/off parts of the app (src/lib/features.ts) and the department's own numbers (src/lib/rules.ts) come along with them.
+const TIME_KEYS = ["country", "timeZone", "dateFormat", "timeFormat", "weekStartsOn", ...Object.values(FEATURE_KEYS), ...Object.values(RULE_KEYS)];
 const prefsState = globalThis as unknown as { timePrefsAt?: number; timePrefsLoading?: Promise<void> };
 export function forgetTimePrefs() {
   prefsState.timePrefsAt = 0;
@@ -114,8 +116,9 @@ async function refreshTimePrefs(db: Db) {
         // Employee types and rate types (Jake, 2026-10-21) are named by the department, so they come along too.
         db.select().from(schema.employeeTypes).orderBy(asc(schema.employeeTypes.sortOrder), asc(schema.employeeTypes.id)),
         db.select().from(schema.rateTypes).orderBy(asc(schema.rateTypes.sortOrder), asc(schema.rateTypes.key)),
-        db.select({ name: schema.showTypes.name, rateKey: schema.showTypes.rateKey }).from(schema.showTypes),
+        db.select({ name: schema.showTypes.name, rateKey: schema.showTypes.rateKey, color: schema.showTypes.color }).from(schema.showTypes),
       ]);
+      setCustomShowColors(shows.map((s) => s.color));
       setEmployeeTypes(types.map((t) => ({ id: t.id, name: t.name, worksLike: t.worksLike })));
       setPayConfig({
         types: rateTypes.map((t) => ({ key: t.key, name: t.name, perHour: t.perHour })),
@@ -127,14 +130,18 @@ async function refreshTimePrefs(db: Db) {
         timeZone: v.timeZone || DEFAULT_TIME_PREFS.timeZone,
         dateFormat: v.dateFormat === "dmy" || v.dateFormat === "ymd" ? v.dateFormat : "mdy",
         timeFormat: v.timeFormat === "24" ? "24" : "12",
+        weekStartsOn: /^[0-6]$/.test(v.weekStartsOn ?? "") ? Number(v.weekStartsOn) : 0,
       });
       setFeatures({
         clockIn: v[FEATURE_KEYS.clockIn] !== "off",
         slack: v[FEATURE_KEYS.slack] !== "off",
         hourLimits: v[FEATURE_KEYS.hourLimits] !== "off",
-        availabilityDue: v[FEATURE_KEYS.availabilityDue] !== "off",
+        availabilityDue: v[FEATURE_KEYS.availabilityDue] !== "off" && v[FEATURE_KEYS.availability] !== "off",
         autoClockOut: v[FEATURE_KEYS.autoClockOut] !== "off",
+        leave: v[FEATURE_KEYS.leave] !== "off",
+        availability: v[FEATURE_KEYS.availability] !== "off",
       });
+      setRules(parseRules(v));
       prefsState.timePrefsAt = Date.now();
     } catch (error) {
       console.error("Time settings:", error);

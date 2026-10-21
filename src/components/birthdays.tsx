@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Avatar } from "@/components/ui";
-import { addDays, dateLocale, weekStart } from "@/lib/time";
+import { addDays, dateLocale, weekdayHeaders, weekStart } from "@/lib/time";
 
 type Birthday = { id: number; name: string; firstName: string; lastName: string; photoVersion: string | null; on: string };
 
@@ -66,8 +66,6 @@ export function BirthdayBanner({ today, meId }: { today: Birthday[]; meId: numbe
   );
 }
 
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-
 /** "2026-10" moved by n months. */
 export function addMonths(month: string, n: number) {
   const [y, m] = month.split("-").map(Number);
@@ -110,7 +108,7 @@ export function BirthdayCalendar({ list, month, day, linkNames = true }: { list:
         </Link>
       </div>
       <div className="grid grid-cols-7 border-b border-slate-100 bg-slate-50 text-center text-[10px] font-semibold text-slate-500 uppercase">
-        {WEEKDAYS.map((w) => (
+        {weekdayHeaders().map((w) => (
           <div key={w} className="py-1">
             <span className="sm:hidden">{w[0]}</span>
             <span className="hidden sm:inline">{w}</span>

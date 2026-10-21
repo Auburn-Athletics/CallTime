@@ -4,16 +4,15 @@ import { deletePunch, updatePunch } from "@/app/actions";
 import { ConfirmButton } from "@/components/confirm-button";
 import type { Punch } from "@/lib/data";
 import { formatDay, formatTime, hoursBetween, toInputValue } from "@/lib/time";
-
-const LATE_AFTER_MINUTES = 5;
+import { rules } from "@/lib/rules";
 
 export const hours = (n: number) => `${n.toFixed(2)}h`;
 
-/** Minutes late against the shift's start, when more than the grace period. */
+/** Minutes late against the shift's start, when more than the grace period (Admin settings › Scheduling › Late Clock-Ins). */
 export function lateBy(p: Punch) {
   if (!p.shiftStart || p.clockIn <= p.shiftStart) return 0;
   const m = Math.round(hoursBetween(p.shiftStart, p.clockIn) * 60);
-  return m > LATE_AFTER_MINUTES ? m : 0;
+  return m > rules().lateAfter ? m : 0;
 }
 
 /** What the punch was for: the game and position, or the show type and position added by hand. */

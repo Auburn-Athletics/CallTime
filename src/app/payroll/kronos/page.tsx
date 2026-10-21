@@ -6,7 +6,9 @@ import { money } from "@/lib/money";
 import { formatDay } from "@/lib/time";
 import { requirePagePower } from "@/lib/permissions";
 import { PayrollHeader, payrollWindow, Tile, type WindowSearch } from "../window";
-import { DOLLARS_PER_UNIT, kronosLines, type KronosLine } from "./lines";
+import { kronosLines, type KronosLine } from "./lines";
+import { rules } from "@/lib/rules";
+import { UnitForm } from "./unit-form";
 
 export const metadata = { title: "Payroll · Kronos" };
 
@@ -14,7 +16,7 @@ const n2 = (n: number) => n.toFixed(2);
 const idOf = (l: Pick<KronosLine, "type" | "bannerId" | "employeeId">) =>
   (l.type === "student" ? l.bannerId : l.employeeId) ?? l.employeeId ?? l.bannerId;
 
-/** Kronos: approved time sheets as Auburn's payroll needs them, in units (pay ÷ 25). */
+/** Kronos: approved time sheets as Auburn's payroll needs them, in units (pay ÷ the unit's dollars, set here). */
 export default async function KronosPage({ searchParams }: { searchParams: Promise<WindowSearch> }) {
   await requirePagePower("payroll");
   const { from, to, end } = payrollWindow(await searchParams);
@@ -49,12 +51,14 @@ export default async function KronosPage({ searchParams }: { searchParams: Promi
       />
 
       <p className="mb-4 text-sm text-slate-600">
-        {clockIn ? "From approved time sheets." : "From the published schedule."} Every shift is units: what it pays ÷ {DOLLARS_PER_UNIT}.{" "}
+        {clockIn ? "From approved time sheets." : "From the published schedule."} Every shift is units: what it pays ÷ ${rules().unitDollars}.{" "}
         {clockIn
           ? "Linear and football games pay their per-game rate, and hourly work pays hours × the hourly rate."
           : "Every shift pays its flat rate."}{" "}
         Full-time staff aren&rsquo;t listed because they&rsquo;re paid $0.
       </p>
+
+      <UnitForm dollars={rules().unitDollars} />
 
       <div className="mb-6 grid grid-cols-3 gap-3">
         <Tile label="Units" value={n2(units)} />

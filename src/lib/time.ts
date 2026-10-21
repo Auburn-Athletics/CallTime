@@ -10,7 +10,14 @@
  */
 export type DateFormat = "mdy" | "dmy" | "ymd";
 export type TimeFormat = "12" | "24";
-export type TimePrefs = { country: string; timeZone: string; dateFormat: DateFormat; timeFormat: TimeFormat };
+export type TimePrefs = {
+  country: string;
+  timeZone: string;
+  dateFormat: DateFormat;
+  timeFormat: TimeFormat;
+  /** The day weeks start on, 0 = Sunday (Jake, 2026-10-21). */
+  weekStartsOn?: number;
+};
 export const DEFAULT_TIME_PREFS: TimePrefs = {
   country: "US",
   timeZone: (typeof process !== "undefined" && process.env.APP_TIME_ZONE) || "America/Chicago",
@@ -51,9 +58,20 @@ export function addDays(day: string, n: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** Sunday of the week containing `day` (YYYY-MM-DD). Weeks run Sunday to Saturday. */
+/** The day weeks start on, 0 = Sunday (Admin settings › Time and Language; Sunday unless picked). */
+export const weekStartsOn = () => timePrefs().weekStartsOn ?? 0;
+
+export const WEEKDAY_LONG = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/** The weekday names in the department's week order, short ("Sun") or long ("Sunday"). */
+export const weekdayHeaders = (long = false) => Array.from({ length: 7 }, (_, i) => (long ? WEEKDAY_LONG : WEEKDAYS)[(weekStartsOn() + i) % 7]);
+
+/** "Sunday to Saturday", or however the department's weeks run. */
+export const weekSpan = () => `${WEEKDAY_LONG[weekStartsOn()]} to ${WEEKDAY_LONG[(weekStartsOn() + 6) % 7]}`;
+
+/** The first day of the week containing `day` (YYYY-MM-DD): its Sunday, or the department's own start day. */
 export function weekStart(day: string): string {
-  return addDays(day, -toDate(day).getUTCDay());
+  return addDays(day, -((toDate(day).getUTCDay() - weekStartsOn() + 7) % 7));
 }
 
 export function today(timeZone = timePrefs().timeZone): string {

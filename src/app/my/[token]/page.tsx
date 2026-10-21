@@ -69,9 +69,11 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
           <h1 className="text-2xl font-semibold tracking-tight">My schedule</h1>
           <p className="text-sm text-slate-500">{person.name}</p>
         </div>
-        <Link href={`/my/${token}/availability`} className="btn-secondary ml-auto">
-          My availability
-        </Link>
+        {features().availability && (
+          <Link href={`/my/${token}/availability`} className="btn-secondary ml-auto">
+            My availability
+          </Link>
+        )}
       </div>
 
       {/* Signed in, the layout already saves the offline call sheet; a My schedule link alone saves its own. */}
@@ -143,37 +145,39 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
           ))}
         </ul>
       )}
-      <section className="mt-8">
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold">My leave</h2>
-          <RequestLeave person={{ id: person.id, name: person.name }} token={token} today={day} />
-        </div>
-        {myLeave.length ? (
-          <ul className="card divide-y divide-slate-100">
-            {myLeave.map((l) => (
-              <li key={l.id} className="flex items-center justify-between gap-3 p-4 text-sm">
-                <span>
-                  {formatDay(`${l.startDay} 00:00:00`)}
-                  {l.endDay !== l.startDay && ` – ${formatDay(`${l.endDay} 00:00:00`)}`}
-                </span>
-                <span
-                  className={`rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${
-                    l.status === "approved"
-                      ? "bg-emerald-50 text-emerald-800 ring-emerald-200"
-                      : l.status === "denied"
-                        ? "bg-red-50 text-red-700 ring-red-200"
-                        : "bg-amber-50 text-amber-800 ring-amber-200"
-                  }`}
-                >
-                  {{ pending: "Waiting for approval", approved: "Approved", denied: "Denied" }[l.status]}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-slate-500">No leave requested.</p>
-        )}
-      </section>
+      {features().leave && (
+        <section className="mt-8">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold">My leave</h2>
+            <RequestLeave person={{ id: person.id, name: person.name }} token={token} today={day} />
+          </div>
+          {myLeave.length ? (
+            <ul className="card divide-y divide-slate-100">
+              {myLeave.map((l) => (
+                <li key={l.id} className="flex items-center justify-between gap-3 p-4 text-sm">
+                  <span>
+                    {formatDay(`${l.startDay} 00:00:00`)}
+                    {l.endDay !== l.startDay && ` – ${formatDay(`${l.endDay} 00:00:00`)}`}
+                  </span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${
+                      l.status === "approved"
+                        ? "bg-emerald-50 text-emerald-800 ring-emerald-200"
+                        : l.status === "denied"
+                          ? "bg-red-50 text-red-700 ring-red-200"
+                          : "bg-amber-50 text-amber-800 ring-amber-200"
+                    }`}
+                  >
+                    {{ pending: "Waiting for approval", approved: "Approved", denied: "Denied" }[l.status]}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-slate-500">No leave requested.</p>
+          )}
+        </section>
+      )}
 
       <section className="card mt-8 p-4">
         <h2 className="font-semibold">Add your shifts to your calendar</h2>

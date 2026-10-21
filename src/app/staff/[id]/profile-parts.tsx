@@ -3,7 +3,7 @@ import { SeenEye, StatusBadge } from "@/components/ui";
 import { getPerson, hourLimitFor, listPositions, listShowTypesWithPositions, recentShiftsFor, upcomingShiftsFor } from "@/lib/data";
 import { money } from "@/lib/money";
 import { payBasis, payFor, paysNothing, personRate, rateLabel, ratesOf, startingHourly, type Rate } from "@/lib/pay";
-import { formatTime, hoursBetween, toDate } from "@/lib/time";
+import { formatTime, hoursBetween, toDate, weekSpan } from "@/lib/time";
 import { HourLimitPicker } from "./hour-limit";
 import { PscRateForm } from "./psc-rate";
 import { PositionAssignments } from "./position-assignments";
@@ -208,9 +208,7 @@ export function HourLimitSection({ personId, data, editable }: { personId: numbe
             <p className="text-xs text-slate-500">Left this week</p>
           </div>
         </div>
-        <p className="text-xs text-slate-500">
-          Weeks run Sunday to Saturday. Released and open shifts are only offered when they fit in the hours left.
-        </p>
+        <p className="text-xs text-slate-500">Weeks run {weekSpan()}. Released and open shifts are only offered when they fit in the hours left.</p>
       </div>
     </section>
   );

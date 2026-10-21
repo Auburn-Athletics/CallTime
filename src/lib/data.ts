@@ -32,7 +32,8 @@ import {
 import { blocks, occursOn } from "@/lib/availability";
 import { addDays, addMinutes, dayKey, formatTime, hoursBetween, weekStart } from "@/lib/time";
 import { breakSecondsOf, workedHours } from "@/lib/clock";
-import { autoClockOutOn, clockInEarlyMinutes, personLimit, weeklyLimits } from "@/lib/settings";
+import { autoClockOutOn, personLimit, weeklyLimits } from "@/lib/settings";
+import { rules } from "@/lib/rules";
 import { type CertUntil, worksAt } from "@/lib/people";
 
 export type ShiftRow = {
@@ -1066,8 +1067,8 @@ export type ClockState = {
     positionId: number;
     positionName: string;
     opensAt: string;
-    /** How many minutes before the shift clock in opens (Admin settings). */
-    earlyMinutes: number;
+    /** How many minutes before the shift clock in opens (Admin settings); null = any time on the shift's day. */
+    earlyMinutes: number | null;
     canClockIn: boolean;
   } | null;
   /** The last finished clock-in, today. */
@@ -1131,8 +1132,9 @@ export async function clockState(personId: number, now: string): Promise<ClockSt
   const [openEvent] = open?.shiftId
     ? await db.select({ title: events.title }).from(shifts).innerJoin(events, eq(events.id, shifts.eventId)).where(eq(shifts.id, open.shiftId))
     : [];
-  const earlyMinutes = next ? await clockInEarlyMinutes() : 0;
-  const opensAt = next ? addMinutes(next.startsAt, -earlyMinutes) : null;
+  // Clock in opens a set number of minutes before the shift, or with "Any Time", at the start of its day.
+  const earlyMinutes = rules().clockInEarly;
+  const opensAt = next ? (earlyMinutes === null ? `${next.startsAt.slice(0, 10)} 00:00:00` : addMinutes(next.startsAt, -earlyMinutes)) : null;
   return {
     now,
     open: open

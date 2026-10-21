@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { AvailabilityBody } from "@/components/availability-page";
 import { Empty, PageHeader } from "@/components/ui";
 import { listPeople } from "@/lib/data";
+import { features } from "@/lib/features";
 import { isAdmin, viewer } from "@/lib/permissions";
 import { today as todayFn } from "@/lib/time";
 import { PersonPicker } from "./person-picker";
@@ -18,6 +19,8 @@ export const metadata = { title: "Availability" };
 export default async function AvailabilityPage({ searchParams }: { searchParams: Promise<{ person?: string; people?: string; date?: string }> }) {
   const v = await viewer();
   if (!v) redirect("/sign-in");
+  // The department can turn the Availability tab off (Admin settings › Scheduling, Jake 2026-10-21).
+  if (!features().availability) redirect("/");
   if (v.role === "employee") redirect(`/my/${v.scheduleToken}/availability`);
   const search = await searchParams;
   const today = todayFn();

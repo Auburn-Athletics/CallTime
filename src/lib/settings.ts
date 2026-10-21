@@ -63,6 +63,22 @@ export async function departmentName() {
   return row?.value.trim() || null;
 }
 
+/**
+ * Who email comes from (Admin settings › Notifications › Email Sender, Jake 2026-10-21): the name people see
+ * and where replies go; and who else gets Leave Feedback and Request a Feature. null = not set.
+ */
+export type EmailSender = { fromName: string | null; replyTo: string | null; feedbackCopy: string | null };
+
+export async function emailSender(): Promise<EmailSender> {
+  const db = await getDb();
+  const rows = await db
+    .select()
+    .from(appSettings)
+    .where(inArray(appSettings.key, ["emailFromName", "emailReplyTo", "feedbackCopyTo"]));
+  const v = (k: string) => rows.find((r) => r.key === k)?.value.trim() || null;
+  return { fromName: v("emailFromName"), replyTo: v("emailReplyTo"), feedbackCopy: v("feedbackCopyTo") };
+}
+
 /** The logo ("logo") or background picture ("bg"), stored base64-encoded with its type. */
 export async function getLogo(kind: "logo" | "bg" = "logo") {
   const db = await getDb();
@@ -115,21 +131,6 @@ export async function weeklyLimits(): Promise<WeeklyLimits> {
 /** A person's weekly hour limit: their own, else their kind's; none at all when hour limits are turned off. */
 export const personLimit = (p: { type: PersonType; weeklyHourLimit: number | null }, limits: WeeklyLimits) =>
   features().hourLimits ? (p.weeklyHourLimit ?? limits[p.type]) : null;
-
-// How many minutes before a shift starts crew can clock in, picked on Admin
-// settings (Jake, 2026-10-14).
-export const CLOCK_IN_EARLY_CHOICES = [5, 10, 15] as const;
-export const DEFAULT_CLOCK_IN_EARLY = 5;
-
-export async function clockInEarlyMinutes(): Promise<number> {
-  const db = await getDb();
-  const [row] = await db
-    .select()
-    .from(appSettings)
-    .where(inArray(appSettings.key, ["clockInEarlyMinutes"]));
-  const n = Number(row?.value);
-  return (CLOCK_IN_EARLY_CHOICES as readonly number[]).includes(n) ? n : DEFAULT_CLOCK_IN_EARLY;
-}
 
 /** Whether the Dashboard shows Game Day Weather (Admin settings › Integration, Jake 2026-10-15). On unless turned off. */
 /** Where Game Day Weather is for (Admin settings › Integration, Jake 2026-10-21). */

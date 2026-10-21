@@ -33,7 +33,7 @@ import {
   personCertifications,
 } from "@/db/schema";
 import { addDays, formatDay, formatTime, nowLocal, today } from "@/lib/time";
-import { DEFAULT_PERIOD_START, PERIOD_DAYS, periodStartFor } from "@/lib/pay-period";
+import { DEFAULT_PERIOD_START, periodBefore, periodStartFor } from "@/lib/pay-period";
 import { expiresFrom } from "@/lib/cert-rules";
 
 /** "HH:MM" moved by a few minutes, within the day. */
@@ -120,6 +120,7 @@ export async function seedSampleDepartment(db: Db) {
       POSITIONS.map((name, i) => ({
         name,
         sortOrder: i,
+        defaultCount: /utility/i.test(name) ? 4 : /camera/i.test(name) ? 5 : 1,
         hourlyRateCents: RATES[name] ?? null,
         vbRateCents: RATES[name] ? RATES[name] - 100 : null,
         linearRateCents: RATES[name] ? RATES[name] * 5 : null,
@@ -430,7 +431,7 @@ export async function seedSampleDepartment(db: Db) {
   // A linear broadcast, a football videoboard game and a special event in the last finished pay period, the one
   // Payroll › Pay Period opens on, so its Linear and Football (flat per game) and Special events units columns have
   // something to show (Jake, 2026-10-16 and 10-19).
-  const lastPeriod = addDays(periodStartFor(start, DEFAULT_PERIOD_START), -PERIOD_DAYS);
+  const lastPeriod = periodBefore(periodStartFor(start, DEFAULT_PERIOD_START), DEFAULT_PERIOD_START);
   const flatGames: {
     show: string;
     title: string;

@@ -7,17 +7,13 @@ import { copyGames, deleteGames, gamesInRange, publishPreview, publishSchedule, 
 import { CHECK_KINDS, type CheckIssue } from "@/lib/check-kinds";
 import { showColor } from "@/lib/show-colors";
 import { MONTHS, monthWeeks } from "./mini-calendar";
-import { dateLocale, formatTime } from "@/lib/time";
+import { dateLocale, formatTime, weekdayHeaders, weekStart } from "@/lib/time";
 
 type TypeInfo = { id: number; name: string; color: string };
 type Mode = "day" | "week" | "month";
 
 const pad = (n: number) => String(n).padStart(2, "0");
-const sundayOf = (d: string) => {
-  const date = new Date(`${d}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() - date.getUTCDay());
-  return date.toISOString().slice(0, 10);
-};
+const sundayOf = weekStart;
 const short = (d: string) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString(dateLocale(), { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 const clock = (local: string) => formatTime(local);
@@ -92,11 +88,13 @@ export function PickCalendar({ mode, value, onChange, label }: { mode: Mode; val
       <table data-nosort className="w-full text-center text-sm">
         <thead>
           <tr className="text-xs text-slate-500">
-            {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => (
-              <th key={i} className="pb-1 font-medium">
-                {d}
-              </th>
-            ))}
+            {weekdayHeaders()
+              .map((d) => d[0])
+              .map((d, i) => (
+                <th key={i} className="pb-1 font-medium">
+                  {d}
+                </th>
+              ))}
           </tr>
         </thead>
         <tbody>

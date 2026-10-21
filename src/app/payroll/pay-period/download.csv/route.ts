@@ -5,7 +5,7 @@ import { otherLabel } from "../totals";
 
 const dollars = (cents: number) => (cents / 100).toFixed(2);
 
-/** Payroll › Pay Period as CSV: one row per employee, linear + football + time sheets ÷ 25, then each own-units show type. */
+/** Payroll › Pay Period as CSV: one row per employee, linear + football + time sheets ÷ the unit's dollars, then each own-units show type. */
 export async function GET(req: Request) {
   if (!can(await viewer(), "payroll")) return new Response("Only administrators can download this.", { status: 403 });
   const { from, to, rows, totals, ownTypes } = await periodFromUrl(req);

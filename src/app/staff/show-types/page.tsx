@@ -1,5 +1,6 @@
 import { worksAt } from "@/lib/people";
 import { RenameShowType } from "./rename-show-type";
+import { EditShowTypeColor } from "./edit-color";
 import Link from "next/link";
 import { addShowTypePosition, deleteShowType, removeShowTypePosition, setShowTypeOwnUnits } from "@/app/actions";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -25,7 +26,11 @@ export default async function ShowTypesPage() {
 
   return (
     <>
-      <PageHeader sticky title="Staff" actions={<AddShowType positions={positions.map((p) => ({ id: p.id, name: p.name }))} />} />
+      <PageHeader
+        sticky
+        title="Staff"
+        actions={<AddShowType positions={positions.map((p) => ({ id: p.id, name: p.name, defaultCount: p.defaultCount }))} />}
+      />
       <StaffTabs />
 
       <div className="max-w-3xl space-y-3">
@@ -122,6 +127,7 @@ export default async function ShowTypesPage() {
                   <button className="btn-secondary px-3 py-1.5 text-sm">{t.ownUnits ? "Count With the Rest" : "Give It Its Own Units"}</button>
                 </form>
 
+                <EditShowTypeColor id={t.id} color={t.color} />
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-4 py-2">
                   <RenameShowType id={t.id} name={t.name} />
                   <form action={deleteShowType}>

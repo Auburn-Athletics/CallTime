@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import { requestLeave } from "@/app/actions";
 import { MONTHS, monthWeeks } from "./mini-calendar";
-import { dateLocale } from "@/lib/time";
+import { dateLocale, weekdayHeaders } from "@/lib/time";
 import { PersonSelect } from "@/components/person-select";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -92,11 +92,13 @@ function LeaveCalendar({
       <table data-nosort className="w-full text-center text-sm">
         <thead>
           <tr className="text-xs text-slate-500">
-            {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((d) => (
-              <th key={d} className="pb-1 font-medium">
-                {d}
-              </th>
-            ))}
+            {weekdayHeaders()
+              .map((d) => d.slice(0, 2))
+              .map((d) => (
+                <th key={d} className="pb-1 font-medium">
+                  {d}
+                </th>
+              ))}
           </tr>
         </thead>
         <tbody>

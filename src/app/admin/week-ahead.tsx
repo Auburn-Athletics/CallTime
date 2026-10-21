@@ -2,6 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { previewWeekAhead, saveWeekAhead } from "./actions";
+import { rules } from "@/lib/rules";
+import { WEEKDAY_LONG } from "@/lib/time";
 
 const CHOICES = [
   { id: "off", label: "Off" },
@@ -10,11 +12,14 @@ const CHOICES = [
   { id: "monthly", label: "Monthly" },
 ];
 
-const COVERS: Record<string, string> = {
-  off: "You won't get it.",
-  weekly: "Every Monday morning, covering that week.",
-  biweekly: "Every other Monday morning, covering those two weeks.",
-  monthly: "The first Monday morning of each month, covering the weeks until the next one.",
+const covers = (choice: string) => {
+  const day = WEEKDAY_LONG[rules().weekAheadDay];
+  return {
+    off: "You won't get it.",
+    weekly: `Every ${day}, covering that week.`,
+    biweekly: `Every other ${day}, covering those two weeks.`,
+    monthly: `The first ${day} of each month, covering the weeks until the next one.`,
+  }[choice];
 };
 
 /** Admin settings › Notifications › The Week Ahead: how often this administrator gets it (Jake, 2026-10-21). */
@@ -45,7 +50,7 @@ export function WeekAheadSetting({ choice: initial, email }: { choice: string; e
         ))}
       </div>
       <p className="text-sm text-slate-600">
-        {COVERS[choice]}
+        {covers(choice)}
         {choice !== "off" && email && <> Sent to {email}.</>}
       </p>
       <div className="flex flex-wrap items-center gap-3">

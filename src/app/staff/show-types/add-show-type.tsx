@@ -3,10 +3,10 @@
 import { defaultCount } from "@/lib/positions";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { addShowType } from "@/app/actions";
-import { SHOW_TYPE_COLORS } from "@/lib/show-colors";
+import { ShowColorPicker } from "./color-picker";
 
 /** The Add show type button and its pop-up: a name, a color, and the positions it needs. */
-export function AddShowType({ positions }: { positions: { id: number; name: string }[] }) {
+export function AddShowType({ positions }: { positions: { id: number; name: string; defaultCount: number | null }[] }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [round, setRound] = useState(0);
   return (
@@ -33,7 +33,7 @@ export function AddShowType({ positions }: { positions: { id: number; name: stri
   );
 }
 
-function AddShowTypeForm({ positions, close }: { positions: { id: number; name: string }[]; close: () => void }) {
+function AddShowTypeForm({ positions, close }: { positions: { id: number; name: string; defaultCount: number | null }[]; close: () => void }) {
   const [state, action, pending] = useActionState(addShowType, null);
   const [checked, setChecked] = useState<Set<number>>(new Set());
   const [extra, setExtra] = useState<string[]>([]);
@@ -75,16 +75,10 @@ function AddShowTypeForm({ positions, close }: { positions: { id: number; name: 
             <span className="label">Show type name</span>
             <input name="name" required maxLength={60} className="input" placeholder="e.g. Baseball stream" autoFocus />
           </label>
-          <label className="block text-sm">
-            <span className="label">Color</span>
-            <select name="color" className="input w-auto" defaultValue="teal">
-              {SHOW_TYPE_COLORS.map((c) => (
-                <option key={c} value={c}>
-                  {c[0].toUpperCase() + c.slice(1)}
-                </option>
-              ))}
-            </select>
-          </label>
+        </div>
+        <div className="text-sm">
+          <span className="label">Color</span>
+          <ShowColorPicker initial="teal" />
         </div>
 
         <fieldset>
@@ -121,7 +115,7 @@ function AddShowTypeForm({ positions, close }: { positions: { id: number; name: 
                     name={`count-${p.id}`}
                     min={1}
                     max={30}
-                    defaultValue={defaultCount(p.name)}
+                    defaultValue={defaultCount(p)}
                     className="w-14 rounded border border-slate-300 px-1 py-0.5 text-right text-sm"
                     aria-label={`Number of ${p.name}`}
                   />

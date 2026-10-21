@@ -14,13 +14,13 @@ import { forgetTimePrefs } from "@/db";
 import { FEATURE_KEYS, type Features } from "@/lib/features";
 import { geocode, parseCoords, type Place } from "@/lib/geo";
 import { DATE_FORMATS, isZone, TIME_FORMATS } from "@/lib/regions";
+import { formatTime, WEEKDAY_LONG } from "@/lib/time";
 import {
   DEFAULT_WEATHER_PLACE,
   AUTO_CLOCK_OUT_MILES,
   autoClockOut,
   BACKUP_CLOCK_OUT_MINUTES,
   availabilityDueDates,
-  CLOCK_IN_EARLY_CHOICES,
   schedulerAlertIds,
   setSchedulerAlertIds,
   setSchedulerPublish,
@@ -37,6 +37,15 @@ import { sendPush } from "@/lib/push";
 import { listShowTypes } from "@/lib/data";
 import { sendWeekAheadPreview, setWeekAheadChoice, WEEK_AHEAD_CHOICES, type WeekAheadChoice } from "@/lib/week-ahead";
 import { isDemo } from "@/lib/demo-mode";
+import {
+  CLOCK_IN_EARLY_CHOICES,
+  duration,
+  FIRST_REMINDER_CHOICES,
+  LATE_CHOICES,
+  PERIOD_LENGTHS,
+  RULE_KEYS,
+  SECOND_REMINDER_CHOICES,
+} from "@/lib/rules";
 
 type Result = { error?: string; ok?: string } | null;
 
@@ -280,14 +289,20 @@ export async function saveWeatherPlace(_prev: Result, form: FormData): Promise<R
   return { ok: `Saved. Weather is now for ${name}.` };
 }
 
-/** Admin settings › Clock-In Window: how many minutes before a shift crew can clock in. */
-export async function saveClockInEarly(form: FormData) {
+/** Admin settings › Clock-In Window: how many minutes before a shift crew can clock in, or any time that day. */
+export async function saveClockInEarly(_prev: Result, form: FormData): Promise<Result> {
   await requireRole("admin");
-  const minutes = Number(form.get("minutes"));
-  if (!(CLOCK_IN_EARLY_CHOICES as readonly number[]).includes(minutes)) return;
-  await setSettings({ clockInEarlyMinutes: String(minutes) });
-  await audit("settings.clock_in_window", `Clock in now opens ${minutes} minutes before a shift.`);
+  const raw = String(form.get("minutes") ?? "");
+  const minutes = Number(raw);
+  if (raw !== "any" && !(CLOCK_IN_EARLY_CHOICES as readonly number[]).includes(minutes)) return { error: "Pick a choice from the list." };
+  await setSettings({ [RULE_KEYS.clockInEarly]: raw === "any" ? "any" : String(minutes) });
+  forgetTimePrefs();
+  await audit(
+    "settings.clock_in_window",
+    raw === "any" ? "Clock in now opens any time on the day of a shift." : `Clock in now opens ${minutes} minutes before a shift.`,
+  );
   revalidatePath("/", "layout");
+  return { ok: "Saved." };
 }
 
 /** Admin settings › Scheduling › Availability Due Dates: one date per month (fields due-YYYY-MM); a blank box clears that month. */
@@ -324,9 +339,14 @@ export async function saveTimeLanguage(_prev: Result, form: FormData): Promise<R
   if (!isZone(country, timeZone)) return { error: "Pick a time zone in that country." };
   if (!DATE_FORMATS.some((f) => f.id === dateFormat) || !TIME_FORMATS.some((f) => f.id === timeFormat))
     return { error: "Pick a date and time format." };
-  await setSettings({ country, timeZone, dateFormat, timeFormat });
+  const weekStartsOn = value("weekStartsOn") || "0";
+  if (!/^[0-6]$/.test(weekStartsOn)) return { error: "Pick the day weeks start on." };
+  await setSettings({ country, timeZone, dateFormat, timeFormat, weekStartsOn });
   forgetTimePrefs();
-  await audit("settings.time_language", `Time and Language set to ${country}, ${timeZone}, ${dateFormat.toUpperCase()}, ${timeFormat}-hour.`);
+  await audit(
+    "settings.time_language",
+    `Time and Language set to ${country}, ${timeZone}, ${dateFormat.toUpperCase()}, ${timeFormat}-hour, weeks from ${WEEKDAY_LONG[Number(weekStartsOn)]}.`,
+  );
   revalidatePath("/", "layout");
   return { ok: "Saved." };
 }
@@ -347,14 +367,81 @@ export async function saveWeeklyLimits(_prev: Result, form: FormData): Promise<R
   return { ok: "Saved." };
 }
 
-/** Payroll › Pay Period: the first day of any pay period; every period is the 14 days from there. */
+/** Payroll › Pay Period: how long pay periods are, and for weekly and 2-week ones, the first day of any of them. */
 export async function savePayPeriodStart(_prev: Result, form: FormData): Promise<Result> {
   await requirePower("payroll");
+  const length = PERIOD_LENGTHS.find((p) => p.id === form.get("length"))?.id ?? "biweekly";
   const day = String(form.get("start") ?? "").trim();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return { error: "Pick the first day of a pay period." };
-  await setSettings({ payPeriodStart: day });
-  await audit("settings.pay_period", `Pay periods now start every 2 weeks from ${day}.`);
+  const counted = length === "weekly" || length === "biweekly";
+  if (counted && !/^\d{4}-\d{2}-\d{2}$/.test(day)) return { error: "Pick the first day of a pay period." };
+  await setSettings(counted ? { payPeriodStart: day, [RULE_KEYS.periodLength]: length } : { [RULE_KEYS.periodLength]: length });
+  forgetTimePrefs();
+  const label = PERIOD_LENGTHS.find((p) => p.id === length)!.label.toLowerCase();
+  await audit("settings.pay_period", counted ? `Pay periods now run ${label} from ${day}.` : `Pay periods now run ${label}.`);
   revalidatePath("/payroll", "layout");
+  return { ok: "Saved." };
+}
+
+/** Payroll › Kronos: the dollars in one unit (Jake, 2026-10-21). */
+export async function saveUnitDollars(_prev: Result, form: FormData): Promise<Result> {
+  await requirePower("payroll");
+  const dollars = Number(String(form.get("dollars") ?? "").replace(/[$,\s]/g, ""));
+  if (!Number.isFinite(dollars) || dollars <= 0 || dollars > 1000) return { error: "Enter the dollars in one unit, from 0.01 to 1,000." };
+  const rounded = Math.round(dollars * 100) / 100;
+  await setSettings({ [RULE_KEYS.unitDollars]: String(rounded) });
+  forgetTimePrefs();
+  await audit("settings.kronos_unit", `One Kronos unit is now $${rounded.toFixed(2)}.`);
+  revalidatePath("/payroll", "layout");
+  return { ok: `Saved. One unit is now $${rounded.toFixed(2)}.` };
+}
+
+/** Admin settings › Scheduling › Late Clock-Ins: when time sheets mark someone late, and what the report lists. */
+export async function saveLateRules(_prev: Result, form: FormData): Promise<Result> {
+  await requireRole("admin");
+  const pick = (name: string) => {
+    const n = Number(form.get(name));
+    return (LATE_CHOICES as readonly number[]).includes(n) ? n : undefined;
+  };
+  const lateAfter = pick("lateAfter");
+  const from = pick("from");
+  const to = form.get("to") === "off" ? null : pick("to");
+  if (lateAfter === undefined || from === undefined || to === undefined) return { error: "Pick the minutes from the lists." };
+  if (to !== null && to < from) return { error: "The report's last minute has to be at or after its first." };
+  await setSettings({
+    [RULE_KEYS.lateAfter]: String(lateAfter),
+    [RULE_KEYS.lateReportFrom]: String(from),
+    [RULE_KEYS.lateReportTo]: to === null ? "off" : String(to),
+  });
+  forgetTimePrefs();
+  await audit(
+    "settings.late",
+    `Time sheets mark clock-ins late after ${lateAfter} minutes; Late Clock-Ins lists ${from}${to === null ? "+" : ` to ${to}`} minutes late.`,
+  );
+  revalidatePath("/", "layout");
+  return { ok: "Saved." };
+}
+
+/** Admin settings › Notifications › Shift Reminders: when the two reminders before a shift go out; either can be off. */
+export async function saveReminderTimes(_prev: Result, form: FormData): Promise<Result> {
+  await requireRole("admin");
+  const pick = (name: string, choices: readonly number[]) => {
+    const raw = form.get(name);
+    if (raw === "off") return null;
+    const n = Number(raw);
+    return choices.includes(n) ? n : undefined;
+  };
+  const first = pick("first", FIRST_REMINDER_CHOICES);
+  const second = pick("second", SECOND_REMINDER_CHOICES);
+  if (first === undefined || second === undefined) return { error: "Pick the times from the lists." };
+  if (first !== null && second !== null && first <= second) return { error: "The first reminder has to go out before the second one." };
+  await setSettings({
+    [RULE_KEYS.reminderFirst]: first === null ? "off" : String(first),
+    [RULE_KEYS.reminderSecond]: second === null ? "off" : String(second),
+  });
+  forgetTimePrefs();
+  const say = (m: number | null) => (m === null ? "off" : `${duration(m)} before`);
+  await audit("settings.reminders", `Shift reminders: first ${say(first)}, second ${say(second)}.`);
+  revalidatePath("/", "layout");
   return { ok: "Saved." };
 }
 
@@ -364,6 +451,8 @@ const FEATURE_NAMES: Record<keyof Features, string> = {
   hourLimits: "Weekly Hour Limits",
   availabilityDue: "Availability Due Dates",
   autoClockOut: "Auto Clock-Out",
+  leave: "the Leave tab",
+  availability: "the Availability tab",
 };
 
 /** Admin settings: turning a part of the app on or off (src/lib/features.ts). */
@@ -508,6 +597,53 @@ export async function saveWeekAhead(choice: string): Promise<Result> {
   await setWeekAheadChoice(me.id, choice as WeekAheadChoice);
   revalidatePath("/admin");
   return { ok: "Saved." };
+}
+
+/** Admin settings › Notifications › The Week Ahead: the day and hour it goes out, for every administrator (Jake, 2026-10-21). */
+export async function saveWeekAheadTime(_prev: Result, form: FormData): Promise<Result> {
+  await requireRole("admin");
+  const day = Number(form.get("day"));
+  const hour = Number(form.get("hour"));
+  if (!Number.isInteger(day) || day < 0 || day > 6 || !Number.isInteger(hour) || hour < 0 || hour > 23) return { error: "Pick a day and a time." };
+  await setSettings({ [RULE_KEYS.weekAheadDay]: String(day), [RULE_KEYS.weekAheadHour]: String(hour) });
+  forgetTimePrefs();
+  await audit(
+    "settings.week_ahead_time",
+    `The Week Ahead now goes out ${WEEKDAY_LONG[day]}s from ${formatTime(`2026-01-01 ${String(hour).padStart(2, "0")}:00:00`)}.`,
+  );
+  revalidatePath("/admin");
+  return { ok: "Saved." };
+}
+
+const emailOk = (v: string) => z.string().email().max(200).safeParse(v).success;
+
+/** Admin settings › Notifications › Email Sender: the name email comes from and where replies go (Jake, 2026-10-21). */
+export async function saveEmailSender(_prev: Result, form: FormData): Promise<Result> {
+  await requireRole("admin");
+  const fromName = String(form.get("fromName") ?? "")
+    .replace(/["<>\r\n]/g, "")
+    .trim()
+    .slice(0, 60);
+  const replyTo = String(form.get("replyTo") ?? "").trim();
+  if (replyTo && !emailOk(replyTo)) return { error: "Enter a whole email address for replies, or leave it blank." };
+  await setSettings({ emailFromName: fromName || null, emailReplyTo: replyTo || null });
+  await audit("settings.email_sender", `Email now comes from "${fromName || "CallTime"}"${replyTo ? `, replies to ${replyTo}` : ""}.`);
+  revalidatePath("/admin");
+  return { ok: "Saved." };
+}
+
+/** Admin settings › Notifications › Feedback Copies: who also gets Leave Feedback and Request a Feature emails. */
+export async function saveFeedbackCopy(_prev: Result, form: FormData): Promise<Result> {
+  await requireRole("admin");
+  const to = String(form.get("to") ?? "").trim();
+  if (to && !emailOk(to)) return { error: "Enter a whole email address, or leave it blank." };
+  await setSettings({ feedbackCopyTo: to || null });
+  await audit(
+    "settings.feedback_copy",
+    to ? `Feedback and feature requests are now copied to ${to}.` : "Feedback and feature requests are no longer copied.",
+  );
+  revalidatePath("/admin");
+  return { ok: to ? `Saved. Copies go to ${to}.` : "Saved. No copies." };
 }
 
 /** Emails this administrator the coming week's The Week Ahead now. */

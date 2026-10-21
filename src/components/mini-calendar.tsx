@@ -2,17 +2,18 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { weekdayHeaders, weekStartsOn } from "@/lib/time";
 
 export const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 
-/** The six Sunday-to-Saturday weeks that show a month, as YYYY-MM-DD strings. */
+/** The six weeks that show a month (starting on the department's week start day), as YYYY-MM-DD strings. */
 export function monthWeeks(year: number, month: number): string[][] {
   const first = new Date(Date.UTC(year, month, 1));
   const start = new Date(first);
-  start.setUTCDate(1 - first.getUTCDay());
+  start.setUTCDate(1 - ((first.getUTCDay() - weekStartsOn() + 7) % 7));
   return Array.from({ length: 6 }, (_, w) =>
     Array.from({ length: 7 }, (_, d) => {
       const day = new Date(start);
@@ -110,11 +111,13 @@ export function MiniCalendar({
             <th className="w-6">
               <span className="sr-only">Week</span>
             </th>
-            {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => (
-              <th key={i} className="pb-1 font-medium">
-                {d}
-              </th>
-            ))}
+            {weekdayHeaders()
+              .map((d) => d[0])
+              .map((d, i) => (
+                <th key={i} className="pb-1 font-medium">
+                  {d}
+                </th>
+              ))}
           </tr>
         </thead>
         <tbody>

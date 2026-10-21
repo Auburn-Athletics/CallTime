@@ -3,7 +3,7 @@ import { csvResponse } from "../csv";
 import { payrollWindow } from "../window";
 import { kronosLines } from "../kronos/lines";
 
-/** Approved time sheets for Kronos, one row per clock-in, in units (pay ÷ 25). */
+/** Approved time sheets for Kronos, one row per clock-in, in units (pay ÷ the unit's dollars). */
 export async function GET(req: Request) {
   if (!can(await viewer(), "payroll")) return new Response("Only administrators can download this.", { status: 403 });
   const q = new URL(req.url).searchParams;

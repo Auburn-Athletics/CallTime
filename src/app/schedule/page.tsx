@@ -19,7 +19,7 @@ import {
   type EventWithShifts,
 } from "@/lib/data";
 import { showColor } from "@/lib/show-colors";
-import { addDays, dateLocale, dayKey, formatDay, formatShortDay, formatTime, toDate, today, weekStart } from "@/lib/time";
+import { addDays, dateLocale, dayKey, formatDay, formatShortDay, formatTime, toDate, today, weekdayHeaders, weekStart } from "@/lib/time";
 import { canManageGames, canSchedule, isAdmin, requirePage } from "@/lib/permissions";
 
 export const metadata = { title: "Schedule" };
@@ -591,7 +591,7 @@ function MonthView({
   return (
     <div className="card overflow-hidden">
       <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50 text-center text-xs font-medium text-slate-500">
-        {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
+        {weekdayHeaders().map((d) => (
           <div key={d} className="py-2">
             {d}
           </div>

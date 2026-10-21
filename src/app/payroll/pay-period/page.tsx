@@ -5,11 +5,11 @@ import { Empty } from "@/components/ui";
 import { money } from "@/lib/money";
 import { requirePagePower } from "@/lib/permissions";
 import { payPeriodStart } from "@/lib/settings";
-import { addDays, formatDay, today } from "@/lib/time";
-import { DOLLARS_PER_UNIT } from "../kronos/lines";
+import { formatDay, today } from "@/lib/time";
+import { rules } from "@/lib/rules";
 import { PayrollHeader, Tile, windowLabel } from "../window";
 import { PayPeriodStartForm } from "./start-form";
-import { DEFAULT_PERIOD_START, otherLabel, PERIOD_DAYS, periodStartFor, periodTotals, pickPeriod } from "./totals";
+import { DEFAULT_PERIOD_START, otherLabel, periodAfter, periodBefore, periodStartFor, periodTotals, pickPeriod } from "./totals";
 import { features } from "@/lib/features";
 
 export const metadata = { title: "Payroll · Pay Period" };
@@ -18,7 +18,8 @@ const n2 = (n: number) => n.toFixed(2);
 
 /**
  * Payroll › Pay Period (Jake, 2026-10-15): linear games, football games and
- * confirmed time sheets added together and ÷ 25, two weeks at a time.
+ * confirmed time sheets added together and ÷ the unit's dollars, one pay period at a time
+ * (every 2 weeks unless the department picks another length, Jake 2026-10-21).
  */
 export default async function PayPeriodPage({ searchParams }: { searchParams: Promise<{ start?: string }> }) {
   await requirePagePower("payroll");
@@ -44,11 +45,11 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
 
       <div className="card mb-6 space-y-4 p-4">
         <div className="flex flex-wrap items-center gap-2">
-          <Link href={`/payroll/pay-period?start=${addDays(from, -PERIOD_DAYS)}`} className="btn-secondary" aria-label="Previous pay period">
+          <Link href={`/payroll/pay-period?start=${periodBefore(from, anchor)}`} className="btn-secondary" aria-label="Previous pay period">
             ‹
           </Link>
           <p className="min-w-0 text-center font-semibold sm:min-w-56">{windowLabel(from, to)}</p>
-          <Link href={`/payroll/pay-period?start=${addDays(from, PERIOD_DAYS)}`} className="btn-secondary" aria-label="Next pay period">
+          <Link href={`/payroll/pay-period?start=${periodAfter(from)}`} className="btn-secondary" aria-label="Next pay period">
             ›
           </Link>
           {from !== current && (
@@ -65,15 +66,15 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
             </a>
           </div>
         </div>
-        <PayPeriodStartForm start={anchor} />
+        <PayPeriodStartForm start={anchor} length={rules().periodLength} />
       </div>
 
       <p className="mb-4 text-sm text-slate-600">
         {features().clockIn
           ? "Linear and football games on the published schedule pay their per-game rate. Confirmed time sheets for everything else pay hours × the hourly rate."
           : "Every shift on the published schedule pays its flat rate."}{" "}
-        Each employee&rsquo;s total ÷ {DOLLARS_PER_UNIT} is their units, and Adjusted Unit rounds that up to the next quarter (3.01 to 3.25 becomes
-        3.25).{" "}
+        Each employee&rsquo;s total ÷ ${rules().unitDollars} (set on the Kronos tab) is their units, and Adjusted Unit rounds that up to the next
+        quarter (3.01 to 3.25 becomes 3.25).{" "}
         {ownTypes.length > 0 &&
           `${ownTypes.join(" and ")} ${ownTypes.length === 1 ? "has its" : "have their"} own units, kept out of the total and set in Staff › Show Types. `}
         Full-time staff aren&rsquo;t listed because they&rsquo;re paid $0.
@@ -84,7 +85,7 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
         <Tile label="Football" value={money(totals.football)} />
         <Tile label={other.many} value={money(totals.timesheets)} />
         <Tile label="Total" value={money(totals.total)} />
-        <Tile label={`Units (÷ ${DOLLARS_PER_UNIT})`} value={n2(totals.units)} />
+        <Tile label={`Units (÷ $${rules().unitDollars})`} value={n2(totals.units)} />
         <Tile label="Adjusted Unit" value={n2(totals.adjustedUnits)} />
         {ownTypes.map((t) => (
           <Tile key={t} label={`${t} Unit`} value={n2(totals.own[t].units)} />

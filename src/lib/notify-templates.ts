@@ -67,9 +67,9 @@ export const STARTER_TEMPLATES: Templates = {
     pushBody: "{details}",
   },
   shift60m: {
-    subject: "Reminder: your shift starts in less than an hour",
+    subject: "Reminder: your shift starts {starts}",
     body: `Hi {first_name},\n\nThis is a friendly reminder that your shift starts {starts}:\n\n{shifts}\n\n${OPEN}`,
-    pushTitle: "Your shift starts in less than an hour",
+    pushTitle: "Your shift starts {starts}",
     pushBody: "{details}",
   },
   clockout: {

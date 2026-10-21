@@ -3,7 +3,7 @@ import { workedHours } from "@/lib/clock";
 import { listPeople, listShowTypes, payRateLookup, punchesBetween, scheduledHours } from "@/lib/data";
 import { hourlyType, payBasis, payFor, paysNothing } from "@/lib/pay";
 import type { PersonType } from "@/db/schema";
-import { DOLLARS_PER_UNIT } from "../kronos/lines";
+import { toUnits } from "@/lib/rules";
 import { features } from "@/lib/features";
 
 /**
@@ -14,7 +14,7 @@ export const otherLabel = () => (features().clockIn ? { one: "Time sheet", many:
 
 import { adjustUnits } from "@/lib/pay-period";
 
-export { DEFAULT_PERIOD_START, PERIOD_DAYS, periodStartFor, pickPeriod } from "@/lib/pay-period";
+export { DEFAULT_PERIOD_START, periodAfter, periodBefore, periodStartFor, pickPeriod } from "@/lib/pay-period";
 
 export type PeriodLine = {
   personId: number;
@@ -56,12 +56,10 @@ export type PeriodPerson = {
 
 export type OwnUnits = { hours: number; pay: number; units: number; adjustedUnits: number };
 
-const toUnits = (cents: number) => Math.round((cents / 100 / DOLLARS_PER_UNIT) * 100) / 100;
-
 /**
  * Payroll › Pay Period (Jake, 2026-10-15): for each employee, their linear
  * and football games (published shifts, at the per-game rate) plus their confirmed
- * time sheets for everything else (hours × rate), added up and ÷ 25 for units.
+ * time sheets for everything else (hours × rate), added up and ÷ the unit's dollars for units.
  * A linear or football game's time sheet isn't counted again. Full-time staff
  * are paid $0, so they're left off. Show types with their own units (Staff ›
  * Show Types, Jake 2026-10-19: Auburn's WEP-AV) are added up separately, each

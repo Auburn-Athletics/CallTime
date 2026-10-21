@@ -6,7 +6,7 @@ import { features } from "@/lib/features";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { getDb, type Queryable } from "@/db";
+import { forgetTimePrefs, getDb, type Queryable } from "@/db";
 import {
   documents,
   events,
@@ -45,7 +45,7 @@ import {
   shiftToClockInto,
 } from "@/lib/data";
 import { parsePrefs, PREFS_COOKIE, type WidgetId } from "@/lib/dashboard-prefs";
-import { SHOW_TYPE_COLORS } from "@/lib/show-colors";
+import { parseShowColor } from "@/lib/show-colors";
 import { parseRate } from "@/lib/money";
 import { rateField, rateKinds, startingHourly, type RateKind, BUILT_IN_RATES, isBuiltInRate } from "@/lib/pay";
 import { defaultCount } from "@/lib/positions";
@@ -1190,7 +1190,7 @@ export async function setShowTypePositions(form: FormData) {
 export async function createShowType(form: FormData) {
   await requireRole("admin");
   const name = z.string().trim().min(1).parse(form.get("name"));
-  const color = z.enum(SHOW_TYPE_COLORS).catch("slate").parse(form.get("color"));
+  const color = parseShowColor(form.get("color"));
   const db = await getDb();
   const existing = await db.select().from(showTypes);
   await db.insert(showTypes).values({ name, color, sortOrder: existing.length }).onConflictDoNothing();
@@ -1210,13 +1210,17 @@ export async function addShowTypePosition(form: FormData) {
     .int()
     .min(1)
     .max(30)
-    .catch(defaultCount(name))
-    .parse(form.get("count") ?? undefined);
+    .optional()
+    .catch(undefined)
+    .parse(form.get("count") || undefined);
   const db = await getDb();
   const all = await db.select().from(positions);
   let position = all.find((p) => p.name.toLowerCase() === name.toLowerCase());
   if (!position) [position] = await db.insert(positions).values({ name, sortOrder: 100 }).returning();
-  await db.insert(showTypePositions).values({ showTypeId, positionId: position.id, count }).onConflictDoNothing();
+  await db
+    .insert(showTypePositions)
+    .values({ showTypeId, positionId: position.id, count: count ?? defaultCount(position) })
+    .onConflictDoNothing();
   revalidatePath("/", "layout");
 }
 
@@ -1262,7 +1266,7 @@ export async function addShowType(_prev: { error?: string; ok?: string } | null,
   const name = String(form.get("name") ?? "").trim();
   if (!name) return { error: "Give the show type a name." };
   if (name.length > 60) return { error: "Keep the name under 60 characters." };
-  const color = z.enum(SHOW_TYPE_COLORS).catch("slate").parse(form.get("color"));
+  const color = parseShowColor(form.get("color"));
   const count = (key: string) => z.coerce.number().int().min(1).max(30).catch(1).parse(form.get(key));
   const picked = form
     .getAll("positionIds")
@@ -1287,7 +1291,7 @@ export async function addShowType(_prev: { error?: string; ok?: string } | null,
     for (const n of newNames) {
       let position = all.find((p) => p.name.toLowerCase() === n.toLowerCase());
       if (!position) [position] = await tx.insert(positions).values({ name: n, sortOrder: 100 }).returning();
-      if (!picked.some((p) => p.positionId === position.id)) picked.push({ positionId: position.id, count: defaultCount(n) });
+      if (!picked.some((p) => p.positionId === position.id)) picked.push({ positionId: position.id, count: defaultCount(position) });
     }
     if (picked.length)
       await tx
@@ -1361,6 +1365,9 @@ export async function editPosition(_prev: { error?: string; ok?: string } | null
   const hourlyOnly = form.get("hourlyOnly") === "on";
   const rates = hourlyOnly ? formHourlyOnly(form) : formRates(form);
   if (!rates) return { error: "Enter the rates as dollar amounts, like 12.50, or leave them blank." };
+  const sizeRaw = String(form.get("defaultCount") ?? "").trim();
+  const defaultCrew = sizeRaw ? Number(sizeRaw) : 1;
+  if (!Number.isInteger(defaultCrew) || defaultCrew < 1 || defaultCrew > 30) return { error: "Default crew size is a whole number from 1 to 30." };
   const db = await getDb();
   const all = await db.select().from(positions);
   if (all.some((p) => p.id !== positionId && p.name.toLowerCase() === name.toLowerCase()))
@@ -1368,7 +1375,7 @@ export async function editPosition(_prev: { error?: string; ok?: string } | null
   await db.transaction(async (tx) => {
     await tx
       .update(positions)
-      .set({ name, hourlyOnly, tesRateCents: null, ...rates })
+      .set({ name, hourlyOnly, tesRateCents: null, defaultCount: defaultCrew, ...rates })
       .where(eq(positions.id, positionId));
     // The show types that use it, from the same Edit (Jake, 2026-10-14). Games already scheduled keep their spots.
     if (form.get("showTypesSent")) {
@@ -1418,6 +1425,17 @@ export async function renameShowType(_prev: { error?: string; ok?: string } | nu
   await db.update(showTypes).set({ name }).where(eq(showTypes.id, showTypeId));
   revalidatePath("/", "layout");
   return { ok: "Renamed." };
+}
+
+/** Staff › Show Types: a show type's color, a preset or any color picked (Jake, 2026-10-21). */
+export async function setShowTypeColor(form: FormData) {
+  await requireRole("admin");
+  const showTypeId = id.parse(form.get("id"));
+  const color = parseShowColor(form.get("color"));
+  const db = await getDb();
+  await db.update(showTypes).set({ color }).where(eq(showTypes.id, showTypeId));
+  forgetTimePrefs();
+  revalidatePath("/", "layout");
 }
 
 /**
@@ -1553,7 +1571,12 @@ export async function clockIn(_prev: ClockResult, form: FormData): Promise<Clock
   }
   if (!state.shift) return { error: "You don't have a shift to clock in for." };
   if (!state.shift.canClockIn)
-    return { error: `You can clock in from ${formatTime(state.shift.opensAt)}, ${state.shift.earlyMinutes} minutes before your shift.` };
+    return {
+      error:
+        state.shift.earlyMinutes === null
+          ? `You can clock in on ${formatDay(state.shift.startsAt)}, the day of your shift.`
+          : `You can clock in from ${formatTime(state.shift.opensAt)}, ${state.shift.earlyMinutes} minutes before your shift.`,
+    };
   if (!state.positions.some((p) => p.id === positionId)) return { error: "You aren't approved for that position." };
   const db = await getDb();
   const [shift] = await db
@@ -2316,6 +2339,7 @@ const MAX_LEAVE_DAYS = 120;
  * schedule page (person from their link). It waits for an admin to approve.
  */
 export async function requestLeave(_prev: { error?: string; ok?: string } | null, form: FormData) {
+  if (!features().leave) return { error: "Leave requests are turned off." };
   const parsed = z
     .object({
       personId: id.optional(),
@@ -2433,6 +2457,7 @@ async function availabilityPerson(form: FormData) {
  * replaces that slot (the whole repeating series).
  */
 export async function saveAvailability(_prev: { error?: string; ok?: string } | null, form: FormData) {
+  if (!features().availability) return { error: "Availability is turned off." };
   const personId = await availabilityPerson(form);
   if (!personId) return { error: "Pick the employee." };
   const startDay = String(form.get("startDay") ?? "");

@@ -302,6 +302,13 @@
       "when": 1792589644167,
       "tag": "0042_custom_types",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1792596000000,
+      "tag": "0043_default_crew",
+      "breakpoints": true
     }
   ]
 }

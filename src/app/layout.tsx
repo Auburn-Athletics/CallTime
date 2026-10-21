@@ -16,6 +16,8 @@ import { DemoBanner } from "@/components/demo-banner";
 import { ensureDemoData, isDemo } from "@/lib/demo";
 import { nowLocal, timePrefs } from "@/lib/time";
 import { features } from "@/lib/features";
+import { rules } from "@/lib/rules";
+import { customShowColors, showColorCss } from "@/lib/show-colors";
 import { employeeTypeList } from "@/lib/employee-types";
 import { payConfig } from "@/lib/pay";
 import "./globals.css";
@@ -52,7 +54,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   // Added roles (Admin settings › Roles) get the count and buttons for the jobs they may do.
   const timeClock = can(me, "timeClock");
   const shiftAsks = can(me, "requests");
-  const leaveAsks = can(me, "leave");
+  const leaveAsks = can(me, "leave") && features().leave;
   const [waiting, all] = await Promise.all([
     timeClock && clockIn ? clockOutsWaiting().then((w) => w.length) : 0,
     shiftAsks || leaveAsks ? adminRequests(nowLocal()) : null,
@@ -84,9 +86,11 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         )}
         <script
           dangerouslySetInnerHTML={{
-            __html: `globalThis.__TIME_PREFS=${json(timePrefs())};globalThis.__FEATURES=${json(features())};globalThis.__DEMO=${isDemo()};globalThis.__EMPLOYEE_TYPES=${json(employeeTypeList())};globalThis.__PAY=${json(payConfig())}`,
+            __html: `globalThis.__TIME_PREFS=${json(timePrefs())};globalThis.__FEATURES=${json(features())};globalThis.__DEMO=${isDemo()};globalThis.__EMPLOYEE_TYPES=${json(employeeTypeList())};globalThis.__PAY=${json(payConfig())};globalThis.__RULES=${json(rules())}`,
           }}
         />
+        {/* Show types with a custom color (only "#rrggbb" values reach here). */}
+        {customShowColors().length > 0 && <style dangerouslySetInnerHTML={{ __html: showColorCss(customShowColors()) }} />}
       </head>
       <body>
         <a
@@ -104,7 +108,11 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             me={me && { role: me.role, scheduleToken: me.scheduleToken, powers: [...me.powers] }}
             branding={branding}
             badges={{ "/time-clock": waiting }}
-            hidden={clockIn ? [] : ["/time-clock"]}
+            hidden={[
+              ...(clockIn ? [] : ["/time-clock"]),
+              ...(features().leave ? [] : ["/leave"]),
+              ...(features().availability ? [] : ["/availability"]),
+            ]}
           />
           <div className="min-w-0 flex-1">
             <AccountMenu

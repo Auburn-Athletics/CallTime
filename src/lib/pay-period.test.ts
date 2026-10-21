@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adjustUnits, periodStartFor, pickPeriod } from "./pay-period";
+import { adjustUnits, periodAfter, periodBefore, periodStartFor, pickPeriod } from "./pay-period";
 
 describe("pay periods", () => {
   const anchor = "2026-01-04";
@@ -33,5 +33,23 @@ describe("pay periods", () => {
       [27.3, 27.5],
     ];
     for (const [units, adjusted] of cases) expect(adjustUnits(units)).toBe(adjusted);
+  });
+});
+
+describe("pay period lengths", () => {
+  const anchor = "2026-01-04";
+  it("weekly counts 7 days from the anchor", () => {
+    expect(pickPeriod("2026-10-21", anchor, "weekly")).toEqual({ from: "2026-10-18", to: "2026-10-24", end: "2026-10-25" });
+    expect(periodBefore("2026-10-18", anchor, "weekly")).toBe("2026-10-11");
+  });
+  it("twice a month splits at the 16th", () => {
+    expect(pickPeriod("2026-10-21", anchor, "semimonthly")).toEqual({ from: "2026-10-16", to: "2026-10-31", end: "2026-11-01" });
+    expect(pickPeriod("2026-02-03", anchor, "semimonthly")).toEqual({ from: "2026-02-01", to: "2026-02-15", end: "2026-02-16" });
+    expect(periodBefore("2026-03-01", anchor, "semimonthly")).toBe("2026-02-16");
+    expect(periodAfter("2026-12-16", "semimonthly")).toBe("2027-01-01");
+  });
+  it("monthly follows the calendar", () => {
+    expect(pickPeriod("2026-02-10", anchor, "monthly")).toEqual({ from: "2026-02-01", to: "2026-02-28", end: "2026-03-01" });
+    expect(periodBefore("2026-01-01", anchor, "monthly")).toBe("2025-12-01");
   });
 });

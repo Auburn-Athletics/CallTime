@@ -6,16 +6,22 @@ import { endBreakAt, forgotClockOut } from "@/lib/clock";
 import { audit } from "@/lib/audit";
 import { features } from "@/lib/features";
 import { backupClockOutMinutes } from "@/lib/settings";
+import { rules } from "@/lib/rules";
 import { notify } from "@/lib/notify";
 import { addMinutes as later, formatDay, formatTime, nowLocal } from "@/lib/time";
 
 /**
- * Sends "your shift starts in 24 hours" and "in 60 minutes" reminders that are
- * due, once each, to people on published shifts. Runs every few minutes (see
+ * Sends the two shift reminders that are due, once each, to people on published
+ * shifts: 24 hours and 60 minutes before unless the department picks other times
+ * or turns one off (Admin settings › Notifications, Jake 2026-10-21). The first is
+ * the "shift24h" alert and the second "shift60m", whatever their times. Runs every few minutes (see
  * instrumentation.ts, or a cron calling /api/cron/reminders).
  */
 export async function sendShiftReminders(now = nowLocal()) {
   const db = await getDb();
+  const { reminderFirst: first, reminderSecond: second } = rules();
+  const ahead = Math.max(first ?? 0, second ?? 0);
+  if (!ahead) return (await sendBackupClockOuts(now)) + (await sendClockOutReminders(now));
   const upcoming = await db
     .select({
       id: shifts.id,
@@ -35,7 +41,7 @@ export async function sendShiftReminders(now = nowLocal()) {
         isNotNull(shifts.publishedAt),
         inArray(shifts.status, ["offered", "confirmed"]),
         gt(shifts.startsAt, now),
-        lte(shifts.startsAt, later(now, 24 * 60)),
+        lte(shifts.startsAt, later(now, ahead)),
       ),
     );
   // Clock-out reminders and the backup clock-out run even when no shift is coming up.
@@ -55,8 +61,9 @@ export async function sendShiftReminders(now = nowLocal()) {
   let count = 0;
   for (const s of upcoming) {
     const personId = s.personId!;
-    const soon = s.startsAt <= later(now, 60);
-    // Within the hour only the 60-minute reminder goes out; otherwise the 24-hour one.
+    const soon = second !== null && s.startsAt <= later(now, second);
+    // Inside the second reminder's time only the second goes out; otherwise the first, once it's due.
+    if (!soon && (first === null || s.startsAt > later(now, first))) continue;
     const kind = soon ? "shift60m" : "shift24h";
     if (sent(s.id, personId, kind)) continue;
     await db.insert(shiftReminders).values({ shiftId: s.id, personId, kind, sentAt: now }).onConflictDoNothing();
@@ -64,11 +71,11 @@ export async function sendShiftReminders(now = nowLocal()) {
       ? `at ${formatTime(s.startsAt)}`
       : `${s.startsAt.slice(0, 10) === now.slice(0, 10) ? "today" : formatDay(s.startsAt)} at ${formatTime(s.startsAt)}`;
     await notify(personId, kind, {
-      subject: soon ? "Your shift starts in less than an hour" : "Your shift is coming up",
+      subject: soon ? (second === 60 ? "Your shift starts in less than an hour" : "Your shift starts soon") : "Your shift is coming up",
       text: `${s.title}, ${s.positionName}, starts ${when} (until ${formatTime(s.endsAt)}).`,
       shifts: [{ title: s.title, position: s.positionName, startsAt: s.startsAt, endsAt: s.endsAt, venue: s.venue }],
       starts: when,
-      // One reminder per shift on the lock screen: the 60-minute one replaces the 24-hour one.
+      // One reminder per shift on the lock screen: the second one replaces the first.
       tag: `shift-${s.id}`,
     });
     count++;

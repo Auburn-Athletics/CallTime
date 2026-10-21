@@ -96,7 +96,7 @@ function IconTile({ item, on }: { item: Item; on: boolean }) {
 }
 
 /** The tab bars: a sidebar on desktop, a bottom bar on phones, in the department's color (Admin settings). */
-/** `hidden`: tabs a department turned off in Admin settings (the Time Clock, when employees don't clock in). */
+/** `hidden`: tabs a department turned off in Admin settings (Time Clock, Leave, Availability). */
 export function Nav({
   me,
   branding,
@@ -114,7 +114,7 @@ export function Nav({
   if (pathname.startsWith("/my/") && !pathname.startsWith(`/my/${me.scheduleToken}`)) return null;
   const items =
     me.role === "employee"
-      ? employeeItems(me.scheduleToken)
+      ? employeeItems(me.scheduleToken).filter((i) => !hidden.some((h) => h !== "/" && i.href.endsWith(h)))
       : ITEMS.filter((i) => (RANK[me.role] >= RANK[i.min] || (!!i.power && !!me.powers?.includes(i.power))) && !hidden.includes(i.href));
   const active = (href: string) =>
     href === "/" || href === `/my/${me.scheduleToken}`

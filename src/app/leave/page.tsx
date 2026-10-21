@@ -6,6 +6,8 @@ import { Avatar, Empty, PageHeader } from "@/components/ui";
 import { listLeave, listPeople, type LeaveRow } from "@/lib/data";
 import { formatDay, formatShortDay, formatTime, today } from "@/lib/time";
 import { can, requirePage } from "@/lib/permissions";
+import { features } from "@/lib/features";
+import { redirect } from "next/navigation";
 
 export const metadata = { title: "Leave" };
 
@@ -23,6 +25,8 @@ const range = (r: LeaveRow) =>
 export default async function LeavePage() {
   // Administrators, and added roles with Approve Leave (Jake, 2026-10-21), decide requests.
   const admin = can(await requirePage("scheduler"), "leave");
+  // The department can turn the Leave tab off (Admin settings › Scheduling, Jake 2026-10-21).
+  if (!features().leave) redirect("/");
   const day = today();
   const [requests, people] = await Promise.all([listLeave(), listPeople()]);
   const pending = requests.filter((r) => r.status === "pending");

@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { sendEmail } from "@/lib/email";
+import { emailSender } from "@/lib/settings";
 import { isDemo } from "@/lib/demo-mode";
 import { ROLE_LABEL } from "@/lib/permissions";
 import { currentPerson } from "@/lib/session";
@@ -37,10 +38,12 @@ export async function sendFeedback(_prev: FeedbackResult, form: FormData): Promi
     kind === "feature" ? "Feature request:" : "Feedback:",
     message,
   ].join("\n");
-  const sent = await sendEmail(FEEDBACK_TO, `CallTime ${label.toLowerCase()} from ${name}`, text, {
-    replyTo: me.email ?? undefined,
-    evenInDemo: true,
-  });
+  const subject = `CallTime ${label.toLowerCase()} from ${name}`;
+  const sent = await sendEmail(FEEDBACK_TO, subject, text, { replyTo: me.email ?? undefined, evenInDemo: true });
+  // A copy for the department's own administrator, when one is set (Admin settings › Notifications, Jake 2026-10-21).
+  const { feedbackCopy } = await emailSender();
+  if (feedbackCopy && feedbackCopy.toLowerCase() !== FEEDBACK_TO.toLowerCase())
+    await sendEmail(feedbackCopy, subject, text, { replyTo: me.email ?? undefined });
   if (!sent && isDemo()) return { ok: "Thanks! This is the demo site, so it wasn't emailed. Tell the person showing you the demo." };
   if (!sent) return { error: "It didn't send. Check your connection and try again in a minute." };
   return { ok: kind === "feature" ? "Thanks! Your feature request was sent." : "Thanks! Your feedback was sent." };
