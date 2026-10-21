@@ -29,6 +29,21 @@ export default function CookiesPage() {
             <td>30 days, or until you sign out</td>
           </tr>
           <tr>
+            <td>crew_fresh_code (cookie)</td>
+            <td>Right after you sign in with an emailed code, lets you set a new password without typing the old one.</td>
+            <td>30 minutes</td>
+          </tr>
+          <tr>
+            <td>crew_passkey_challenge (cookie)</td>
+            <td>While you sign in with Face ID or turn it on, holds the one-time puzzle your device answers.</td>
+            <td>5 minutes</td>
+          </tr>
+          <tr>
+            <td>calltime-theme (browser storage)</td>
+            <td>Remembers whether you picked Light or Dark in Profile › Appearance.</td>
+            <td>Until you clear your browser data</td>
+          </tr>
+          <tr>
             <td>bgTone (browser storage)</td>
             <td>Remembers whether your department&rsquo;s background picture is light or dark, so text shows in a readable color.</td>
             <td>Until you clear your browser data</td>

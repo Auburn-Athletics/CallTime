@@ -32,7 +32,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
               </>
             ) : (
               <>
-                <p className="mb-5 text-sm text-slate-500">We&rsquo;ll email a 6-digit code to the address on your staff profile.</p>
+                <p className="mb-5 text-sm text-slate-500">Use Face ID, or your email and password.</p>
                 <SignInForm next={next ?? "/"} />
               </>
             )}

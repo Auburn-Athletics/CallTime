@@ -47,8 +47,10 @@ export default function PrivacyPage() {
           your browser gives us to deliver them.
         </li>
         <li>
-          <strong>Sign-in:</strong> a one-time 6-digit code we email you, and a cookie that keeps you signed in (see <a href="/cookies">Cookies</a>
-          ).
+          <strong>Sign-in:</strong> a one-time 6-digit code we email you the first time (or when you forget your password); your password, which we
+          keep only in scrambled form (a salted scrypt hash) that can&rsquo;t be turned back into the password; and, if you turn on Face ID or
+          fingerprint sign-in, a passkey&rsquo;s public key and the kind of device it&rsquo;s on. Your face and fingerprint never leave your device;
+          CallTime never sees them. A cookie keeps you signed in (see <a href="/cookies">Cookies</a>).
         </li>
         <li>
           <strong>Feedback you send:</strong> the message and any pictures you attach to Leave Feedback or Request a Feature.

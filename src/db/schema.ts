@@ -578,6 +578,33 @@ export const pushSubscriptions = pgTable("push_subscriptions", {
   createdAt: localTime("created_at").notNull(),
 });
 
+// Passwords (Jake, 2026-10-21): set right after the first emailed-code sign-in.
+// Kept apart from people so a hash never rides along with a person's row.
+export const passwords = pgTable("passwords", {
+  personId: integer("person_id")
+    .primaryKey()
+    .references(() => people.id, { onDelete: "cascade" }),
+  hash: text("hash").notNull(), // scrypt$<salt>$<key>, both base64url
+  setAt: localTime("set_at").notNull(),
+  // Wrong passwords in a row; at the limit, password sign-in waits until lockedUntil.
+  failures: integer("failures").notNull().default(0),
+  lockedUntil: localTime("locked_until"),
+});
+
+// Face ID / Touch ID / fingerprint sign-in (passkeys, Jake 2026-10-21), one row per device.
+export const passkeys = pgTable("passkeys", {
+  id: text("id").primaryKey(), // the credential ID, base64url
+  personId: integer("person_id")
+    .notNull()
+    .references(() => people.id, { onDelete: "cascade" }),
+  publicKey: text("public_key").notNull(), // base64url
+  counter: integer("counter").notNull().default(0),
+  transports: text("transports").array(),
+  deviceName: text("device_name").notNull(),
+  createdAt: localTime("created_at").notNull(),
+  lastUsedAt: localTime("last_used_at"),
+});
+
 // Shift reminders already sent, so each goes out once.
 export const shiftReminders = pgTable(
   "shift_reminders",

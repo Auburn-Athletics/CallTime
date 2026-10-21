@@ -28,12 +28,15 @@ export async function vapidKeys() {
 }
 
 /** Sends to every device the person turned push on for. Returns how many got it; dead subscriptions are removed. */
-export async function sendPush(personId: number, payload: { title: string; body: string; url?: string }) {
+/** tag: a later push with the same tag replaces this one (a shift's 60-minute reminder replaces its 24-hour one). */
+export type PushPayload = { title: string; body: string; url?: string; tag?: string };
+
+export async function sendPush(personId: number, payload: PushPayload) {
   return (await sendPushReport(personId, payload)).sent;
 }
 
 /** sendPush, also saying how many devices were tried and why any failed (for Send Me a Test). */
-export async function sendPushReport(personId: number, payload: { title: string; body: string; url?: string }) {
+export async function sendPushReport(personId: number, payload: PushPayload) {
   const report = { devices: 0, sent: 0, failures: [] as string[] };
   if (isDemo()) return report; // the demo site sends no notifications
   const db = await getDb();

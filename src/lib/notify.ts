@@ -62,7 +62,7 @@ const link = (path?: string) => (process.env.APP_URL && path ? `${process.env.AP
 export async function notify(
   personId: number,
   event: NotifyEvent,
-  message: { subject: string; text: string; path?: string; shifts?: TemplateShift[]; sender?: string; starts?: string },
+  message: { subject: string; text: string; path?: string; shifts?: TemplateShift[]; sender?: string; starts?: string; tag?: string },
 ) {
   const db = await getDb();
   const [person] = await db.select().from(people).where(eq(people.id, personId));
@@ -93,9 +93,12 @@ export async function notify(
   const [email, push] = await Promise.all([
     wants("email") ? sendEmail(person.email, pushText(fill(template.subject)).split("\n")[0], emailText(body), { html: emailHtml(body) }) : false,
     wants("push")
-      ? sendPush(personId, { title: pushText(fill(template.pushTitle)), body: pushText(fill(template.pushBody)).slice(0, 1000), url: path }).then(
-          (n) => n > 0,
-        )
+      ? sendPush(personId, {
+          title: pushText(fill(template.pushTitle)),
+          body: pushText(fill(template.pushBody)).slice(0, 1000),
+          url: path,
+          tag: message.tag,
+        }).then((n) => n > 0)
       : false,
   ]);
   if (email) await db.update(notifications).set({ emailedAt: nowLocal() }).where(eq(notifications.id, note.id));

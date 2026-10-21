@@ -6,6 +6,8 @@ import { ConfirmButton } from "@/components/confirm-button";
 import { OpenShifts } from "@/components/open-shifts";
 import { Polls } from "@/components/polls";
 import { pollsFor, sendPollResults } from "@/lib/polls";
+import { signInMethods } from "@/lib/auth";
+import { isDemo } from "@/lib/demo-mode";
 import { after } from "next/server";
 import { ReleaseShift } from "@/components/release-shift";
 import { SwapRequests, SwapShift } from "@/components/swap-shift";
@@ -43,16 +45,34 @@ import { isAdmin, requirePage, type Viewer } from "@/lib/permissions";
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ bmonth?: string }> }) {
   const viewer = await requirePage("employee");
   const day = today();
-  const [clock, offers, birthdaysToday, polls] = await Promise.all([
+  const [clock, offers, birthdaysToday, polls, signIn] = await Promise.all([
     clockState(viewer.id, nowLocal()),
     openShiftsFor(viewer.id, nowLocal()),
     birthdaysWithin(day, 1),
     pollsFor(viewer.id, isAdmin(viewer)),
+    isDemo() ? null : signInMethods(viewer.id),
   ]);
   // A poll that closed since the last reminder run gets its results out now, after the page is sent.
   after(() => sendPollResults().catch((e) => console.error("Poll results failed:", e)));
   const pollsPanel = <Polls polls={polls} admin={isAdmin(viewer)} now={nowLocal()} />;
-  const banner = <BirthdayBanner today={birthdaysToday} meId={viewer.id} />;
+  const banner = (
+    <>
+      {/* People who signed in before passwords existed (Jake, 2026-10-21) get asked here instead. */}
+      {signIn && !signIn.hasPassword && (
+        <Link
+          href="/set-password?next=/"
+          className="card mb-4 flex items-center justify-between gap-3 border-l-4 border-l-brand p-4 text-sm hover:bg-slate-50"
+        >
+          <span>
+            <span className="font-semibold">Sign in faster next time</span>
+            <span className="block text-slate-500">Make a password and turn on Face ID, so you don&apos;t have to wait for an emailed code.</span>
+          </span>
+          <span className="btn-primary shrink-0">Make a Password</span>
+        </Link>
+      )}
+      <BirthdayBanner today={birthdaysToday} meId={viewer.id} />
+    </>
+  );
   // The month the birthday calendar shows: this month unless its arrows picked another.
   const { bmonth } = await searchParams;
   const month = bmonth && /^\d{4}-(0[1-9]|1[0-2])$/.test(bmonth) ? bmonth : day.slice(0, 7);

@@ -1,3 +1,4 @@
+import { THEME_SCRIPT } from "@/lib/theme";
 import type { Metadata, Viewport } from "next";
 import { AccountMenu } from "@/components/account-menu";
 import { Nav } from "@/components/nav";
@@ -49,8 +50,10 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     ? await Promise.all([clockIn ? clockOutsWaiting().then((w) => w.length) : 0, adminRequests(nowLocal())])
     : [0, null];
   return (
-    <html lang="en" style={brandVars(branding)} data-bg={fullBackground ? "full" : undefined}>
+    <html lang="en" style={brandVars(branding)} data-bg={fullBackground ? "full" : undefined} suppressHydrationWarning>
       <head>
+        {/* Dark mode (Profile › Appearance), set before anything is drawn so pages don't flash white. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         {/* The browser formats dates and times the same way the server did (Admin settings › Time and Language). */}
         {fullBackground?.fit === "fill" && (
           // The text color worked out for this picture last time, before anything is drawn.

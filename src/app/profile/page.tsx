@@ -10,6 +10,9 @@ import { currentPerson } from "@/lib/session";
 import { getPerson } from "@/lib/data";
 import { addDays, today } from "@/lib/time";
 import { profileData, ShiftSections } from "@/app/staff/[id]/profile-parts";
+import { SignInSettings } from "@/components/sign-in-security";
+import { Appearance } from "@/components/appearance";
+import { signInMethods } from "@/lib/auth";
 
 export const metadata = { title: "My profile" };
 
@@ -20,7 +23,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const { saved } = await searchParams;
   const day = today();
   const person = (await getPerson(me.id))!;
-  const [prefs, { publicKey }, data] = await Promise.all([notifyPrefs(me.id), vapidKeys(), profileData(person, day)]);
+  const [prefs, { publicKey }, data, signIn] = await Promise.all([notifyPrefs(me.id), vapidKeys(), profileData(person, day), signInMethods(me.id)]);
 
   return (
     <>
@@ -63,6 +66,17 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             </div>
             <p className="mb-4 text-sm text-slate-500">How we let you know about your schedule. Tap one to choose what it tells you about.</p>
             <NotificationSettings prefs={prefs} email={me.email} vapidKey={publicKey} admin={me.role === "admin"} />
+          </section>
+
+          <section id="sign-in" className="card scroll-mt-4 p-5">
+            <h2 className="mb-3 font-semibold">Sign-In</h2>
+            <SignInSettings hasPassword={signIn.hasPassword} keys={signIn.keys} />
+          </section>
+
+          <section id="appearance" className="card scroll-mt-4 p-5">
+            <h2 className="font-semibold">Appearance</h2>
+            <p className="mb-3 text-sm text-slate-500">Dark mode for this device.</p>
+            <Appearance />
           </section>
         </div>
 

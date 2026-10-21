@@ -288,7 +288,9 @@ describe("sign-in", () => {
     expect(late?.error).toMatch(/Too many tries|expired/);
 
     const fresh = await actions.requestSignInCode(null, form({ email: "ben@example.edu" }));
-    expect(await redirectOf(actions.verifySignInCode(null, form({ email: "Ben@example.edu", code: fresh!.testCode! })))).toMatch(/^\/welcome/);
+    expect(await redirectOf(actions.verifySignInCode(null, form({ email: "Ben@example.edu", code: fresh!.testCode! })))).toMatch(
+      /^\/set-password\?next=%2Fwelcome/,
+    );
     delete process.env.SIGN_IN_TEST_CODES;
     await signInAs(d.admin.id);
   });

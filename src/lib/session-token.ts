@@ -42,3 +42,23 @@ export function readSessionToken(token: string | undefined, now = Date.now()): n
   const personId = Number(id);
   return Number.isInteger(personId) && personId > 0 ? personId : null;
 }
+
+/**
+ * A short-lived signed value for other cookies ("value.expiresMs.signature"; the value can't contain dots).
+ * Signed with a "t:" prefix so one of these can never pass as a session token.
+ */
+export function makeSignedToken(value: string, minutes: number, now = Date.now()) {
+  const payload = `${value}.${now + minutes * 60_000}`;
+  return `${payload}.${sign(`t:${payload}`)}`;
+}
+
+/** The value in a valid, unexpired makeSignedToken token, else null. */
+export function readSignedToken(token: string | undefined, now = Date.now()): string | null {
+  const parts = token?.split(".");
+  if (!parts || parts.length !== 3) return null;
+  const [value, expires, sig] = parts;
+  const expected = Buffer.from(sign(`t:${value}.${expires}`));
+  const given = Buffer.from(sig);
+  if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null;
+  return Number(expires) > now ? value : null;
+}

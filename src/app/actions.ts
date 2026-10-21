@@ -26,6 +26,7 @@ import {
   unavailability,
   availabilitySlots,
   loginCodes,
+  passwords,
 } from "@/db/schema";
 import {
   clockState,
@@ -54,7 +55,8 @@ import { canManageGames, canSchedule, isAdmin, PermissionError, requireRole, vie
 import { notify, notifyAdmins } from "@/lib/notify";
 import { publishPosition } from "@/app/schedule/tools-actions";
 import { currentPerson } from "@/lib/session";
-import { makeSessionToken, SESSION_COOKIE, SESSION_DAYS } from "@/lib/session-token";
+import { SESSION_COOKIE } from "@/lib/session-token";
+import { markCodeSignIn, safeNext, startSession } from "@/lib/auth";
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { addDays, dayKey, formatDay, formatTime, fromInputValue, hoursBetween, nowLocal, toDate, toLocal, today } from "@/lib/time";
 import { endBreakAt } from "@/lib/clock";
@@ -2565,17 +2567,14 @@ export async function verifySignInCode(_prev: SignInState, form: FormData): Prom
     .where(and(eq(people.role, "admin"), eq(people.active, true)))
     .limit(1);
   if (!anyAdmin) await db.update(people).set({ role: "admin" }).where(eq(people.id, person.id));
-  (await cookies()).set(SESSION_COOKIE, makeSessionToken(person.id), {
-    path: "/",
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production" && !!process.env.APP_URL?.startsWith("https"),
-    maxAge: SESSION_DAYS * 86_400,
-  });
-  const next = String(form.get("next") ?? "");
-  const to = next.startsWith("/") && !next.startsWith("//") ? next : "/";
+  await startSession(person.id);
+  await markCodeSignIn(person.id);
+  const to = safeNext(form.get("next"));
   // The first time they sign in, ask how they want to be notified.
-  redirect(person.notificationsSetAt ? to : `/welcome?next=${encodeURIComponent(to)}`);
+  const then = person.notificationsSetAt ? to : `/welcome?next=${encodeURIComponent(to)}`;
+  // No password yet (first sign-in), or they forgot it: make one first, then Face ID (Jake, 2026-10-21).
+  const [saved] = await db.select({ personId: passwords.personId }).from(passwords).where(eq(passwords.personId, person.id));
+  redirect(!saved || form.get("reset") === "1" ? `/set-password?next=${encodeURIComponent(then)}` : then);
 }
 
 export async function signOut() {

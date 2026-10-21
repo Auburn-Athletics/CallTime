@@ -68,6 +68,8 @@ export async function sendShiftReminders(now = nowLocal()) {
       text: `${s.title}, ${s.positionName}, starts ${when} (until ${formatTime(s.endsAt)}).`,
       shifts: [{ title: s.title, position: s.positionName, startsAt: s.startsAt, endsAt: s.endsAt, venue: s.venue }],
       starts: when,
+      // One reminder per shift on the lock screen: the 60-minute one replaces the 24-hour one.
+      tag: `shift-${s.id}`,
     });
     count++;
   }

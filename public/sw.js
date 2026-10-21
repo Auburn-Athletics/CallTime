@@ -11,6 +11,11 @@ self.addEventListener("push", (event) => {
       body: data.body || "",
       // A PNG: Android and iPhone don't show SVG notification icons.
       icon: "/apple-icon",
+      badge: "/apple-icon",
+      // Shift reminders: the newer one for the same shift replaces the older on the lock screen
+      // (and the Apple Watch, which shows what the iPhone shows), and still buzzes.
+      ...(data.tag ? { tag: data.tag, renotify: true } : {}),
+      timestamp: Date.now(),
       data: { url: data.url || "/" },
     }),
   );
