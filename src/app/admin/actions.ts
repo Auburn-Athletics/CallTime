@@ -1,11 +1,12 @@
 "use server";
 
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, isNull, ne } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { notifyEvent, people, personRole, schedulerPositions, schedulerShowTypes } from "@/db/schema";
 import { audit } from "@/lib/audit";
+import { MAX_ADMINS } from "@/lib/plan";
 import { requireRole, ROLE_LABEL } from "@/lib/permissions";
 import { normalizeHex } from "@/lib/colors";
 import { forgetTimePrefs } from "@/db";
@@ -154,6 +155,15 @@ export async function savePermissions(_prev: Result, form: FormData): Promise<Re
     if (!other) return { error: "There has to be at least one active administrator. Make someone else an administrator first." };
   }
   if (personId === me.id && !active) return { error: "You can't disable your own account." };
+  // Every plan includes up to MAX_ADMINS administrators (Jake, 2026-10-21).
+  if (role === "admin" && active && (person.role !== "admin" || !person.active)) {
+    const admins = await db
+      .select({ id: people.id })
+      .from(people)
+      .where(and(eq(people.role, "admin"), eq(people.active, true), isNull(people.removedAt), ne(people.id, personId)));
+    if (admins.length >= MAX_ADMINS)
+      return { error: `You already have ${MAX_ADMINS} administrators, the most a plan includes. Make one of them a scheduler first.` };
+  }
 
   await db.transaction(async (tx) => {
     await tx.update(people).set({ role, active }).where(eq(people.id, personId));

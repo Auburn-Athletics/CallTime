@@ -6,6 +6,7 @@ import { readSessionToken, SESSION_COOKIE } from "@/lib/session-token";
 // /tour.html is the screenshot tour Jake sends co-workers (made-up test data), open to anyone with the link.
 // /phone-view (demo site only) frames the app at phone size; the pages inside still need a sign-in.
 // The policy pages, and the website's self-hosted fonts, are open to anyone.
+// The status page and health check are open; the offline call sheet's data checks the session or My schedule link itself.
 // /calltime is the CallTime website for prospects, and /api/demo-request its Request a Demo form.
 const PUBLIC = [
   /^\/sign-in/,
@@ -20,6 +21,10 @@ const PUBLIC = [
   /^\/people\/\d+\/photo$/,
   /^\/brand\/(logo|background)$/,
   /^\/sw\.js$/,
+  /^\/offline\.html$/,
+  /^\/status$/,
+  /^\/api\/health$/,
+  /^\/api\/call-sheet$/,
   /^\/api\/cron\//,
   /^\/manifest\.webmanifest$/,
   /^\/(icon|apple-icon)/,

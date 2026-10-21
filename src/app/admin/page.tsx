@@ -36,6 +36,8 @@ import { timePrefs } from "@/lib/time";
 import { BackgroundForm, ColorForm, LogoForm } from "./branding";
 import { FeatureHeader, Toggle } from "./toggle";
 import { SchedulerAlerts } from "./scheduler-alerts";
+import { MAX_ADMINS } from "@/lib/plan";
+import { OPERATOR } from "@/lib/legal";
 import { features } from "@/lib/features";
 import { dueMonths } from "@/lib/due-months";
 import { PermissionsList } from "./permissions";
@@ -54,6 +56,7 @@ const SECTIONS = [
   { id: "notifications", label: "Notifications" },
   { id: "integration", label: "Integration" },
   { id: "activity", label: "Activity" },
+  { id: "data", label: "Your Data" },
 ] as const;
 type Section = (typeof SECTIONS)[number]["id"];
 
@@ -79,6 +82,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
       {section === "notifications" && <NotificationsSection />}
       {section === "integration" && <IntegrationSection />}
       {section === "activity" && <ActivitySection />}
+      {section === "data" && <DataSection />}
     </>
   );
 }
@@ -386,10 +390,16 @@ function PermissionsSection({
   showTypes: Awaited<ReturnType<typeof listShowTypes>>;
   positions: Awaited<ReturnType<typeof listPositions>>;
 }) {
+  const admins = people.filter((p) => p.role === "admin" && p.active).length;
   return (
     <>
       <section id="permissions" className="card mb-6 scroll-mt-4 p-5">
-        <h2 className="text-lg font-semibold">Permissions</h2>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-lg font-semibold">Permissions</h2>
+          <p className="text-sm text-slate-500">
+            {admins} of {MAX_ADMINS} administrators
+          </p>
+        </div>
         <dl className="mt-2 mb-4 grid gap-2 text-sm sm:grid-cols-3">
           <div className="rounded-lg bg-slate-50 p-3">
             <dt className="font-semibold">{ROLE_LABEL.employee}</dt>
@@ -509,6 +519,34 @@ function SlackCard({ slack }: { slack: Awaited<ReturnType<typeof slackStatus>> }
           <SlackForm hasToken={slack.hasToken} channels={slack.channels} />
         </div>
       )}
+    </section>
+  );
+}
+
+/** Your Data (Jake, 2026-10-21): take everything, and what happens to it when a contract ends. */
+function DataSection() {
+  return (
+    <section id="data" className="card mb-6 scroll-mt-4 p-5">
+      <h2 className="text-lg font-semibold">Your Data</h2>
+      <p className="mt-1 text-sm text-slate-500">Your department&apos;s data belongs to your department. You can take all of it, any time.</p>
+      <h3 className="mt-5 font-semibold">Export All Data</h3>
+      <p className="mb-3 text-sm text-slate-500">
+        One spreadsheet with a sheet for everything CallTime keeps: staff, show types, positions, pay rates, games, shifts and their history, time
+        sheets, leave, availability, certifications, polls, settings and the activity log. Passwords, sign-in codes, private schedule links and keys
+        for other services are left out, and so are uploaded files.
+      </p>
+      <a href="/admin/export-all" className="btn-primary inline-block">
+        Export All Data
+      </a>
+      <h3 className="mt-6 font-semibold">Ending Your Contract</h3>
+      <p className="mt-1 text-sm text-slate-500">
+        Export your data first. Within 30 days after the contract ends, your CallTime site and its database are deleted, along with any backups as
+        they expire, and you get a written confirmation. To ask for that, or for a deletion sooner, email{" "}
+        <a href={`mailto:${OPERATOR.email}?subject=${encodeURIComponent("CallTime data deletion request")}`} className="text-brand hover:underline">
+          {OPERATOR.email}
+        </a>
+        .
+      </p>
     </section>
   );
 }

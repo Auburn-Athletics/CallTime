@@ -5,6 +5,7 @@ import { Avatar, ShowTypeChip } from "@/components/ui";
 import { ClockCard } from "@/components/clock-card";
 import { features } from "@/lib/features";
 import { LocationWatcher } from "@/components/location-watcher";
+import { OfflineSaver } from "@/components/offline-saver";
 import { autoClockOutOn } from "@/lib/settings";
 import { viewer } from "@/lib/permissions";
 import { OpenShifts } from "@/components/open-shifts";
@@ -73,6 +74,8 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
         </Link>
       </div>
 
+      {/* Signed in, the layout already saves the offline call sheet; a My schedule link alone saves its own. */}
+      {(await viewer())?.id !== person.id && <OfflineSaver token={token} />}
       {features().clockIn && <ClockCard state={clock} token={token} />}
       {/* Signed in as this person, the layout already watches; a My schedule link alone needs its own. */}
       {features().clockIn && (await viewer())?.id !== person.id && (await autoClockOutOn()) && (

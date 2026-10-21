@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Call Sheet (Offline) · CallTime</title>
+<style>
+  :root { --bg:#f8fafc; --card:#fff; --text:#0f172a; --muted:#56667d; --line:#e2e8f0; --brand:#13294b; --warn-bg:#fffbeb; --warn:#78350f; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0b1220; --card:#121b2d; --text:#e2e8f0; --muted:#94a3b8; --line:#1e293b; --brand:#93b4e8; --warn-bg:#3b2a0a; --warn:#fde68a; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 22px; margin: 8px 0 4px; }
+  .note { background:var(--warn-bg); color:var(--warn); border-radius:12px; padding:10px 12px; font-size:14px; margin: 12px 0 16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px 16px; margin-bottom:12px; }
+  .day { font-size:13px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.03em; }
+  .title { font-size:17px; font-weight:600; margin:2px 0; }
+  .call { font-size:20px; font-weight:700; color:var(--brand); }
+  .muted { color:var(--muted); font-size:14px; }
+  .notes { white-space: pre-wrap; font-size:14px; margin-top:8px; }
+  ul { margin:8px 0 0; padding:0; list-style:none; border-top:1px solid var(--line); }
+  li { display:flex; justify-content:space-between; gap:8px; padding:6px 0; border-bottom:1px solid var(--line); font-size:14px; }
+  li.me { font-weight:600; }
+  button { margin-top: 8px; border:0; border-radius:10px; padding:10px 14px; background:var(--brand); color:#fff; font:inherit; font-weight:600; }
+  @media (prefers-color-scheme: dark) { button { color:#0b1220; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Your Call Sheet</h1>
+  <div class="note" id="status">You're offline. This is the copy saved on this phone.</div>
+  <div id="sheet"></div>
+  <button type="button" onclick="location.reload()">Try Again</button>
+</main>
+<script>
+  (function () {
+    var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+    var sheet = null;
+    try { sheet = JSON.parse(localStorage.getItem("calltime-callsheet") || "null"); } catch (e) {}
+    var box = document.getElementById("sheet");
+    var status = document.getElementById("status");
+    if (!sheet || !sheet.shifts) {
+      status.textContent = "You're offline, and there's no call sheet saved on this phone yet. Open CallTime once while you have a connection and it saves your next two weeks.";
+      return;
+    }
+    status.textContent = "You're offline. Saved " + sheet.savedLabel + " for " + sheet.name + ". Changes made since then won't show until you're back online.";
+    if (!sheet.shifts.length) { box.innerHTML = '<p class="card muted">No published shifts in the next two weeks.</p>'; return; }
+    box.innerHTML = sheet.shifts.map(function (s) {
+      var crew = (s.crew || []).map(function (c) {
+        return '<li class="' + (c.me ? "me" : "") + '"><span>' + esc(c.name) + '</span><span class="muted">' + esc(c.position) + " · " + esc(c.call) + "</span></li>";
+      }).join("");
+      return '<section class="card">' +
+        '<div class="day">' + esc(s.day) + "</div>" +
+        '<div class="title">' + esc(s.title) + "</div>" +
+        '<div class="call">Call ' + esc(s.call) + "</div>" +
+        '<div class="muted">' + esc(s.position) + " · until " + esc(s.end) + (s.onAir ? " · On air " + esc(s.onAir) : "") + "</div>" +
+        (s.venue || s.outlet ? '<div class="muted">' + esc([s.venue, s.outlet].filter(Boolean).join(" · ")) + "</div>" : "") +
+        (s.notes ? '<div class="notes">' + esc(s.notes) + "</div>" : "") +
+        (crew ? "<ul>" + crew + "</ul>" : "") +
+        "</section>";
+    }).join("");
+  })();
+</script>
+</body>
+</html>

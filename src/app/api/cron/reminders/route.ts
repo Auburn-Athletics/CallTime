@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { sendCertReminders } from "@/lib/certifications";
 import { sendPollResults } from "@/lib/polls";
 import { sendShiftReminders } from "@/lib/reminders";
+import { markReminderRun } from "@/lib/status";
 import { sendWeekAhead } from "@/lib/week-ahead";
 
 function matches(given: string | null | undefined, secret: string) {
@@ -25,6 +26,7 @@ export async function GET(req: Request) {
     return new Response("Key does not match CRON_SECRET.", {
       status: 401,
     });
+  await markReminderRun();
   // Closed polls ride along: their results are emailed to the administrators once.
   return Response.json({
     sent: await sendShiftReminders(),

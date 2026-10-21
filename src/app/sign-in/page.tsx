@@ -4,6 +4,7 @@ import { SignInForm } from "./sign-in-form";
 import { DemoSignIn } from "./demo-sign-in";
 import { isDemo } from "@/lib/demo-mode";
 import { LegalLinks } from "@/components/legal";
+import { ForgetCallSheet } from "@/components/offline-saver";
 
 export const metadata = { title: "Sign in" };
 
@@ -17,6 +18,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <div className="fixed inset-0 -z-10" style={{ background: navColor }} aria-hidden />
+      <ForgetCallSheet />
       <div className="mx-auto flex max-w-sm flex-col items-center pt-6 md:pt-14" style={{ color: navText }}>
         <div className="mb-6 flex min-h-16 max-w-full items-center justify-center text-2xl font-semibold tracking-tight">
           <Brand logoUrl={logoUrl} className="max-h-24" />

@@ -7,7 +7,9 @@ export async function register() {
   const { sendPollResults } = await import("@/lib/polls");
   const { sendWeekAhead } = await import("@/lib/week-ahead");
   const { sendCertReminders } = await import("@/lib/certifications");
+  const { markReminderRun } = await import("@/lib/status");
   const run = () => {
+    markReminderRun().catch((e) => console.error("Status mark failed:", e));
     sendShiftReminders().catch((e) => console.error("Shift reminders failed:", e));
     sendPollResults().catch((e) => console.error("Poll results failed:", e));
     sendWeekAhead().catch((e) => console.error("The Week Ahead failed:", e));
