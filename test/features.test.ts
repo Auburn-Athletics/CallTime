@@ -192,6 +192,9 @@ describe("pay period own units", () => {
     expect(ann.adjustedUnits).toBe(2);
     expect(ann.own["WEP-AV"]).toMatchObject({ hours: 3, pay: 3750, units: 1.5, adjustedUnits: 1.5 });
     expect(totals.own["WEP-AV"].units).toBe(1.5);
+    // Pay codes (from the old Kronos tab): units by code, WEP-AV kept apart.
+    expect(Object.values(ann.codes).reduce((a, b) => a + b, 0)).toBeCloseTo(3.5);
+    expect(Object.keys(ann.codes).length).toBe(2);
   });
 });
 

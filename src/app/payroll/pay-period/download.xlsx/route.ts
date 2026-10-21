@@ -2,7 +2,7 @@ import ExcelJS from "exceljs";
 import { viewer, can } from "@/lib/permissions";
 import { rules } from "@/lib/rules";
 import { periodFromUrl } from "../period-from-url";
-import { otherLabel } from "../totals";
+import { codesText, otherLabel } from "../totals";
 
 const MONEY = '"$"#,##0.00';
 
@@ -35,6 +35,8 @@ export async function GET(req: Request) {
       { header: `${t} Adjusted Unit`, key: `ownAdjusted${i}`, width: 16, style: { numFmt: "0.00" } },
     ]),
   ];
+  // Pay codes go last so the formula columns keep their letters.
+  sheet.columns = [...sheet.columns, { header: "Pay codes", key: "payCodes", width: 40 }];
   const col = (key: string) => sheet.getColumn(key).letter;
   // Rounds units up to the next quarter, as adjustUnits does.
   const adjusted = (cell: string) => `CEILING(ROUND(${cell}*100,0)/25,1)/4`;
@@ -45,6 +47,7 @@ export async function GET(req: Request) {
       firstName: r.firstName,
       employeeId: r.employeeId,
       bannerId: r.bannerId,
+      payCodes: codesText(r.codes, "; "),
       linearGames: r.linear.games,
       linear: r.linear.pay / 100,
       footballGames: r.football.games,
@@ -99,6 +102,7 @@ export async function GET(req: Request) {
     { header: "Game", key: "title", width: 30 },
     { header: "Show type", key: "showTypeName", width: 20 },
     { header: "Position", key: "positionName", width: 20 },
+    { header: "Pay code", key: "payCode", width: 18 },
     { header: "Hours", key: "hours", width: 9, style: { numFmt: "0.00" } },
     { header: "Pay", key: "pay", width: 11, style: { numFmt: MONEY } },
   ];
@@ -112,7 +116,7 @@ export async function GET(req: Request) {
     });
   detail.getRow(1).font = { bold: true };
   detail.views = [{ state: "frozen", ySplit: 1 }];
-  detail.autoFilter = { from: "A1", to: "I1" };
+  detail.autoFilter = { from: "A1", to: "J1" };
 
   return new Response(await book.xlsx.writeBuffer(), {
     headers: {

@@ -1,7 +1,7 @@
 import "server-only";
 import { workedHours } from "@/lib/clock";
 import { listPeople, listShowTypes, payRateLookup, punchesBetween, scheduledHours } from "@/lib/data";
-import { hourlyType, payBasis, payFor, paysNothing } from "@/lib/pay";
+import { hourlyType, payBasis, payFor, paysNothing, rateName, type Rate, type RateKind } from "@/lib/pay";
 import type { PersonType } from "@/db/schema";
 import { toUnits } from "@/lib/rules";
 import { features } from "@/lib/features";
@@ -13,6 +13,16 @@ import { features } from "@/lib/features";
 export const otherLabel = () => (features().clockIn ? { one: "Time sheet", many: "Time sheets" } : { one: "Shift", many: "Other shifts" });
 
 import { adjustUnits } from "@/lib/pay-period";
+
+/** The pay code for a rate type: "Linear", "Football", "Digital hourly", "VB hourly", "WEP-AV hourly", or the department's own. */
+export const payCode = (kind: RateKind) => `${rateName(kind)}${hourlyType(kind) ? " hourly" : ""}`;
+/** A line's pay code (Jake, 2026-10-21: kept from the old Kronos tab); an hourly-only position's rate is coded by the position. */
+const codeFor = (rate: Rate | null, positionName: string | null) =>
+  rate ? (rate.plain ? (positionName ?? "Hourly") : payCode(rate.basis)) : "No rate set";
+
+/** Kronos's ID for a person: Banner ID for students, otherwise Employee ID (either one when the other is missing). */
+export const kronosId = (p: { type: PersonType | null; bannerId: string | null; employeeId: string | null }) =>
+  (p.type === "student" ? p.bannerId : p.employeeId) ?? p.employeeId ?? p.bannerId;
 
 export { DEFAULT_PERIOD_START, periodAfter, periodBefore, periodStartFor, pickPeriod } from "@/lib/pay-period";
 
@@ -30,6 +40,7 @@ export type PeriodLine = {
   title: string | null;
   showTypeName: string | null;
   positionName: string | null;
+  payCode: string;
   hours: number;
   payCents: number | null;
 };
@@ -51,8 +62,16 @@ export type PeriodPerson = {
   adjustedUnits: number;
   /** Pay from each show type with its own units, by show type name, kept out of the total and units. */
   own: Record<string, OwnUnits>;
+  /** Units by pay code, own-units show types included. */
+  codes: Record<string, number>;
   unpriced: number;
 };
+
+/** "Linear 2.40 · Digital hourly 1.20" */
+export const codesText = (codes: Record<string, number>, sep = " · ") =>
+  Object.entries(codes)
+    .map(([code, units]) => `${code} ${units.toFixed(2)}`)
+    .join(sep);
 
 export type OwnUnits = { hours: number; pay: number; units: number; adjustedUnits: number };
 
@@ -105,6 +124,7 @@ export async function periodTotals(from: string, end: string) {
       title: s.title,
       showTypeName: s.showTypeName,
       positionName: s.positionName,
+      payCode: codeFor(rate, s.positionName),
       hours: s.hours,
       payCents: rate ? payFor(rate, s.hours) : null,
     });
@@ -122,6 +142,7 @@ export async function periodTotals(from: string, end: string) {
       title: p.title,
       showTypeName: p.showTypeName,
       positionName: p.positionName,
+      payCode: codeFor(rate, p.positionName),
       hours,
       payCents: rate ? payFor(rate, hours) : null,
     });
@@ -129,6 +150,7 @@ export async function periodTotals(from: string, end: string) {
   lines.sort((a, b) => a.day.localeCompare(b.day));
 
   const people = new Map<number, PeriodPerson>();
+  const codePay = new Map<number, Record<string, number>>();
   for (const l of lines) {
     const t = people.get(l.personId) ?? {
       personId: l.personId,
@@ -145,9 +167,11 @@ export async function periodTotals(from: string, end: string) {
       units: 0,
       adjustedUnits: 0,
       own: Object.fromEntries(ownTypes.map((n) => [n, { hours: 0, pay: 0, units: 0, adjustedUnits: 0 }])),
+      codes: {},
       unpriced: 0,
     };
     const pay = l.payCents ?? 0;
+    codePay.set(l.personId, { ...codePay.get(l.personId), [l.payCode]: (codePay.get(l.personId)?.[l.payCode] ?? 0) + pay });
     if (l.payCents == null) t.unpriced += 1;
     if (l.source === "own") {
       const o = t.own[l.showTypeName!];
@@ -168,6 +192,7 @@ export async function periodTotals(from: string, end: string) {
   for (const t of people.values()) {
     t.units = toUnits(t.totalCents);
     t.adjustedUnits = adjustUnits(t.units);
+    t.codes = Object.fromEntries(Object.entries(codePay.get(t.personId) ?? {}).map(([code, pay]) => [code, toUnits(pay)]));
     for (const o of Object.values(t.own)) {
       o.units = toUnits(o.pay);
       o.adjustedUnits = adjustUnits(o.units);

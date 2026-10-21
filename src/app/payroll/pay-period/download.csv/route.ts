@@ -1,7 +1,7 @@
 import { viewer, can } from "@/lib/permissions";
 import { csvResponse } from "../../csv";
 import { periodFromUrl } from "../period-from-url";
-import { otherLabel } from "../totals";
+import { codesText, otherLabel } from "../totals";
 
 const dollars = (cents: number) => (cents / 100).toFixed(2);
 
@@ -16,6 +16,7 @@ export async function GET(req: Request) {
         "Banner ID",
         "Last name",
         "First name",
+        "Pay codes",
         "Linear games",
         "Linear",
         "Football games",
@@ -32,6 +33,7 @@ export async function GET(req: Request) {
         r.bannerId,
         r.lastName,
         r.firstName,
+        codesText(r.codes, "; "),
         String(r.linear.games),
         dollars(r.linear.pay),
         String(r.football.games),
@@ -47,6 +49,7 @@ export async function GET(req: Request) {
         null,
         null,
         "Total",
+        null,
         null,
         null,
         dollars(totals.linear),

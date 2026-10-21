@@ -9,7 +9,7 @@ import { formatDay, today } from "@/lib/time";
 import { rules } from "@/lib/rules";
 import { PayrollHeader, Tile, windowLabel } from "../window";
 import { PayPeriodStartForm } from "./start-form";
-import { DEFAULT_PERIOD_START, otherLabel, periodAfter, periodBefore, periodStartFor, periodTotals, pickPeriod } from "./totals";
+import { DEFAULT_PERIOD_START, kronosId, otherLabel, periodAfter, periodBefore, periodStartFor, periodTotals, pickPeriod } from "./totals";
 import { features } from "@/lib/features";
 
 export const metadata = { title: "Payroll · Pay Period" };
@@ -112,10 +112,12 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
           <section className="card overflow-hidden">
             <h2 className="border-b border-slate-100 px-4 py-3 font-semibold">By employee</h2>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[52rem] text-sm">
+              <table className="w-full min-w-[64rem] text-sm">
                 <thead className="bg-slate-50 text-left text-xs text-slate-500">
                   <tr>
                     <th className="px-4 py-2 font-medium">Employee</th>
+                    <th className="px-2 py-2 font-medium">ID</th>
+                    <th className="px-2 py-2 font-medium">Pay codes</th>
                     <th className="px-2 py-2 text-right font-medium">Linear</th>
                     <th className="px-2 py-2 text-right font-medium">Football</th>
                     <th className="px-2 py-2 text-right font-medium">{other.many}</th>
@@ -143,6 +145,14 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
                             {r.unpriced} {r.unpriced === 1 ? "line has" : "lines have"} no rate
                           </span>
                         )}
+                      </td>
+                      <td className="px-2 py-2 text-slate-600 tabular-nums">{kronosId(r) ?? <span className="text-amber-700">Missing</span>}</td>
+                      <td className="px-2 py-2 text-xs whitespace-nowrap text-slate-600">
+                        {Object.entries(r.codes).map(([code, units]) => (
+                          <span key={code} className="block">
+                            {code} <span className="text-slate-500 tabular-nums">{n2(units)}</span>
+                          </span>
+                        ))}
                       </td>
                       <td className="px-2 py-2 text-right tabular-nums">
                         {money(r.linear.pay)}
@@ -174,7 +184,9 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
                 </tbody>
                 <tfoot className="border-t border-slate-200 bg-slate-50 font-semibold">
                   <tr>
-                    <td className="px-4 py-2">Total</td>
+                    <td className="px-4 py-2" colSpan={3}>
+                      Total
+                    </td>
                     <td className="px-2 py-2 text-right tabular-nums">{money(totals.linear)}</td>
                     <td className="px-2 py-2 text-right tabular-nums">{money(totals.football)}</td>
                     <td className="px-2 py-2 text-right tabular-nums">{money(totals.timesheets)}</td>
@@ -196,13 +208,14 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
           <section className="card overflow-hidden">
             <h2 className="border-b border-slate-100 px-4 py-3 font-semibold">Every line</h2>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[40rem] text-sm">
+              <table className="w-full min-w-[48rem] text-sm">
                 <thead className="bg-slate-50 text-left text-xs text-slate-500">
                   <tr>
                     <th className="px-4 py-2 font-medium">Date</th>
                     <th className="px-2 py-2 font-medium">Employee</th>
                     <th className="px-2 py-2 font-medium">From</th>
                     <th className="px-2 py-2 font-medium">Game · position</th>
+                    <th className="px-2 py-2 font-medium">Pay code</th>
                     <th className="px-2 py-2 text-right font-medium">Hours</th>
                     <th className="px-4 py-2 text-right font-medium">Pay</th>
                   </tr>
@@ -216,6 +229,7 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
                       </td>
                       <td className="px-2 py-2 text-slate-600">{sourceLabel(l)}</td>
                       <td className="px-2 py-2 text-slate-600">{[l.title ?? l.showTypeName, l.positionName].filter(Boolean).join(" · ") || "—"}</td>
+                      <td className="px-2 py-2 whitespace-nowrap text-slate-600">{l.payCode}</td>
                       <td className="px-2 py-2 text-right text-slate-600 tabular-nums">{n2(l.hours)}</td>
                       <td className="px-4 py-2 text-right tabular-nums">{l.payCents == null ? "No rate" : money(l.payCents)}</td>
                     </tr>
