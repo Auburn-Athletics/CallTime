@@ -7,6 +7,9 @@ import { CLOCK_IN_EARLY_CHOICES, duration, FIRST_REMINDER_CHOICES, LATE_CHOICES,
 
 type Result = { error?: string; ok?: string } | null;
 
+// React puts a form's dropdowns back to the choice they first showed after it saves, so each <select> is keyed on the
+// saved value: a new value makes a fresh dropdown that starts on it (Jake, 2026-10-21: The Week Ahead time "reverted").
+
 function Saved({ state }: { state: Result }) {
   if (state?.error)
     return (
@@ -32,7 +35,7 @@ export function ClockInWindowForm({ early }: { early: number | null }) {
     <form action={action} className="flex flex-wrap items-end gap-2">
       <label className="text-sm">
         <span className="label">Clock in opens</span>
-        <select name="minutes" defaultValue={early === null ? "any" : String(early)} className="input w-auto">
+        <select key={early ?? "any"} name="minutes" defaultValue={early === null ? "any" : String(early)} className="input w-auto">
           {CLOCK_IN_EARLY_CHOICES.map((m) => (
             <option key={m} value={m}>
               {minutes(m)} before
@@ -62,19 +65,19 @@ export function LateRulesForm({ lateAfter, from, to }: { lateAfter: number; from
       <div className="flex flex-wrap items-end gap-3">
         <label className="text-sm">
           <span className="label">Time sheets mark late after</span>
-          <select name="lateAfter" defaultValue={lateAfter} className="input w-auto">
+          <select key={lateAfter} name="lateAfter" defaultValue={lateAfter} className="input w-auto">
             {options}
           </select>
         </label>
         <label className="text-sm">
           <span className="label">Late Clock-Ins report from</span>
-          <select name="from" defaultValue={from} className="input w-auto">
+          <select key={from} name="from" defaultValue={from} className="input w-auto">
             {options}
           </select>
         </label>
         <label className="text-sm">
           <span className="label">Up to</span>
-          <select name="to" defaultValue={to === null ? "off" : to} className="input w-auto">
+          <select key={to ?? "off"} name="to" defaultValue={to === null ? "off" : to} className="input w-auto">
             {options}
             <option value="off">No limit</option>
           </select>
@@ -98,7 +101,7 @@ export function ReminderTimesForm({ first, second }: { first: number | null; sec
       <div className="flex flex-wrap items-end gap-3">
         <label className="text-sm">
           <span className="label">First reminder</span>
-          <select name="first" defaultValue={first === null ? "off" : first} className="input w-auto">
+          <select key={first ?? "off"} name="first" defaultValue={first === null ? "off" : first} className="input w-auto">
             {FIRST_REMINDER_CHOICES.map((m) => (
               <option key={m} value={m}>
                 {duration(m)} before
@@ -109,7 +112,7 @@ export function ReminderTimesForm({ first, second }: { first: number | null; sec
         </label>
         <label className="text-sm">
           <span className="label">Second reminder</span>
-          <select name="second" defaultValue={second === null ? "off" : second} className="input w-auto">
+          <select key={second ?? "off"} name="second" defaultValue={second === null ? "off" : second} className="input w-auto">
             {SECOND_REMINDER_CHOICES.map((m) => (
               <option key={m} value={m}>
                 {duration(m)} before
@@ -136,7 +139,7 @@ export function WeekAheadTimeForm({ day, hour }: { day: number; hour: number }) 
     <form action={action} className="flex flex-wrap items-end gap-2">
       <label className="text-sm">
         <span className="label">Sent on</span>
-        <select name="day" defaultValue={day} className="input w-auto">
+        <select key={day} name="day" defaultValue={day} className="input w-auto">
           {WEEKDAY_LONG.map((d, i) => (
             <option key={d} value={i}>
               {d}
@@ -146,7 +149,7 @@ export function WeekAheadTimeForm({ day, hour }: { day: number; hour: number }) 
       </label>
       <label className="text-sm">
         <span className="label">At</span>
-        <select name="hour" defaultValue={hour} className="input w-auto">
+        <select key={hour} name="hour" defaultValue={hour} className="input w-auto">
           {Array.from({ length: 24 }, (_, h) => (
             <option key={h} value={h}>
               {formatTime(`2026-01-01 ${String(h).padStart(2, "0")}:00:00`)}
@@ -174,7 +177,19 @@ export function EmailSenderForm({ fromName, replyTo, placeholder }: { fromName: 
         </label>
         <label className="block text-sm">
           <span className="label">Replies go to</span>
-          <input name="replyTo" type="email" maxLength={200} defaultValue={replyTo ?? ""} placeholder="you@school.edu" className="input" />
+          <input
+            name="replyTo"
+            type="email"
+            multiple
+            maxLength={600}
+            defaultValue={replyTo ?? ""}
+            placeholder="you@school.edu, coworker@school.edu"
+            aria-describedby="reply-to-hint"
+            className="input"
+          />
+          <span id="reply-to-hint" className="mt-1 block text-xs text-slate-500">
+            Add more than one by putting a comma between them.
+          </span>
         </label>
       </div>
       <div className="flex flex-wrap items-center gap-3">

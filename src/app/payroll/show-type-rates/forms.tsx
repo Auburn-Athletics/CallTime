@@ -22,7 +22,7 @@ function Message({ state }: { state: { error?: string; ok?: string } | null }) {
 
 function PaidSelect({ perHour, label }: { perHour: boolean; label: string }) {
   return (
-    <select name="perHour" defaultValue={perHour ? "1" : "0"} className="input w-auto" aria-label={label}>
+    <select key={perHour ? "1" : "0"} name="perHour" defaultValue={perHour ? "1" : "0"} className="input w-auto" aria-label={label}>
       <option value="1">Per Hour</option>
       <option value="0">Per Game</option>
     </select>
@@ -115,7 +115,13 @@ export function ShowTypeRates({
         {shows.map((s) => (
           <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
             <ShowTypeChip showType={s} />
-            <select name={`rate-${s.id}`} defaultValue={s.rateKey ?? "auto"} className="input w-auto" aria-label={`Rate ${s.name} pays`}>
+            <select
+              key={s.rateKey ?? "auto"}
+              name={`rate-${s.id}`}
+              defaultValue={s.rateKey ?? "auto"}
+              className="input w-auto"
+              aria-label={`Rate ${s.name} pays`}
+            >
               <option value="auto">By Name ({s.byName})</option>
               {types.map((t) => (
                 <option key={t.key} value={t.key}>

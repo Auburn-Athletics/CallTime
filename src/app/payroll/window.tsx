@@ -40,7 +40,6 @@ const TABS = [
   { href: "/payroll", label: "Scheduled Hours" },
   { href: "/payroll/time-sheets", label: "Confirmed Time Sheets" },
   { href: "/payroll/time-card", label: "Time Card" },
-  { href: "/payroll/kronos", label: "Kronos" },
   { href: "/payroll/pay-period", label: "Pay Period" },
   { href: "/payroll/show-type-rates", label: "Show Type Rates" },
 ];

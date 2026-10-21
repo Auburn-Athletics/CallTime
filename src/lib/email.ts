@@ -49,13 +49,13 @@ async function sendResend(to: string, subject: string, text: string, replyTo?: s
       subject,
       text,
       ...(html ? { html } : {}),
-      ...(replyTo ? { reply_to: replyTo } : {}),
+      ...(replyTo ? { reply_to: replyTo.split(",").map((a) => a.trim()) } : {}),
     }),
   });
   return res.ok;
 }
 
-/** Sends an email (plain text, plus `html` when given). Returns false when email isn't set up or the send fails. `replyTo` sets who a reply goes to. */
+/** Sends an email (plain text, plus `html` when given). Returns false when email isn't set up or the send fails. `replyTo` sets who a reply goes to (one address, or several split by commas). */
 export async function sendEmail(
   to: string | null,
   subject: string,

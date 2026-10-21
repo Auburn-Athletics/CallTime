@@ -382,9 +382,9 @@ export async function savePayPeriodStart(_prev: Result, form: FormData): Promise
   return { ok: "Saved." };
 }
 
-/** Payroll › Kronos: the dollars in one unit (Jake, 2026-10-21). */
+/** Admin settings › Scheduling › Kronos Unit: the dollars in one unit (Jake, 2026-10-21; moved from Payroll the same day). */
 export async function saveUnitDollars(_prev: Result, form: FormData): Promise<Result> {
-  await requirePower("payroll");
+  await requireRole("admin");
   const dollars = Number(String(form.get("dollars") ?? "").replace(/[$,\s]/g, ""));
   if (!Number.isFinite(dollars) || dollars <= 0 || dollars > 1000) return { error: "Enter the dollars in one unit, from 0.01 to 1,000." };
   const rounded = Math.round(dollars * 100) / 100;
@@ -392,6 +392,7 @@ export async function saveUnitDollars(_prev: Result, form: FormData): Promise<Re
   forgetTimePrefs();
   await audit("settings.kronos_unit", `One Kronos unit is now $${rounded.toFixed(2)}.`);
   revalidatePath("/payroll", "layout");
+  revalidatePath("/admin");
   return { ok: `Saved. One unit is now $${rounded.toFixed(2)}.` };
 }
 
@@ -624,8 +625,18 @@ export async function saveEmailSender(_prev: Result, form: FormData): Promise<Re
     .replace(/["<>\r\n]/g, "")
     .trim()
     .slice(0, 60);
-  const replyTo = String(form.get("replyTo") ?? "").trim();
-  if (replyTo && !emailOk(replyTo)) return { error: "Enter a whole email address for replies, or leave it blank." };
+  // Several addresses are fine (Jake, 2026-10-21): split by commas, spaces or semicolons, and kept as "a@x.edu, b@x.edu".
+  const replies = [
+    ...new Set(
+      String(form.get("replyTo") ?? "")
+        .split(/[\s,;]+/)
+        .filter(Boolean),
+    ),
+  ];
+  const bad = replies.find((a) => !emailOk(a));
+  if (bad) return { error: `"${bad}" isn't a whole email address.` };
+  if (replies.length > 10) return { error: "Up to 10 addresses for replies." };
+  const replyTo = replies.join(", ");
   await setSettings({ emailFromName: fromName || null, emailReplyTo: replyTo || null });
   await audit("settings.email_sender", `Email now comes from "${fromName || "CallTime"}"${replyTo ? `, replies to ${replyTo}` : ""}.`);
   revalidatePath("/admin");

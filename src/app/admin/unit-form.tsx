@@ -3,11 +3,11 @@
 import { useActionState } from "react";
 import { saveUnitDollars } from "@/app/admin/actions";
 
-/** Payroll › Kronos: the dollars in one unit (Jake, 2026-10-21; Auburn's is $25). */
+/** Admin settings › Scheduling › Kronos Unit: the dollars in one unit (Jake, 2026-10-21; Auburn's is $25). */
 export function UnitForm({ dollars }: { dollars: number }) {
   const [state, action, pending] = useActionState(saveUnitDollars, null);
   return (
-    <form action={action} className="card mb-6 flex flex-wrap items-end gap-2 p-4 text-sm">
+    <form action={action} className="flex flex-wrap items-end gap-2 text-sm">
       <label>
         <span className="label">One Kronos unit is</span>
         <span className="relative inline-flex items-center">
@@ -28,7 +28,6 @@ export function UnitForm({ dollars }: { dollars: number }) {
           {state.error}
         </span>
       )}
-      <span className="basis-full text-xs text-slate-500">Every shift&rsquo;s pay is divided by this to get units, here and on Pay Period.</span>
     </form>
   );
 }

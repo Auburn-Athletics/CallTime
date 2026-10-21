@@ -8,6 +8,7 @@ import { emailConfigured } from "@/lib/email";
 import { eventsFor } from "@/lib/notify-options";
 import { isDemo } from "@/lib/demo-mode";
 import { SendSetupSteps } from "./send-setup-steps";
+import { PagedRows } from "./paged-rows";
 
 /**
  * Notifications (Jake, 2026-10-19): whether every employee can get email and
@@ -62,8 +63,8 @@ export async function NotificationReadiness() {
           </div>
           {missing > 0 && <SendSetupSteps count={missing} disabled={!mailOn} />}
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[40rem] text-sm">
+        <PagedRows
+          head={
             <thead className="bg-slate-50 text-left text-xs text-slate-500">
               <tr>
                 <th className="px-4 py-2 font-medium">Employee</th>
@@ -72,50 +73,48 @@ export async function NotificationReadiness() {
                 <th className="px-4 py-2 font-medium">Email</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
-              {rows.map((r) => (
-                <tr key={r.p.id}>
-                  <td className="px-4 py-2">
-                    <span className="flex items-center gap-2.5">
-                      <Avatar person={r.p} size={28} />
-                      <span>
-                        <span className="block font-medium">{r.p.name}</span>
-                        <span className="block text-xs text-slate-500">{r.p.type ? typeLabel(r.p.type, r.p.employeeTypeId) : ""}</span>
-                      </span>
-                    </span>
-                  </td>
-                  <td className="px-4 py-2">
-                    <Status
-                      ok={r.push}
-                      text={
-                        r.push
-                          ? `On · ${r.pushAlerts} of ${eventsFor(r.p.role === "admin").length} alerts`
-                          : r.devices
-                            ? "Alerts all turned off"
-                            : "Not turned on"
-                      }
-                    />
-                  </td>
-                  <td className="px-4 py-2 tabular-nums" data-sort-value={r.devices}>
-                    {r.devices || "—"}
-                  </td>
-                  <td className="px-4 py-2">
-                    <Status
-                      ok={r.email}
-                      text={
-                        !r.p.email
-                          ? "No email address"
-                          : r.email
-                            ? `On · ${r.emailAlerts} of ${eventsFor(r.p.role === "admin").length} alerts`
-                            : "Alerts all turned off"
-                      }
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+          }
+          rows={rows.map((r) => (
+            <tr key={r.p.id}>
+              <td className="px-4 py-2">
+                <span className="flex items-center gap-2.5">
+                  <Avatar person={r.p} size={28} />
+                  <span>
+                    <span className="block font-medium">{r.p.name}</span>
+                    <span className="block text-xs text-slate-500">{r.p.type ? typeLabel(r.p.type, r.p.employeeTypeId) : ""}</span>
+                  </span>
+                </span>
+              </td>
+              <td className="px-4 py-2">
+                <Status
+                  ok={r.push}
+                  text={
+                    r.push
+                      ? `On · ${r.pushAlerts} of ${eventsFor(r.p.role === "admin").length} alerts`
+                      : r.devices
+                        ? "Alerts all turned off"
+                        : "Not turned on"
+                  }
+                />
+              </td>
+              <td className="px-4 py-2 tabular-nums" data-sort-value={r.devices}>
+                {r.devices || "—"}
+              </td>
+              <td className="px-4 py-2">
+                <Status
+                  ok={r.email}
+                  text={
+                    !r.p.email
+                      ? "No email address"
+                      : r.email
+                        ? `On · ${r.emailAlerts} of ${eventsFor(r.p.role === "admin").length} alerts`
+                        : "Alerts all turned off"
+                  }
+                />
+              </td>
+            </tr>
+          ))}
+        />
       </section>
     </div>
   );

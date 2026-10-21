@@ -34,6 +34,7 @@ import { saveAutoClockOutMiles, saveBackgroundLook, saveBackupClockOut, saveFeat
 import { ClockInWindowForm, EmailSenderForm, FeedbackCopyForm, LateRulesForm, ReminderTimesForm, WeekAheadTimeForm } from "./rule-forms";
 import { rules } from "@/lib/rules";
 import { WorkPlaces } from "./work-places";
+import { UnitForm } from "./unit-form";
 
 const MILES_LABEL: Record<number, string> = { 0.25: "¼", 0.5: "½" };
 import { WeeklyLimitsForm } from "./weekly-limits";
@@ -44,7 +45,6 @@ import { BackgroundForm, ColorForm, DepartmentNameForm, LogoForm } from "./brand
 import { FeatureHeader, Toggle } from "./toggle";
 import { SchedulerAlerts } from "./scheduler-alerts";
 import { MAX_ADMINS } from "@/lib/plan";
-import { OPERATOR } from "@/lib/legal";
 import { features } from "@/lib/features";
 import { dueMonths } from "@/lib/due-months";
 import { PermissionsList } from "./permissions";
@@ -410,6 +410,12 @@ async function Scheduling({ meId }: { meId: number }) {
         />
       </section>
 
+      <section id="kronos-unit" className="card mb-6 scroll-mt-4 p-5">
+        <h2 className="text-lg font-semibold">Kronos Unit</h2>
+        <p className="mb-4 text-sm text-slate-500">Every shift&rsquo;s pay is divided by this to get units on Payroll › Pay Period.</p>
+        <UnitForm dollars={rules().unitDollars} />
+      </section>
+
       <PermissionsSection meId={meId} people={people} showTypes={showTypes} positions={positions} roles={roles} />
     </>
   );
@@ -572,7 +578,7 @@ function SlackCard({ slack }: { slack: Awaited<ReturnType<typeof slackStatus>> }
   );
 }
 
-/** Your Data (Jake, 2026-10-21): take everything, and what happens to it when a contract ends. */
+/** Your Data (Jake, 2026-10-21): take everything. */
 function DataSection() {
   return (
     <section id="data" className="card mb-6 scroll-mt-4 p-5">
@@ -587,15 +593,6 @@ function DataSection() {
       <a href="/admin/export-all" className="btn-primary inline-block">
         Export All Data
       </a>
-      <h3 className="mt-6 font-semibold">Ending Your Contract</h3>
-      <p className="mt-1 text-sm text-slate-500">
-        Export your data first. Within 30 days after the contract ends, your CallTime site and its database are deleted, along with any backups as
-        they expire, and you get a written confirmation. To ask for that, or for a deletion sooner, email{" "}
-        <a href={`mailto:${OPERATOR.email}?subject=${encodeURIComponent("CallTime data deletion request")}`} className="text-brand hover:underline">
-          {OPERATOR.email}
-        </a>
-        .
-      </p>
     </section>
   );
 }

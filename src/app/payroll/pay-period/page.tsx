@@ -73,8 +73,8 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
         {features().clockIn
           ? "Linear and football games on the published schedule pay their per-game rate. Confirmed time sheets for everything else pay hours × the hourly rate."
           : "Every shift on the published schedule pays its flat rate."}{" "}
-        Each employee&rsquo;s total ÷ ${rules().unitDollars} (set on the Kronos tab) is their units, and Adjusted Unit rounds that up to the next
-        quarter (3.01 to 3.25 becomes 3.25).{" "}
+        Each employee&rsquo;s total ÷ ${rules().unitDollars} (set in Admin settings › Scheduling) is their units, and Adjusted Unit rounds that up to
+        the next quarter (3.01 to 3.25 becomes 3.25).{" "}
         {ownTypes.length > 0 &&
           `${ownTypes.join(" and ")} ${ownTypes.length === 1 ? "has its" : "have their"} own units, kept out of the total and set in Staff › Show Types. `}
         Full-time staff aren&rsquo;t listed because they&rsquo;re paid $0.

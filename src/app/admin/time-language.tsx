@@ -66,7 +66,7 @@ export function TimeLanguageForm({ prefs }: { prefs: TimePrefs }) {
         </label>
         <label className="block text-sm">
           <span className="label">Weeks start on</span>
-          <select name="weekStartsOn" defaultValue={prefs.weekStartsOn ?? 0} className="input">
+          <select key={prefs.weekStartsOn ?? 0} name="weekStartsOn" defaultValue={prefs.weekStartsOn ?? 0} className="input">
             {WEEKDAY_LONG.map((d, i) => (
               <option key={d} value={i}>
                 {d}
