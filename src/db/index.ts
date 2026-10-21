@@ -120,6 +120,7 @@ async function refreshTimePrefs(db: Db) {
         slack: v[FEATURE_KEYS.slack] !== "off",
         hourLimits: v[FEATURE_KEYS.hourLimits] !== "off",
         availabilityDue: v[FEATURE_KEYS.availabilityDue] !== "off",
+        autoClockOut: v[FEATURE_KEYS.autoClockOut] !== "off",
       });
       prefsState.timePrefsAt = Date.now();
     } catch (error) {

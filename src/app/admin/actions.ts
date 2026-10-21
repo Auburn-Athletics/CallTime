@@ -18,6 +18,8 @@ import {
   BACKUP_CLOCK_OUT_MINUTES,
   availabilityDueDates,
   CLOCK_IN_EARLY_CHOICES,
+  schedulerAlertIds,
+  setSchedulerAlertIds,
   setSchedulerPublish,
   setSettings,
   setWeeklyLimits,
@@ -302,6 +304,7 @@ const FEATURE_NAMES: Record<keyof Features, string> = {
   slack: "Slack on the Dashboard",
   hourLimits: "Weekly Hour Limits",
   availabilityDue: "Availability Due Dates",
+  autoClockOut: "Auto Clock-Out",
 };
 
 /** Admin settings: turning a part of the app on or off (src/lib/features.ts). */
@@ -454,4 +457,26 @@ export async function previewWeekAhead(): Promise<Result> {
   if (isDemo()) return { error: "The demo site doesn't send email." };
   const { sent } = await sendWeekAheadPreview(me.id, me.email);
   return sent ? { ok: `Sent to ${me.email}.` } : { error: "It couldn't be emailed. Check the email setup above." };
+}
+
+/**
+ * Admin settings › Scheduling › Scheduler Alerts: turns release and pickup emails on or off for
+ * schedulers (one, or every scheduler when `personId` is "all"). Returns who has them now.
+ */
+export async function saveSchedulerAlert(personId: number | "all", on: boolean): Promise<{ ids: number[] }> {
+  await requireRole("admin");
+  const db = await getDb();
+  const schedulers = await db.select({ id: people.id, name: people.name }).from(people).where(eq(people.role, "scheduler"));
+  const valid = new Set(schedulers.map((s) => s.id));
+  const current = new Set((await schedulerAlertIds()).filter((id) => valid.has(id)));
+  const targets = personId === "all" ? [...valid] : valid.has(personId) ? [personId] : [];
+  for (const id of targets) {
+    if (on) current.add(id);
+    else current.delete(id);
+  }
+  await setSchedulerAlertIds([...current]);
+  const who = personId === "all" ? "every scheduler" : (schedulers.find((s) => s.id === personId)?.name ?? "a scheduler");
+  await audit("settings.scheduler_alerts", `Turned release and pickup emails ${on ? "on" : "off"} for ${who}.`);
+  revalidatePath("/admin");
+  return { ids: [...current] };
 }

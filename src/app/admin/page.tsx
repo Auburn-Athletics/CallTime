@@ -15,6 +15,7 @@ import {
   BACKUP_CLOCK_OUT_MINUTES,
   backupClockOutMinutes,
   availabilityDueDates,
+  schedulerAlertIds,
   schedulerPublish,
   CLOCK_IN_EARLY_CHOICES,
   clockInEarlyMinutes,
@@ -24,7 +25,7 @@ import {
   weatherEnabled,
   weeklyLimits,
 } from "@/lib/settings";
-import { saveAutoClockOutMiles, saveBackgroundLook, saveBackupClockOut, saveClockInEarly, saveWeather } from "./actions";
+import { saveAutoClockOutMiles, saveBackgroundLook, saveBackupClockOut, saveClockInEarly, saveFeature, saveWeather } from "./actions";
 import { WorkPlaces } from "./work-places";
 
 const MILES_LABEL: Record<number, string> = { 0.25: "¼", 0.5: "½" };
@@ -34,6 +35,7 @@ import { TimeLanguageForm } from "./time-language";
 import { timePrefs } from "@/lib/time";
 import { BackgroundForm, ColorForm, LogoForm } from "./branding";
 import { FeatureHeader, Toggle } from "./toggle";
+import { SchedulerAlerts } from "./scheduler-alerts";
 import { features } from "@/lib/features";
 import { dueMonths } from "@/lib/due-months";
 import { PermissionsList } from "./permissions";
@@ -184,7 +186,7 @@ function BackgroundPreview({ background }: { background: Background | null }) {
 
 async function Scheduling({ meId }: { meId: number }) {
   const db = await getDb();
-  const [backup, auto, early, due, limits, staff, showTypes, positions, scopeShows, scopePositions, publishRules] = await Promise.all([
+  const [backup, auto, early, due, limits, staff, showTypes, positions, scopeShows, scopePositions, publishRules, alertIds] = await Promise.all([
     backupClockOutMinutes(),
     autoClockOut(),
     clockInEarlyMinutes(),
@@ -196,6 +198,7 @@ async function Scheduling({ meId }: { meId: number }) {
     db.select().from(schedulerShowTypes),
     db.select().from(schedulerPositions),
     schedulerPublish(),
+    schedulerAlertIds(),
   ]);
   const people = staff
     .filter((p) => !p.removedAt)
@@ -224,49 +227,65 @@ async function Scheduling({ meId }: { meId: number }) {
             <p className="mb-3 text-sm text-slate-500">How soon before a shift starts employees can clock in.</p>
             <ClockInWindow early={early} />
 
-            <h3 id="auto-clock-out" className="mt-6 scroll-mt-4 font-semibold">
-              Auto Clock-Out
-            </h3>
-            <p className="mb-3 text-sm text-slate-500">
-              Clocks someone out when they&apos;re farther than this from the office and every venue below. Phones only share their location while
-              CallTime is open, so this checks whenever someone on the clock has it open, and asks them to allow location the first time.
-            </p>
-            <form action={saveAutoClockOutMiles} className="mb-4 inline-flex max-w-full flex-wrap rounded-lg border border-orange-200 bg-white p-0.5">
-              {[null, ...AUTO_CLOCK_OUT_MILES].map((m) => (
-                <button
-                  key={m ?? "off"}
-                  name="miles"
-                  value={m ?? ""}
-                  aria-pressed={m === auto.miles}
-                  className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium ${m === auto.miles ? "bg-accent text-white" : "text-slate-600 hover:bg-slate-100"}`}
+            <div id="auto-clock-out" className="mt-6 flex scroll-mt-4 flex-wrap items-start justify-between gap-3 border-t border-slate-100 pt-5">
+              <div className="min-w-0 flex-1">
+                <h3 className="font-semibold">Auto Clock-Out</h3>
+                <p className="text-sm text-slate-500">
+                  {on.autoClockOut
+                    ? "CallTime clocks people out who forget: by distance when they leave, and as a backup after their shift ends."
+                    : "Off: no one is clocked out automatically and locations aren't checked. People clock themselves out, and you fix missed ones in Time Clock."}
+                </p>
+              </div>
+              <Toggle on={on.autoClockOut} label="Auto Clock-Out" action={saveFeature} fields={{ feature: "autoClockOut" }} />
+            </div>
+            {on.autoClockOut && (
+              <>
+                <h4 className="mt-4 text-sm font-semibold">By Distance</h4>
+                <p className="mb-3 text-sm text-slate-500">
+                  Clocks someone out when they&apos;re farther than this from the office and every venue below. Phones only share their location while
+                  CallTime is open, so this checks whenever someone on the clock has it open, and asks them to allow location the first time.
+                </p>
+                <form
+                  action={saveAutoClockOutMiles}
+                  className="mb-4 inline-flex max-w-full flex-wrap rounded-lg border border-orange-200 bg-white p-0.5"
                 >
-                  {m == null ? "Off" : `${MILES_LABEL[m] ?? m} ${m > 1 ? "miles" : "mile"}`}
-                </button>
-              ))}
-            </form>
-            <WorkPlaces places={auto.places} />
-            {auto.miles != null && !auto.places.length && (
-              <p className="mt-2 text-sm text-amber-700">Add the office or a venue to start Auto Clock-Out.</p>
-            )}
+                  {[null, ...AUTO_CLOCK_OUT_MILES].map((m) => (
+                    <button
+                      key={m ?? "off"}
+                      name="miles"
+                      value={m ?? ""}
+                      aria-pressed={m === auto.miles}
+                      className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium ${m === auto.miles ? "bg-accent text-white" : "text-slate-600 hover:bg-slate-100"}`}
+                    >
+                      {m == null ? "Off" : `${MILES_LABEL[m] ?? m} ${m > 1 ? "miles" : "mile"}`}
+                    </button>
+                  ))}
+                </form>
+                <WorkPlaces places={auto.places} />
+                {auto.miles != null && !auto.places.length && (
+                  <p className="mt-2 text-sm text-amber-700">Add the office or a venue to start clocking people out by distance.</p>
+                )}
 
-            <h3 className="mt-6 font-semibold">Backup Clock-Out</h3>
-            <p className="mb-3 text-sm text-slate-500">
-              Works even when CallTime is closed: anyone still on the clock this long after their shift ends is clocked out at the shift&apos;s end
-              time, and told. Their time still comes to you for approval.
-            </p>
-            <form action={saveBackupClockOut} className="inline-flex max-w-full flex-wrap rounded-lg border border-orange-200 bg-white p-0.5">
-              {[null, ...BACKUP_CLOCK_OUT_MINUTES].map((m) => (
-                <button
-                  key={m ?? "off"}
-                  name="minutes"
-                  value={m ?? ""}
-                  aria-pressed={m === backup}
-                  className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium ${m === backup ? "bg-accent text-white" : "text-slate-600 hover:bg-slate-100"}`}
-                >
-                  {m == null ? "Off" : m < 60 ? `${m} min after` : `${m / 60} ${m === 60 ? "hour" : "hours"} after`}
-                </button>
-              ))}
-            </form>
+                <h4 className="mt-6 text-sm font-semibold">Backup Clock-Out</h4>
+                <p className="mb-3 text-sm text-slate-500">
+                  Works even when CallTime is closed: anyone still on the clock this long after their shift ends is clocked out at the shift&apos;s
+                  end time, and told. Their time still comes to you for approval.
+                </p>
+                <form action={saveBackupClockOut} className="inline-flex max-w-full flex-wrap rounded-lg border border-orange-200 bg-white p-0.5">
+                  {[null, ...BACKUP_CLOCK_OUT_MINUTES].map((m) => (
+                    <button
+                      key={m ?? "off"}
+                      name="minutes"
+                      value={m ?? ""}
+                      aria-pressed={m === backup}
+                      className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium ${m === backup ? "bg-accent text-white" : "text-slate-600 hover:bg-slate-100"}`}
+                    >
+                      {m == null ? "Off" : m < 60 ? `${m} min after` : `${m / 60} ${m === 60 ? "hour" : "hours"} after`}
+                    </button>
+                  ))}
+                </form>
+              </>
+            )}
           </>
         )}
       </section>
@@ -307,6 +326,29 @@ async function Scheduling({ meId }: { meId: number }) {
           showTypes={showTypes.map(({ id, name }) => ({ id, name }))}
           checked={publishRules.showTypeIds ?? showTypes.filter((t) => /train/i.test(t.name)).map((t) => t.id)}
           hourlyOnly={publishRules.hourlyOnly}
+        />
+      </section>
+
+      <section id="scheduler-alerts" className="card mb-6 scroll-mt-4 p-5">
+        <h2 className="font-semibold">Scheduler Alerts</h2>
+        <p className="mb-4 text-sm text-slate-500">
+          Schedulers you turn on get an email (and a push notification, if they use them) when someone releases a shift or asks to pick one up in the
+          show types and positions they schedule. Administrators already get these.
+        </p>
+        <SchedulerAlerts
+          initial={alertIds}
+          schedulers={people
+            .filter((p) => p.role === "scheduler" && p.active)
+            .map((p) => ({
+              id: p.id,
+              firstName: p.firstName,
+              lastName: p.lastName,
+              photoVersion: p.photoVersion,
+              scope: [
+                ...showTypes.filter((t) => p.showTypeIds.includes(t.id)).map((t) => t.name),
+                ...positions.filter((x) => p.positionIds.includes(x.id)).map((x) => x.name),
+              ].join(", "),
+            }))}
         />
       </section>
 

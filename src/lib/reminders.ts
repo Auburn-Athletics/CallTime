@@ -84,7 +84,7 @@ export async function sendShiftReminders(now = nowLocal()) {
  */
 export async function sendBackupClockOuts(now = nowLocal()) {
   const minutes = await backupClockOutMinutes();
-  if (minutes == null || !features().clockIn) return 0;
+  if (minutes == null || !features().clockIn || !features().autoClockOut) return 0;
   const db = await getDb();
   const open = await db
     .select({ punch: timePunches, shiftEnd: shifts.endsAt, title: events.title, positionName: positions.name, name: people.name })

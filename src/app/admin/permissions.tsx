@@ -138,7 +138,19 @@ export function PermissionsList({
 }
 
 /** "21–40 of 87" with arrows to the previous and next 20. */
-function Pager({ first, last, total, onPrev, onNext }: { first: number; last: number; total: number; onPrev?: () => void; onNext?: () => void }) {
+export function Pager({
+  first,
+  last,
+  total,
+  onPrev,
+  onNext,
+}: {
+  first: number;
+  last: number;
+  total: number;
+  onPrev?: () => void;
+  onNext?: () => void;
+}) {
   const arrow = (dir: "prev" | "next", onClick?: () => void) => (
     <button
       type="button"

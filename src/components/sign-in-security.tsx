@@ -79,6 +79,45 @@ function FaceIcon() {
   );
 }
 
+/** A password box with an eye button that shows what's typed (Jake, 2026-10-21). */
+export function PasswordInput(props: Omit<React.InputHTMLAttributes<HTMLInputElement>, "type">) {
+  const [shown, setShown] = useState(false);
+  return (
+    <span className="relative block">
+      <input
+        {...props}
+        type={shown ? "text" : "password"}
+        className={`input pr-11 ${props.className ?? ""}`}
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+      />
+      <button
+        type="button"
+        onClick={() => setShown((v) => !v)}
+        aria-label={shown ? "Hide password" : "Show password"}
+        aria-pressed={shown}
+        className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-slate-500 hover:text-slate-800"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          className="h-5 w-5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+        >
+          <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+          <circle cx="12" cy="12" r="3" />
+          {shown && <path d="M4 4l16 16" />}
+        </svg>
+      </button>
+    </span>
+  );
+}
+
 /** New password (twice), plus the current one when changing it outside a fresh code sign-in. */
 export function PasswordForm({ needCurrent, submitLabel, onDone }: { needCurrent: boolean; submitLabel: string; onDone: (ok: string) => void }) {
   const [state, action, pending] = useActionState(async (prev: { error?: string; ok?: string } | null, form: FormData) => {
@@ -93,17 +132,17 @@ export function PasswordForm({ needCurrent, submitLabel, onDone }: { needCurrent
       {needCurrent && (
         <label className="block text-sm">
           <span className="label">Current password</span>
-          <input type="password" name="current" required autoComplete="current-password" className="input" />
+          <PasswordInput name="current" required autoComplete="current-password" />
         </label>
       )}
       <label className="block text-sm">
         <span className="label">New password</span>
-        <input type="password" name="password" required minLength={MIN_PASSWORD} autoComplete="new-password" className="input" />
+        <PasswordInput name="password" required minLength={MIN_PASSWORD} autoComplete="new-password" />
         <span className="mt-1 block text-xs text-slate-500">At least {MIN_PASSWORD} characters.</span>
       </label>
       <label className="block text-sm">
         <span className="label">Type it again</span>
-        <input type="password" name="confirm" required minLength={MIN_PASSWORD} autoComplete="new-password" className="input" />
+        <PasswordInput name="confirm" required minLength={MIN_PASSWORD} autoComplete="new-password" />
       </label>
       {state?.error && (
         <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">

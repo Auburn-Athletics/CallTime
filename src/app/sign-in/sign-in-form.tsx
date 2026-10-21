@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { requestSignInCode, verifySignInCode, type SignInState } from "@/app/actions";
 import { signInWithPassword } from "@/app/auth-actions";
-import { FaceIdSignIn } from "@/components/sign-in-security";
+import { FaceIdSignIn, PasswordInput } from "@/components/sign-in-security";
 
 /**
  * Sign in (Jake, 2026-10-21): Face ID, or email and password. The emailed
@@ -41,7 +41,7 @@ function PasswordSignIn({ next, email, setEmail, toCode }: { next: string; email
         </label>
         <label className="block text-sm">
           <span className="label">Password</span>
-          <input type="password" name="password" required autoComplete="current-password" className="input" />
+          <PasswordInput name="password" required autoComplete="current-password" />
         </label>
         {state?.error && (
           <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">

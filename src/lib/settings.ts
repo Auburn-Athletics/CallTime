@@ -196,8 +196,9 @@ export async function autoClockOut(): Promise<{ places: Place[]; miles: number |
   return { places, miles: (AUTO_CLOCK_OUT_MILES as readonly number[]).includes(miles) ? miles : null };
 }
 
-/** Whether Auto Clock-Out is set up: a distance and at least one place. */
+/** Whether Auto Clock-Out by distance is on and set up: a distance and at least one place. */
 export async function autoClockOutOn() {
+  if (!features().autoClockOut) return false;
   const { places, miles } = await autoClockOut();
   return miles != null && places.length > 0;
 }
@@ -246,4 +247,28 @@ export async function schedulerPublish(): Promise<SchedulerPublish> {
 
 export async function setSchedulerPublish(rules: { showTypeIds: number[]; hourlyOnly: boolean }) {
   await setSettings({ [SCHEDULER_PUBLISH_KEY]: JSON.stringify(rules) });
+}
+
+/**
+ * Schedulers who get an email when someone releases a shift or asks to pick one up in the show types
+ * and positions they schedule (Jake, 2026-10-21). Administrators pick them; nobody to start.
+ */
+const SCHEDULER_ALERTS_KEY = "schedulerAlerts";
+
+export async function schedulerAlertIds(): Promise<number[]> {
+  const db = await getDb();
+  const [row] = await db
+    .select()
+    .from(appSettings)
+    .where(inArray(appSettings.key, [SCHEDULER_ALERTS_KEY]));
+  try {
+    const ids = row ? JSON.parse(row.value) : [];
+    return Array.isArray(ids) ? ids.filter(Number.isInteger) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function setSchedulerAlertIds(ids: number[]) {
+  await setSettings({ [SCHEDULER_ALERTS_KEY]: JSON.stringify([...new Set(ids)].sort((a, b) => a - b)) });
 }

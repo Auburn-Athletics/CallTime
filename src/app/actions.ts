@@ -53,6 +53,7 @@ import { isUniqueViolation } from "@/lib/db-errors";
 import { emailConfigured, sendEmail } from "@/lib/email";
 import { canManageGames, canSchedule, isAdmin, PermissionError, publishCheck, requireRole, viewer } from "@/lib/permissions";
 import { notify, notifyAdmins } from "@/lib/notify";
+import { notifySchedulers } from "@/lib/scheduler-alerts";
 import { publishPosition } from "@/app/schedule/tools-actions";
 import { currentPerson } from "@/lib/session";
 import { SESSION_COOKIE } from "@/lib/session-token";
@@ -1579,7 +1580,7 @@ export async function clockOut(_prev: ClockResult, form: FormData): Promise<Cloc
  * rough the reading is) clocks them out then, with a note saying why.
  */
 export async function reportLocation(lat: number, lng: number, accuracyMeters: number, token?: string): Promise<{ clockedOut?: string } | null> {
-  if (!features().clockIn || ![lat, lng, accuracyMeters].every(Number.isFinite)) return null;
+  if (!features().clockIn || !features().autoClockOut || ![lat, lng, accuracyMeters].every(Number.isFinite)) return null;
   const form = new FormData();
   if (token) form.set("token", token);
   const person = await clockPerson(form);
@@ -1677,16 +1678,14 @@ export async function pickUpShift(_prev: ClockResult, form: FormData): Promise<C
     person,
   );
   const who = `${person.firstName} ${person.lastName}`;
-  await notifyAdmins(
-    "pickup_asked",
-    {
-      subject: `${who} asked to pick up a shift`,
-      text: `${who} asked to pick up ${offer.released ? `${offer.released.byName}'s released shift` : "an open shift"}: ${shiftLine(offer)}.`,
-      shifts: [{ title: offer.title, position: offer.positionName, startsAt: offer.startsAt, endsAt: offer.endsAt }],
-      sender: who,
-    },
-    person.id,
-  );
+  const pickupAlert = {
+    subject: `${who} asked to pick up a shift`,
+    text: `${who} asked to pick up ${offer.released ? `${offer.released.byName}'s released shift` : "an open shift"}: ${shiftLine(offer)}.`,
+    shifts: [{ title: offer.title, position: offer.positionName, startsAt: offer.startsAt, endsAt: offer.endsAt }],
+    sender: who,
+  };
+  await notifyAdmins("pickup_asked", pickupAlert, person.id);
+  await notifySchedulers("pickup_asked", offer, pickupAlert, person.id);
   revalidatePath("/", "layout");
   return {
     ok: `Request sent for ${offer.title}, ${offer.positionName}. An administrator will approve it, and you'll be told once it's on your schedule.`,
@@ -2022,21 +2021,20 @@ export async function releaseShift(_prev: ClockResult, form: FormData): Promise<
     { eventId: shift.eventId, personId: person.id },
     person,
   );
-  if (released)
-    await notifyAdmins(
-      "released",
-      {
-        subject: `${person.firstName} ${person.lastName} released a shift`,
-        text: [
-          `${person.firstName} ${person.lastName} released ${shiftLine(released)}.`,
-          `Reason: ${note}`,
-          candidates.length ? `Sent to: ${candidates.map((c) => c.name).join(", ")}` : "No one qualified was free to send it to.",
-        ].join("\n"),
-        shifts: [{ title: released.title, position: released.positionName, startsAt: released.startsAt, endsAt: released.endsAt }],
-        sender: `${person.firstName} ${person.lastName}`,
-      },
-      person.id,
-    );
+  if (released) {
+    const releaseAlert = {
+      subject: `${person.firstName} ${person.lastName} released a shift`,
+      text: [
+        `${person.firstName} ${person.lastName} released ${shiftLine(released)}.`,
+        `Reason: ${note}`,
+        candidates.length ? `Sent to: ${candidates.map((c) => c.name).join(", ")}` : "No one qualified was free to send it to.",
+      ].join("\n"),
+      shifts: [{ title: released.title, position: released.positionName, startsAt: released.startsAt, endsAt: released.endsAt }],
+      sender: `${person.firstName} ${person.lastName}`,
+    };
+    await notifyAdmins("released", releaseAlert, person.id);
+    await notifySchedulers("released", released, releaseAlert, person.id);
+  }
   // A few at a time, so a long list doesn't send dozens of emails at once.
   for (let i = 0; released && i < candidates.length; i += 5) {
     await Promise.all(
