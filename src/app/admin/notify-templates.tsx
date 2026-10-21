@@ -44,6 +44,11 @@ export function NotifyTemplates({ templates }: { templates: Templates }) {
               <div className="min-w-0">
                 <p className="font-medium">
                   {e.label}
+                  {e.adminOnly && (
+                    <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-900 ring-1 ring-amber-200 ring-inset">
+                      Administrators
+                    </span>
+                  )}
                   {!same(t, STARTER_TEMPLATES[e.id]) && (
                     <span className="ml-2 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-800 ring-1 ring-sky-200 ring-inset">
                       Customized

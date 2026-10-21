@@ -30,11 +30,13 @@ export function SetupGuide({
   prefs,
   vapidKey,
   next,
+  admin = false,
 }: {
   firstName: string;
   email: string | null;
   prefs: NotifyPrefs;
   vapidKey: string;
+  admin?: boolean;
   next: string;
 }) {
   const [env, setEnv] = useState<{ device: Device; installed: boolean } | null>(null);
@@ -271,7 +273,7 @@ export function SetupGuide({
             <p>
               You&apos;re set. Everything is on to start; tap one to choose what it tells you about. You can change this any time in your profile.
             </p>
-            <NotificationSettings prefs={prefs} email={email} vapidKey={vapidKey} />
+            <NotificationSettings prefs={prefs} email={email} vapidKey={vapidKey} admin={admin} />
             <form action={finishNotificationSetup}>
               <input type="hidden" name="next" value={next} />
               <button className="btn-primary w-full py-3 text-base">Done</button>

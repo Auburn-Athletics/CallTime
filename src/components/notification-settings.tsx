@@ -3,7 +3,7 @@
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { removePushSubscription, saveChannelPrefs, savePushSubscription, sendTestNotification } from "@/app/notification-actions";
 import type { NotifyEvent } from "@/db/schema";
-import { CHANNELS, EVENTS, type NotifyPrefs } from "@/lib/notify-options";
+import { CHANNELS, eventsFor, type NotifyPrefs } from "@/lib/notify-options";
 
 type NotifyChannel = keyof NotifyPrefs;
 
@@ -90,7 +90,21 @@ const DEVICE_NOTE: Record<DeviceState, string> = {
  * Email and push notification switches. Turning one on (or
  * tapping it) opens a box to pick what to be notified about.
  */
-export function NotificationSettings({ prefs, email, vapidKey }: { prefs: NotifyPrefs; email: string | null; vapidKey: string }) {
+export function NotificationSettings({
+  prefs: allPrefs,
+  email,
+  vapidKey,
+  admin = false,
+}: {
+  prefs: NotifyPrefs;
+  email: string | null;
+  vapidKey: string;
+  /** Administrators also choose alerts about requests waiting on them. */
+  admin?: boolean;
+}) {
+  const EVENTS = eventsFor(admin);
+  const shown = new Set(EVENTS.map((e) => e.id));
+  const prefs = { email: allPrefs.email.filter((e) => shown.has(e)), push: allPrefs.push.filter((e) => shown.has(e)) };
   const [editing, setEditing] = useState<{ channel: NotifyChannel; events: NotifyEvent[]; round: number } | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const push = usePushDevice(vapidKey);
@@ -166,13 +180,25 @@ export function NotificationSettings({ prefs, email, vapidKey }: { prefs: Notify
         onClick={(e) => e.target === dialog.current && dialog.current?.close()}
         className="m-auto w-[min(26rem,calc(100vw-1.5rem))] rounded-2xl p-0 shadow-xl backdrop:bg-slate-900/40"
       >
-        {editing && <AlertsForm key={editing.round} channel={editing.channel} initial={editing.events} close={() => dialog.current?.close()} />}
+        {editing && (
+          <AlertsForm key={editing.round} channel={editing.channel} initial={editing.events} events={EVENTS} close={() => dialog.current?.close()} />
+        )}
       </dialog>
     </div>
   );
 }
 
-function AlertsForm({ channel, initial, close }: { channel: NotifyChannel; initial: NotifyEvent[]; close: () => void }) {
+function AlertsForm({
+  channel,
+  initial,
+  events: EVENTS,
+  close,
+}: {
+  channel: NotifyChannel;
+  initial: NotifyEvent[];
+  events: ReturnType<typeof eventsFor>;
+  close: () => void;
+}) {
   const [picked, setPicked] = useState(new Set(initial));
   const [state, action, pending] = useActionState(async (prev: { error?: string; ok?: string } | null, form: FormData) => {
     const r = await saveChannelPrefs(prev, form);
@@ -185,26 +211,35 @@ function AlertsForm({ channel, initial, close }: { channel: NotifyChannel; initi
       <input type="hidden" name="channel" value={channel} />
       <h2 className="text-lg font-semibold">{label}</h2>
       <p className="mb-4 text-sm text-slate-500">Notify me when:</p>
-      <div className="space-y-1">
-        {EVENTS.map((e) => (
-          <label key={e.id} className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-sm hover:bg-slate-50">
-            <input
-              type="checkbox"
-              name="events"
-              value={e.id}
-              checked={picked.has(e.id)}
-              onChange={() => {
-                const next = new Set(picked);
-                if (next.has(e.id)) next.delete(e.id);
-                else next.add(e.id);
-                setPicked(next);
-              }}
-              className="h-4 w-4 accent-brand"
-            />
-            {e.label}
-          </label>
-        ))}
-      </div>
+      {/* Administrators' own alerts (Jake, 2026-10-21): on to start with, and each one can be turned off. */}
+      {[EVENTS.filter((e) => !e.adminOnly), EVENTS.filter((e) => e.adminOnly)].map(
+        (group, i) =>
+          group.length > 0 && (
+            <div key={i} className={i ? "mt-4 border-t border-slate-100 pt-3" : ""}>
+              {i > 0 && <p className="px-2 pb-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">Administrator Alerts</p>}
+              <div className="space-y-1">
+                {group.map((e) => (
+                  <label key={e.id} className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-sm hover:bg-slate-50">
+                    <input
+                      type="checkbox"
+                      name="events"
+                      value={e.id}
+                      checked={picked.has(e.id)}
+                      onChange={() => {
+                        const next = new Set(picked);
+                        if (next.has(e.id)) next.delete(e.id);
+                        else next.add(e.id);
+                        setPicked(next);
+                      }}
+                      className="h-4 w-4 accent-brand"
+                    />
+                    {e.label}
+                  </label>
+                ))}
+              </div>
+            </div>
+          ),
+      )}
       {state?.error && (
         <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
           {state.error}

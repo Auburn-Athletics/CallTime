@@ -4,6 +4,9 @@ import { deleteDocument, updateDashboard, uploadDocument } from "@/app/actions";
 import { ClockCard } from "@/components/clock-card";
 import { ConfirmButton } from "@/components/confirm-button";
 import { OpenShifts } from "@/components/open-shifts";
+import { Polls } from "@/components/polls";
+import { pollsFor, sendPollResults } from "@/lib/polls";
+import { after } from "next/server";
 import { ReleaseShift } from "@/components/release-shift";
 import { SwapRequests, SwapShift } from "@/components/swap-shift";
 import { swapItemsFor } from "@/lib/swaps";
@@ -40,16 +43,21 @@ import { isAdmin, requirePage, type Viewer } from "@/lib/permissions";
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ bmonth?: string }> }) {
   const viewer = await requirePage("employee");
   const day = today();
-  const [clock, offers, birthdaysToday] = await Promise.all([
+  const [clock, offers, birthdaysToday, polls] = await Promise.all([
     clockState(viewer.id, nowLocal()),
     openShiftsFor(viewer.id, nowLocal()),
     birthdaysWithin(day, 1),
+    pollsFor(viewer.id, isAdmin(viewer)),
   ]);
+  // A poll that closed since the last reminder run gets its results out now, after the page is sent.
+  after(() => sendPollResults().catch((e) => console.error("Poll results failed:", e)));
+  const pollsPanel = <Polls polls={polls} admin={isAdmin(viewer)} now={nowLocal()} />;
   const banner = <BirthdayBanner today={birthdaysToday} meId={viewer.id} />;
   // The month the birthday calendar shows: this month unless its arrows picked another.
   const { bmonth } = await searchParams;
   const month = bmonth && /^\d{4}-(0[1-9]|1[0-2])$/.test(bmonth) ? bmonth : day.slice(0, 7);
-  if (viewer.role === "employee") return <EmployeeHome me={viewer} clock={clock} offers={offers} day={day} month={month} banner={banner} />;
+  if (viewer.role === "employee")
+    return <EmployeeHome me={viewer} clock={clock} offers={offers} day={day} month={month} banner={banner} polls={pollsPanel} />;
   const [cookieJar, weatherOn] = await Promise.all([cookies(), weatherEnabled()]);
   const saved = parsePrefs(cookieJar.get(PREFS_COOKIE)?.value);
   // Weather and Slack can be turned off for everyone in Admin settings › Integration (Jake, 2026-10-15).
@@ -76,6 +84,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
       {features().clockIn && (clock.open || clock.shift || clock.anytime.length > 0) && <ClockCard state={clock} />}
       <OpenShifts offers={offers} />
+      {pollsPanel}
 
       <details className="group mb-6">
         <summary className="btn-secondary cursor-pointer list-none">Customize Dashboard</summary>
@@ -453,6 +462,7 @@ async function EmployeeHome({
   day,
   month,
   banner,
+  polls,
 }: {
   me: Viewer;
   clock: ClockState;
@@ -460,6 +470,7 @@ async function EmployeeHome({
   day: string;
   month: string;
   banner: React.ReactNode;
+  polls: React.ReactNode;
 }) {
   const weatherOn = await weatherEnabled();
   const [all, slack, forecast, weather, birthdays, files, swaps] = await Promise.all([
@@ -487,6 +498,7 @@ async function EmployeeHome({
       {features().clockIn && <ClockCard state={clock} />}
       <OpenShifts offers={offers} />
       <SwapRequests items={swaps} />
+      {polls}
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-sm font-semibold tracking-wide text-slate-500 uppercase">Upcoming shifts</h2>
         <Link href={`/my/${me.scheduleToken}`} className="text-sm font-medium text-brand hover:underline">

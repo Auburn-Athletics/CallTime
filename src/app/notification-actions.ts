@@ -6,7 +6,8 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { notifyEvent, people, pushSubscriptions } from "@/db/schema";
-import { setChannelPrefs } from "@/lib/notify";
+import { notifyPrefs, setChannelPrefs } from "@/lib/notify";
+import { eventsFor } from "@/lib/notify-options";
 import { currentPerson } from "@/lib/session";
 import { nowLocal } from "@/lib/time";
 import { audit } from "@/lib/audit";
@@ -28,8 +29,11 @@ async function me() {
 export async function saveChannelPrefs(_prev: Result, form: FormData): Promise<Result> {
   const person = await me();
   const channel = z.enum(["email", "push"]).parse(form.get("channel"));
-  const on = form.getAll("events").map((e) => z.enum(notifyEvent.enumValues).parse(e));
-  await setChannelPrefs(person.id, channel, on);
+  const picked = form.getAll("events").map((e) => z.enum(notifyEvent.enumValues).parse(e));
+  // Alerts this person doesn't see (administrators' ones, for everyone else) keep their setting.
+  const shown = new Set(eventsFor(isAdmin(person)).map((e) => e.id));
+  const kept = (await notifyPrefs(person.id))[channel].filter((e) => !shown.has(e));
+  await setChannelPrefs(person.id, channel, [...picked.filter((e) => shown.has(e)), ...kept]);
   await markNotificationsSet();
   revalidatePath("/", "layout");
   return { ok: "Saved." };

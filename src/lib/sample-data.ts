@@ -23,6 +23,9 @@ import {
   pickupRequests,
   shiftReleases,
   shiftSwaps,
+  polls,
+  pollChoices,
+  pollVotes,
 } from "@/db/schema";
 import { addDays, formatDay, formatTime, nowLocal, today } from "@/lib/time";
 import { DEFAULT_PERIOD_START, PERIOD_DAYS, periodStartFor } from "@/lib/pay-period";
@@ -711,6 +714,50 @@ export async function seedSampleDepartment(db: Db) {
       createdAt: at,
     });
   }
+  // Dashboard polls: one open for Taylor to vote in, and one an administrator already got the results of.
+  const poll = async (question: string, labels: string[], opensAt: string, closesAt: string, votes: [number, number][]) => {
+    const [row] = await db
+      .insert(polls)
+      .values({ question, opensAt, closesAt, createdById: personRows[0].id, createdAt: opensAt, resultsSentAt: closesAt < at ? closesAt : null })
+      .returning();
+    const choices = await db
+      .insert(pollChoices)
+      .values(labels.map((label, i) => ({ pollId: row.id, label, sortOrder: i })))
+      .returning();
+    if (votes.length)
+      await db
+        .insert(pollVotes)
+        .values(
+          votes.map(([person, choice]) => ({ pollId: row.id, personId: personRows[person].id, choiceId: choices[choice].id, votedAt: opensAt })),
+        );
+  };
+  await poll(
+    "Which night works best for the spring crew meeting?",
+    ["Monday", "Tuesday", "Wednesday", "Thursday"],
+    `${addDays(start, -1)} 09:00:00`,
+    `${addDays(start, 3)} 17:00:00`,
+    [
+      [1, 1],
+      [2, 1],
+      [3, 2],
+      [4, 0],
+      [6, 1],
+      [7, 3],
+    ],
+  );
+  await poll(
+    "Pizza or wings at the season wrap party?",
+    ["Pizza", "Wings", "Both"],
+    `${addDays(start, -10)} 09:00:00`,
+    `${addDays(start, -5)} 17:00:00`,
+    [
+      [1, 0],
+      [2, 2],
+      [3, 2],
+      [5, 1],
+      [6, 2],
+    ],
+  );
   // Earlier releases for the Released Shifts report: one picked up, one taken back.
   const lastWeek = addDays(start, -6);
   await db.insert(shiftReleases).values([

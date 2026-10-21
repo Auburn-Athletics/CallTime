@@ -1,5 +1,5 @@
 import "server-only";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { appSettings, notificationOptOuts, notifications, people, type NotifyChannel, type NotifyEvent } from "@/db/schema";
 import { sendEmail } from "@/lib/email";
@@ -100,4 +100,27 @@ export async function notify(
   ]);
   if (email) await db.update(notifications).set({ emailedAt: nowLocal() }).where(eq(notifications.id, note.id));
   return { email, push };
+}
+
+/**
+ * Tells every active administrator about something waiting on them (Jake, 2026-10-21):
+ * released shifts, pickup requests, leave requests and poll results. Whoever did it
+ * isn't told about their own request. Links to the Dashboard, where the request buttons are.
+ */
+export async function notifyAdmins(
+  event: NotifyEvent,
+  message: { subject: string; text: string; path?: string; shifts?: TemplateShift[]; sender?: string },
+  exceptId?: number,
+) {
+  const db = await getDb();
+  const admins = await db
+    .select({ id: people.id })
+    .from(people)
+    .where(and(eq(people.role, "admin"), eq(people.active, true)));
+  let emailed = 0;
+  for (const a of admins) {
+    if (a.id === exceptId) continue;
+    if ((await notify(a.id, event, { path: "/", ...message })).email) emailed++;
+  }
+  return emailed;
 }

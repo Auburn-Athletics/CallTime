@@ -4,7 +4,7 @@ import { notificationOptOuts, pushSubscriptions } from "@/db/schema";
 import { Avatar, PERSON_TYPE_LABEL } from "@/components/ui";
 import { listPeople } from "@/lib/data";
 import { emailConfigured } from "@/lib/email";
-import { EVENTS } from "@/lib/notify-options";
+import { eventsFor } from "@/lib/notify-options";
 import { isDemo } from "@/lib/demo-mode";
 import { SendSetupSteps } from "./send-setup-steps";
 
@@ -23,9 +23,10 @@ export async function NotificationReadiness() {
       .groupBy(pushSubscriptions.personId),
     db.select().from(notificationOptOuts),
   ]);
+  const staffAdmin = new Set(staff.filter((p) => p.role === "admin").map((p) => p.id));
   const deviceCount = new Map(devices.map((d) => [d.personId, d.n]));
   const alertsOn = (personId: number, channel: "email" | "push") =>
-    EVENTS.length - offs.filter((o) => o.personId === personId && o.channel === channel).length;
+    eventsFor(staffAdmin.has(personId)).filter((e) => !offs.some((o) => o.personId === personId && o.channel === channel && o.event === e.id)).length;
   const rows = staff
     .map((p) => ({
       p,
@@ -85,7 +86,7 @@ export async function NotificationReadiness() {
                   <td className="px-4 py-2">
                     <Status
                       ok={r.push}
-                      text={r.push ? `On · ${r.pushAlerts} of ${EVENTS.length} alerts` : r.devices ? "Alerts all turned off" : "Not turned on"}
+                      text={r.push ? `On · ${r.pushAlerts} of ${eventsFor(r.p.role === "admin").length} alerts` : r.devices ? "Alerts all turned off" : "Not turned on"}
                     />
                   </td>
                   <td className="px-4 py-2 tabular-nums" data-sort-value={r.devices}>
@@ -94,7 +95,7 @@ export async function NotificationReadiness() {
                   <td className="px-4 py-2">
                     <Status
                       ok={r.email}
-                      text={!r.p.email ? "No email address" : r.email ? `On · ${r.emailAlerts} of ${EVENTS.length} alerts` : "Alerts all turned off"}
+                      text={!r.p.email ? "No email address" : r.email ? `On · ${r.emailAlerts} of ${eventsFor(r.p.role === "admin").length} alerts` : "Alerts all turned off"}
                     />
                   </td>
                 </tr>

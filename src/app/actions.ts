@@ -51,7 +51,7 @@ import { audit } from "@/lib/audit";
 import { isUniqueViolation } from "@/lib/db-errors";
 import { emailConfigured, sendEmail } from "@/lib/email";
 import { canManageGames, canSchedule, isAdmin, PermissionError, requireRole, viewer } from "@/lib/permissions";
-import { notify } from "@/lib/notify";
+import { notify, notifyAdmins } from "@/lib/notify";
 import { publishPosition } from "@/app/schedule/tools-actions";
 import { currentPerson } from "@/lib/session";
 import { makeSessionToken, SESSION_COOKIE, SESSION_DAYS } from "@/lib/session-token";
@@ -1672,6 +1672,17 @@ export async function pickUpShift(_prev: ClockResult, form: FormData): Promise<C
     { eventId: offer.eventId, personId: person.id },
     person,
   );
+  const who = `${person.firstName} ${person.lastName}`;
+  await notifyAdmins(
+    "pickup_asked",
+    {
+      subject: `${who} asked to pick up a shift`,
+      text: `${who} asked to pick up ${offer.released ? `${offer.released.byName}'s released shift` : "an open shift"}: ${shiftLine(offer)}.`,
+      shifts: [{ title: offer.title, position: offer.positionName, startsAt: offer.startsAt, endsAt: offer.endsAt }],
+      sender: who,
+    },
+    person.id,
+  );
   revalidatePath("/", "layout");
   return {
     ok: `Request sent for ${offer.title}, ${offer.positionName}. An administrator will approve it, and you'll be told once it's on your schedule.`,
@@ -2007,6 +2018,21 @@ export async function releaseShift(_prev: ClockResult, form: FormData): Promise<
     { eventId: shift.eventId, personId: person.id },
     person,
   );
+  if (released)
+    await notifyAdmins(
+      "released",
+      {
+        subject: `${person.firstName} ${person.lastName} released a shift`,
+        text: [
+          `${person.firstName} ${person.lastName} released ${shiftLine(released)}.`,
+          `Reason: ${note}`,
+          candidates.length ? `Sent to: ${candidates.map((c) => c.name).join(", ")}` : "No one qualified was free to send it to.",
+        ].join("\n"),
+        shifts: [{ title: released.title, position: released.positionName, startsAt: released.startsAt, endsAt: released.endsAt }],
+        sender: `${person.firstName} ${person.lastName}`,
+      },
+      person.id,
+    );
   // A few at a time, so a long list doesn't send dozens of emails at once.
   for (let i = 0; released && i < candidates.length; i += 5) {
     await Promise.all(
@@ -2266,6 +2292,14 @@ export async function requestLeave(_prev: { error?: string; ok?: string } | null
 
   const db = await getDb();
   await db.insert(leaveRequests).values({ personId, startDay, endDay, notes: notes || null, createdAt: nowLocal() });
+  const [who] = await db.select({ firstName: people.firstName, lastName: people.lastName }).from(people).where(eq(people.id, personId));
+  const name = who ? `${who.firstName} ${who.lastName}` : "Someone";
+  const dates = startDay === endDay ? formatDay(`${startDay} 00:00:00`) : `${formatDay(`${startDay} 00:00:00`)} – ${formatDay(`${endDay} 00:00:00`)}`;
+  await notifyAdmins(
+    "leave_asked",
+    { subject: `${name} requested leave`, text: `${name} asked for leave: ${dates}.${notes ? `\nNote: ${notes}` : ""}`, sender: name },
+    (await viewer())?.id ?? personId,
+  );
   revalidatePath("/leave");
   if (token) revalidatePath(`/my/${token}`);
   return { ok: "Leave request sent. An administrator will approve it." };

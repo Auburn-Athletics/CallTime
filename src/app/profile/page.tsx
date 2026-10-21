@@ -62,7 +62,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
               </Link>
             </div>
             <p className="mb-4 text-sm text-slate-500">How we let you know about your schedule. Tap one to choose what it tells you about.</p>
-            <NotificationSettings prefs={prefs} email={me.email} vapidKey={publicKey} />
+            <NotificationSettings prefs={prefs} email={me.email} vapidKey={publicKey} admin={me.role === "admin"} />
           </section>
         </div>
 

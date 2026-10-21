@@ -540,7 +540,19 @@ export type Role = (typeof personRole.enumValues)[number];
 // How each person wants to hear about things. Everything is on by default; a
 // row here turns one alert off for one way of being notified.
 export const notifyChannel = pgEnum("notify_channel", ["sms", "email", "push"]);
-export const notifyEvent = pgEnum("notify_event", ["published", "changed", "pickup", "shift24h", "shift60m", "clockout"]);
+// The last four go to administrators only (Jake, 2026-10-21).
+export const notifyEvent = pgEnum("notify_event", [
+  "published",
+  "changed",
+  "pickup",
+  "shift24h",
+  "shift60m",
+  "clockout",
+  "released",
+  "pickup_asked",
+  "leave_asked",
+  "poll_results",
+]);
 
 export const notificationOptOuts = pgTable(
   "notification_opt_outs",
@@ -602,4 +614,45 @@ export const auditLog = pgTable(
     personId: integer("person_id"),
   },
   (t) => [index("audit_log_at").on(t.at), index("audit_log_event").on(t.eventId), index("audit_log_person").on(t.personId)],
+);
+
+// Dashboard polls (Jake, 2026-10-21): an administrator asks a question with answer choices,
+// open between two times. Everyone votes once (and can change it while it's open); when it
+// closes the results are emailed to the administrators, once.
+export const polls = pgTable("polls", {
+  id: serial("id").primaryKey(),
+  question: text("question").notNull(),
+  // Hides who picked what from administrators: only the counts show.
+  anonymous: boolean("anonymous").notNull().default(false),
+  opensAt: localTime("opens_at").notNull(),
+  closesAt: localTime("closes_at").notNull(),
+  createdById: integer("created_by_id").references(() => people.id, { onDelete: "set null" }),
+  createdAt: localTime("created_at").notNull(),
+  resultsSentAt: localTime("results_sent_at"),
+});
+
+export const pollChoices = pgTable("poll_choices", {
+  id: serial("id").primaryKey(),
+  pollId: integer("poll_id")
+    .notNull()
+    .references(() => polls.id, { onDelete: "cascade" }),
+  label: text("label").notNull(),
+  sortOrder: integer("sort_order").notNull().default(0),
+});
+
+export const pollVotes = pgTable(
+  "poll_votes",
+  {
+    pollId: integer("poll_id")
+      .notNull()
+      .references(() => polls.id, { onDelete: "cascade" }),
+    personId: integer("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    choiceId: integer("choice_id")
+      .notNull()
+      .references(() => pollChoices.id, { onDelete: "cascade" }),
+    votedAt: localTime("voted_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.pollId, t.personId] })],
 );

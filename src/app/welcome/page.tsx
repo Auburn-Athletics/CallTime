@@ -17,5 +17,5 @@ export default async function WelcomePage({ searchParams }: { searchParams: Prom
   const { next } = await searchParams;
   const [prefs, { publicKey }] = await Promise.all([notifyPrefs(me.id), vapidKeys()]);
   const to = next?.startsWith("/") && !next.startsWith("//") ? next : "/";
-  return <SetupGuide firstName={me.firstName} email={me.email} prefs={prefs} vapidKey={publicKey} next={to} />;
+  return <SetupGuide firstName={me.firstName} email={me.email} prefs={prefs} vapidKey={publicKey} next={to} admin={me.role === "admin"} />;
 }

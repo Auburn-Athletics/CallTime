@@ -8,6 +8,8 @@ import { LocationWatcher } from "@/components/location-watcher";
 import { autoClockOutOn } from "@/lib/settings";
 import { viewer } from "@/lib/permissions";
 import { OpenShifts } from "@/components/open-shifts";
+import { Polls } from "@/components/polls";
+import { pollsFor } from "@/lib/polls";
 import { RequestLeave } from "@/components/leave-request";
 import { ReleaseShift } from "@/components/release-shift";
 import { SwapRequests, SwapShift } from "@/components/swap-shift";
@@ -45,11 +47,13 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
     getPhoto(person.id),
     notificationsFor(person.id, 1),
   ]);
-  const [clock, leave, offers, swaps] = await Promise.all([
+  const [clock, leave, offers, swaps, polls] = await Promise.all([
     clockState(person.id, nowLocal()),
     listLeave({ personId: person.id }),
     openShiftsFor(person.id, nowLocal()),
     swapItemsFor(person.id),
+    // Voting only here; administrators manage polls from the Dashboard.
+    person.active ? pollsFor(person.id, false) : [],
   ]);
   const myLeave = leave.filter((l) => l.endDay >= day);
   const typeById = new Map(showTypes.map((t) => [t.id, t]));
@@ -76,6 +80,7 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
       )}
       <OpenShifts offers={offers} token={token} />
       <SwapRequests items={swaps} token={token} />
+      <Polls polls={polls} admin={false} now={now} token={token} />
 
       {notes[0] && (
         <div className="mb-4 rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900" role="status">

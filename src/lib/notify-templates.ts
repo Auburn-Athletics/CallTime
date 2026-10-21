@@ -78,6 +78,31 @@ export const STARTER_TEMPLATES: Templates = {
     pushTitle: "{title}",
     pushBody: "{details}",
   },
+  // To administrators (Jake, 2026-10-21).
+  released: {
+    subject: "{title}",
+    body: "Hi {first_name},\n\n{details}\n\n{shifts}\n\n[Open the Dashboard]({link})",
+    pushTitle: "{title}",
+    pushBody: "{details}",
+  },
+  pickup_asked: {
+    subject: "{title}",
+    body: "Hi {first_name},\n\n{details}\n\n{shifts}\n\nApprove or decline it from the Dashboard:\n[Open the Dashboard]({link})",
+    pushTitle: "{title}",
+    pushBody: "{details}",
+  },
+  leave_asked: {
+    subject: "{title}",
+    body: "Hi {first_name},\n\n{details}\n\nApprove or deny it from the Dashboard:\n[Open the Dashboard]({link})",
+    pushTitle: "{title}",
+    pushBody: "{details}",
+  },
+  poll_results: {
+    subject: "{title}",
+    body: "Hi {first_name},\n\nThe poll has closed. Here are the results:\n\n{details}\n\n[Open the Dashboard]({link})",
+    pushTitle: "{title}",
+    pushBody: "{details}",
+  },
 };
 
 /** Saved templates over the starters, so a newly added alert or field always has wording. */
