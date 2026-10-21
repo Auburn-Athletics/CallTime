@@ -59,7 +59,8 @@ export default function PrivacyPage() {
         </li>
         <li>
           <strong>Feedback you send:</strong> the message and any pictures you attach to Leave Feedback or Request a Feature. It goes to CallTime, and
-          to your department&apos;s administrator too if they asked for a copy.
+          to your department&apos;s administrator too if they asked for a copy. The words (not the pictures) are also saved so they can be listed in
+          CallTime&apos;s weekly summary of changes and requests.
         </li>
         <li>
           <strong>Request a Demo form:</strong> your name, email, school or company, and, if you choose, a phone number and message. To stop spam, the
@@ -109,8 +110,8 @@ export default function PrivacyPage() {
       <h2>How long we keep it</h2>
       <p>
         We keep information while your department uses CallTime. When someone leaves, administrators can deactivate or delete them. Their past shifts
-        and hours stay in reports and payroll records, which departments are often required to keep. Demo requests and feedback are kept only as
-        emails to us. When a department stops using CallTime, we delete its information when it asks us to, unless the law requires us to keep it.
+        and hours stay in reports and payroll records, which departments are often required to keep. Demo requests are kept only as emails to us,
+        and feedback as emails plus the saved words of the message. When a department stops using CallTime, we delete its information when it asks us to, unless the law requires us to keep it.
       </p>
 
       <h2>Your choices and rights</h2>

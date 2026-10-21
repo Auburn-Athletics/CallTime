@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { sendCertReminders } from "@/lib/certifications";
+import { sendChangesEmail } from "@/lib/changes-email";
 import { sendPollResults } from "@/lib/polls";
 import { sendShiftReminders } from "@/lib/reminders";
 import { markReminderRun } from "@/lib/status";
@@ -33,5 +34,6 @@ export async function GET(req: Request) {
     pollResults: await sendPollResults(),
     weekAhead: await sendWeekAhead(),
     certifications: await sendCertReminders(),
+    changesEmail: await sendChangesEmail(),
   });
 }

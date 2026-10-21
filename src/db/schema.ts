@@ -782,3 +782,14 @@ export const personCertifications = pgTable(
   },
   (t) => [uniqueIndex("person_certifications_person_cert").on(t.personId, t.certificationId)],
 );
+
+// Leave Feedback and Request a Feature messages, kept for the Wednesday "What Changed This Week"
+// email (Jake, 2026-10-21). They're still emailed when sent.
+export const feedback = pgTable("feedback", {
+  id: serial("id").primaryKey(),
+  kind: text("kind").notNull(), // "feedback" or "feature"
+  name: text("name").notNull(),
+  message: text("message").notNull(),
+  personId: integer("person_id").references(() => people.id, { onDelete: "set null" }),
+  sentAt: localTime("sent_at").notNull(),
+});
