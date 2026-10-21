@@ -5,9 +5,11 @@ export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs" || process.env.REMINDERS_TIMER === "off" || process.env.NEXT_PHASE === "phase-production-build") return;
   const { sendShiftReminders } = await import("@/lib/reminders");
   const { sendPollResults } = await import("@/lib/polls");
+  const { sendWeekAhead } = await import("@/lib/week-ahead");
   const run = () => {
     sendShiftReminders().catch((e) => console.error("Shift reminders failed:", e));
     sendPollResults().catch((e) => console.error("Poll results failed:", e));
+    sendWeekAhead().catch((e) => console.error("The Week Ahead failed:", e));
   };
   setTimeout(run, 15_000);
   setInterval(run, 5 * 60_000);

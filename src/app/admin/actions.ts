@@ -30,6 +30,7 @@ import { emailHtml, emailText, fillTemplate, pushText, sampleData, STARTER_TEMPL
 import { sendEmail } from "@/lib/email";
 import { sendPush } from "@/lib/push";
 import { listShowTypes } from "@/lib/data";
+import { sendWeekAheadPreview, setWeekAheadChoice, WEEK_AHEAD_CHOICES, type WeekAheadChoice } from "@/lib/week-ahead";
 import { isDemo } from "@/lib/demo-mode";
 
 type Result = { error?: string; ok?: string } | null;
@@ -436,4 +437,21 @@ export async function saveSchedulerPublish(_prev: Result, form: FormData): Promi
   await audit("settings.scheduler_publish", "Changed what schedulers can publish.");
   revalidatePath("/", "layout");
   return { ok: "Saved." };
+}
+
+/** Admin settings › Notifications › The Week Ahead: how often this administrator gets it. */
+export async function saveWeekAhead(choice: string): Promise<Result> {
+  const me = await requireRole("admin");
+  if (!WEEK_AHEAD_CHOICES.some((c) => c.id === choice)) return { error: "Pick how often." };
+  await setWeekAheadChoice(me.id, choice as WeekAheadChoice);
+  revalidatePath("/admin");
+  return { ok: "Saved." };
+}
+
+/** Emails this administrator the coming week's The Week Ahead now. */
+export async function previewWeekAhead(): Promise<Result> {
+  const me = await requireRole("admin");
+  if (isDemo()) return { error: "The demo site doesn't send email." };
+  const { sent } = await sendWeekAheadPreview(me.id, me.email);
+  return sent ? { ok: `Sent to ${me.email}.` } : { error: "It couldn't be emailed. Check the email setup above." };
 }

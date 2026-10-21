@@ -1,3 +1,5 @@
+import { WeekAheadSetting } from "./week-ahead";
+import { weekAheadChoice } from "@/lib/week-ahead";
 import { SchedulerPublishForm } from "./scheduler-publish";
 import Link from "next/link";
 import { ActivityList } from "@/components/activity-list";
@@ -393,9 +395,18 @@ async function TimeSection() {
 
 /** Who can get email and push, and the wording of every alert (moved from Reports, Jake 2026-10-20). */
 async function NotificationsSection() {
-  const templates = await notifyTemplates();
+  const me = await requirePage("admin");
+  const [templates, weekAhead] = await Promise.all([notifyTemplates(), weekAheadChoice(me.id)]);
   return (
     <>
+      <section id="week-ahead" className="card mb-6 scroll-mt-4 p-5">
+        <h2 className="text-lg font-semibold">The Week Ahead</h2>
+        <p className="mb-4 text-sm text-slate-500">
+          A Monday morning email for you: who&apos;s close to their hour limit, released shifts nobody has picked up, who&apos;s on leave, every
+          training, and the schedule of events. Each administrator picks their own.
+        </p>
+        <WeekAheadSetting choice={weekAhead} email={me.email} />
+      </section>
       <NotificationReadiness />
       <section id="templates" className="card mt-6 mb-6 scroll-mt-4">
         <div className="border-b border-slate-100 p-5 pb-3">
