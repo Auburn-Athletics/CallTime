@@ -293,13 +293,13 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
             ) : (
               <div className="flex flex-wrap items-center gap-2">
                 <div className="flex items-center gap-1">
-                  <Link href={href({ date: shiftDate(view, date, -1, span) })} className="btn-secondary" aria-label="Previous">
+                  <Link href={href({ date: shiftDate(view, date, -1, span) })} className="btn-secondary max-sm:min-w-11 max-sm:justify-center" aria-label="Previous">
                     ‹
                   </Link>
                   <Link href={href({ date: today() })} className="btn-secondary">
                     Today
                   </Link>
-                  <Link href={href({ date: shiftDate(view, date, 1, span) })} className="btn-secondary" aria-label="Next">
+                  <Link href={href({ date: shiftDate(view, date, 1, span) })} className="btn-secondary max-sm:min-w-11 max-sm:justify-center" aria-label="Next">
                     ›
                   </Link>
                 </div>

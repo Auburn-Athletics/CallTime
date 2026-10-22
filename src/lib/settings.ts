@@ -309,3 +309,28 @@ export async function schedulerAlertIds(): Promise<number[]> {
 export async function setSchedulerAlertIds(ids: number[]) {
   await setSettings({ [SCHEDULER_ALERTS_KEY]: JSON.stringify([...new Set(ids)].sort((a, b) => a - b)) });
 }
+
+/**
+ * The code in the new-hire sign-up link (/join?code=…, 2026-10-22), so only people sent the
+ * link can make a profile. Made the first time it's needed; an administrator can replace it
+ * (Staff › New hire link › Get a New Link), which stops the old link working.
+ */
+const JOIN_CODE_KEY = "joinCode";
+
+export async function joinCode(): Promise<string> {
+  const db = await getDb();
+  const [row] = await db.select().from(appSettings).where(inArray(appSettings.key, [JOIN_CODE_KEY]));
+  if (row?.value) return row.value;
+  const { randomBytes } = await import("node:crypto");
+  await db.insert(appSettings).values({ key: JOIN_CODE_KEY, value: randomBytes(9).toString("base64url") }).onConflictDoNothing();
+  const [saved] = await db.select().from(appSettings).where(inArray(appSettings.key, [JOIN_CODE_KEY]));
+  return saved.value;
+}
+
+export async function newJoinCode(): Promise<string> {
+  const { randomBytes } = await import("node:crypto");
+  const value = randomBytes(9).toString("base64url");
+  const db = await getDb();
+  await db.insert(appSettings).values({ key: JOIN_CODE_KEY, value }).onConflictDoUpdate({ target: appSettings.key, set: { value } });
+  return value;
+}

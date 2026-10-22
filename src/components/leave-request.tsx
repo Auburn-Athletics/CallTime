@@ -51,7 +51,7 @@ function LeaveCalendar({
         <button
           type="button"
           onClick={() => step(-1)}
-          className="rounded-md px-2 py-1 text-slate-600 hover:bg-slate-100"
+          className="rounded-md px-2 py-1 text-slate-600 hover:bg-slate-100 max-sm:px-3 max-sm:py-2"
           aria-label={`${name} previous month`}
         >
           ‹
@@ -83,7 +83,7 @@ function LeaveCalendar({
         <button
           type="button"
           onClick={() => step(1)}
-          className="rounded-md px-2 py-1 text-slate-600 hover:bg-slate-100"
+          className="rounded-md px-2 py-1 text-slate-600 hover:bg-slate-100 max-sm:px-3 max-sm:py-2"
           aria-label={`${name} next month`}
         >
           ›

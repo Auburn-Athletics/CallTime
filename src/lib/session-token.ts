@@ -7,6 +7,8 @@ import path from "node:path";
 
 export const SESSION_COOKIE = "crew_session";
 export const SESSION_DAYS = 30;
+/** The My schedule link last opened on this browser (its token), so the photos on it load. */
+export const LINK_COOKIE = "crew_link";
 
 let secret: string | undefined;
 function getSecret() {

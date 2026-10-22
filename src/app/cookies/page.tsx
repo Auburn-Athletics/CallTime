@@ -8,7 +8,7 @@ export default function CookiesPage() {
   return (
     <LegalPage title="Cookies">
       <p>
-        CallTime uses one cookie and a small amount of storage in your browser, all needed for it to work. It uses no advertising, analytics or
+        CallTime uses a few cookies and a small amount of storage in your browser, all needed for it to work. It uses no advertising, analytics or
         tracking cookies, and nothing from other companies that follows you around the web. Because everything below is needed to run CallTime,
         there&rsquo;s nothing to accept or turn off.
       </p>
@@ -37,6 +37,11 @@ export default function CookiesPage() {
             <td>crew_passkey_challenge (cookie)</td>
             <td>While you sign in with Face ID or turn it on, holds the one-time puzzle your device answers.</td>
             <td>5 minutes</td>
+          </tr>
+          <tr>
+            <td>crew_link (cookie)</td>
+            <td>After you open your My Schedule link, lets your crew&rsquo;s profile pictures show on it. It holds that link&rsquo;s code.</td>
+            <td>30 days</td>
           </tr>
           <tr>
             <td>calltime-theme (browser storage)</td>

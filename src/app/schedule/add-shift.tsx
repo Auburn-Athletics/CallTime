@@ -86,7 +86,7 @@ export function AddShift({
         <button
           type="button"
           onClick={begin}
-          className="w-full rounded-md border border-dashed border-slate-300 py-0.5 text-xs font-medium text-slate-500 hover:border-brand hover:text-brand sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100"
+          className="w-full rounded-md border border-dashed border-slate-300 py-0.5 text-xs max-sm:py-2.5 max-sm:text-sm font-medium text-slate-500 hover:border-brand hover:text-brand sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100"
           aria-label={`Add a ${positions.find((p) => p.id === positionId)?.name ?? ""} shift`}
         >
           +

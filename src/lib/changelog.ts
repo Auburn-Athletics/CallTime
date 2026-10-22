@@ -8,6 +8,17 @@ export type ChangeAudience = "all" | "admin" | "scheduler" | "employee";
 export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
+  // October 22, 2026
+  { date: "2026-10-22", for: "all", text: "Security update for the software CallTime is built on, and for its email sender." },
+  { date: "2026-10-22", for: "all", text: "On phones, the bottom tab bar shows up to five tabs and puts the rest under More, and the Time Clock page no longer slides sideways." },
+  { date: "2026-10-22", for: "all", text: "iPhones no longer zoom in when you tap a text box." },
+  { date: "2026-10-22", for: "all", text: "Staff profile pictures only show to people who are signed in or using their My Schedule link." },
+  { date: "2026-10-22", for: "all", text: "Shift reminders can't go out twice, and one failed email no longer stops the other reminders and emails." },
+  { date: "2026-10-22", for: "admin", text: "The new-hire sign-up link now has a code in it. Old links without it stop working, so copy the new one from Staff › Sign-up link for new hires. Admins can get a new link there anytime, and sign-ups are capped at 25 a day." },
+  { date: "2026-10-22", for: "admin", text: "If someone types 20 wrong sign-in codes for an account in a day, emailed codes stop for that account until tomorrow and the admins get an email. Passwords and Face ID still work." },
+  { date: "2026-10-22", for: "scheduler", text: "Buttons on the Schedule are bigger and easier to tap on phones." },
+  { date: "2026-10-22", for: "all", text: "Behind the scenes: database updates run once while a new version is built, other websites can't show CallTime in a frame, and the Request a Demo form's spam limit holds up." },
+
   // October 21, 2026
   { date: "2026-10-21", for: "all", text: "A weekly \"What Changed This Week\" email now goes to Jake every Wednesday at 8 AM, and Leave Feedback / Request a Feature messages are saved so they can be listed in it." },
   { date: "2026-10-21", for: "admin", text: "Payroll › Pay Period shows each person's Kronos ID (Banner ID for students, Employee ID for everyone else) and their units by pay code, in the table and in the CSV/Excel downloads." },
