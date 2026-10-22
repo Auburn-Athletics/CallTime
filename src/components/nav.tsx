@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import type { Role } from "@/db/schema";
 import type { Branding } from "@/lib/settings";
 
@@ -54,6 +55,10 @@ const ITEMS: Item[] = [
   },
   { href: "/reports", label: "Reports", icon: "M5 20V10M12 20V4M19 20v-7", color: "#e879f9", min: "admin", power: "payroll" },
 ];
+
+// Phones show at most this many tabs; the rest go under More, so the bar fits a small phone (2026-10-22).
+const PHONE_TABS = 5;
+const MORE_ICON = "M4 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M10.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M17 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0";
 
 const RANK: Record<Role, number> = { employee: 0, scheduler: 1, admin: 2 };
 
@@ -157,31 +162,111 @@ export function Nav({
       </aside>
 
       {/* Phone bottom tab bar */}
+      <PhoneBar items={items} active={active} badges={badges} colors={colors} />
+    </>
+  );
+}
+
+/** The phone's bottom bar: the first tabs, then More with the rest when they don't all fit. */
+function PhoneBar({
+  items,
+  active,
+  badges,
+  colors,
+}: {
+  items: Item[];
+  active: (href: string) => boolean;
+  badges: Record<string, number>;
+  colors: { background: string; color: string };
+}) {
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  // Close the More list after moving to another page.
+  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+  const split = items.length > PHONE_TABS;
+  const shown = split ? items.slice(0, PHONE_TABS - 1) : items;
+  const more = split ? items.slice(PHONE_TABS - 1) : [];
+  const moreOn = more.some((i) => active(i.href));
+  const moreBadge = more.reduce((n, i) => n + (badges[i.href] ?? 0), 0);
+  const moreItem: Item = { href: "#more", label: "More", icon: MORE_ICON, color: "#cbd5e1", min: "employee" };
+  const tab = "relative flex min-w-0 flex-1 flex-col items-center gap-0.5 pt-2 pb-1.5 text-[11px] leading-tight font-medium";
+
+  return (
+    <>
+      {open && (
+        <>
+          <button type="button" aria-label="Close" className="fixed inset-0 z-20 bg-black/30 md:hidden" onClick={() => setOpen(false)} />
+          <div
+            id="more-tabs"
+            style={colors}
+            className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 rounded-t-2xl border-t border-black/10 p-2 shadow-lg md:hidden print:hidden"
+          >
+            {more.map((item) => {
+              const on = active(item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setOpen(false)}
+                  className={`nav-item flex min-h-12 items-center gap-3 rounded-lg px-3 text-base font-medium ${on ? "nav-item-active" : ""}`}
+                >
+                  <IconTile item={item} on={on} />
+                  <span>{item.label}</span>
+                  <Badge n={badges[item.href]} className="ml-auto" />
+                </Link>
+              );
+            })}
+          </div>
+        </>
+      )}
       <nav
+        aria-label="Tabs"
         style={colors}
-        className="fixed inset-x-0 bottom-0 z-20 flex border-t border-black/10 pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 flex border-t border-black/10 pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
       >
-        {items.map((item) => {
+        {shown.map((item) => {
           const on = active(item.href);
           return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`relative flex min-w-0 flex-1 flex-col items-center gap-0.5 pt-2 pb-1.5 text-[10px] leading-tight font-medium ${on ? "nav-item-active" : ""}`}
-            >
-              {/* The open tab's color bar, along the top. */}
-              {on && <span className="absolute inset-x-2 top-0 h-[3px] rounded-b-full" style={{ background: item.color }} aria-hidden />}
-              <span className="relative">
-                <span className={on ? "" : "opacity-90"} style={{ color: item.color }}>
-                  <Icon d={item.icon} />
-                </span>
-                <Badge n={badges[item.href]} className="absolute -top-1.5 left-3" />
-              </span>
-              <span className={`max-w-full truncate ${on ? "" : "opacity-75"}`}>{item.short ?? item.label}</span>
+            <Link key={item.href} href={item.href} className={`${tab} ${on ? "nav-item-active" : ""}`}>
+              <TabFace item={item} on={on} badge={badges[item.href]} />
             </Link>
           );
         })}
+        {split && (
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls="more-tabs"
+            onClick={() => setOpen((o) => !o)}
+            className={`${tab} ${moreOn || open ? "nav-item-active" : ""}`}
+          >
+            <TabFace item={moreItem} on={moreOn || open} badge={moreBadge} />
+          </button>
+        )}
       </nav>
+    </>
+  );
+}
+
+/** A phone tab's icon, badge, label and (when open) color bar. */
+function TabFace({ item, on, badge }: { item: Item; on: boolean; badge?: number }) {
+  return (
+    <>
+      {/* The open tab's color bar, along the top. */}
+      {on && <span className="absolute inset-x-2 top-0 h-[3px] rounded-b-full" style={{ background: item.color }} aria-hidden />}
+      <span className="relative">
+        <span className={on ? "" : "opacity-90"} style={{ color: item.color }}>
+          <Icon d={item.icon} />
+        </span>
+        <Badge n={badge} className="absolute -top-1.5 left-3" />
+      </span>
+      <span className={`max-w-full truncate ${on ? "" : "opacity-75"}`}>{item.short ?? item.label}</span>
     </>
   );
 }

@@ -279,6 +279,7 @@ export default async function ReportsPage({
             <p className="text-sm text-slate-500">{totalHours.toFixed(1)} confirmed hours</p>
           </div>
           {totals.length ? (
+            <div className="relative overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-slate-50 text-left text-xs font-medium text-slate-500">
                 <tr>
@@ -303,6 +304,7 @@ export default async function ReportsPage({
                 ))}
               </tbody>
             </table>
+            </div>
           ) : (
             <div className="p-4">
               <Empty>No confirmed shifts in this range.</Empty>
@@ -369,6 +371,7 @@ export default async function ReportsPage({
               {events.length > 0 && <CoverageDownload allIds={events.map((e) => e.id)} />}
             </div>
             {events.length ? (
+              <div className="relative overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="bg-slate-50 text-left text-xs font-medium text-slate-500">
                   <tr>
@@ -418,6 +421,7 @@ export default async function ReportsPage({
                   })}
                 </tbody>
               </table>
+              </div>
             ) : (
               <div className="p-4">
                 <Empty>No events in this range.</Empty>
@@ -436,6 +440,7 @@ export default async function ReportsPage({
             </p>
           </div>
           {byGraduation.length ? (
+            <div className="relative overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-slate-50 text-left text-xs font-medium text-slate-500">
                 <tr>
@@ -459,6 +464,7 @@ export default async function ReportsPage({
                 ))}
               </tbody>
             </table>
+            </div>
           ) : (
             <div className="p-4">
               <Empty>No confirmed shifts in this range.</Empty>
@@ -489,6 +495,7 @@ export default async function ReportsPage({
             </p>
           </div>
           {trainings.length ? (
+            <div className="relative overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-slate-50 text-left text-xs font-medium text-slate-500">
                 <tr>
@@ -523,6 +530,7 @@ export default async function ReportsPage({
                 ))}
               </tbody>
             </table>
+            </div>
           ) : (
             <div className="p-4">
               <Empty>

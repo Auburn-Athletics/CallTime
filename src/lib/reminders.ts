@@ -18,10 +18,26 @@ import { addMinutes as later, formatDay, formatTime, nowLocal } from "@/lib/time
  * instrumentation.ts, or a cron calling /api/cron/reminders).
  */
 export async function sendShiftReminders(now = nowLocal()) {
+  // Each part runs on its own, so a failed reminder can't stop the backup clock-out (2026-10-22).
+  let count = 0;
+  let failure: unknown = null;
+  for (const job of [sendUpcomingShiftReminders, sendBackupClockOuts, sendClockOutReminders]) {
+    try {
+      count += await job(now);
+    } catch (e) {
+      console.error(`${job.name} failed:`, e);
+      failure ??= e;
+    }
+  }
+  if (failure) throw failure;
+  return count;
+}
+
+async function sendUpcomingShiftReminders(now: string) {
   const db = await getDb();
   const { reminderFirst: first, reminderSecond: second } = rules();
   const ahead = Math.max(first ?? 0, second ?? 0);
-  if (!ahead) return (await sendBackupClockOuts(now)) + (await sendClockOutReminders(now));
+  if (!ahead) return 0;
   const upcoming = await db
     .select({
       id: shifts.id,
@@ -44,8 +60,7 @@ export async function sendShiftReminders(now = nowLocal()) {
         lte(shifts.startsAt, later(now, ahead)),
       ),
     );
-  // Clock-out reminders and the backup clock-out run even when no shift is coming up.
-  if (!upcoming.length) return (await sendBackupClockOuts(now)) + (await sendClockOutReminders(now));
+  if (!upcoming.length) return 0;
   const done = await db
     .select()
     .from(shiftReminders)
@@ -66,21 +81,33 @@ export async function sendShiftReminders(now = nowLocal()) {
     if (!soon && (first === null || s.startsAt > later(now, first))) continue;
     const kind = soon ? "shift60m" : "shift24h";
     if (sent(s.id, personId, kind)) continue;
-    await db.insert(shiftReminders).values({ shiftId: s.id, personId, kind, sentAt: now }).onConflictDoNothing();
+    // Claim it first: if another reminder run got here at the same moment, only one of them sends.
+    const [claimed] = await db
+      .insert(shiftReminders)
+      .values({ shiftId: s.id, personId, kind, sentAt: now })
+      .onConflictDoNothing()
+      .returning({ shiftId: shiftReminders.shiftId });
+    if (!claimed) continue;
     const when = soon
       ? `at ${formatTime(s.startsAt)}`
       : `${s.startsAt.slice(0, 10) === now.slice(0, 10) ? "today" : formatDay(s.startsAt)} at ${formatTime(s.startsAt)}`;
-    await notify(personId, kind, {
-      subject: soon ? (second === 60 ? "Your shift starts in less than an hour" : "Your shift starts soon") : "Your shift is coming up",
-      text: `${s.title}, ${s.positionName}, starts ${when} (until ${formatTime(s.endsAt)}).`,
-      shifts: [{ title: s.title, position: s.positionName, startsAt: s.startsAt, endsAt: s.endsAt, venue: s.venue }],
-      starts: when,
-      // One reminder per shift on the lock screen: the second one replaces the first.
-      tag: `shift-${s.id}`,
-    });
+    try {
+      await notify(personId, kind, {
+        subject: soon ? (second === 60 ? "Your shift starts in less than an hour" : "Your shift starts soon") : "Your shift is coming up",
+        text: `${s.title}, ${s.positionName}, starts ${when} (until ${formatTime(s.endsAt)}).`,
+        shifts: [{ title: s.title, position: s.positionName, startsAt: s.startsAt, endsAt: s.endsAt, venue: s.venue }],
+        starts: when,
+        // One reminder per shift on the lock screen: the second one replaces the first.
+        tag: `shift-${s.id}`,
+      });
+    } catch (e) {
+      // One person's failed reminder doesn't stop everyone else's.
+      console.error(`Reminder for shift ${s.id} failed:`, e);
+      continue;
+    }
     count++;
   }
-  return count + (await sendBackupClockOuts(now)) + (await sendClockOutReminders(now));
+  return count;
 }
 
 /**

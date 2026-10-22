@@ -29,7 +29,7 @@ export function punchLabel(p: Punch) {
 export function PunchTable({ punches, day, now, showDate }: { punches: Punch[]; day?: string; now: string; showDate?: boolean }) {
   const total = punches.reduce((sum, p) => sum + workedHours(p, now), 0);
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full text-sm">
         <thead className="bg-slate-50 text-left text-xs text-slate-500">
           <tr>

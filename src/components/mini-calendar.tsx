@@ -97,10 +97,10 @@ export function MiniCalendar({
             </option>
           ))}
         </select>
-        <button type="button" onClick={() => step(-1)} className="rounded-md px-2 py-1 text-slate-600 hover:bg-slate-100" aria-label="Previous month">
+        <button type="button" onClick={() => step(-1)} className="rounded-md px-2 py-1 text-slate-600 hover:bg-slate-100 max-sm:px-3 max-sm:py-2" aria-label="Previous month">
           ‹
         </button>
-        <button type="button" onClick={() => step(1)} className="rounded-md px-2 py-1 text-slate-600 hover:bg-slate-100" aria-label="Next month">
+        <button type="button" onClick={() => step(1)} className="rounded-md px-2 py-1 text-slate-600 hover:bg-slate-100 max-sm:px-3 max-sm:py-2" aria-label="Next month">
           ›
         </button>
       </div>
@@ -128,7 +128,7 @@ export function MiniCalendar({
                 <td>
                   <Link
                     href={href(keepView ? view : "week", week[0])}
-                    className="flex h-8 w-6 items-center justify-center rounded text-xs text-slate-500 hover:bg-slate-100 hover:text-brand"
+                    className="flex h-8 w-6 max-sm:h-10 max-sm:w-8 items-center justify-center rounded text-xs text-slate-500 hover:bg-slate-100 hover:text-brand"
                     aria-label={`Week of ${week[0]}`}
                     title="Show this week"
                   >
@@ -166,11 +166,11 @@ export function MiniCalendar({
       </table>
 
       <div className="mt-2 flex justify-between gap-2 border-t border-slate-100 pt-2 text-xs">
-        <Link href={href(keepView ? view : "day", today)} className="rounded px-2 py-1 font-medium text-brand hover:bg-brand-light">
+        <Link href={href(keepView ? view : "day", today)} className="rounded px-2 py-1 font-medium text-brand hover:bg-brand-light max-sm:inline-block max-sm:py-2.5">
           Today
         </Link>
         {!weekOnly && (
-          <Link href={href("month", `${year}-${pad(month + 1)}-01`)} className="rounded px-2 py-1 font-medium text-brand hover:bg-brand-light">
+          <Link href={href("month", `${year}-${pad(month + 1)}-01`)} className="rounded px-2 py-1 font-medium text-brand hover:bg-brand-light max-sm:inline-block max-sm:py-2.5">
             Open {MONTHS[month]} {year}
           </Link>
         )}

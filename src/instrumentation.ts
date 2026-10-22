@@ -3,6 +3,9 @@
 // should call /api/cron/reminders on a schedule instead (set CRON_SECRET).
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs" || process.env.REMINDERS_TIMER === "off" || process.env.NEXT_PHASE === "phase-production-build") return;
+  // Vercel stops idle servers, so there the scheduler's calls to /api/cron/reminders do this job, and a
+  // second timer on each server copy could send the same email twice (2026-10-22).
+  if (process.env.VERCEL) return;
   const { sendShiftReminders } = await import("@/lib/reminders");
   const { sendPollResults } = await import("@/lib/polls");
   const { sendWeekAhead } = await import("@/lib/week-ahead");

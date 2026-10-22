@@ -27,13 +27,27 @@ export async function GET(req: Request) {
     return new Response("Key does not match CRON_SECRET.", {
       status: 401,
     });
-  await markReminderRun();
+  await markReminderRun().catch((e) => console.error("Status mark failed:", e));
+  // Each job runs on its own, so one that fails (say, a bad email address) can't stop the others (2026-10-22).
   // Closed polls ride along: their results are emailed to the administrators once.
-  return Response.json({
-    sent: await sendShiftReminders(),
-    pollResults: await sendPollResults(),
-    weekAhead: await sendWeekAhead(),
-    certifications: await sendCertReminders(),
-    changesEmail: await sendChangesEmail(),
-  });
+  const jobs = {
+    sent: sendShiftReminders,
+    pollResults: sendPollResults,
+    weekAhead: sendWeekAhead,
+    certifications: sendCertReminders,
+    changesEmail: sendChangesEmail,
+  };
+  const results: Record<string, number | string> = {};
+  let failed = false;
+  for (const [name, job] of Object.entries(jobs)) {
+    try {
+      results[name] = await job();
+    } catch (e) {
+      failed = true;
+      console.error(`Cron job ${name} failed:`, e);
+      results[name] = "failed (see the server logs)";
+    }
+  }
+  // A failure still answers 500, so the scheduler's history shows something went wrong.
+  return Response.json(results, { status: failed ? 500 : 200 });
 }

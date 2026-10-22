@@ -1,4 +1,4 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { asc, inArray } from "drizzle-orm";
@@ -26,7 +26,8 @@ async function connect(): Promise<Db> {
     // node-postgres sends each query in one go (parse, bind, run). The postgres
     // package asked the database for parameter types first and waited for the
     // answer, and through Supabase's pooler that wait could hang a page for good.
-    const { Pool } = await import("pg");
+    // pg is a CommonJS package: its exports sit on `default` both in Next and in scripts run with tsx.
+    const { Pool } = (await import("pg")).default;
     const { drizzle } = await import("drizzle-orm/node-postgres");
     const { migrate } = await import("drizzle-orm/node-postgres/migrator");
     // Idle connections close after 20 seconds (a server copy can sit idle a long time and the network may drop
@@ -47,7 +48,9 @@ async function connect(): Promise<Db> {
     pool.on("error", (error) => console.error("Database connection dropped:", error.message));
     const db = drizzle(pool, { schema });
     try {
-      await migrate(db, { migrationsFolder });
+      // Updates normally run once, while a new version is built (scripts/migrate.ts), so server copies
+      // starting together don't race to run them (2026-10-22). Here only as a backstop.
+      if (process.env.SKIP_MIGRATIONS !== "1" && (await migrationsBehind(pool, migrationsFolder))) await migrate(db, { migrationsFolder });
     } catch (error) {
       await pool.end().catch(() => {});
       // The query wrapper hides the reason (wrong password, unknown host…) in error.cause; put it up front for the logs.
@@ -66,6 +69,24 @@ async function connect(): Promise<Db> {
   const db = drizzle(new PGlite(dataDir), { schema });
   await migrate(db, { migrationsFolder });
   return db as unknown as Db;
+}
+
+/** Whether the database is missing any update in the drizzle folder (drizzle notes each one it ran). */
+async function migrationsBehind(pool: import("pg").Pool, migrationsFolder: string) {
+  const journal = JSON.parse(readFileSync(path.join(migrationsFolder, "meta", "_journal.json"), "utf8")) as { entries: { when: number }[] };
+  const latest = Math.max(...journal.entries.map((e) => e.when));
+  try {
+    const { rows } = await pool.query<{ last: string | null }>('select max(created_at)::text as last from drizzle."__drizzle_migrations"');
+    return !(Number(rows[0]?.last) >= latest);
+  } catch {
+    // No record of updates yet: a new database.
+    return true;
+  }
+}
+
+/** Brings the database up to date. For scripts/migrate.ts, which runs while a new version is built. */
+export async function migrateDatabase() {
+  await connect();
 }
 
 // Reuse one connection across hot reloads in development.

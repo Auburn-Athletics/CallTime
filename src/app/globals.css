@@ -406,3 +406,18 @@ html[data-theme="dark"] .btn-primary:hover {
 html[data-theme="dark"] :is(.border-brand, .focus\:border-brand:focus) {
   border-color: color-mix(in srgb, var(--color-brand) 50%, #fff);
 }
+
+/*
+ * iPhones zoom the page in when someone taps a box with text under 16px, so on iPhones every
+ * text box, picker and note box uses 16px (2026-10-22). Only iPhone and iPad Safari understand
+ * -webkit-touch-callout, so Android phones and computers keep the smaller size.
+ */
+@supports (-webkit-touch-callout: none) {
+  @media (max-width: 639px) {
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="submit"], [type="button"]),
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+  }
+}

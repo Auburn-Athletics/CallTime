@@ -63,7 +63,7 @@ import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto
 import { addDays, dayKey, formatDay, formatTime, fromInputValue, hoursBetween, nowLocal, toDate, toLocal, today } from "@/lib/time";
 import { endBreakAt } from "@/lib/clock";
 import { nearestPlace } from "@/lib/geo";
-import { autoClockOut } from "@/lib/settings";
+import { autoClockOut, joinCode, newJoinCode } from "@/lib/settings";
 
 const optional = z
   .string()
@@ -928,17 +928,38 @@ async function applyHourlyOnly(db: Queryable, positionId: number, rates: { hourl
   return a.length + b.length;
 }
 
+const JOINS_PER_DAY = 25;
+
+/** Staff › New hire link › Get a New Link: the old link stops working. */
+export async function resetJoinLink() {
+  await requireRole("admin");
+  await newJoinCode();
+  await audit("join.link_reset", "Made a new sign-up link for new hires; the old one stopped working.");
+  revalidatePath("/staff");
+}
+
 /**
  * A new hire creating their own profile from the sign-up link. The profile
  * waits for a scheduler to approve it and set positions and show types.
  */
 export async function submitProfile(form: FormData) {
+  // Only someone sent the current link can sign up, and at most JOINS_PER_DAY a day (2026-10-22), so bots can't flood Waiting for approval.
+  const code = String(form.get("code") ?? "");
+  const current = await joinCode();
+  if (code.length !== current.length || !timingSafeEqual(Buffer.from(code), Buffer.from(current)))
+    throw new Error("This sign-up link is out of date. Ask your scheduler for the new one.");
+  const db = await getDb();
+  const waiting = await db
+    .select({ id: people.id })
+    .from(people)
+    .where(and(eq(people.approved, false), eq(people.joinedOn, today())))
+    .limit(JOINS_PER_DAY);
+  if (waiting.length >= JOINS_PER_DAY) throw new Error("Too many sign-ups today. Try again tomorrow, or ask your scheduler to add you.");
   const data = await personFields(form);
   // On the join link every field is required, the picture and phone number too (Jake, 2026-10-14).
   if ((data.phone ?? "").replace(/\D/g, "").length < 10) throw new Error("Enter your phone number");
   const photo = form.get("photo");
   if (!(photo instanceof File) || photo.size === 0) throw new Error("Add a profile picture");
-  const db = await getDb();
   const [person] = await db
     .insert(people)
     .values({ ...data, joinedOn: today(), notes: null, approved: false })
@@ -2509,6 +2530,39 @@ export type SignInState = { step: "email" | "code"; email?: string; error?: stri
 const CODE_MINUTES = 10;
 const MAX_CODE_ATTEMPTS = 5;
 const MAX_CODES_PER_15_MIN = 5;
+/** Wrong codes allowed for one account in a day; then emailed codes stop until tomorrow and the administrators are told (2026-10-22). */
+const MAX_WRONG_CODES_PER_DAY = 20;
+const TOO_MANY_WRONG = "Too many wrong codes were tried for this account today. Sign in with your password, or try again tomorrow.";
+
+/** Wrong codes typed for this person in the last 24 hours (each try counts, less the one that worked). */
+async function wrongCodesToday(personId: number) {
+  const db = await getDb();
+  const [row] = await db
+    .select({ wrong: sql<number>`coalesce(sum(${loginCodes.attempts}), 0) - count(${loginCodes.usedAt})` })
+    .from(loginCodes)
+    .where(and(eq(loginCodes.personId, personId), gt(loginCodes.createdAt, minutesFromNow(-24 * 60))));
+  return Number(row?.wrong ?? 0);
+}
+
+/** Tells the administrators once that someone kept guessing an account's sign-in code. */
+async function warnAdminsAboutGuessing(person: { id: number; firstName: string; lastName: string; email: string | null }) {
+  await audit("signin.locked", `Emailed sign-in codes stopped for today for ${person.firstName} ${person.lastName}: too many wrong codes.`, { personId: person.id }, null);
+  const db = await getDb();
+  const admins = await db
+    .select({ email: people.email })
+    .from(people)
+    .where(and(eq(people.role, "admin"), eq(people.active, true)));
+  await Promise.all(
+    admins.map((a) =>
+      sendEmail(
+        a.email,
+        "Sign-in codes stopped for an account",
+        `Someone typed ${MAX_WRONG_CODES_PER_DAY} wrong sign-in codes for ${person.firstName} ${person.lastName} (${person.email}) today, so emailed codes for that account are stopped until tomorrow. Their password and Face ID still work.\n\nIf ${person.firstName} wasn't trying to sign in, someone may be trying to get into the account.`,
+      ),
+    ),
+  );
+}
+
 const hashCode = (code: string) => createHash("sha256").update(code).digest("hex");
 const minutesFromNow = (m: number) => toLocal(new Date(toDate(nowLocal()).getTime() + m * 60_000));
 
@@ -2536,6 +2590,7 @@ export async function requestSignInCode(_prev: SignInState, form: FormData): Pro
     .from(loginCodes)
     .where(and(eq(loginCodes.personId, person.id), gt(loginCodes.createdAt, minutesFromNow(-15))));
   if (recent.length >= MAX_CODES_PER_15_MIN) return { step: "code", email, error: "Too many codes asked for. Wait a few minutes, then try again." };
+  if ((await wrongCodesToday(person.id)) >= MAX_WRONG_CODES_PER_DAY) return { step: "email", email, error: TOO_MANY_WRONG };
 
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
   await db
@@ -2606,6 +2661,8 @@ export async function verifySignInCode(_prev: SignInState, form: FormData): Prom
     .orderBy(desc(loginCodes.id))
     .limit(1);
   if (!latest || latest.attempts >= MAX_CODE_ATTEMPTS) return again("That code isn't right, or it expired. Ask for a new one.");
+  const wrongBefore = await wrongCodesToday(person.id);
+  if (wrongBefore >= MAX_WRONG_CODES_PER_DAY) return again(TOO_MANY_WRONG);
   // Each try is counted before the code is checked, in one step, so guesses sent all at once still stop at the limit.
   const [tried] = await db
     .update(loginCodes)
@@ -2615,6 +2672,10 @@ export async function verifySignInCode(_prev: SignInState, form: FormData): Prom
   if (!tried) return again("Too many tries. Ask for a new code.");
   const ok = timingSafeEqual(Buffer.from(latest.codeHash), Buffer.from(hashCode(code)));
   if (!ok) {
+    if (wrongBefore + 1 === MAX_WRONG_CODES_PER_DAY) {
+      await warnAdminsAboutGuessing(person);
+      return again(TOO_MANY_WRONG);
+    }
     return again(
       tried.attempts >= MAX_CODE_ATTEMPTS ? "Too many tries. Ask for a new code." : "That code isn't right. Check the email and try again.",
     );
