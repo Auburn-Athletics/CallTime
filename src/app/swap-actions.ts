@@ -76,9 +76,13 @@ export async function requestSwap(_prev: Result, form: FormData): Promise<Result
     .from(shiftSwaps)
     .where(and(eq(shiftSwaps.fromShiftId, mine.id), eq(shiftSwaps.toShiftId, theirs.id), inArray(shiftSwaps.status, ["asked", "accepted"])));
   if (dupe) return { ok: "You already asked for that swap." };
-  await db
+  // The database keeps one open request per pair of shifts, so a double tap asks once.
+  const [asked] = await db
     .insert(shiftSwaps)
-    .values({ requesterId: person.id, partnerId: theirs.personId!, fromShiftId: mine.id, toShiftId: theirs.id, note, createdAt: now });
+    .values({ requesterId: person.id, partnerId: theirs.personId!, fromShiftId: mine.id, toShiftId: theirs.id, note, createdAt: now })
+    .onConflictDoNothing()
+    .returning({ id: shiftSwaps.id });
+  if (!asked) return { ok: "You already asked for that swap." };
   await audit("shift.swap_asked", `asked to swap ${line(mine)} for ${line(theirs)}.`, { eventId: mine.eventId, personId: person.id }, person);
   await notify(theirs.personId!, "changed", {
     subject: `${person.firstName} ${person.lastName} wants to swap shifts`,
@@ -110,10 +114,12 @@ export async function answerSwap(_prev: Result, form: FormData): Promise<Result>
     revalidatePath("/", "layout");
     return { error: "Those shifts can't be swapped anymore, so the request was cancelled." };
   }
-  await db
+  const [answered] = await db
     .update(shiftSwaps)
     .set({ status: accept ? "accepted" : "declined", answeredAt: now })
-    .where(eq(shiftSwaps.id, swap.id));
+    .where(and(eq(shiftSwaps.id, swap.id), eq(shiftSwaps.status, "asked")))
+    .returning({ id: shiftSwaps.id });
+  if (!answered) return { error: "That swap was already answered or cancelled." };
   if (from && to) {
     await audit(
       accept ? "shift.swap_accepted" : "shift.swap_declined",
@@ -161,7 +167,13 @@ export async function approveSwap(_prev: Result, form: FormData): Promise<Result
   const now = nowLocal();
   const db = await getDb();
   if (!from || !to || from.personId !== swap.requesterId || to.personId !== swap.partnerId || !(await canSwap(from, to, now))) {
-    await db.update(shiftSwaps).set({ status: "cancelled", decidedAt: now }).where(eq(shiftSwaps.id, swap.id));
+    // Only while it's still waiting: a second tap right after an approval must not undo it.
+    const [cancelled] = await db
+      .update(shiftSwaps)
+      .set({ status: "cancelled", decidedAt: now })
+      .where(and(eq(shiftSwaps.id, swap.id), eq(shiftSwaps.status, "accepted")))
+      .returning({ id: shiftSwaps.id });
+    if (!cancelled) return { error: "That swap was already handled." };
     revalidatePath("/", "layout");
     return {
       error: "They can't trade anymore: a shift changed, or one of them is no longer free, approved or under their hours. The swap was cancelled.",
@@ -169,6 +181,16 @@ export async function approveSwap(_prev: Result, form: FormData): Promise<Result
   }
   const traded = await db
     .transaction(async (tx) => {
+      // Claimed first, so two approvals at once trade the shifts only once.
+      const [claimed] = await tx
+        .update(shiftSwaps)
+        .set({ status: "approved", decidedAt: now })
+        .where(and(eq(shiftSwaps.id, swap.id), eq(shiftSwaps.status, "accepted")))
+        .returning({ id: shiftSwaps.id });
+      if (!claimed) {
+        tx.rollback();
+        return false;
+      }
       const set = { status: "confirmed" as const, seenAt: null, publishedAt: now, everPublished: true };
       const [a] = await tx
         .update(shifts)
@@ -184,11 +206,13 @@ export async function approveSwap(_prev: Result, form: FormData): Promise<Result
         tx.rollback();
         return false;
       }
-      await tx.update(shiftSwaps).set({ status: "approved", decidedAt: now }).where(eq(shiftSwaps.id, swap.id));
       return true;
     })
     .catch(() => false);
-  if (!traded) return { error: "A shift changed while approving. Nothing was swapped; try again." };
+  if (!traded)
+    return (await loadSwap(swap.id))?.status === "approved"
+      ? { error: "That swap was already approved." }
+      : { error: "A shift changed while approving. Nothing was swapped; try again." };
   await cancelSwapsFor([from.id, to.id], swap.id);
   const summary = `${line(from)} and ${line(to)}`;
   await audit("shift.swapped", `Approved a shift swap: ${summary}.`, { eventId: from.eventId, personId: swap.requesterId }, admin);

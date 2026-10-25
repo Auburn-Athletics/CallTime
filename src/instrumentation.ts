@@ -23,3 +23,35 @@ export async function register() {
   setTimeout(run, 15_000);
   setInterval(run, 5 * 60_000);
 }
+
+/**
+ * Next.js calls this for every error on the server: pages, server actions and API routes
+ * (2026-10-25). It's saved for Admin settings › Errors and emailed to Jake (src/lib/errors.ts).
+ */
+export async function onRequestError(
+  error: unknown,
+  request: { path: string; method: string; headers: Record<string, string | string[] | undefined> },
+) {
+  if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  try {
+    const { logError } = await import("@/lib/errors");
+    const { readSessionToken, SESSION_COOKIE } = await import("@/lib/session-token");
+    const cookie = String(request.headers.cookie ?? "");
+    const session = new RegExp(`(?:^|;\\s*)${SESSION_COOKIE}=([^;]+)`).exec(cookie)?.[1];
+    const e = error instanceof Error ? (error as Error & { digest?: string }) : null;
+    // A failed database query's message lists the values it was sent (emails, codes); keep only the reason and the start of the query.
+    const reason = e?.message.startsWith("Failed query:")
+      ? `Database: ${e.cause instanceof Error ? e.cause.message : "query failed"} (${e.message.split("\n")[0].slice(14, 120)}…)`
+      : e && `${e.name === "Error" ? "" : `${e.name}: `}${e.message}`;
+    await logError({
+      source: "server",
+      message: reason ?? String(error),
+      // Without the query (it can hold a sign-up code or the cron key) or a private My schedule link.
+      path: `${request.method} ${request.path.split("?")[0].replace(/\/my\/[0-9a-f]{32}/, "/my/…")}`,
+      digest: e?.digest ?? null,
+      personId: session ? readSessionToken(decodeURIComponent(session)) : null,
+    });
+  } catch (e) {
+    console.error("Error logging failed:", e);
+  }
+}

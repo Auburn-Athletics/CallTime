@@ -64,7 +64,12 @@ export default function PrivacyPage() {
         </li>
         <li>
           <strong>Request a Demo form:</strong> your name, email, school or company, and, if you choose, a phone number and message. To stop spam, the
-          address your request came from is held in memory for up to an hour and then discarded.
+          address your request came from is saved for up to a day and then discarded.
+        </li>
+        <li>
+          <strong>Errors and misuse limits:</strong> when something goes wrong, CallTime saves the error, the page it happened on, and who was signed
+          in, for 30 days, so it can be fixed. To stop guessing and spam, the internet address that signs in, signs up or reports an error is counted
+          for up to an hour, and the counts are deleted within two days.
         </li>
       </ul>
       <p>
@@ -111,7 +116,7 @@ export default function PrivacyPage() {
       <p>
         We keep information while your department uses CallTime. When someone leaves, administrators can deactivate or delete them. Their past shifts
         and hours stay in reports and payroll records, which departments are often required to keep. Demo requests are kept only as emails to us,
-        and feedback as emails plus the saved words of the message. When a department stops using CallTime, we delete its information when it asks us to, unless the law requires us to keep it.
+        feedback as emails plus the saved words of the message, and errors for 30 days. When a department stops using CallTime, we delete its information when it asks us to, unless the law requires us to keep it.
       </p>
 
       <h2>Your choices and rights</h2>

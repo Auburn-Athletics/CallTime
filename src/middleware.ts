@@ -15,6 +15,8 @@ const PUBLIC = [
   /^\/tour\.html$/,
   /^\/calltime(\.html)?$/,
   /^\/api\/demo-request$/,
+  // Error reports from the error pages, which can show before anyone signs in.
+  /^\/api\/client-error$/,
   /^\/phone-view$/,
   /^\/join(\/|$)/,
   /^\/my\//,

@@ -90,7 +90,9 @@ string (for example Supabase) to use a real database; migrations run on start.
 - **Reset link** (staff profile › My schedule link): gives someone a new My schedule link and feed; the old ones stop working. Use it when a link was forwarded, since the link can clock in, release and pick up shifts.
 - **Activity** (Admin settings › Activity, a History on each game and staff profile): who changed what. Crew changes, publishing, releases, pickups and take-backs, time sheet edits and approvals, clock time added by hand, staff, pay rates, leave, permissions, link resets, copy/delete/import schedule.
 - **Still on the clock**: someone on the clock 30 minutes past their shift's end (12 hours with no shift) is flagged on Time Clock and gets one reminder (Notifications: "I'm still clocked in after my shift ends"), sent with the shift reminders.
-- **Safety**: multi-step saves (games, crew, pickups, staff, rates, leave, permissions, copy schedule, imports) save all or nothing. A person can only have one open clock-in, even if they tap twice. Hours count the hour clocks gain or lose when daylight saving time starts or ends. Each sign-in code takes at most five guesses.
+- **Safety**: multi-step saves (games, crew, pickups, staff, rates, leave, permissions, copy schedule, imports) save all or nothing. A person can only have one open clock-in, even if they tap twice. Hours count the hour clocks gain or lose when daylight saving time starts or ends. Each sign-in code takes at most five guesses. A double tap on a save button sends it once (`src/components/submit-guard.tsx`), and the database keeps one pending pickup request per person and shift and one open swap per pair of shifts; approvals claim the request first, so two at once can't both go through.
+- **Errors** (Admin settings › Activity › Errors): errors on the server (`onRequestError` in `src/instrumentation.ts`) and in browsers (the error pages, via `/api/client-error`) are kept 30 days. Jake gets an email at most every 30 minutes when they happen (`ERRORS_EMAIL`, else `FEEDBACK_EMAIL`, else Jake).
+- **Rate limits** (`src/lib/rate-limit.ts`, counted in the database so every server copy shares them): per internet address, 30 password tries in 15 minutes, 30 sign-in code requests and 60 code checks an hour, 5 sign-ups an hour, 20 error reports an hour; 10 feedback messages an hour per person; 60 address lookups a minute per admin.
 
 ## Not yet
 
@@ -107,6 +109,7 @@ string (for example Supabase) to use a real database; migrations run on start.
 | `npm run seed` | Load sample data into an empty database |
 | `npm run db:generate` | Create a migration after editing `src/db/schema.ts` |
 | `npm run typecheck` / `npm run lint` | Checks |
+| `npx tsx scripts/load-test.ts <address> [people] [rounds]` | Many people opening their pages at once; prints how long pages took and any errors. Needs that copy's `DATABASE_URL` and `SESSION_SECRET`; refuses the live site |
 | `npm test` | Tests: time math, imports, calendar feed, the database migration, and the scheduling, publishing, release and pickup flows run through the real server actions on an in-memory database |
 
 GitHub Actions runs typecheck, lint, tests and a build on every push to main and every pull request (`.github/workflows/ci.yml`).
