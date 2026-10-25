@@ -64,6 +64,7 @@ import { addDays, dayKey, formatDay, formatTime, fromInputValue, hoursBetween, n
 import { endBreakAt } from "@/lib/clock";
 import { nearestPlace } from "@/lib/geo";
 import { autoClockOut, joinCode, newJoinCode } from "@/lib/settings";
+import { allowFromAddress } from "@/lib/rate-limit";
 
 const optional = z
   .string()
@@ -948,6 +949,7 @@ export async function submitProfile(form: FormData) {
   const current = await joinCode();
   if (code.length !== current.length || !timingSafeEqual(Buffer.from(code), Buffer.from(current)))
     throw new Error("This sign-up link is out of date. Ask your scheduler for the new one.");
+  if (!(await allowFromAddress("join", 5, 3600))) throw new Error("Too many sign-ups from here. Try again in an hour.");
   const db = await getDb();
   const waiting = await db
     .select({ id: people.id })
@@ -1749,13 +1751,19 @@ export async function pickUpShift(_prev: ClockResult, form: FormData): Promise<C
     };
   if (offer.requested) return { ok: "You already asked for that shift. An administrator will approve it." };
   const db = await getDb();
-  await db.insert(pickupRequests).values({
-    personId: person.id,
-    eventId: offer.eventId,
-    positionId: offer.positionId,
-    shiftId: released ? offer.shiftId : null,
-    createdAt: nowLocal(),
-  });
+  // The database keeps one pending request per person and shift, so a double tap files it once.
+  const [filed] = await db
+    .insert(pickupRequests)
+    .values({
+      personId: person.id,
+      eventId: offer.eventId,
+      positionId: offer.positionId,
+      shiftId: released ? offer.shiftId : null,
+      createdAt: nowLocal(),
+    })
+    .onConflictDoNothing()
+    .returning({ id: pickupRequests.id });
+  if (!filed) return { ok: "You already asked for that shift. An administrator will approve it." };
   await audit(
     "shift.pickup_requested",
     `asked to pick up ${offer.released ? `${offer.released.byName}'s released shift` : "an open shift"}: ${shiftLine(offer)}.`,
@@ -1848,11 +1856,25 @@ async function declineRequests(reqs: PickupRequest[], why: string) {
 export async function approvePickup(_prev: ClockResult, form: FormData): Promise<ClockResult> {
   await requirePower("requests");
   const db = await getDb();
+  // Claimed first, so two approvals at once (a double tap, or two admins) can't both fill a spot.
+  // It goes back to pending if it can't be approved after all.
   const [req] = await db
-    .select()
-    .from(pickupRequests)
-    .where(and(eq(pickupRequests.id, id.safeParse(form.get("id")).data ?? 0), eq(pickupRequests.status, "pending")));
+    .update(pickupRequests)
+    .set({ status: "approved", decidedAt: nowLocal() })
+    .where(and(eq(pickupRequests.id, id.safeParse(form.get("id")).data ?? 0), eq(pickupRequests.status, "pending")))
+    .returning();
   if (!req) return { error: "That request was already handled." };
+  const result = await approveClaimedPickup(req);
+  if (result.error)
+    await db
+      .update(pickupRequests)
+      .set({ status: "pending", decidedAt: null })
+      .where(and(eq(pickupRequests.id, req.id), eq(pickupRequests.status, "approved")));
+  return result;
+}
+
+async function approveClaimedPickup(req: PickupRequest): Promise<NonNullable<ClockResult>> {
+  const db = await getDb();
   const [person] = await db
     .select({ id: people.id, name: people.name, firstName: people.firstName, lastName: people.lastName })
     .from(people)
@@ -1936,7 +1958,6 @@ export async function approvePickup(_prev: ClockResult, form: FormData): Promise
               ),
             );
   }
-  await db.update(pickupRequests).set({ status: "approved", decidedAt: now }).where(eq(pickupRequests.id, req.id));
   await notify(person.id, "changed", { subject: "Shift pickup approved", text: `You're on ${line}. It's on your schedule.` });
   await declineRequests(others, "someone else was approved for it.");
   revalidatePath("/", "layout");
@@ -2576,6 +2597,8 @@ export async function requestSignInCode(_prev: SignInState, form: FormData): Pro
     .trim()
     .toLowerCase();
   if (!/^\S+@\S+\.\S+$/.test(email)) return { step: "email", error: "Enter your email." };
+  // Besides the per-person limit below, one address can't ask for codes for lots of emails (2026-10-25).
+  if (!(await allowFromAddress("sign-in-code", 30, 3600))) return { step: "email", error: "Too many codes asked for from here. Wait a while, then try again." };
   const sent: SignInState = {
     step: "code",
     email,
@@ -2651,6 +2674,7 @@ export async function verifySignInCode(_prev: SignInState, form: FormData): Prom
   const code = String(form.get("code") ?? "").replace(/\D/g, "");
   const again = (error: string): SignInState => ({ step: "code", email, error });
   if (code.length !== 6) return again("Enter the 6-digit code from the email.");
+  if (!(await allowFromAddress("sign-in-check", 60, 3600))) return again("Too many tries from here. Wait a while, then try again.");
   const db = await getDb();
   const person = await staffByEmail(email);
   if (!person) return again("That code isn't right, or it expired. Ask for a new one.");

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { feedback } from "@/db/schema";
 import { sendEmail } from "@/lib/email";
+import { allowHit } from "@/lib/rate-limit";
 import { emailSender } from "@/lib/settings";
 import { isDemo } from "@/lib/demo-mode";
 import { ROLE_LABEL } from "@/lib/permissions";
@@ -28,6 +29,8 @@ export async function sendFeedback(_prev: FeedbackResult, form: FormData): Promi
   if (!me) return { error: "Sign in again, then send it." };
   const parsed = input.safeParse({ kind: form.get("kind"), name: form.get("name"), message: form.get("message") });
   if (!parsed.success) return { error: "Fill in your name and your message." };
+  // Each one is an email, so at most 10 an hour per person (2026-10-25).
+  if (!(await allowHit(`feedback:${me.id}`, 10, 3600))) return { error: "You've sent a lot in the last hour. Try again later." };
   const { kind, name, message } = parsed.data;
   const at = nowLocal();
   const when = `${formatDay(at)}, ${at.slice(0, 4)} at ${formatTime(at)}`;

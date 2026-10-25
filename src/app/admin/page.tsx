@@ -3,6 +3,7 @@ import { weekAheadChoice } from "@/lib/week-ahead";
 import { SchedulerPublishForm } from "./scheduler-publish";
 import Link from "next/link";
 import { ActivityList } from "@/components/activity-list";
+import { errorCount } from "@/lib/errors";
 import { PageHeader, SegmentTabs } from "@/components/ui";
 import { listAudit } from "@/lib/audit";
 import { getDb } from "@/db";
@@ -598,7 +599,7 @@ function DataSection() {
 }
 
 async function ActivitySection() {
-  const recent = await listAudit({ limit: 8 });
+  const [recent, errors] = await Promise.all([listAudit({ limit: 8 }), errorCount(7)]);
   return (
     <section id="activity" className="card mb-6 scroll-mt-4">
       <div className="flex items-baseline justify-between gap-3 border-b border-slate-100 p-5 pb-3">
@@ -611,6 +612,14 @@ async function ActivitySection() {
         </Link>
       </div>
       <ActivityList entries={recent} />
+      <div className="flex items-baseline justify-between gap-3 border-t border-slate-100 px-5 py-3">
+        <p className="text-sm text-slate-500">
+          {errors === 0 ? "No errors in the last 7 days." : `${errors} ${errors === 1 ? "error" : "errors"} in the last 7 days.`}
+        </p>
+        <Link href="/admin/errors" className="text-sm font-medium whitespace-nowrap text-brand hover:underline">
+          Errors ›
+        </Link>
+      </div>
     </section>
   );
 }

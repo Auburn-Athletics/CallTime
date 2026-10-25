@@ -427,7 +427,13 @@ export const shiftSwaps = pgTable(
     answeredAt: localTime("answered_at"),
     decidedAt: localTime("decided_at"),
   },
-  (t) => [index("shift_swaps_status").on(t.status)],
+  (t) => [
+    index("shift_swaps_status").on(t.status),
+    // One open request per pair of shifts, even when the button is tapped twice (2026-10-25).
+    uniqueIndex("shift_swaps_one_open")
+      .on(t.fromShiftId, t.toShiftId)
+      .where(sql`${t.status} in ('asked', 'accepted')`),
+  ],
 );
 
 export const pickupRequests = pgTable(
@@ -449,7 +455,13 @@ export const pickupRequests = pgTable(
     createdAt: localTime("created_at").notNull(),
     decidedAt: localTime("decided_at"),
   },
-  (t) => [index("pickup_requests_status").on(t.status)],
+  (t) => [
+    index("pickup_requests_status").on(t.status),
+    // One pending request per person and shift, even when the button is tapped twice (2026-10-25).
+    uniqueIndex("pickup_requests_one_pending")
+      .on(t.personId, t.eventId, t.positionId, sql`coalesce(${t.shiftId}, 0)`)
+      .where(sql`${t.status} = 'pending'`),
+  ],
 );
 
 // Clock-ins and clock-outs. A punch links to the shift it was for when there
@@ -792,4 +804,27 @@ export const feedback = pgTable("feedback", {
   message: text("message").notNull(),
   personId: integer("person_id").references(() => people.id, { onDelete: "set null" }),
   sentAt: localTime("sent_at").notNull(),
+});
+
+// Errors from the server and from people's browsers (Admin settings › Errors, 2026-10-25), kept 30 days.
+// "source" is "server" or "browser"; "digest" is the code shown on the error page.
+export const errorLog = pgTable(
+  "error_log",
+  {
+    id: serial("id").primaryKey(),
+    at: localTime("at").notNull(),
+    source: text("source").notNull(),
+    path: text("path"),
+    message: text("message").notNull(),
+    digest: text("digest"),
+    personId: integer("person_id").references(() => people.id, { onDelete: "set null" }),
+  },
+  (t) => [index("error_log_at").on(t.at)],
+);
+
+// Counters for rate limits (src/lib/rate-limit.ts), shared by every server copy.
+export const rateLimits = pgTable("rate_limits", {
+  key: text("key").primaryKey(),
+  windowStart: timestamp("window_start", { withTimezone: true, mode: "string" }).notNull(),
+  hits: integer("hits").notNull(),
 });

@@ -12,6 +12,7 @@ import {
   type RegistrationResponseJSON,
 } from "@simplewebauthn/server";
 import { getDb } from "@/db";
+import { allowFromAddress } from "@/lib/rate-limit";
 import { passkeys, passwords, people } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import {
@@ -48,6 +49,8 @@ export async function signInWithPassword(_prev: Result | null, form: FormData): 
     .toLowerCase();
   const password = String(form.get("password") ?? "");
   if (!email || !password) return { error: "Enter your email and password." };
+  // Each account locks after wrong passwords; this also stops one address guessing across many accounts (2026-10-25).
+  if (!(await allowFromAddress("password", 30, 900))) return { error: "Too many tries from here. Wait 15 minutes, or email yourself a code." };
   const person = await activeStaffByEmail(email);
   const db = await getDb();
   const [saved] = person ? await db.select().from(passwords).where(eq(passwords.personId, person.id)) : [];

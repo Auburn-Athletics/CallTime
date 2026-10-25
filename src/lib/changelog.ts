@@ -8,6 +8,14 @@ export type ChangeAudience = "all" | "admin" | "scheduler" | "employee";
 export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
+  // October 25, 2026
+  { date: "2026-10-25", for: "all", text: "Tapping a save button twice no longer saves twice: the button dims and a thin bar runs across the top until it's done." },
+  { date: "2026-10-25", for: "all", text: "Pages show a loading screen right away on slow connections, and broken or old links show a \"Page not found\" page with a way back." },
+  { date: "2026-10-25", for: "all", text: "If CallTime can't load at all, the error page has a link to the call sheet saved on your phone." },
+  { date: "2026-10-25", for: "admin", text: "Admin settings › Activity shows how many errors happened this week, with an Errors page listing them. Jake gets an email when errors happen (at most one every 30 minutes)." },
+  { date: "2026-10-25", for: "admin", text: "Approving the same pickup or swap twice at once (a double tap, or two admins) can no longer put someone on two spots or undo the swap." },
+  { date: "2026-10-25", for: "all", text: "Behind the scenes: limits on how often one internet address can try passwords, ask for sign-in codes or sign up, and on how much feedback one person can send an hour." },
+
   // October 22, 2026
   { date: "2026-10-22", for: "all", text: "Security update for the software CallTime is built on, and for its email sender." },
   { date: "2026-10-22", for: "all", text: "On phones, the bottom tab bar shows up to five tabs and puts the rest under More, and the Time Clock page no longer slides sideways." },

@@ -6,6 +6,7 @@ import { adminRequests, clockOutsWaiting, openPunch } from "@/lib/data";
 import { LegalFooter } from "@/components/legal";
 import { SortableTables } from "@/components/sortable-tables";
 import { OfflineSaver } from "@/components/offline-saver";
+import { SubmitGuard } from "@/components/submit-guard";
 import { LocationWatcher } from "@/components/location-watcher";
 import { can, isAdmin, viewer } from "@/lib/permissions";
 import { autoClockOutOn, getBranding } from "@/lib/settings";
@@ -103,6 +104,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         {me && branding.background && <BackgroundImage {...branding.background} />}
         {watchLocation && <LocationWatcher active={onTheClock} />}
         {me && <OfflineSaver />}
+        <SubmitGuard />
         <div className="md:flex md:min-h-screen">
           <Nav
             me={me && { role: me.role, scheduleToken: me.scheduleToken, powers: [...me.powers] }}
