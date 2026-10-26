@@ -4,7 +4,11 @@ import type { AchievementRule } from "@/db/schema";
 
 export const RULES: { id: AchievementRule; label: string; hint: string }[] = [
   { id: "manual", label: "Given by an administrator", hint: "Only given by hand, from a person's profile or here." },
-  { id: "shifts", label: "Shifts worked", hint: "Unlocks when someone has worked this many shifts, optionally only on some show types or one position." },
+  {
+    id: "shifts",
+    label: "Shifts worked",
+    hint: "Unlocks when someone has worked this many shifts, optionally only on some show types or one position.",
+  },
   {
     id: "availability",
     label: "Availability in on time",
