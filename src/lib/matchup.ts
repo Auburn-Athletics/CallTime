@@ -147,6 +147,7 @@ function finishedGames(schedule: Json[], teamId: string, beforeIso: string) {
           opponent: them.team?.shortDisplayName ?? them.team?.location ?? them.team?.displayName ?? "",
           atVs: (us.homeAway === "away" ? "at" : "vs") as LastGame["atVs"],
           day: day(e.date),
+          opponentId: String(them.id ?? them.team?.id),
         },
       ];
     });
@@ -159,6 +160,25 @@ async function ratingRows(path: string): Promise<Json[]> {
   const pages = Math.min(Number(first.pages) || 1, 10);
   const rest = await Promise.all(Array.from({ length: pages - 1 }, (_, i) => get(`${NCAA}/rankings/${path}?page=${i + 2}`, 21_600)));
   return [first, ...rest].flatMap((p) => p?.data ?? []);
+}
+
+const tally = (results: LastGame["result"][]) => {
+  const n = (r: LastGame["result"]) => results.filter((x) => x === r).length;
+  return n("T") ? `${n("W")}-${n("L")}-${n("T")}` : `${n("W")}-${n("L")}`;
+};
+
+/**
+ * Conference record from the team's results against the conference in the game's standings (volleyball and
+ * soccer feeds don't give one, Jake 2026-10-26: shown only once there's a conference game).
+ */
+function confFromStandings(summary: Json, teamId: string, games: ReturnType<typeof finishedGames>): string | null {
+  for (const g of summary?.standings?.groups ?? []) {
+    const ids = new Set<string>((g.standings?.entries ?? []).map((e: Json) => String(e.id)));
+    if (!ids.has(teamId)) continue;
+    const results = games.filter((x) => ids.has(x.opponentId)).map((x) => x.result);
+    return results.length ? tally(results) : null;
+  }
+  return null;
 }
 
 const gamesIn = (record: string | null) =>
@@ -182,7 +202,7 @@ async function ratingOf(sport: SportDef, names: string[], record: string | null)
     const row = rows.find((x) => want.includes(plain(x.School ?? x.school ?? x.Team)));
     if (!row) return null;
     const rank = parseInt(row.Rank ?? row.rank, 10);
-    if (!Number.isFinite(rank) || Math.abs(gamesIn(row.Record ?? row.record) - played) > 2) return null;
+    if (!Number.isFinite(rank) || Math.abs(gamesIn(row.Record ?? row.record) - played) > 4) return null;
     return { label: r.label, rank };
   }
   return null;
@@ -209,30 +229,36 @@ function leadersOf(summary: Json, teamId: string): Leader[] {
     .slice(0, 5);
 }
 
+/** The team's most recent result, without the opponent's id. */
+function lastOf(games: ReturnType<typeof finishedGames>): LastGame | null {
+  const g = games[games.length - 1];
+  return g ? { result: g.result, score: g.score, opponent: g.opponent, atVs: g.atVs, day: g.day } : null;
+}
+
 /** One side of the matchup. */
 async function side(sport: SportDef, game: Json, summary: Json, c: Json, schedule: Json[]): Promise<TeamSide> {
   const id = String(c.id ?? c.team?.id);
   const header = (summary?.header?.competitions?.[0]?.competitors ?? []).find((h: Json) => String(h.id ?? h.team?.id) === id);
   const games = finishedGames(schedule, id, game.date);
   const results = games.map((g) => g.result);
-  const fromGames = games.length
-    ? [results.filter((r) => r === "W").length, results.filter((r) => r === "L").length, results.filter((r) => r === "T").length]
-    : null;
   const record =
     hasGames(recordOf(header?.record, "total", "overall")) ??
     hasGames(recordOf(c.records ?? c.record, "total", "overall")) ??
-    (fromGames ? fromGames.slice(0, fromGames[2] ? 3 : 2).join("-") : null);
+    (games.length ? tally(results) : null);
   const t = header?.team ?? c.team ?? {};
   return {
     name: t.displayName ?? t.location ?? "",
     logo: t.logos?.[0]?.href ?? t.logo ?? null,
     home: c.homeAway === "home",
     record,
-    confRecord: hasGames(recordOf(header?.record, "vsconf", "conference")) ?? hasGames(recordOf(c.records ?? c.record, "vsconf", "conference")),
+    confRecord:
+      hasGames(recordOf(header?.record, "vsconf", "conference")) ??
+      hasGames(recordOf(c.records ?? c.record, "vsconf", "conference")) ??
+      confFromStandings(summary, id, games),
     rank: rankOf(header) ?? rankOf(c),
     rating: await ratingOf(sport, [t.location, t.shortDisplayName, t.nickname], record).catch(() => null),
     streak: streakOf(results),
-    lastGame: games[games.length - 1] ?? null,
+    lastGame: lastOf(games),
     leaders: leadersOf(summary, id),
   };
 }
