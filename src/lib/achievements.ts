@@ -33,7 +33,7 @@ export async function listAchievements(): Promise<Achievement[]> {
     ...a,
     holders: count.get(a.id) ?? 0,
     ruleText: ruleText(a, {
-      showType: a.showTypeId ? typeName.get(a.showTypeId) : null,
+      showTypes: a.showTypeIds.map((id) => typeName.get(id)).filter((n): n is string => !!n),
       position: a.positionId ? posName.get(a.positionId) : null,
     }),
   }));
@@ -181,6 +181,7 @@ export async function checkAchievements(opts: { onlyId?: number; force?: boolean
     .from(people)
     .where(and(eq(people.active, true), eq(people.approved, true), isNull(people.removedAt)));
   const current = new Set(staff.map((p) => p.id));
+  const liveTypes = new Set((await db.select({ id: showTypes.id }).from(showTypes)).map((t) => t.id));
   let unlocked = 0;
 
   const needsAllTime = list.some((a) => a.rule === "first_position" || (a.rule === "shifts" && a.period === "all_time"));
@@ -198,6 +199,9 @@ export async function checkAchievements(opts: { onlyId?: number; force?: boolean
     !have.has(`${a.id}:${personId}:${o.ref ?? ""}`) && (await unlock(a, personId, o));
 
   for (const a of list) {
+    // A show type deleted since is left out; with none left the achievement counts any show type.
+    const types = new Set(a.showTypeIds.filter((id) => liveTypes.has(id)));
+    const typeOk = (w: Worked) => !types.size || (w.showTypeId != null && types.has(w.showTypeId));
     if (a.rule === "shifts") {
       const from = a.period === "all_time" ? "0000" : a.period === "calendar_year" ? `${day.slice(0, 4)}-01-01` : year.from;
       const ref = a.period === "all_time" ? "" : a.period === "calendar_year" ? day.slice(0, 4) : year.key;
@@ -205,7 +209,7 @@ export async function checkAchievements(opts: { onlyId?: number; force?: boolean
       const byPerson = new Map<number, Worked[]>();
       for (const w of allWorked) {
         if (w.endsAt < from || !current.has(w.personId)) continue;
-        if ((a.showTypeId && w.showTypeId !== a.showTypeId) || (a.positionId && w.positionId !== a.positionId)) continue;
+        if (!typeOk(w) || (a.positionId && w.positionId !== a.positionId)) continue;
         byPerson.set(w.personId, [...(byPerson.get(w.personId) ?? []), w]);
       }
       for (const [personId, shifts] of byPerson) {
@@ -217,12 +221,12 @@ export async function checkAchievements(opts: { onlyId?: number; force?: boolean
     } else if (a.rule === "first_position") {
       const first = new Map<string, Worked>();
       for (const w of [...allWorked].sort((x, y) => x.endsAt.localeCompare(y.endsAt))) {
-        if (!current.has(w.personId) || (a.showTypeId && w.showTypeId !== a.showTypeId)) continue;
+        if (!current.has(w.personId) || !typeOk(w)) continue;
         const key = `${w.personId}:${w.positionId}`;
         if (!first.has(key)) first.set(key, w);
       }
       for (const w of first.values()) {
-        const detail = `${w.positionName}${a.showTypeId && w.showTypeName ? ` on ${w.showTypeName}` : ""}`;
+        const detail = `${w.positionName}${types.size && w.showTypeName ? ` on ${w.showTypeName}` : ""}`;
         if (await give(a, w.personId, { ref: String(w.positionId), detail, announce: w.endsAt >= recent })) unlocked++;
       }
     } else if (a.rule === "availability") {

@@ -17,7 +17,7 @@ type Def = {
   rule: AchievementRule;
   count: number | null;
   period: string | null;
-  showTypeId: number | null;
+  showTypeIds: number[];
   positionId: number | null;
   active: boolean;
 };
@@ -134,17 +134,23 @@ function AchievementForm({
           </label>
         )}
         {(rule === "shifts" || rule === "first_position") && (
-          <label className="block">
-            <span className="label">Show type</span>
-            <select name="showTypeId" defaultValue={a?.showTypeId ?? ""} className="input">
-              <option value="">Any show type</option>
+          <fieldset>
+            <legend className="label">Show Types</legend>
+            <p className="mb-2 text-xs text-slate-500">
+              Only shifts on the ones you check count. Leave them all unchecked to count every show type, or check all but trainings and Office Hours
+              to leave those out.
+            </p>
+            <ul className="grid max-h-56 gap-1 overflow-y-auto rounded-xl border border-slate-200 p-2 sm:grid-cols-2">
               {showTypes.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
+                <li key={t.id}>
+                  <label className="flex items-center gap-2 rounded-md px-2 py-1 text-sm hover:bg-slate-50">
+                    <input type="checkbox" name="showTypeIds" value={t.id} defaultChecked={a?.showTypeIds.includes(t.id)} />
+                    {t.name}
+                  </label>
+                </li>
               ))}
-            </select>
-          </label>
+            </ul>
+          </fieldset>
         )}
         {rule === "shifts" && (
           <label className="block">

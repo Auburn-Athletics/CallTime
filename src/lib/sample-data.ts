@@ -863,7 +863,7 @@ export async function seedSampleDepartment(db: Db) {
         description: "Worked a first linear shift at a new position.",
         badge: "🎧",
         rule: "first_position",
-        showTypeId: show["Linear broadcast"],
+        showTypeIds: [show["Linear broadcast"]],
         createdAt: nowLocal(),
       },
       { name: "Team Player", description: "Went above and beyond for the crew.", badge: "⭐", rule: "manual", createdAt: nowLocal() },

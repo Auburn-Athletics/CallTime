@@ -45,7 +45,10 @@ describe("achievements", () => {
     await expect(actions.saveAchievement(null, form({ name: "Nope", rule: "manual", active: "on" }))).rejects.toThrow();
 
     await signInAs(d.admin.id);
-    const r = await actions.saveAchievement(null, form({ name: "Two Down", badge: "🎬", rule: "shifts", count: 2, period: "all_time", active: "on" }));
+    const r = await actions.saveAchievement(
+      null,
+      form({ name: "Two Down", badge: "🎬", rule: "shifts", count: 2, period: "all_time", active: "on" }),
+    );
     expect(r.ok).toMatch(/1 person unlocked it/);
     expect((await lib.achievementsOf(d.ann.id)).map((a) => a.name)).toEqual(["Two Down"]);
     // Saving again doesn't give it twice.
@@ -56,8 +59,26 @@ describe("achievements", () => {
 
     // Three shifts needed on a show type nobody worked: nothing.
     const [other] = await d.db.insert(d.s.showTypes).values({ name: "Linear broadcast", color: "blue" }).returning();
-    await actions.saveAchievement(null, form({ name: "Linear Three", rule: "shifts", count: 1, period: "school_year", showTypeId: other.id, active: "on" }));
+    await actions.saveAchievement(
+      null,
+      form({ name: "Linear Three", rule: "shifts", count: 1, period: "school_year", showTypeIds: other.id, active: "on" }),
+    );
     expect((await lib.achievementsOf(d.ann.id)).some((a) => a.name === "Linear Three")).toBe(false);
+    // Several show types: a shift on any of them counts, and a training show type left unchecked doesn't.
+    const [training] = await d.db.insert(d.s.showTypes).values({ name: "Training", color: "gray" }).returning();
+    await actions.saveAchievement(
+      null,
+      form({ name: "Games Only", rule: "shifts", count: 1, period: "all_time", showTypeIds: [other.id, d.show.id], active: "on" }),
+    );
+    expect((await lib.achievementsOf(d.ann.id)).some((a) => a.name === "Games Only")).toBe(true);
+    const games = (await lib.listAchievements()).find((a) => a.name === "Games Only")!;
+    expect(games.showTypeIds.sort()).toEqual([other.id, d.show.id].sort());
+    expect(games.ruleText).toMatch(/^Work 1 shift on .+ or .+$/);
+    await actions.saveAchievement(
+      null,
+      form({ name: "Trainings Only", rule: "shifts", count: 1, period: "all_time", showTypeIds: training.id, active: "on" }),
+    );
+    expect((await lib.achievementsOf(d.ann.id)).some((a) => a.name === "Trainings Only")).toBe(false);
 
     // First shift at a new position: once per position, with the position named.
     await actions.saveAchievement(null, form({ name: "New Seat", rule: "first_position", active: "on" }));

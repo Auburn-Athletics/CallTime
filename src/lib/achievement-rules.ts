@@ -4,7 +4,7 @@ import type { AchievementRule } from "@/db/schema";
 
 export const RULES: { id: AchievementRule; label: string; hint: string }[] = [
   { id: "manual", label: "Given by an administrator", hint: "Only given by hand, from a person's profile or here." },
-  { id: "shifts", label: "Shifts worked", hint: "Unlocks when someone has worked this many shifts, optionally of one show type or position." },
+  { id: "shifts", label: "Shifts worked", hint: "Unlocks when someone has worked this many shifts, optionally only on some show types or one position." },
   {
     id: "availability",
     label: "Availability in on time",
@@ -13,7 +13,7 @@ export const RULES: { id: AchievementRule; label: string; hint: string }[] = [
   {
     id: "first_position",
     label: "First shift at a new position",
-    hint: "Unlocks each time someone works their first shift at a position, optionally on one show type.",
+    hint: "Unlocks each time someone works their first shift at a position, optionally only on some show types.",
   },
 ];
 
@@ -30,13 +30,14 @@ export type AchievementDef = {
   rule: AchievementRule;
   count: number | null;
   period: string | null;
-  showTypeId: number | null;
+  showTypeIds: number[];
   positionId: number | null;
 };
 
 /** "20 shifts this school year on Linear broadcast as Camera", in words. */
-export function ruleText(a: AchievementDef, names: { showType?: string | null; position?: string | null }) {
-  const on = names.showType ? ` on ${names.showType}` : "";
+export function ruleText(a: AchievementDef, names: { showTypes?: string[]; position?: string | null }) {
+  const types = names.showTypes ?? [];
+  const on = types.length ? ` on ${types.length > 1 ? `${types.slice(0, -1).join(", ")} or ${types.at(-1)}` : types[0]}` : "";
   const as = names.position ? ` as ${names.position}` : "";
   switch (a.rule) {
     case "shifts": {

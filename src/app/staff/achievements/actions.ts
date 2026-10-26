@@ -33,10 +33,20 @@ export async function saveAchievement(_prev: Result | null, form: FormData): Pro
   const rule = achievementRule.find((r) => r === form.get("rule")) ?? "manual";
   const count = rule === "shifts" || rule === "availability" ? z.coerce.number().int().min(1).max(500).catch(1).parse(form.get("count")) : null;
   const period = rule === "shifts" ? (PERIODS.find((p) => p.id === form.get("period"))?.id ?? "school_year") : null;
-  const showTypeId = rule === "shifts" || rule === "first_position" ? optionalId(form.get("showTypeId")) : null;
+  const showTypeIds =
+    rule === "shifts" || rule === "first_position"
+      ? [
+          ...new Set(
+            form
+              .getAll("showTypeIds")
+              .map((v) => id.safeParse(v).data)
+              .filter((v): v is number => !!v),
+          ),
+        ]
+      : [];
   const positionId = rule === "shifts" ? optionalId(form.get("positionId")) : null;
   const active = form.get("active") === "on";
-  const values = { name, description, badge, rule, count, period, showTypeId, positionId, active };
+  const values = { name, description, badge, rule, count, period, showTypeIds, positionId, active };
   const db = await getDb();
   let saved = achievementId;
   if (saved) await db.update(achievements).set(values).where(eq(achievements.id, saved));

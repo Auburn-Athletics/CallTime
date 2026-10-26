@@ -845,8 +845,9 @@ export const achievements = pgTable("achievements", {
   count: integer("count"),
   // shifts: "school_year" (Aug 1 – Jul 31), "calendar_year" or "all_time".
   period: text("period"),
-  // shifts and first_position: only this show type / position (null = any).
-  showTypeId: integer("show_type_id").references(() => showTypes.id, { onDelete: "set null" }),
+  // shifts and first_position: only these show types (empty = any; Jake, 2026-10-26: several, so trainings and
+  // Office Hours can be left out) and this position (null = any).
+  showTypeIds: integer("show_type_ids").array().notNull().default([]),
   positionId: integer("position_id").references(() => positions.id, { onDelete: "set null" }),
   active: boolean("active").notNull().default(true),
   createdAt: localTime("created_at").notNull(),
