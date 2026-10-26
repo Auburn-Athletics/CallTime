@@ -609,6 +609,7 @@ export const notifyEvent = pgEnum("notify_event", [
   "poll_results",
   "cert_expiring",
   "cert_expiring_admin",
+  "achievement",
 ]);
 
 export const notificationOptOuts = pgTable(
@@ -828,3 +829,46 @@ export const rateLimits = pgTable("rate_limits", {
   windowStart: timestamp("window_start", { withTimezone: true, mode: "string" }).notNull(),
   hits: integer("hits").notNull(),
 });
+
+// Achievements (Jake, 2026-10-26): badges administrators make for their staff. "manual" ones are
+// given by hand; the others unlock on their own (src/lib/achievements.ts) and can be given by hand too.
+export const achievementRule = ["manual", "shifts", "availability", "first_position"] as const;
+export type AchievementRule = (typeof achievementRule)[number];
+export const achievements = pgTable("achievements", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  description: text("description"),
+  // An emoji shown as the badge.
+  badge: text("badge").notNull().default("🏆"),
+  rule: text("rule").$type<AchievementRule>().notNull().default("manual"),
+  // shifts: how many; availability: months in a row.
+  count: integer("count"),
+  // shifts: "school_year" (Aug 1 – Jul 31), "calendar_year" or "all_time".
+  period: text("period"),
+  // shifts and first_position: only this show type / position (null = any).
+  showTypeId: integer("show_type_id").references(() => showTypes.id, { onDelete: "set null" }),
+  positionId: integer("position_id").references(() => positions.id, { onDelete: "set null" }),
+  active: boolean("active").notNull().default(true),
+  createdAt: localTime("created_at").notNull(),
+});
+
+export const personAchievements = pgTable(
+  "person_achievements",
+  {
+    id: serial("id").primaryKey(),
+    achievementId: integer("achievement_id")
+      .notNull()
+      .references(() => achievements.id, { onDelete: "cascade" }),
+    personId: integer("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    // What it was earned for, so it's earned once each: the school year ("2026-27"), the position, or "" for once ever.
+    ref: text("ref").notNull().default(""),
+    detail: text("detail"),
+    awardedAt: localTime("awarded_at").notNull(),
+    // Null when it unlocked on its own.
+    awardedById: integer("awarded_by_id").references(() => people.id, { onDelete: "set null" }),
+    note: text("note"),
+  },
+  (t) => [uniqueIndex("person_achievements_once").on(t.achievementId, t.personId, t.ref), index("person_achievements_person").on(t.personId)],
+);

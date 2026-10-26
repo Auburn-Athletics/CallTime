@@ -290,7 +290,10 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                 {admin && (
                   <form action={resetJoinLink} className="mt-3">
                     <p className="mb-2 text-slate-600">If the link got passed around, get a new one. The old link stops working.</p>
-                    <ConfirmButton message="Make a new link? The old link stops working, so send the new one to anyone still signing up." className="btn-secondary">
+                    <ConfirmButton
+                      message="Make a new link? The old link stops working, so send the new one to anyone still signing up."
+                      className="btn-secondary"
+                    >
                       Get a New Link
                     </ConfirmButton>
                   </form>

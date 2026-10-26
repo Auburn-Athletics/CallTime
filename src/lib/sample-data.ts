@@ -29,6 +29,8 @@ import {
   pollChoices,
   pollVotes,
   certifications,
+  achievements,
+  personAchievements,
   positionCertifications,
   personCertifications,
 } from "@/db/schema";
@@ -833,6 +835,48 @@ export async function seedSampleDepartment(db: Db) {
       updatedAt: nowLocal(),
     })),
   );
+
+  // Achievements (Jake, 2026-10-26): Jake's three examples turned on, plus one given by hand. The automatic
+  // ones unlock at the first check (opening Staff › Achievements runs it).
+  const achRows = await db
+    .insert(achievements)
+    .values([
+      {
+        name: "Season Regular",
+        description: "Worked 5 shifts this school year.",
+        badge: "🎬",
+        rule: "shifts",
+        count: 5,
+        period: "school_year",
+        createdAt: nowLocal(),
+      },
+      {
+        name: "Always On Time",
+        description: "Turned in availability on time 2 months in a row.",
+        badge: "📅",
+        rule: "availability",
+        count: 2,
+        createdAt: nowLocal(),
+      },
+      {
+        name: "New Seat",
+        description: "Worked a first linear shift at a new position.",
+        badge: "🎧",
+        rule: "first_position",
+        showTypeId: show["Linear broadcast"],
+        createdAt: nowLocal(),
+      },
+      { name: "Team Player", description: "Went above and beyond for the crew.", badge: "⭐", rule: "manual", createdAt: nowLocal() },
+    ])
+    .returning();
+  await db.insert(personAchievements).values({
+    achievementId: achRows.find((a) => a.name === "Team Player")!.id,
+    personId: who("Taylor Nguyen"),
+    ref: "by-hand",
+    awardedAt: `${addDays(start, -3)} 10:00:00`,
+    awardedById: personRows[0].id,
+    note: "Thanks for covering three games in one weekend.",
+  });
 
   await db.execute(
     sql`update people set employee_type_id = et.id from employee_types et where et.works_like = people.type and people.employee_type_id is null`,

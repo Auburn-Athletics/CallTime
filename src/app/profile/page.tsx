@@ -15,6 +15,8 @@ import { SignInSettings } from "@/components/sign-in-security";
 import { Appearance } from "@/components/appearance";
 import { signInMethods } from "@/lib/auth";
 import { PersonCertifications } from "@/components/certifications";
+import { Badges } from "@/components/achievements";
+import { achievementsOf } from "@/lib/achievements";
 import { certsOfPerson, missingCertsOf } from "@/lib/certifications";
 
 export const metadata = { title: "My profile" };
@@ -26,13 +28,14 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const { saved } = await searchParams;
   const day = today();
   const person = (await getPerson(me.id))!;
-  const [prefs, { publicKey }, data, signIn, certs, missingCerts] = await Promise.all([
+  const [prefs, { publicKey }, data, signIn, certs, missingCerts, earned] = await Promise.all([
     notifyPrefs(me.id),
     vapidKeys(),
     profileData(person, day),
     signInMethods(me.id),
     certsOfPerson(me.id),
     missingCertsOf(me.id),
+    achievementsOf(me.id),
   ]);
 
   return (
@@ -93,6 +96,16 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
         <div className="min-w-0 space-y-6 lg:col-span-2">
           {(certs.length > 0 || missingCerts.length > 0) && (
             <PersonCertifications personId={me.id} rows={certs} types={[]} missing={missingCerts} day={day} editable={false} mine />
+          )}
+          {earned.length > 0 && (
+            <section id="achievements" className="card scroll-mt-4">
+              <h2 className="border-b border-slate-100 p-4 font-semibold">
+                My Achievements <span className="font-normal text-slate-500">({earned.length})</span>
+              </h2>
+              <div className="p-4">
+                <Badges rows={earned} />
+              </div>
+            </section>
           )}
           <DownloadShifts day={day} joinedOn={me.joinedOn} />
           <ShiftSections data={data} day={day} scheduleHref={`/my/${me.scheduleToken}`} own />

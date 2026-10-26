@@ -29,6 +29,7 @@ export const EVENTS: { id: NotifyEvent; label: string; adminOnly?: boolean }[] =
   },
   { id: "clockout", label: "I'm still clocked in after my shift ends" },
   { id: "cert_expiring", label: "My certification is about to expire" },
+  { id: "achievement", label: "I unlock an achievement" },
   // Administrators only (Jake, 2026-10-21).
   { id: "released", label: "Someone releases a shift", adminOnly: true },
   { id: "pickup_asked", label: "Someone asks to pick up a shift", adminOnly: true },

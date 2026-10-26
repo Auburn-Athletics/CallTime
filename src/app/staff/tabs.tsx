@@ -9,6 +9,7 @@ const TABS = [
   { href: "/staff/positions", label: "Positions" },
   { href: "/staff/employee-types", label: "Employee Types" },
   { href: "/staff/certifications", label: "Certifications" },
+  { href: "/staff/achievements", label: "Achievements" },
 ];
 
 export function StaffTabs() {

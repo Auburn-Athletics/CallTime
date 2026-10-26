@@ -29,7 +29,7 @@ export function StatusPill({ status, expiresOn, day }: { status: CertStatus; exp
 }
 
 /** A button that opens a pop-up; the form inside closes it when it saves. */
-function DialogButton({
+export function DialogButton({
   label,
   className,
   title,
@@ -75,7 +75,7 @@ function DialogButton({
   );
 }
 
-function Messages({ state }: { state: Result }) {
+export function Messages({ state }: { state: Result }) {
   return (
     <>
       {state?.error && (
@@ -92,7 +92,7 @@ function Messages({ state }: { state: Result }) {
   );
 }
 
-function useClosingAction(action: (prev: Result, form: FormData) => Promise<Result>, close: () => void) {
+export function useClosingAction(action: (prev: Result, form: FormData) => Promise<Result>, close: () => void) {
   const [state, run, pending] = useActionState(action, null);
   useEffect(() => {
     if (state?.ok) setTimeout(close, 900);

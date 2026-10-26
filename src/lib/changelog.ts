@@ -8,6 +8,9 @@ export type ChangeAudience = "all" | "admin" | "scheduler" | "employee";
 export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
+  { date: "2026-10-25", for: "admin", text: "Reports › Scheduled vs. Actual now shows pay too: scheduled pay, actual pay and the difference for each person, and the pay difference on each shift that ran off schedule." },
+  { date: "2026-10-25", for: "admin", text: "New Staff › Achievements: make your own badges and give them by hand, or have them unlock on their own for shifts worked, availability in on time, or a first shift at a new position. Three starter ones are there, turned off until you turn them on." },
+  { date: "2026-10-25", for: "all", text: "Achievements: you'll get a notification when you unlock one, and see yours in your profile under My Achievements." },
   // October 25, 2026
   { date: "2026-10-25", for: "all", text: "Tapping a save button twice no longer saves twice: the button dims and a thin bar runs across the top until it's done." },
   { date: "2026-10-25", for: "all", text: "Pages show a loading screen right away on slow connections, and broken or old links show a \"Page not found\" page with a way back." },

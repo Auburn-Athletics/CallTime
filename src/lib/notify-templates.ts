@@ -84,6 +84,12 @@ export const STARTER_TEMPLATES: Templates = {
     pushTitle: "{title}",
     pushBody: "{details}",
   },
+  achievement: {
+    subject: "{title}",
+    body: `Hi {first_name},\n\n{details}\n\n${OPEN}`,
+    pushTitle: "{title}",
+    pushBody: "{details}",
+  },
   // To administrators (Jake, 2026-10-21).
   released: {
     subject: "{title}",

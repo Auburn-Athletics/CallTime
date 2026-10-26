@@ -17,6 +17,8 @@ import { isAdmin, listCustomRoles, requirePage, schedulerScope } from "@/lib/per
 import { PermissionForm } from "@/app/admin/permissions";
 import { PersonCertifications } from "@/components/certifications";
 import { certsOfPerson, listCertifications, missingCertsOf } from "@/lib/certifications";
+import { Badges, GiveAchievementButton } from "@/components/achievements";
+import { achievementsOf, listAchievements } from "@/lib/achievements";
 
 export default async function PersonPage({ params }: { params: Promise<{ id: string }> }) {
   const me = await requirePage("scheduler");
@@ -27,12 +29,14 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   const scope = admin ? await schedulerScope(person.id) : null;
   const roles = admin ? await listCustomRoles() : [];
   const day = today();
-  const [data, worked, certs, certTypes, missingCerts] = await Promise.all([
+  const [data, worked, certs, certTypes, missingCerts, earned, allAchievements] = await Promise.all([
     profileData(person, day),
     hoursWorked(person.id, addDays(day, 1)),
     certsOfPerson(person.id),
     listCertifications(),
     missingCertsOf(person.id),
+    achievementsOf(person.id),
+    admin ? listAchievements() : [],
   ]);
   const futureOff = person.unavailable.filter((u) => u.day >= day);
   const history = admin ? await listAudit({ personId: person.id, limit: 25 }) : [];
@@ -255,6 +259,24 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
               day={day}
               editable={admin}
             />
+          )}
+          {(earned.length > 0 || admin) && (
+            <section id="achievements" className="card scroll-mt-4">
+              <div className="flex items-center justify-between gap-2 border-b border-slate-100 p-4">
+                <h2 className="font-semibold">Achievements</h2>
+                {admin && (
+                  <GiveAchievementButton
+                    achievements={allAchievements.filter((a) => a.active).map((a) => ({ id: a.id, name: `${a.badge} ${a.name}` }))}
+                    personId={person.id}
+                    label="Give"
+                    className="rounded-md px-2 py-1 text-sm font-medium text-brand hover:bg-slate-100"
+                  />
+                )}
+              </div>
+              <div className="p-4">
+                {earned.length ? <Badges rows={earned} removable={admin} /> : <p className="text-sm text-slate-500">None yet.</p>}
+              </div>
+            </section>
           )}
           <ShiftSections data={data} day={day} scheduleHref={`/schedule?view=list&person=${person.id}`} />
 
