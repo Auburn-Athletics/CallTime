@@ -13,6 +13,8 @@ import { ReleaseShift } from "@/components/release-shift";
 import { SwapRequests, SwapShift } from "@/components/swap-shift";
 import { swapItemsFor } from "@/lib/swaps";
 import { CrewList } from "@/components/crew-list";
+import { MatchupPreview } from "@/components/matchup-preview";
+import { sportOf } from "@/lib/matchup-sports";
 import { EventCard } from "@/components/event-card";
 import { BirthdayBanner, BirthdayCalendar, daysInMonth } from "@/components/birthdays";
 import { SlackPanel } from "@/components/slack-panel";
@@ -546,12 +548,14 @@ async function EmployeeHome({
                     <>
                       {!s.releasedAt && <SwapShift shiftId={s.id} label={`${s.title} · ${s.positionName} · ${formatShortDay(s.startsAt)}`} />}
                       <CrewList shiftId={s.id} label={s.title} />
+                      {features().matchup && sportOf(s) && <MatchupPreview shiftId={s.id} label={s.title} />}
                     </>
                   }
                 />
               ) : (
-                <div className="mt-3 flex">
+                <div className="mt-3 flex flex-wrap gap-2">
                   <CrewList shiftId={s.id} label={s.title} />
+                  {features().matchup && sportOf(s) && <MatchupPreview shiftId={s.id} label={s.title} />}
                 </div>
               )}
             </li>

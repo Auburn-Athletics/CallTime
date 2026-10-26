@@ -26,11 +26,13 @@ import {
   DEFAULT_WEATHER_PLACE,
   weatherEnabled,
   weatherPlace,
+  matchupSchool,
   weeklyLimits,
   emailSender,
   departmentName,
 } from "@/lib/settings";
 import { WeatherPlaceForm } from "./weather-place";
+import { MatchupSchoolForm } from "./matchup-school";
 import { saveAutoClockOutMiles, saveBackgroundLook, saveBackupClockOut, saveFeature, saveWeather } from "./actions";
 import { ClockInWindowForm, EmailSenderForm, FeedbackCopyForm, LateRulesForm, ReminderTimesForm, WeekAheadTimeForm } from "./rule-forms";
 import { rules } from "@/lib/rules";
@@ -526,7 +528,7 @@ async function NotificationsSection() {
 }
 
 async function IntegrationSection() {
-  const [slack, weather, place] = await Promise.all([slackStatus(), weatherEnabled(), weatherPlace()]);
+  const [slack, weather, place, school] = await Promise.all([slackStatus(), weatherEnabled(), weatherPlace(), matchupSchool()]);
   return (
     <>
       <section id="weather" className="card mb-6 scroll-mt-4 p-5">
@@ -553,6 +555,18 @@ async function IntegrationSection() {
         {weather && (
           <div className="mt-4 border-t border-slate-100 pt-4">
             <WeatherPlaceForm current={place.name} isDefault={place === DEFAULT_WEATHER_PLACE} />
+          </div>
+        )}
+      </section>
+      <section id="matchup" className="card mb-6 scroll-mt-4 p-5">
+        <FeatureHeader feature="matchup" on={features().matchup} title="Matchup Preview">
+          {features().matchup
+            ? "A Matchup Preview button on employees' upcoming games: both teams' records, rankings, RPI or NET, streaks, last results and stat leaders, from ESPN and NCAA.com. It shows on games whose Sport, title or show type names the sport, like Football or Volleyball."
+            : "Off: there's no Matchup Preview button on employees' shifts."}
+        </FeatureHeader>
+        {features().matchup && (
+          <div className="mt-4 border-t border-slate-100 pt-4">
+            <MatchupSchoolForm current={school} />
           </div>
         )}
       </section>

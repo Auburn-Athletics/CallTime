@@ -100,8 +100,9 @@ export default function PrivacyPage() {
         <li>
           <strong>For features your department turns on:</strong> work place addresses an administrator enters are looked up with the U.S. Census
           Bureau and OpenStreetMap (Nominatim and Photon) to find them on a map; Game Day Weather asks the National Weather Service for the forecast
-          at a venue; and Slack messages from channels your department connects are shown on the Dashboard. No staff information is sent to these
-          services.
+          at a venue; Matchup Preview asks ESPN and NCAA.com (through ncaa-api.henrygd.me) for team records and stats, with only the school, sport and
+          game date, and team logos in it load from ESPN&rsquo;s image server; and Slack messages from channels your department connects are shown on
+          the Dashboard. No staff information is sent to these services.
         </li>
         <li>When the law requires it, or to protect the safety of people or CallTime.</li>
       </ul>
@@ -116,7 +117,8 @@ export default function PrivacyPage() {
       <p>
         We keep information while your department uses CallTime. When someone leaves, administrators can deactivate or delete them. Their past shifts
         and hours stay in reports and payroll records, which departments are often required to keep. Demo requests are kept only as emails to us,
-        feedback as emails plus the saved words of the message, and errors for 30 days. When a department stops using CallTime, we delete its information when it asks us to, unless the law requires us to keep it.
+        feedback as emails plus the saved words of the message, and errors for 30 days. When a department stops using CallTime, we delete its
+        information when it asks us to, unless the law requires us to keep it.
       </p>
 
       <h2>Your choices and rights</h2>

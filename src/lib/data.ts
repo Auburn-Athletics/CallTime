@@ -435,10 +435,14 @@ export async function upcomingShiftsFor(personId: number, fromDay: string, opts:
       releasedAt: shifts.releasedAt,
       // When the game goes on air, for its weather (Jake, 2026-10-14).
       gameStartsAt: events.startsAt,
+      // For its Matchup Preview (Jake, 2026-10-26).
+      sport: events.sport,
+      showTypeName: showTypes.name,
     })
     .from(shifts)
     .innerJoin(events, eq(events.id, shifts.eventId))
     .innerJoin(positions, eq(positions.id, shifts.positionId))
+    .leftJoin(showTypes, eq(showTypes.id, events.showTypeId))
     .where(
       and(eq(shifts.personId, personId), gte(shifts.startsAt, `${fromDay} 00:00:00`), opts.publishedOnly ? isNotNull(shifts.publishedAt) : undefined),
     )

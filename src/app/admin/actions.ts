@@ -11,11 +11,13 @@ import { MAX_ADMINS } from "@/lib/plan";
 import { requireRole, ROLE_LABEL, requirePower } from "@/lib/permissions";
 import { normalizeHex } from "@/lib/colors";
 import { forgetTimePrefs } from "@/db";
+import { espnSchoolName } from "@/lib/matchup";
 import { FEATURE_KEYS, type Features } from "@/lib/features";
 import { geocode, parseCoords, type Place } from "@/lib/geo";
 import { DATE_FORMATS, isZone, TIME_FORMATS } from "@/lib/regions";
 import { formatTime, WEEKDAY_LONG } from "@/lib/time";
 import {
+  DEFAULT_MATCHUP_SCHOOL,
   DEFAULT_WEATHER_PLACE,
   AUTO_CLOCK_OUT_MILES,
   autoClockOut,
@@ -454,6 +456,7 @@ const FEATURE_NAMES: Record<keyof Features, string> = {
   autoClockOut: "Auto Clock-Out",
   leave: "the Leave tab",
   availability: "the Availability tab",
+  matchup: "Matchup Preview",
 };
 
 /** Admin settings: turning a part of the app on or off (src/lib/features.ts). */
@@ -762,4 +765,21 @@ export async function deleteRole(_prev: Result, form: FormData): Promise<Result>
   await audit("settings.roles", `Deleted the ${gone.name} role.`);
   revalidatePath("/", "layout");
   return { ok: `Deleted ${gone.name}. Anyone who had it is now a ${ROLE_LABEL[gone.base]}.` };
+}
+
+/** Admin settings › Integration › Matchup Preview: the school whose games these are (Jake, 2026-10-26). */
+export async function saveMatchupSchool(_prev: Result, form: FormData): Promise<Result> {
+  await requireRole("admin");
+  const school = String(form.get("school") ?? "")
+    .trim()
+    .slice(0, 80);
+  if (!school) return { error: "Type your school's name, like Auburn." };
+  const found = await espnSchoolName(school);
+  if (found === null) return { error: `ESPN doesn't have a school called "${school}". Try the name ESPN uses, like "Ole Miss" or "Texas A&M".` };
+  await setSettings({ matchupSchool: school === DEFAULT_MATCHUP_SCHOOL ? null : school });
+  await audit("settings.matchup", `Set Matchup Preview's school to ${school}.`);
+  revalidatePath("/admin");
+  return {
+    ok: found ? `Saved. Previews are for ${found}.` : `Saved. ESPN couldn't be reached to check the name, so it'll be checked on the first preview.`,
+  };
 }

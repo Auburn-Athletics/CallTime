@@ -161,6 +161,7 @@ async function refreshTimePrefs(db: Db) {
         autoClockOut: v[FEATURE_KEYS.autoClockOut] !== "off",
         leave: v[FEATURE_KEYS.leave] !== "off",
         availability: v[FEATURE_KEYS.availability] !== "off",
+        matchup: v[FEATURE_KEYS.matchup] !== "off",
       });
       setRules(parseRules(v));
       prefsState.timePrefsAt = Date.now();

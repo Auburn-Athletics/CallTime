@@ -60,7 +60,7 @@ export function ReleaseShift({
             {takingBack ? "Taking back…" : "Take it back"}
           </button>
         </form>
-        {extra && <div className="mt-2 flex">{extra}</div>}
+        {extra && <div className="mt-2 flex flex-wrap gap-2">{extra}</div>}
         {message}
       </div>
     );

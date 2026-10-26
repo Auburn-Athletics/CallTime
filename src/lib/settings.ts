@@ -319,11 +319,20 @@ const JOIN_CODE_KEY = "joinCode";
 
 export async function joinCode(): Promise<string> {
   const db = await getDb();
-  const [row] = await db.select().from(appSettings).where(inArray(appSettings.key, [JOIN_CODE_KEY]));
+  const [row] = await db
+    .select()
+    .from(appSettings)
+    .where(inArray(appSettings.key, [JOIN_CODE_KEY]));
   if (row?.value) return row.value;
   const { randomBytes } = await import("node:crypto");
-  await db.insert(appSettings).values({ key: JOIN_CODE_KEY, value: randomBytes(9).toString("base64url") }).onConflictDoNothing();
-  const [saved] = await db.select().from(appSettings).where(inArray(appSettings.key, [JOIN_CODE_KEY]));
+  await db
+    .insert(appSettings)
+    .values({ key: JOIN_CODE_KEY, value: randomBytes(9).toString("base64url") })
+    .onConflictDoNothing();
+  const [saved] = await db
+    .select()
+    .from(appSettings)
+    .where(inArray(appSettings.key, [JOIN_CODE_KEY]));
   return saved.value;
 }
 
@@ -333,4 +342,18 @@ export async function newJoinCode(): Promise<string> {
   const db = await getDb();
   await db.insert(appSettings).values({ key: JOIN_CODE_KEY, value }).onConflictDoUpdate({ target: appSettings.key, set: { value } });
   return value;
+}
+
+/**
+ * Matchup Preview (Jake, 2026-10-26): the school whose games these are, as sports sites name it
+ * (Admin settings › Integration). Auburn unless it's been changed, or MATCHUP_SCHOOL is set.
+ */
+export const DEFAULT_MATCHUP_SCHOOL = process.env.MATCHUP_SCHOOL ?? "Auburn";
+export async function matchupSchool(): Promise<string> {
+  const db = await getDb();
+  const [row] = await db
+    .select()
+    .from(appSettings)
+    .where(inArray(appSettings.key, ["matchupSchool"]));
+  return row?.value.trim() || DEFAULT_MATCHUP_SCHOOL;
 }

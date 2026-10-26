@@ -5,6 +5,7 @@
 // hands the same values to the browser, so pay labels match on both sides.
 
 // The Leave and Availability tabs too (Jake, 2026-10-21); with Availability off, Availability Due Dates is off as well.
+// Matchup Preview on employees' upcoming shifts too (Jake, 2026-10-26).
 export type Features = {
   clockIn: boolean;
   slack: boolean;
@@ -13,6 +14,7 @@ export type Features = {
   autoClockOut: boolean;
   leave: boolean;
   availability: boolean;
+  matchup: boolean;
 };
 export const DEFAULT_FEATURES: Features = {
   clockIn: true,
@@ -22,6 +24,7 @@ export const DEFAULT_FEATURES: Features = {
   autoClockOut: true,
   leave: true,
   availability: true,
+  matchup: true,
 };
 
 /** The app_settings key for each; the value is "off" when turned off and missing when on. */
@@ -33,6 +36,7 @@ export const FEATURE_KEYS: Record<keyof Features, string> = {
   autoClockOut: "autoClockOutOn",
   leave: "leaveOn",
   availability: "availabilityOn",
+  matchup: "matchupOn",
 };
 
 const holder = globalThis as unknown as { __FEATURES?: Features };

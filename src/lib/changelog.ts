@@ -8,6 +8,8 @@ export type ChangeAudience = "all" | "admin" | "scheduler" | "employee";
 export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
+  { date: "2026-10-25", for: "all", text: "New Matchup Preview button on your upcoming games: both teams' record, conference record, ranking, RPI or NET, streak, last result and stat leaders, from ESPN and NCAA.com." },
+  { date: "2026-10-25", for: "admin", text: "Admin settings › Integration › Matchup Preview: turn the button on or off and set your school. It shows on games whose Sport, title or show type names the sport." },
   { date: "2026-10-25", for: "admin", text: "Reports › Scheduled vs. Actual now shows pay too: scheduled pay, actual pay and the difference for each person, and the pay difference on each shift that ran off schedule." },
   { date: "2026-10-25", for: "admin", text: "New Staff › Achievements: make your own badges and give them by hand, or have them unlock on their own for shifts worked, availability in on time, or a first shift at a new position. Three starter ones are there, turned off until you turn them on." },
   { date: "2026-10-25", for: "all", text: "Achievements: you'll get a notification when you unlock one, and see yours in your profile under My Achievements." },

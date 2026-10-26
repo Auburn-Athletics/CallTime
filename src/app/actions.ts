@@ -3,6 +3,7 @@
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lt, ne, notInArray, or, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { features } from "@/lib/features";
+import { loadMatchup, type MatchupResult } from "@/lib/matchup";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -2081,6 +2082,28 @@ export async function crewList(shiftId: number, token?: string): Promise<CrewLis
 }
 
 /**
+ * The Matchup Preview button on an employee's shift (Jake, 2026-10-26): both
+ * teams' records, rankings, streaks, last results and stat leaders, from
+ * ESPN and NCAA.com (src/lib/matchup.ts). Only for someone on the shift.
+ */
+export async function matchupPreview(shiftId: number, token?: string): Promise<MatchupResult> {
+  const form = new FormData();
+  if (token) form.set("token", token);
+  const person = await clockPerson(form);
+  if (!person) return { error: "Sign in again to see the matchup." };
+  if (!features().matchup) return { error: "Matchup Preview is turned off." };
+  const db = await getDb();
+  const [mine] = await db
+    .select({ personId: shifts.personId, title: events.title, sport: events.sport, startsAt: events.startsAt, showTypeName: showTypes.name })
+    .from(shifts)
+    .innerJoin(events, eq(events.id, shifts.eventId))
+    .leftJoin(showTypes, eq(showTypes.id, events.showTypeId))
+    .where(eq(shifts.id, z.number().int().parse(shiftId)));
+  if (!mine || mine.personId !== person.id) return { error: "That shift isn't on your schedule anymore." };
+  return loadMatchup(mine);
+}
+
+/**
  * Crew releasing one of their published, upcoming shifts to the coworkers
  * they pick (sendTo) from those who can work it. It stays theirs until one of
  * them picks it up and an administrator approves.
@@ -2567,7 +2590,12 @@ async function wrongCodesToday(personId: number) {
 
 /** Tells the administrators once that someone kept guessing an account's sign-in code. */
 async function warnAdminsAboutGuessing(person: { id: number; firstName: string; lastName: string; email: string | null }) {
-  await audit("signin.locked", `Emailed sign-in codes stopped for today for ${person.firstName} ${person.lastName}: too many wrong codes.`, { personId: person.id }, null);
+  await audit(
+    "signin.locked",
+    `Emailed sign-in codes stopped for today for ${person.firstName} ${person.lastName}: too many wrong codes.`,
+    { personId: person.id },
+    null,
+  );
   const db = await getDb();
   const admins = await db
     .select({ email: people.email })
@@ -2598,7 +2626,8 @@ export async function requestSignInCode(_prev: SignInState, form: FormData): Pro
     .toLowerCase();
   if (!/^\S+@\S+\.\S+$/.test(email)) return { step: "email", error: "Enter your email." };
   // Besides the per-person limit below, one address can't ask for codes for lots of emails (2026-10-25).
-  if (!(await allowFromAddress("sign-in-code", 30, 3600))) return { step: "email", error: "Too many codes asked for from here. Wait a while, then try again." };
+  if (!(await allowFromAddress("sign-in-code", 30, 3600)))
+    return { step: "email", error: "Too many codes asked for from here. Wait a while, then try again." };
   const sent: SignInState = {
     step: "code",
     email,
