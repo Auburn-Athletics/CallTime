@@ -8,6 +8,9 @@ export type ChangeAudience = "all" | "admin" | "scheduler" | "employee";
 export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
+  { date: "2026-10-26", for: "all", text: "On a coworker's birthday, the Dashboard banner has a Wish Happy Birthday button. They get a notification saying you wished them, and on your birthday you'll see how many coworkers wished you." },
+  { date: "2026-10-26", for: "all", text: "A happy birthday push notification on your birthday. Turn it off in Profile › Notifications (\"It's my birthday\")." },
+  { date: "2026-10-26", for: "admin", text: "Achievements can unlock for birthday wishes sent. Birthday Buddy (5), Party Starter (10) and Birthday Champion (20) are added and on. The birthday greeting's wording is in Admin settings › Notifications › Message Templates." },
   { date: "2026-10-26", for: "admin", text: "Achievements can now count several show types at once: check the ones that count, so trainings and Office Hours shifts can be left out." },
   { date: "2026-10-25", for: "all", text: "New Matchup Preview button on your upcoming games: both teams' record, conference record, ranking, RPI or NET, streak, last result and stat leaders, from ESPN and NCAA.com." },
   { date: "2026-10-25", for: "admin", text: "Admin settings › Integration › Matchup Preview: turn the button on or off and set your school. It shows on games whose Sport, title or show type names the sport." },

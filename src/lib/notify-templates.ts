@@ -90,6 +90,19 @@ export const STARTER_TEMPLATES: Templates = {
     pushTitle: "{title}",
     pushBody: "{details}",
   },
+  // On your birthday (Jake, 2026-10-27).
+  birthday: {
+    subject: "Happy birthday, {first_name}! 🎂",
+    body: "Happy birthday, {first_name}!\n\nEveryone at {sender} hopes you have a great day. 🎉",
+    pushTitle: "Happy birthday, {first_name}! 🎂",
+    pushBody: "Everyone at {sender} hopes you have a great day. 🎉",
+  },
+  birthday_wish: {
+    subject: "{title}",
+    body: `Hi {first_name},\n\n{details}\n\n${OPEN}`,
+    pushTitle: "{title}",
+    pushBody: "{details}",
+  },
   // To administrators (Jake, 2026-10-21).
   released: {
     subject: "{title}",

@@ -610,6 +610,9 @@ export const notifyEvent = pgEnum("notify_event", [
   "cert_expiring",
   "cert_expiring_admin",
   "achievement",
+  // Jake, 2026-10-27: a greeting on your birthday, and a coworker wishing you a happy one.
+  "birthday",
+  "birthday_wish",
 ]);
 
 export const notificationOptOuts = pgTable(
@@ -832,7 +835,8 @@ export const rateLimits = pgTable("rate_limits", {
 
 // Achievements (Jake, 2026-10-26): badges administrators make for their staff. "manual" ones are
 // given by hand; the others unlock on their own (src/lib/achievements.ts) and can be given by hand too.
-export const achievementRule = ["manual", "shifts", "availability", "first_position"] as const;
+// birthday_wishes (Jake, 2026-10-27): wished this many coworkers a happy birthday.
+export const achievementRule = ["manual", "shifts", "availability", "first_position", "birthday_wishes"] as const;
 export type AchievementRule = (typeof achievementRule)[number];
 export const achievements = pgTable("achievements", {
   id: serial("id").primaryKey(),
@@ -872,4 +876,21 @@ export const personAchievements = pgTable(
     note: text("note"),
   },
   (t) => [uniqueIndex("person_achievements_once").on(t.achievementId, t.personId, t.ref), index("person_achievements_person").on(t.personId)],
+);
+
+// Wish Happy Birthday on the Dashboard's birthday banner (Jake, 2026-10-27): once per coworker per year.
+export const birthdayWishes = pgTable(
+  "birthday_wishes",
+  {
+    id: serial("id").primaryKey(),
+    fromPersonId: integer("from_person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    toPersonId: integer("to_person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    year: integer("year").notNull(),
+    wishedAt: localTime("wished_at").notNull(),
+  },
+  (t) => [uniqueIndex("birthday_wishes_once").on(t.fromPersonId, t.toPersonId, t.year), index("birthday_wishes_to").on(t.toPersonId, t.year)],
 );

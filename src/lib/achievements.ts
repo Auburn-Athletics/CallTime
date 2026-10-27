@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { achievements, appSettings, people, personAchievements, positions, showTypes } from "@/db/schema";
+import { type AchievementRule, achievements, appSettings, birthdayWishes, people, personAchievements, positions, showTypes } from "@/db/schema";
 import { lateAvailability, punchesBetween, scheduledHours } from "@/lib/data";
 import { features } from "@/lib/features";
 import { notify } from "@/lib/notify";
@@ -155,7 +155,7 @@ async function workedShifts(fromDay: string): Promise<Worked[]> {
  * reminders at most once an hour, and right after an administrator saves an achievement
  * (`onlyId`, `force`). Returns how many were unlocked.
  */
-export async function checkAchievements(opts: { onlyId?: number; force?: boolean } = {}) {
+export async function checkAchievements(opts: { onlyId?: number; force?: boolean; rule?: AchievementRule } = {}) {
   const db = await getDb();
   const now = nowLocal();
   if (!opts.force) {
@@ -171,7 +171,13 @@ export async function checkAchievements(opts: { onlyId?: number; force?: boolean
     await db
       .select()
       .from(achievements)
-      .where(and(eq(achievements.active, true), opts.onlyId ? eq(achievements.id, opts.onlyId) : undefined))
+      .where(
+        and(
+          eq(achievements.active, true),
+          opts.onlyId ? eq(achievements.id, opts.onlyId) : undefined,
+          opts.rule ? eq(achievements.rule, opts.rule) : undefined,
+        ),
+      )
   ).filter((a) => a.rule !== "manual");
   if (!list.length) return 0;
   const day = today();
@@ -245,6 +251,20 @@ export async function checkAchievements(opts: { onlyId?: number; force?: boolean
         // They had to be here for every one of those due dates.
         if (late.has(p.id) || p.joinedOn > dates[months[0]]) continue;
         if (await give(a, p.id, { announce: `${lastDue} 23:59:59` >= recent })) unlocked++;
+      }
+    } else if (a.rule === "birthday_wishes") {
+      const need = Math.max(1, a.count ?? 1);
+      const sent = await db
+        .select({
+          personId: birthdayWishes.fromPersonId,
+          n: sql<number>`count(*)::int`,
+          reached: sql<string>`to_char(max(${birthdayWishes.wishedAt}), 'YYYY-MM-DD HH24:MI:SS')`,
+        })
+        .from(birthdayWishes)
+        .groupBy(birthdayWishes.fromPersonId);
+      for (const s of sent) {
+        if (s.n < need || !current.has(s.personId)) continue;
+        if (await give(a, s.personId, { announce: s.reached >= recent })) unlocked++;
       }
     }
   }

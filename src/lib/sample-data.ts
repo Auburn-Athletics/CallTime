@@ -867,6 +867,30 @@ export async function seedSampleDepartment(db: Db) {
         createdAt: nowLocal(),
       },
       { name: "Team Player", description: "Went above and beyond for the crew.", badge: "⭐", rule: "manual", createdAt: nowLocal() },
+      {
+        name: "Birthday Buddy",
+        description: "Wished 5 coworkers a happy birthday.",
+        badge: "🎂",
+        rule: "birthday_wishes",
+        count: 5,
+        createdAt: nowLocal(),
+      },
+      {
+        name: "Party Starter",
+        description: "Wished 10 coworkers a happy birthday.",
+        badge: "🎈",
+        rule: "birthday_wishes",
+        count: 10,
+        createdAt: nowLocal(),
+      },
+      {
+        name: "Birthday Champion",
+        description: "Wished 20 coworkers a happy birthday.",
+        badge: "🥳",
+        rule: "birthday_wishes",
+        count: 20,
+        createdAt: nowLocal(),
+      },
     ])
     .returning();
   await db.insert(personAchievements).values({

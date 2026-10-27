@@ -19,6 +19,11 @@ export const RULES: { id: AchievementRule; label: string; hint: string }[] = [
     label: "First shift at a new position",
     hint: "Unlocks each time someone works their first shift at a position, optionally only on some show types.",
   },
+  {
+    id: "birthday_wishes",
+    label: "Birthday wishes sent",
+    hint: "Unlocks when someone has wished this many coworkers a happy birthday from the Dashboard.",
+  },
 ];
 
 export const PERIODS = [
@@ -28,7 +33,31 @@ export const PERIODS = [
 ] as const;
 export type Period = (typeof PERIODS)[number]["id"];
 
-export const BADGES = ["🏆", "⭐", "🎬", "🎥", "🎧", "📺", "🎙️", "🏈", "⚾", "🏀", "⚽", "🏐", "📅", "⏰", "🚀", "🔥", "💪", "🎉", "🥇", "🏅"];
+export const BADGES = [
+  "🏆",
+  "⭐",
+  "🎬",
+  "🎥",
+  "🎧",
+  "📺",
+  "🎙️",
+  "🏈",
+  "⚾",
+  "🏀",
+  "⚽",
+  "🏐",
+  "📅",
+  "⏰",
+  "🚀",
+  "🔥",
+  "💪",
+  "🎉",
+  "🎂",
+  "🎈",
+  "🥳",
+  "🥇",
+  "🏅",
+];
 
 export type AchievementDef = {
   rule: AchievementRule;
@@ -50,6 +79,8 @@ export function ruleText(a: AchievementDef, names: { showTypes?: string[]; posit
     }
     case "availability":
       return `Turn in availability on time ${a.count ?? 1} ${a.count === 1 ? "month" : "months in a row"}`;
+    case "birthday_wishes":
+      return `Wish ${a.count ?? 1} ${a.count === 1 ? "coworker" : "coworkers"} a happy birthday`;
     case "first_position":
       return `Work a first shift at a new position${on}`;
     default:

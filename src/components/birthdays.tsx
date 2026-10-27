@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Avatar } from "@/components/ui";
+import { WishBirthdayButton } from "@/components/wish-birthday";
 import { addDays, dateLocale, weekdayHeaders, weekStart } from "@/lib/time";
 
 type Birthday = { id: number; name: string; firstName: string; lastName: string; photoVersion: string | null; on: string };
@@ -27,7 +28,16 @@ const list = (names: string[]) => (names.length < 3 ? names.join(" and ") : `${n
  * Across the top of the Dashboard on someone's birthday. The birthday person
  * gets their own greeting; everyone else is told whose birthday it is.
  */
-export function BirthdayBanner({ today, meId }: { today: Birthday[]; meId: number }) {
+export function BirthdayBanner({
+  today,
+  meId,
+  wishes = { sentTo: [], received: 0 },
+}: {
+  today: Birthday[];
+  meId: number;
+  /** Whose birthdays this person already wished today, and how many coworkers wished them (Jake, 2026-10-27). */
+  wishes?: { sentTo: number[]; received: number };
+}) {
   if (!today.length) return null;
   const mine = today.some((b) => b.id === meId);
   const others = today.filter((b) => b.id !== meId);
@@ -46,12 +56,24 @@ export function BirthdayBanner({ today, meId }: { today: Birthday[]; meId: numbe
                 The whole crew is celebrating you today.
                 {others.length > 0 && ` You share it with ${list(others.map((b) => b.firstName))}.`}
               </p>
+              {wishes.received > 0 && (
+                <p className="mt-1 text-sm font-medium text-slate-800">
+                  🎈 {wishes.received} {wishes.received === 1 ? "coworker has" : "coworkers have"} wished you a happy birthday.
+                </p>
+              )}
             </>
           ) : (
             <>
               <p className="text-lg font-bold text-brand">It&apos;s {list(others.map((b) => b.firstName))}&apos;s birthday today!</p>
               <p className="text-sm text-slate-700">Be sure to wish {others.length === 1 ? "them" : "them all"} a happy birthday.</p>
             </>
+          )}
+          {others.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-2">
+              {others.map((b) => (
+                <WishBirthdayButton key={b.id} personId={b.id} firstName={b.firstName} wished={wishes.sentTo.includes(b.id)} />
+              ))}
+            </div>
           )}
         </div>
         <div className="ml-auto hidden -space-x-2 sm:flex">

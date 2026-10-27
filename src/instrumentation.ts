@@ -12,6 +12,7 @@ export async function register() {
   const { sendCertReminders } = await import("@/lib/certifications");
   const { sendChangesEmail } = await import("@/lib/changes-email");
   const { checkAchievements } = await import("@/lib/achievements");
+  const { sendBirthdayGreetings } = await import("@/lib/birthday-wishes");
   const { markReminderRun } = await import("@/lib/status");
   const run = () => {
     markReminderRun().catch((e) => console.error("Status mark failed:", e));
@@ -21,6 +22,7 @@ export async function register() {
     sendCertReminders().catch((e) => console.error("Certification reminders failed:", e));
     sendChangesEmail().catch((e) => console.error("What Changed This Week failed:", e));
     checkAchievements().catch((e) => console.error("Achievements failed:", e));
+    sendBirthdayGreetings().catch((e) => console.error("Birthday greetings failed:", e));
   };
   setTimeout(run, 15_000);
   setInterval(run, 5 * 60_000);

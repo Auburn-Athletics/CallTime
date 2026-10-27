@@ -31,7 +31,10 @@ export async function saveAchievement(_prev: Result | null, form: FormData): Pro
   const rawBadge = String(form.get("badge") ?? "").trim();
   const badge = BADGES.includes(rawBadge) ? rawBadge : [...rawBadge].slice(0, 2).join("") || "🏆";
   const rule = achievementRule.find((r) => r === form.get("rule")) ?? "manual";
-  const count = rule === "shifts" || rule === "availability" ? z.coerce.number().int().min(1).max(500).catch(1).parse(form.get("count")) : null;
+  const count =
+    rule === "shifts" || rule === "availability" || rule === "birthday_wishes"
+      ? z.coerce.number().int().min(1).max(500).catch(1).parse(form.get("count"))
+      : null;
   const period = rule === "shifts" ? (PERIODS.find((p) => p.id === form.get("period"))?.id ?? "school_year") : null;
   const showTypeIds =
     rule === "shifts" || rule === "first_position"

@@ -106,15 +106,17 @@ function AchievementForm({
           </select>
           <span className="mt-1 block text-xs text-slate-500">{RULES.find((r) => r.id === rule)?.hint}</span>
         </label>
-        {(rule === "shifts" || rule === "availability") && (
+        {(rule === "shifts" || rule === "availability" || rule === "birthday_wishes") && (
           <label className="block">
-            <span className="label">{rule === "shifts" ? "How many shifts" : "How many months in a row"}</span>
+            <span className="label">
+              {rule === "shifts" ? "How many shifts" : rule === "birthday_wishes" ? "How many birthday wishes" : "How many months in a row"}
+            </span>
             <input
               name="count"
               type="number"
               min={1}
               max={500}
-              defaultValue={a?.count ?? (rule === "shifts" ? 20 : 3)}
+              defaultValue={a?.count ?? (rule === "shifts" ? 20 : rule === "birthday_wishes" ? 5 : 3)}
               className="input w-28"
               required
             />

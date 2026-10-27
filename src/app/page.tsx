@@ -17,6 +17,7 @@ import { MatchupPreview } from "@/components/matchup-preview";
 import { sportOf } from "@/lib/matchup-sports";
 import { EventCard } from "@/components/event-card";
 import { BirthdayBanner, BirthdayCalendar, daysInMonth } from "@/components/birthdays";
+import { wishesToday } from "@/lib/birthday-wishes";
 import { SlackPanel } from "@/components/slack-panel";
 import { slackFeeds } from "@/lib/slack";
 import { loadForecast, weatherAt } from "@/lib/weather";
@@ -74,7 +75,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <span className="btn-primary shrink-0">Make a Password</span>
         </Link>
       )}
-      <BirthdayBanner today={birthdaysToday} meId={viewer.id} />
+      <BirthdayBanner today={birthdaysToday} meId={viewer.id} wishes={birthdaysToday.length ? await wishesToday(viewer.id, day) : undefined} />
     </>
   );
   // The month the birthday calendar shows: this month unless its arrows picked another.
