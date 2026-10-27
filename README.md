@@ -127,6 +127,7 @@ GitHub Actions runs typecheck, lint, tests and a build on every push to main and
      - a department Gmail account: `SMTP_HOST=smtp.gmail.com`, `SMTP_USER` (the Gmail address), `SMTP_PASS` (a Google "app password", which needs 2-Step Verification on that account); optional `EMAIL_FROM`, e.g. `Auburn Crew <crew.example@gmail.com>`. Gmail allows about 500 emails a day; or
      - Resend: `RESEND_API_KEY`, `EMAIL_FROM` (Resend only sends to anyone once you verify a domain you control).
    - `CRON_SECRET`: a random string, for shift reminders (below).
+   - `SEARCH_INDEXING`: leave unset to keep the site out of Google and other search engines. Set to `1` to let them list the website (`/calltime`) and policy pages; the signed-in app is never listed. Set it once the site has its own domain (put that domain in `APP_URL`, or in `SITE_URL` if the app lives elsewhere).
    - Never set `SIGN_IN_TEST_CODES` on the live site.
 3. **Shift reminders**: Vercel doesn't keep a server running, and its free cron runs once a day, so use a free scheduler (e.g. cron-job.org) to call `https://<site>/api/cron/reminders` every 5 minutes with the header `Authorization: Bearer <CRON_SECRET>`, or simply put the secret in the address: `https://<site>/api/cron/reminders?key=<CRON_SECRET>`.
 

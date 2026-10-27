@@ -9,6 +9,8 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
   // October 27, 2026
+  { date: "2026-10-27", for: "admin", text: "The CallTime website is ready for Google and AI search: a clearer page title and headings, a description search engines read, a sitemap, a robots file and an llms.txt summary, and it opens much faster (screenshots load as separate files; Lighthouse now scores 100 on speed, accessibility, best practices and SEO). It stays hidden from search until SEARCH_INDEXING is turned on (after the new domain and Auburn's IP answer); the signed-in app is never listed." },
+  { date: "2026-10-27", for: "admin", text: "Fixed: the CallTime website's browser-tab icon now shows." },
   { date: "2026-10-27", for: "all", text: "Design polish: matching corners on cards, pop-ups and buttons, three button sizes used everywhere, softer shadows under pop-ups and menus, and line icons for close and done marks instead of typed symbols." },
   { date: "2026-10-27", for: "all", text: "Pages load with a gray outline in the shape of the page (Dashboard, Schedule, Staff, Payroll, Reports, Time Clock), so nothing jumps when it arrives. Empty lists show a small icon, and a button for the next step where there is one." },
   { date: "2026-10-27", for: "admin", text: "The CallTime website now uses the app's burnt orange as its one accent color, has the CallTime icon in the browser tab, and matches the app's corner sizes. Its small orange labels now meet the color contrast rule." },

@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { indexable, siteUrl } from "@/lib/seo";
 import { LINK_COOKIE, readSessionToken, SESSION_COOKIE } from "@/lib/session-token";
 
 // Pages anyone can open: signing in, new-hire sign-up, a crew member's private
@@ -12,6 +13,8 @@ const PUBLIC = [
   /^\/sign-in/,
   /^\/(privacy|terms|cookies|accessibility)$/,
   /^\/fonts\//,
+  // The website's screenshots (2026-10-27), served as files so the page opens fast.
+  /^\/site\//,
   /^\/tour\.html$/,
   /^\/calltime(\.html)?$/,
   /^\/api\/demo-request$/,
@@ -30,12 +33,28 @@ const PUBLIC = [
   /^\/api\/call-sheet$/,
   /^\/api\/cron\//,
   /^\/manifest\.webmanifest$/,
+  // Search engine files (src/lib/seo.ts); they say "hidden" until search is turned on.
+  /^\/(robots\.txt|sitemap\.xml|llms\.txt)$/,
   /^\/(icon|apple-icon)/,
   /^\/favicon\.ico$/,
 ];
 
+/**
+ * Search engines skip every page but the website and policy pages, and those too until search is
+ * turned on (src/lib/seo.ts, 2026-10-27). The website names its own domain as the one to list.
+ */
+function searchTags(res: NextResponse, pathname: string) {
+  if (!indexable(pathname)) res.headers.set("X-Robots-Tag", "noindex, nofollow");
+  else if (siteUrl()) res.headers.set("Link", `<${siteUrl()}${pathname === "/calltime.html" ? "/calltime" : pathname}>; rel="canonical"`);
+  return res;
+}
+
 /** Everything else needs a signed-in staff member. */
 export function middleware(req: NextRequest) {
+  return searchTags(gate(req), req.nextUrl.pathname);
+}
+
+function gate(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
   if (PUBLIC.some((p) => p.test(pathname))) {
     const res = NextResponse.next();
