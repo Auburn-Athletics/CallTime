@@ -1,0 +1,217 @@
+"use server";
+
+import { and, eq, sql } from "drizzle-orm";
+import { redirect } from "next/navigation";
+import {
+  generateAuthenticationOptions,
+  generateRegistrationOptions,
+  verifyAuthenticationResponse,
+  verifyRegistrationResponse,
+  type AuthenticationResponseJSON,
+  type AuthenticatorTransportFuture,
+  type RegistrationResponseJSON,
+} from "@simplewebauthn/server";
+import { getDb } from "@/db";
+import { allowFromAddress } from "@/lib/rate-limit";
+import { passkeys, passwords, people } from "@/db/schema";
+import { audit } from "@/lib/audit";
+import {
+  activeStaffByEmail,
+  checkPassword,
+  clearCodeSignIn,
+  deviceName,
+  hashPassword,
+  LOCK_MINUTES,
+  MAX_PASSWORD_FAILURES,
+  passwordProblem,
+  rememberChallenge,
+  relyingParty,
+  safeNext,
+  signedInByCode,
+  startSession,
+  takeChallenge,
+} from "@/lib/auth";
+import { currentPerson } from "@/lib/session";
+import { nowLocal, toDate, toLocal } from "@/lib/time";
+
+type Result = { error?: string; ok?: string };
+
+const WRONG = "That email and password don't match. First time signing in, or forgot your password? Email yourself a code instead.";
+
+/** Where someone lands after signing in: the notification setup the first time, else where they were going. */
+const landing = (person: { notificationsSetAt: string | null }, next: string) =>
+  person.notificationsSetAt ? next : `/welcome?next=${encodeURIComponent(next)}`;
+
+/** Sign in with email and password. */
+export async function signInWithPassword(_prev: Result | null, form: FormData): Promise<Result> {
+  const email = String(form.get("email") ?? "")
+    .trim()
+    .toLowerCase();
+  const password = String(form.get("password") ?? "");
+  if (!email || !password) return { error: "Enter your email and password." };
+  // Each account locks after wrong passwords; this also stops one address guessing across many accounts (2026-10-25).
+  if (!(await allowFromAddress("password", 30, 900))) return { error: "Too many tries from here. Wait 15 minutes, or email yourself a code." };
+  const person = await activeStaffByEmail(email);
+  const db = await getDb();
+  const [saved] = person ? await db.select().from(passwords).where(eq(passwords.personId, person.id)) : [];
+  const now = nowLocal();
+  if (saved?.lockedUntil && saved.lockedUntil > now)
+    return { error: `Too many wrong passwords. Wait ${LOCK_MINUTES} minutes, or email yourself a code to sign in now.` };
+  if (!person || !saved || !(await checkPassword(password, saved.hash))) {
+    if (saved) {
+      // Counted in one step, so guesses sent all at once still stop at the limit.
+      const [row] = await db
+        .update(passwords)
+        .set({ failures: sql`${passwords.failures} + 1` })
+        .where(eq(passwords.personId, saved.personId))
+        .returning({ failures: passwords.failures });
+      if (row.failures >= MAX_PASSWORD_FAILURES) {
+        await db
+          .update(passwords)
+          .set({ failures: 0, lockedUntil: toLocal(new Date(toDate(now).getTime() + LOCK_MINUTES * 60_000)) })
+          .where(eq(passwords.personId, saved.personId));
+        return { error: `Too many wrong passwords. Wait ${LOCK_MINUTES} minutes, or email yourself a code to sign in now.` };
+      }
+    }
+    return { error: WRONG };
+  }
+  await db.update(passwords).set({ failures: 0, lockedUntil: null }).where(eq(passwords.personId, person.id));
+  await startSession(person.id);
+  redirect(landing(person, safeNext(form.get("next"))));
+}
+
+/**
+ * Makes or changes the signed-in person's password. Right after an emailed-code
+ * sign-in no current password is needed (that's how a forgotten one is reset).
+ */
+export async function setPassword(_prev: Result | null, form: FormData): Promise<Result> {
+  const me = await currentPerson();
+  if (!me) return { error: "Sign in again, then set your password." };
+  const password = String(form.get("password") ?? "");
+  const problem = passwordProblem(password, String(form.get("confirm") ?? ""), me.email);
+  if (problem) return { error: problem };
+  const db = await getDb();
+  const [saved] = await db.select().from(passwords).where(eq(passwords.personId, me.id));
+  if (saved && !(await signedInByCode(me.id)) && !(await checkPassword(String(form.get("current") ?? ""), saved.hash)))
+    return { error: "Your current password isn't right." };
+  const values = { hash: await hashPassword(password), setAt: nowLocal(), failures: 0, lockedUntil: null };
+  await db
+    .insert(passwords)
+    .values({ personId: me.id, ...values })
+    .onConflictDoUpdate({ target: passwords.personId, set: values });
+  await clearCodeSignIn();
+  await audit(saved ? "password.changed" : "password.created", saved ? "Changed their password." : "Made a password.");
+  return { ok: saved ? "Password changed." : "Password saved." };
+}
+
+/** Step 1 of turning on Face ID on this device: what the browser should make. */
+export async function passkeyRegistrationOptions() {
+  const me = await currentPerson();
+  if (!me) return { error: "Sign in again, then turn on Face ID." };
+  const { rpID } = await relyingParty();
+  const db = await getDb();
+  const mine = await db.select({ id: passkeys.id, transports: passkeys.transports }).from(passkeys).where(eq(passkeys.personId, me.id));
+  const options = await generateRegistrationOptions({
+    rpName: "CallTime",
+    rpID,
+    userName: me.email ?? `${me.firstName} ${me.lastName}`,
+    userDisplayName: `${me.firstName} ${me.lastName}`,
+    userID: new TextEncoder().encode(`calltime-${me.id}`),
+    attestationType: "none",
+    excludeCredentials: mine.map((k) => ({ id: k.id, transports: (k.transports ?? undefined) as AuthenticatorTransportFuture[] | undefined })),
+    // Saved on the device (so sign-in doesn't need the email first), unlocked with Face ID, Touch ID or a fingerprint.
+    authenticatorSelection: { residentKey: "required", userVerification: "required" },
+  });
+  await rememberChallenge(options.challenge, me.id);
+  return { options };
+}
+
+/** Step 2: saves the passkey the device made. */
+export async function savePasskey(response: RegistrationResponseJSON): Promise<Result & { key?: { id: string; deviceName: string } }> {
+  const me = await currentPerson();
+  const expected = await takeChallenge();
+  if (!me || !expected || expected.personId !== me.id) return { error: "That took too long. Try again." };
+  const { rpID, origin } = await relyingParty();
+  let verified;
+  try {
+    verified = await verifyRegistrationResponse({ response, expectedChallenge: expected.challenge, expectedOrigin: origin, expectedRPID: rpID });
+  } catch (e) {
+    console.error("Passkey registration failed:", e);
+    return { error: "Face ID couldn't be turned on. Try again." };
+  }
+  if (!verified.verified) return { error: "Face ID couldn't be turned on. Try again." };
+  const { credential } = verified.registrationInfo;
+  const db = await getDb();
+  const name = await deviceName();
+  await db
+    .insert(passkeys)
+    .values({
+      id: credential.id,
+      personId: me.id,
+      publicKey: Buffer.from(credential.publicKey).toString("base64url"),
+      counter: credential.counter,
+      transports: credential.transports ?? null,
+      deviceName: name,
+      createdAt: nowLocal(),
+    })
+    .onConflictDoNothing();
+  await audit("passkey.added", `Turned on Face ID / fingerprint sign-in on their ${name}.`);
+  return { ok: `Face ID sign-in is on for this ${name}.`, key: { id: credential.id, deviceName: name } };
+}
+
+/** Sign in with Face ID, step 1: a challenge for any passkey saved on this device. */
+export async function passkeySignInOptions() {
+  const { rpID } = await relyingParty();
+  const options = await generateAuthenticationOptions({ rpID, userVerification: "required" });
+  await rememberChallenge(options.challenge);
+  return options;
+}
+
+/** Step 2: checks what the device signed, then signs that person in. */
+export async function signInWithPasskey(response: AuthenticationResponseJSON, next?: string): Promise<{ error?: string; to?: string }> {
+  const expected = await takeChallenge();
+  if (!expected) return { error: "That took too long. Try again." };
+  const db = await getDb();
+  const [row] = await db
+    .select({ key: passkeys, person: people })
+    .from(passkeys)
+    .innerJoin(people, eq(people.id, passkeys.personId))
+    .where(and(eq(passkeys.id, response.id), eq(people.active, true), eq(people.approved, true)));
+  if (!row) return { error: "This device's Face ID isn't set up for CallTime anymore. Sign in with your password or an emailed code." };
+  const { rpID, origin } = await relyingParty();
+  let verified;
+  try {
+    verified = await verifyAuthenticationResponse({
+      response,
+      expectedChallenge: expected.challenge,
+      expectedOrigin: origin,
+      expectedRPID: rpID,
+      credential: {
+        id: row.key.id,
+        publicKey: new Uint8Array(Buffer.from(row.key.publicKey, "base64url")),
+        counter: row.key.counter,
+        transports: (row.key.transports ?? undefined) as AuthenticatorTransportFuture[] | undefined,
+      },
+    });
+  } catch (e) {
+    console.error("Passkey sign-in failed:", e);
+    return { error: "Face ID sign-in didn't work. Try again, or use your password." };
+  }
+  if (!verified.verified) return { error: "Face ID sign-in didn't work. Try again, or use your password." };
+  await db.update(passkeys).set({ counter: verified.authenticationInfo.newCounter, lastUsedAt: nowLocal() }).where(eq(passkeys.id, row.key.id));
+  await startSession(row.person.id);
+  return { to: landing(row.person, safeNext(next)) };
+}
+
+/** Turns Face ID sign-in off for one of the signed-in person's devices. */
+export async function removePasskey(id: string): Promise<Result> {
+  const me = await currentPerson();
+  if (!me) return { error: "Sign in again." };
+  const db = await getDb();
+  const [gone] = await db
+    .delete(passkeys)
+    .where(and(eq(passkeys.id, id), eq(passkeys.personId, me.id)))
+    .returning();
+  if (gone) await audit("passkey.removed", `Turned off Face ID / fingerprint sign-in on their ${gone.deviceName}.`);
+  return { ok: "Removed." };
+}

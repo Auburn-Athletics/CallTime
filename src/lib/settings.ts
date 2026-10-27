@@ -13,6 +13,8 @@ export { NAV_COLOR_CHOICES } from "@/lib/colors";
 // logo for the top left. The logo is stored base64-encoded in app_settings.
 
 export type Branding = {
+  /** The department's name (Admin settings › Customization, Jake 2026-10-21); null shows "CallTime". */
+  departmentName: string | null;
   navColor: string;
   navText: string;
   topColor: string | null;
@@ -33,12 +35,13 @@ export async function getBranding(): Promise<Branding> {
   const rows = await db
     .select()
     .from(appSettings)
-    .where(inArray(appSettings.key, ["navColor", "topColor", "logoVersion", "bgVersion", "bgFade", "bgFit"]));
+    .where(inArray(appSettings.key, ["departmentName", "navColor", "topColor", "logoVersion", "bgVersion", "bgFade", "bgFit"]));
   const get = (k: string) => rows.find((r) => r.key === k)?.value;
   const navColor = normalizeHex(get("navColor") ?? "") ?? DEFAULT_NAV_COLOR;
   const topColor = normalizeHex(get("topColor") ?? "");
   const version = get("logoVersion");
   return {
+    departmentName: get("departmentName")?.trim() || null,
     navColor,
     navText: textOn(navColor),
     topColor,
@@ -48,6 +51,32 @@ export async function getBranding(): Promise<Branding> {
       ? { url: `/brand/background?v=${get("bgVersion")}`, faded: get("bgFade") !== "off", fit: get("bgFit") === "center" ? "center" : "fill" }
       : null,
   };
+}
+
+/** The department's name, or null when none is set. */
+export async function departmentName() {
+  const db = await getDb();
+  const [row] = await db
+    .select()
+    .from(appSettings)
+    .where(inArray(appSettings.key, ["departmentName"]));
+  return row?.value.trim() || null;
+}
+
+/**
+ * Who email comes from (Admin settings › Notifications › Email Sender, Jake 2026-10-21): the name people see
+ * and where replies go; and who else gets Leave Feedback and Request a Feature. null = not set.
+ */
+export type EmailSender = { fromName: string | null; replyTo: string | null; feedbackCopy: string | null };
+
+export async function emailSender(): Promise<EmailSender> {
+  const db = await getDb();
+  const rows = await db
+    .select()
+    .from(appSettings)
+    .where(inArray(appSettings.key, ["emailFromName", "emailReplyTo", "feedbackCopyTo"]));
+  const v = (k: string) => rows.find((r) => r.key === k)?.value.trim() || null;
+  return { fromName: v("emailFromName"), replyTo: v("emailReplyTo"), feedbackCopy: v("feedbackCopyTo") };
 }
 
 /** The logo ("logo") or background picture ("bg"), stored base64-encoded with its type. */
@@ -103,22 +132,30 @@ export async function weeklyLimits(): Promise<WeeklyLimits> {
 export const personLimit = (p: { type: PersonType; weeklyHourLimit: number | null }, limits: WeeklyLimits) =>
   features().hourLimits ? (p.weeklyHourLimit ?? limits[p.type]) : null;
 
-// How many minutes before a shift starts crew can clock in, picked on Admin
-// settings (Jake, 2026-10-14).
-export const CLOCK_IN_EARLY_CHOICES = [5, 10, 15] as const;
-export const DEFAULT_CLOCK_IN_EARLY = 5;
+/** Whether the Dashboard shows Game Day Weather (Admin settings › Integration, Jake 2026-10-15). On unless turned off. */
+/** Where Game Day Weather is for (Admin settings › Integration, Jake 2026-10-21). */
+export type WeatherPlace = { name: string; lat: number; lng: number };
 
-export async function clockInEarlyMinutes(): Promise<number> {
+/** Auburn, Alabama, unless WEATHER_LAT and WEATHER_LON say otherwise. */
+export const DEFAULT_WEATHER_PLACE: WeatherPlace = {
+  name: process.env.WEATHER_PLACE_NAME ?? (process.env.WEATHER_LAT ? "Your area" : "Auburn, Alabama"),
+  lat: Number(process.env.WEATHER_LAT) || 32.6025,
+  lng: Number(process.env.WEATHER_LON) || -85.4898,
+};
+
+export async function weatherPlace(): Promise<WeatherPlace> {
   const db = await getDb();
   const [row] = await db
     .select()
     .from(appSettings)
-    .where(inArray(appSettings.key, ["clockInEarlyMinutes"]));
-  const n = Number(row?.value);
-  return (CLOCK_IN_EARLY_CHOICES as readonly number[]).includes(n) ? n : DEFAULT_CLOCK_IN_EARLY;
+    .where(inArray(appSettings.key, ["weatherPlace"]));
+  try {
+    const p = row && (JSON.parse(row.value) as WeatherPlace);
+    if (p && typeof p.name === "string" && Number.isFinite(p.lat) && Number.isFinite(p.lng)) return p;
+  } catch {}
+  return DEFAULT_WEATHER_PLACE;
 }
 
-/** Whether the Dashboard shows Game Day Weather (Admin settings › Integration, Jake 2026-10-15). On unless turned off. */
 export async function weatherEnabled(): Promise<boolean> {
   const db = await getDb();
   const [row] = await db
@@ -196,8 +233,9 @@ export async function autoClockOut(): Promise<{ places: Place[]; miles: number |
   return { places, miles: (AUTO_CLOCK_OUT_MILES as readonly number[]).includes(miles) ? miles : null };
 }
 
-/** Whether Auto Clock-Out is set up: a distance and at least one place. */
+/** Whether Auto Clock-Out by distance is on and set up: a distance and at least one place. */
 export async function autoClockOutOn() {
+  if (!features().autoClockOut) return false;
   const { places, miles } = await autoClockOut();
   return miles != null && places.length > 0;
 }
@@ -217,4 +255,105 @@ export async function backupClockOutMinutes(): Promise<number | null> {
   if (!row) return 60;
   const n = Number(row.value);
   return (BACKUP_CLOCK_OUT_MINUTES as readonly number[]).includes(n) ? n : null;
+}
+
+/**
+ * What schedulers may publish (Admin settings › Scheduling, Jake 2026-10-21), always only within the
+ * show types and positions they schedule. showTypeIds null means the starting choice: every training
+ * show type (one with "train" in its name). hourlyOnly covers Office Hours and other clock-in-anytime positions.
+ */
+export type SchedulerPublish = { showTypeIds: number[] | null; hourlyOnly: boolean };
+const SCHEDULER_PUBLISH_KEY = "schedulerPublish";
+
+export async function schedulerPublish(): Promise<SchedulerPublish> {
+  const db = await getDb();
+  const [row] = await db
+    .select()
+    .from(appSettings)
+    .where(inArray(appSettings.key, [SCHEDULER_PUBLISH_KEY]));
+  try {
+    const saved = row ? (JSON.parse(row.value) as Partial<SchedulerPublish>) : {};
+    return {
+      showTypeIds: Array.isArray(saved.showTypeIds) ? saved.showTypeIds.filter(Number.isInteger) : null,
+      hourlyOnly: saved.hourlyOnly ?? true,
+    };
+  } catch {
+    return { showTypeIds: null, hourlyOnly: true };
+  }
+}
+
+export async function setSchedulerPublish(rules: { showTypeIds: number[]; hourlyOnly: boolean }) {
+  await setSettings({ [SCHEDULER_PUBLISH_KEY]: JSON.stringify(rules) });
+}
+
+/**
+ * Schedulers who get an email when someone releases a shift or asks to pick one up in the show types
+ * and positions they schedule (Jake, 2026-10-21). Administrators pick them; nobody to start.
+ */
+const SCHEDULER_ALERTS_KEY = "schedulerAlerts";
+
+export async function schedulerAlertIds(): Promise<number[]> {
+  const db = await getDb();
+  const [row] = await db
+    .select()
+    .from(appSettings)
+    .where(inArray(appSettings.key, [SCHEDULER_ALERTS_KEY]));
+  try {
+    const ids = row ? JSON.parse(row.value) : [];
+    return Array.isArray(ids) ? ids.filter(Number.isInteger) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function setSchedulerAlertIds(ids: number[]) {
+  await setSettings({ [SCHEDULER_ALERTS_KEY]: JSON.stringify([...new Set(ids)].sort((a, b) => a - b)) });
+}
+
+/**
+ * The code in the new-hire sign-up link (/join?code=…, 2026-10-22), so only people sent the
+ * link can make a profile. Made the first time it's needed; an administrator can replace it
+ * (Staff › New hire link › Get a New Link), which stops the old link working.
+ */
+const JOIN_CODE_KEY = "joinCode";
+
+export async function joinCode(): Promise<string> {
+  const db = await getDb();
+  const [row] = await db
+    .select()
+    .from(appSettings)
+    .where(inArray(appSettings.key, [JOIN_CODE_KEY]));
+  if (row?.value) return row.value;
+  const { randomBytes } = await import("node:crypto");
+  await db
+    .insert(appSettings)
+    .values({ key: JOIN_CODE_KEY, value: randomBytes(9).toString("base64url") })
+    .onConflictDoNothing();
+  const [saved] = await db
+    .select()
+    .from(appSettings)
+    .where(inArray(appSettings.key, [JOIN_CODE_KEY]));
+  return saved.value;
+}
+
+export async function newJoinCode(): Promise<string> {
+  const { randomBytes } = await import("node:crypto");
+  const value = randomBytes(9).toString("base64url");
+  const db = await getDb();
+  await db.insert(appSettings).values({ key: JOIN_CODE_KEY, value }).onConflictDoUpdate({ target: appSettings.key, set: { value } });
+  return value;
+}
+
+/**
+ * Matchup Preview (Jake, 2026-10-26): the school whose games these are, as sports sites name it
+ * (Admin settings › Integration). Auburn unless it's been changed, or MATCHUP_SCHOOL is set.
+ */
+export const DEFAULT_MATCHUP_SCHOOL = process.env.MATCHUP_SCHOOL ?? "Auburn";
+export async function matchupSchool(): Promise<string> {
+  const db = await getDb();
+  const [row] = await db
+    .select()
+    .from(appSettings)
+    .where(inArray(appSettings.key, ["matchupSchool"]));
+  return row?.value.trim() || DEFAULT_MATCHUP_SCHOOL;
 }

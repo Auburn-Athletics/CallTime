@@ -1,20 +1,57 @@
 import { addDays, today } from "@/lib/time";
+import { rules, type PeriodLength } from "@/lib/rules";
 
-/** Pay periods are two weeks long (Jake, 2026-10-15). */
-export const PERIOD_DAYS = 14;
+// Pay periods are two weeks long (Jake, 2026-10-15) unless the department picks
+// another length on Payroll › Pay Period (Jake, 2026-10-21): every week, every
+// 2 weeks, twice a month (the 1st to the 15th and the 16th to the end) or every month.
+
 /** The first pay period's start when none is set in Payroll › Pay Period: a Sunday. */
 export const DEFAULT_PERIOD_START = "2026-01-04";
 
 const dayNumber = (day: string) => Math.round(Date.parse(`${day}T00:00:00Z`) / 86_400_000);
+const DAYS: Partial<Record<PeriodLength, number>> = { weekly: 7, biweekly: 14 };
+const firstOfMonth = (day: string, months = 0) => {
+  const d = new Date(`${day.slice(0, 7)}-01T00:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() + months);
+  return d.toISOString().slice(0, 10);
+};
 
-/** The start of the pay period `day` is in, for periods every 14 days from `anchor`. */
-export function periodStartFor(day: string, anchor: string) {
-  const offset = (((dayNumber(day) - dayNumber(anchor)) % PERIOD_DAYS) + PERIOD_DAYS) % PERIOD_DAYS;
-  return addDays(day, -offset);
+/** The start of the pay period `day` is in. Weekly and 2-week periods count from `anchor`; the others follow the calendar. */
+export function periodStartFor(day: string, anchor: string, length: PeriodLength = rules().periodLength) {
+  const n = DAYS[length];
+  if (n) {
+    const offset = (((dayNumber(day) - dayNumber(anchor)) % n) + n) % n;
+    return addDays(day, -offset);
+  }
+  if (length === "semimonthly" && Number(day.slice(8, 10)) >= 16) return `${day.slice(0, 7)}-16`;
+  return firstOfMonth(day);
 }
+
+/** The first day of the pay period after the one starting on `from`. */
+export function periodAfter(from: string, length: PeriodLength = rules().periodLength) {
+  const n = DAYS[length];
+  if (n) return addDays(from, n);
+  if (length === "semimonthly" && from.slice(8, 10) === "01") return `${from.slice(0, 7)}-16`;
+  return firstOfMonth(from, 1);
+}
+
+/** The first day of the pay period before the one starting on `from`. */
+export const periodBefore = (from: string, anchor: string, length: PeriodLength = rules().periodLength) =>
+  periodStartFor(addDays(from, -1), anchor, length);
 
 /** The period to show: the one starting on ?start (snapped to a period), else the last one that has ended. */
-export function pickPeriod(start: string | undefined, anchor: string) {
-  const from = start && /^\d{4}-\d{2}-\d{2}$/.test(start) ? periodStartFor(start, anchor) : addDays(periodStartFor(today(), anchor), -PERIOD_DAYS);
-  return { from, to: addDays(from, PERIOD_DAYS - 1), end: addDays(from, PERIOD_DAYS) };
+export function pickPeriod(start: string | undefined, anchor: string, length: PeriodLength = rules().periodLength) {
+  const from =
+    start && /^\d{4}-\d{2}-\d{2}$/.test(start)
+      ? periodStartFor(start, anchor, length)
+      : periodBefore(periodStartFor(today(), anchor, length), anchor, length);
+  const end = periodAfter(from, length);
+  return { from, to: addDays(end, -1), end };
 }
+
+/**
+ * Adjusted units (Jake, 2026-10-19): units rounded up to the next quarter, so
+ * 3.01–3.25 → 3.25, 3.26–3.50 → 3.5, 3.51–3.75 → 3.75 and 3.76–3.99 → 4. Whole
+ * and exact quarters stay as they are.
+ */
+export const adjustUnits = (units: number) => Math.ceil(Math.round(units * 100) / 25) / 4;

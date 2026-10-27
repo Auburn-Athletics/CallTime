@@ -1,40 +1,61 @@
+import { WeekAheadSetting } from "./week-ahead";
+import { weekAheadChoice } from "@/lib/week-ahead";
+import { SchedulerPublishForm } from "./scheduler-publish";
 import Link from "next/link";
 import { ActivityList } from "@/components/activity-list";
+import { errorCount } from "@/lib/errors";
 import { PageHeader, SegmentTabs } from "@/components/ui";
 import { listAudit } from "@/lib/audit";
 import { getDb } from "@/db";
 import { schedulerPositions, schedulerShowTypes } from "@/db/schema";
+import type { CustomRole } from "@/lib/role-powers";
+import { RolesCard } from "./roles";
 import { listPeople, listPositions, listShowTypes } from "@/lib/data";
-import { requirePage, ROLE_LABEL } from "@/lib/permissions";
+import { listCustomRoles, requirePage } from "@/lib/permissions";
 import {
   AUTO_CLOCK_OUT_MILES,
   autoClockOut,
   BACKUP_CLOCK_OUT_MINUTES,
   backupClockOutMinutes,
   availabilityDueDates,
-  CLOCK_IN_EARLY_CHOICES,
-  clockInEarlyMinutes,
+  schedulerAlertIds,
+  schedulerPublish,
   getBranding,
   type Background,
   NAV_COLOR_CHOICES,
+  DEFAULT_WEATHER_PLACE,
   weatherEnabled,
+  weatherPlace,
+  matchupSchool,
   weeklyLimits,
+  emailSender,
+  departmentName,
 } from "@/lib/settings";
-import { saveAutoClockOutMiles, saveBackgroundLook, saveBackupClockOut, saveClockInEarly, saveWeather } from "./actions";
+import { WeatherPlaceForm } from "./weather-place";
+import { MatchupSchoolForm } from "./matchup-school";
+import { saveAutoClockOutMiles, saveBackgroundLook, saveBackupClockOut, saveFeature, saveWeather } from "./actions";
+import { ClockInWindowForm, EmailSenderForm, FeedbackCopyForm, LateRulesForm, ReminderTimesForm, WeekAheadTimeForm } from "./rule-forms";
+import { rules } from "@/lib/rules";
 import { WorkPlaces } from "./work-places";
+import { UnitForm } from "./unit-form";
 
 const MILES_LABEL: Record<number, string> = { 0.25: "¼", 0.5: "½" };
 import { WeeklyLimitsForm } from "./weekly-limits";
 import { AvailabilityDueForm } from "./availability-due";
 import { TimeLanguageForm } from "./time-language";
-import { timePrefs } from "@/lib/time";
-import { BackgroundForm, ColorForm, LogoForm } from "./branding";
+import { timePrefs, weekSpan } from "@/lib/time";
+import { BackgroundForm, ColorForm, DepartmentNameForm, LogoForm } from "./branding";
 import { FeatureHeader, Toggle } from "./toggle";
+import { SchedulerAlerts } from "./scheduler-alerts";
+import { MAX_ADMINS } from "@/lib/plan";
 import { features } from "@/lib/features";
 import { dueMonths } from "@/lib/due-months";
 import { PermissionsList } from "./permissions";
 import { SlackForm } from "./social";
 import { slackStatus } from "@/lib/slack";
+import { notifyTemplates } from "@/lib/notify";
+import { NotificationReadiness } from "./notification-readiness";
+import { NotifyTemplates } from "./notify-templates";
 
 export const metadata = { title: "Admin settings" };
 
@@ -42,15 +63,17 @@ const SECTIONS = [
   { id: "customization", label: "Customization" },
   { id: "scheduling", label: "Scheduling" },
   { id: "time", label: "Time and Language" },
+  { id: "notifications", label: "Notifications" },
   { id: "integration", label: "Integration" },
   { id: "activity", label: "Activity" },
+  { id: "data", label: "Your Data" },
 ] as const;
 type Section = (typeof SECTIONS)[number]["id"];
 
 /**
  * Administrators only. Buttons like the Schedule tab's split the page (Jake,
  * 2026-10-14): Customization (colors and logo), Scheduling (clock-in window,
- * hour limits, permissions), Time and Language (2026-10-15), Integration (Weather, Slack) and Activity.
+ * hour limits, permissions), Time and Language (2026-10-15), Notifications (2026-10-20), Integration (Weather, Slack) and Activity.
  */
 export default async function AdminSettingsPage({ searchParams }: { searchParams: Promise<{ section?: string }> }) {
   const me = await requirePage("admin");
@@ -58,7 +81,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
   const section: Section = SECTIONS.find((s) => s.id === (asked === "slack" ? "integration" : asked))?.id ?? "customization";
   return (
     <>
-      <PageHeader title="Admin settings" subtitle="Your department's look, scheduling rules, time and language, and integrations." />
+      <PageHeader title="Admin settings" subtitle="Your department's look, scheduling rules, time and language, notifications, and integrations." />
       <SegmentTabs
         label="Admin settings sections"
         items={SECTIONS.map((s) => ({ href: s.id === "customization" ? "/admin" : `/admin?section=${s.id}`, label: s.label, on: s.id === section }))}
@@ -66,8 +89,10 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
       {section === "customization" && <Customization me={me} />}
       {section === "scheduling" && <Scheduling meId={me.id} />}
       {section === "time" && <TimeSection />}
+      {section === "notifications" && <NotificationsSection />}
       {section === "integration" && <IntegrationSection />}
       {section === "activity" && <ActivitySection />}
+      {section === "data" && <DataSection />}
     </>
   );
 }
@@ -76,6 +101,15 @@ async function Customization({ me }: { me: { firstName: string; lastName: string
   const branding = await getBranding();
   return (
     <>
+      <section id="department-name" className="card mb-6 scroll-mt-4 p-5">
+        <h2 className="text-lg font-semibold">Department Name</h2>
+        <p className="mb-4 text-sm text-slate-500">
+          Shown under the logo in the sidebar and on the sign-in page, in place of &ldquo;CallTime&rdquo; when there&apos;s no logo, and as the sender
+          of alerts that don&apos;t come from a person.
+        </p>
+        <DepartmentNameForm current={branding.departmentName} />
+      </section>
+
       <section className="card mb-6 p-5">
         <h2 className="text-lg font-semibold">Header color</h2>
         <p className="mb-4 text-sm text-slate-500">
@@ -175,10 +209,9 @@ function BackgroundPreview({ background }: { background: Background | null }) {
 
 async function Scheduling({ meId }: { meId: number }) {
   const db = await getDb();
-  const [backup, auto, early, due, limits, staff, showTypes, positions, scopeShows, scopePositions] = await Promise.all([
+  const [backup, auto, due, limits, staff, showTypes, positions, scopeShows, scopePositions, publishRules, alertIds, roles] = await Promise.all([
     backupClockOutMinutes(),
     autoClockOut(),
-    clockInEarlyMinutes(),
     availabilityDueDates(),
     weeklyLimits(),
     listPeople({ includeInactive: true }),
@@ -186,6 +219,9 @@ async function Scheduling({ meId }: { meId: number }) {
     listPositions(),
     db.select().from(schedulerShowTypes),
     db.select().from(schedulerPositions),
+    schedulerPublish(),
+    schedulerAlertIds(),
+    listCustomRoles(),
   ]);
   const people = staff
     .filter((p) => !p.removedAt)
@@ -195,6 +231,7 @@ async function Scheduling({ meId }: { meId: number }) {
       lastName: p.lastName,
       photoVersion: p.photoVersion,
       role: p.role,
+      customRoleId: p.customRoleId,
       active: p.active,
       showTypeIds: scopeShows.filter((s) => s.personId === p.id).map((s) => s.showTypeId),
       positionIds: scopePositions.filter((s) => s.personId === p.id).map((s) => s.positionId),
@@ -212,72 +249,114 @@ async function Scheduling({ meId }: { meId: number }) {
           <>
             <h3 className="mt-5 font-semibold">Clock-In Window</h3>
             <p className="mb-3 text-sm text-slate-500">How soon before a shift starts employees can clock in.</p>
-            <ClockInWindow early={early} />
+            <ClockInWindowForm early={rules().clockInEarly} />
 
-            <h3 id="auto-clock-out" className="mt-6 scroll-mt-4 font-semibold">
-              Auto Clock-Out
-            </h3>
-            <p className="mb-3 text-sm text-slate-500">
-              Clocks someone out when they&apos;re farther than this from the office and every venue below. Phones only share their location while
-              CallTime is open, so this checks whenever someone on the clock has it open, and asks them to allow location the first time.
-            </p>
-            <form action={saveAutoClockOutMiles} className="mb-4 inline-flex max-w-full flex-wrap rounded-lg border border-orange-200 bg-white p-0.5">
-              {[null, ...AUTO_CLOCK_OUT_MILES].map((m) => (
-                <button
-                  key={m ?? "off"}
-                  name="miles"
-                  value={m ?? ""}
-                  aria-pressed={m === auto.miles}
-                  className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium ${m === auto.miles ? "bg-accent text-white" : "text-slate-600 hover:bg-slate-100"}`}
+            <div id="late" className="mt-6 scroll-mt-4 border-t border-slate-100 pt-5">
+              <h3 className="font-semibold">Late Clock-Ins</h3>
+              <p className="mb-3 text-sm text-slate-500">
+                How many minutes after a shift starts a clock-in counts as late on time sheets, and which clock-ins the Late Clock-Ins report lists.
+              </p>
+              <LateRulesForm lateAfter={rules().lateAfter} from={rules().lateReportFrom} to={rules().lateReportTo} />
+            </div>
+
+            <div id="auto-clock-out" className="mt-6 flex scroll-mt-4 flex-wrap items-start justify-between gap-3 border-t border-slate-100 pt-5">
+              <div className="min-w-0 flex-1">
+                <h3 className="font-semibold">Auto Clock-Out</h3>
+                <p className="text-sm text-slate-500">
+                  {on.autoClockOut
+                    ? "CallTime clocks people out who forget: by distance when they leave, and as a backup after their shift ends."
+                    : "Off: no one is clocked out automatically and locations aren't checked. People clock themselves out, and you fix missed ones in Time Clock."}
+                </p>
+              </div>
+              <Toggle on={on.autoClockOut} label="Auto Clock-Out" action={saveFeature} fields={{ feature: "autoClockOut" }} />
+            </div>
+            {on.autoClockOut && (
+              <>
+                <h4 className="mt-4 text-sm font-semibold">By Distance</h4>
+                <p className="mb-3 text-sm text-slate-500">
+                  Clocks someone out when they&apos;re farther than this from the office and every venue below. Phones only share their location while
+                  CallTime is open, so this checks whenever someone on the clock has it open, and asks them to allow location the first time.
+                </p>
+                <form
+                  action={saveAutoClockOutMiles}
+                  className="mb-4 inline-flex max-w-full flex-wrap rounded-lg border border-orange-200 bg-white p-0.5"
                 >
-                  {m == null ? "Off" : `${MILES_LABEL[m] ?? m} ${m > 1 ? "miles" : "mile"}`}
-                </button>
-              ))}
-            </form>
-            <WorkPlaces places={auto.places} />
-            {auto.miles != null && !auto.places.length && (
-              <p className="mt-2 text-sm text-amber-700">Add the office or a venue to start Auto Clock-Out.</p>
+                  {[null, ...AUTO_CLOCK_OUT_MILES].map((m) => (
+                    <button
+                      key={m ?? "off"}
+                      name="miles"
+                      value={m ?? ""}
+                      aria-pressed={m === auto.miles}
+                      className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium ${m === auto.miles ? "bg-accent text-white" : "text-slate-600 hover:bg-slate-100"}`}
+                    >
+                      {m == null ? "Off" : `${MILES_LABEL[m] ?? m} ${m > 1 ? "miles" : "mile"}`}
+                    </button>
+                  ))}
+                </form>
+                <WorkPlaces places={auto.places} />
+                {auto.miles != null && !auto.places.length && (
+                  <p className="mt-2 text-sm text-amber-700">Add the office or a venue to start clocking people out by distance.</p>
+                )}
+
+                <h4 className="mt-6 text-sm font-semibold">Backup Clock-Out</h4>
+                <p className="mb-3 text-sm text-slate-500">
+                  Works even when CallTime is closed: anyone still on the clock this long after their shift ends is clocked out at the shift&apos;s
+                  end time, and told. Their time still comes to you for approval.
+                </p>
+                <form action={saveBackupClockOut} className="inline-flex max-w-full flex-wrap rounded-lg border border-orange-200 bg-white p-0.5">
+                  {[null, ...BACKUP_CLOCK_OUT_MINUTES].map((m) => (
+                    <button
+                      key={m ?? "off"}
+                      name="minutes"
+                      value={m ?? ""}
+                      aria-pressed={m === backup}
+                      className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium ${m === backup ? "bg-accent text-white" : "text-slate-600 hover:bg-slate-100"}`}
+                    >
+                      {m == null ? "Off" : m < 60 ? `${m} min after` : `${m / 60} ${m === 60 ? "hour" : "hours"} after`}
+                    </button>
+                  ))}
+                </form>
+              </>
             )}
-
-            <h3 className="mt-6 font-semibold">Backup Clock-Out</h3>
-            <p className="mb-3 text-sm text-slate-500">
-              Works even when CallTime is closed: anyone still on the clock this long after their shift ends is clocked out at the shift&apos;s end
-              time, and told. Their time still comes to you for approval.
-            </p>
-            <form action={saveBackupClockOut} className="inline-flex max-w-full flex-wrap rounded-lg border border-orange-200 bg-white p-0.5">
-              {[null, ...BACKUP_CLOCK_OUT_MINUTES].map((m) => (
-                <button
-                  key={m ?? "off"}
-                  name="minutes"
-                  value={m ?? ""}
-                  aria-pressed={m === backup}
-                  className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium ${m === backup ? "bg-accent text-white" : "text-slate-600 hover:bg-slate-100"}`}
-                >
-                  {m == null ? "Off" : m < 60 ? `${m} min after` : `${m / 60} ${m === 60 ? "hour" : "hours"} after`}
-                </button>
-              ))}
-            </form>
           </>
         )}
       </section>
 
-      <section id="availability-due" className="card mb-6 scroll-mt-4 p-5">
-        <FeatureHeader feature="availabilityDue" on={on.availabilityDue} title="Availability Due Dates">
-          {on.availabilityDue
-            ? "The last day employees can put in each month's availability. Anyone who adds or changes availability for a month after its due date shows up on the Late Availability report. Three months show at a time; a month moves off once its date passes. Leave a month blank if it has no due date."
-            : "Off: employees can put in availability any time, and there's no Late Availability report."}
+      <section id="leave-tab" className="card mb-6 scroll-mt-4 p-5">
+        <FeatureHeader feature="leave" on={on.leave} title="Leave Tab">
+          {on.leave
+            ? "Employees request time off, and approved leave keeps them off the crew picker."
+            : "Off: no Leave tab and no leave requests. Leave already saved is kept."}
         </FeatureHeader>
-        {on.availabilityDue && (
-          <div className="mt-4">
-            <AvailabilityDueForm dates={due} months={dueMonths(due)} />
-          </div>
-        )}
       </section>
+
+      <section id="availability-tab" className="card mb-6 scroll-mt-4 p-5">
+        <FeatureHeader feature="availability" on={on.availability} title="Availability Tab">
+          {on.availability
+            ? "Employees mark the times they can't work, and the crew picker shows it."
+            : "Off: no Availability tab and no availability due dates. Availability already saved is kept."}
+        </FeatureHeader>
+      </section>
+
+      {on.availability && (
+        <section id="availability-due" className="card mb-6 scroll-mt-4 p-5">
+          <FeatureHeader feature="availabilityDue" on={on.availabilityDue} title="Availability Due Dates">
+            {on.availabilityDue
+              ? "The last day employees can put in each month's availability. Anyone who adds or changes availability for a month after its due date shows up on the Late Availability report. Three months show at a time; a month moves off once its date passes. Leave a month blank if it has no due date."
+              : "Off: employees can put in availability any time, and there's no Late Availability report."}
+          </FeatureHeader>
+          {on.availabilityDue && (
+            <div className="mt-4">
+              <AvailabilityDueForm dates={due} months={dueMonths(due)} />
+            </div>
+          )}
+        </section>
+      )}
 
       <section id="hours" className="card mb-6 scroll-mt-4 p-5">
         <FeatureHeader feature="hourLimits" on={on.hourLimits} title="Weekly Hour Limits">
           {on.hourLimits
-            ? "The most hours each kind of employee can be scheduled Sunday to Saturday. Released and open shifts are only offered to people with enough hours left that week. Leave a box blank for no limit."
+            ? `The most hours each kind of employee can be scheduled ${weekSpan()}. Released and open shifts are only offered to people with enough hours left that week. Leave a box blank for no limit.`
             : "Off: no one has a weekly hour limit, and hour limits don't show anywhere."}
         </FeatureHeader>
         {on.hourLimits && (
@@ -287,26 +366,61 @@ async function Scheduling({ meId }: { meId: number }) {
         )}
       </section>
 
-      <PermissionsSection meId={meId} people={people} showTypes={showTypes} positions={positions} />
-    </>
-  );
-}
+      <section id="scheduler-publishing" className="card mb-6 scroll-mt-4 p-5">
+        <h2 className="font-semibold">Scheduler Publishing</h2>
+        <p className="mb-4 text-sm text-slate-500">
+          What schedulers can publish themselves, and only in the show types and positions they schedule. Everything else waits for an administrator
+          to publish.
+        </p>
+        <SchedulerPublishForm
+          showTypes={showTypes.map(({ id, name }) => ({ id, name }))}
+          checked={publishRules.showTypeIds ?? showTypes.filter((t) => /train/i.test(t.name)).map((t) => t.id)}
+          hourlyOnly={publishRules.hourlyOnly}
+        />
+      </section>
 
-function ClockInWindow({ early }: { early: number }) {
-  return (
-    <form action={saveClockInEarly} className="inline-flex max-w-full flex-wrap rounded-lg border border-orange-200 bg-white p-0.5">
-      {CLOCK_IN_EARLY_CHOICES.map((m) => (
-        <button
-          key={m}
-          name="minutes"
-          value={m}
-          aria-pressed={m === early}
-          className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium ${m === early ? "bg-accent text-white" : "text-slate-600 hover:bg-slate-100"}`}
-        >
-          {m} minutes
-        </button>
-      ))}
-    </form>
+      <section id="scheduler-alerts" className="card mb-6 scroll-mt-4 p-5">
+        <h2 className="font-semibold">Scheduler Alerts</h2>
+        <p className="mb-4 text-sm text-slate-500">
+          Schedulers you turn on get an email (and a push notification, if they use them) when someone releases a shift or asks to pick one up in the
+          show types and positions they schedule. Administrators already get these.
+        </p>
+        <SchedulerAlerts
+          initial={alertIds}
+          schedulers={people
+            .filter((p) => p.role === "scheduler" && p.active)
+            .map((p) => ({
+              id: p.id,
+              firstName: p.firstName,
+              lastName: p.lastName,
+              photoVersion: p.photoVersion,
+              scope: [
+                ...showTypes.filter((t) => p.showTypeIds.includes(t.id)).map((t) => t.name),
+                ...positions.filter((x) => p.positionIds.includes(x.id)).map((x) => x.name),
+              ].join(", "),
+            }))}
+        />
+      </section>
+
+      <section id="roles" className="card mb-6 scroll-mt-4 p-5">
+        <h2 className="text-lg font-semibold">Roles</h2>
+        <p className="mb-4 text-sm text-slate-500">
+          The three built-in roles, and roles your department adds. A role built on Scheduler can also do the administrator jobs you pick for it.
+        </p>
+        <RolesCard
+          roles={roles}
+          counts={Object.fromEntries(roles.map((r) => [r.id, people.filter((p) => p.customRoleId === r.id && p.role === r.base).length]))}
+        />
+      </section>
+
+      <section id="kronos-unit" className="card mb-6 scroll-mt-4 p-5">
+        <h2 className="text-lg font-semibold">Kronos Unit</h2>
+        <p className="mb-4 text-sm text-slate-500">Every shift&rsquo;s pay is divided by this to get units on Payroll › Pay Period.</p>
+        <UnitForm dollars={rules().unitDollars} />
+      </section>
+
+      <PermissionsSection meId={meId} people={people} showTypes={showTypes} positions={positions} roles={roles} />
+    </>
   );
 }
 
@@ -315,41 +429,31 @@ function PermissionsSection({
   people,
   showTypes,
   positions,
+  roles,
 }: {
   meId: number;
   people: React.ComponentProps<typeof PermissionsList>["people"];
   showTypes: Awaited<ReturnType<typeof listShowTypes>>;
   positions: Awaited<ReturnType<typeof listPositions>>;
+  roles: CustomRole[];
 }) {
+  const admins = people.filter((p) => p.role === "admin" && p.active).length;
   return (
     <>
       <section id="permissions" className="card mb-6 scroll-mt-4 p-5">
-        <h2 className="text-lg font-semibold">Permissions</h2>
-        <dl className="mt-2 mb-4 grid gap-2 text-sm sm:grid-cols-3">
-          <div className="rounded-lg bg-slate-50 p-3">
-            <dt className="font-semibold">{ROLE_LABEL.employee}</dt>
-            <dd className="text-slate-600">Updates their profile, views their schedule, and sets their availability.</dd>
-          </div>
-          <div className="rounded-lg bg-slate-50 p-3">
-            <dt className="font-semibold">{ROLE_LABEL.scheduler}</dt>
-            <dd className="text-slate-600">
-              Everything an employee can, plus adding games and picking crew for the show types and positions you pick. Clocks in for Office Hours and
-              training.
-            </dd>
-          </div>
-          <div className="rounded-lg bg-slate-50 p-3">
-            <dt className="font-semibold">{ROLE_LABEL.admin}</dt>
-            <dd className="text-slate-600">
-              Full rights to everything: publishing, the time clock and timesheets, leave approval, positions and show types, payroll, reports, staff,
-              and accounts.
-            </dd>
-          </div>
-        </dl>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-lg font-semibold">Permissions</h2>
+          <p className="text-sm text-slate-500">
+            {admins} of {MAX_ADMINS} administrators
+          </p>
+        </div>
+        <p className="mt-1 mb-4 text-sm text-slate-500">Tap someone to change their role. What each role can do is in Roles above.</p>
         <PermissionsList
           meId={meId}
           people={people}
           showTypes={showTypes.map((t) => ({ id: t.id, name: t.name, color: t.color }))}
           positions={positions.map((p) => ({ id: p.id, name: p.name }))}
+          roles={roles}
         />
       </section>
     </>
@@ -370,8 +474,61 @@ async function TimeSection() {
   );
 }
 
+/** Who can get email and push, and the wording of every alert (moved from Reports, Jake 2026-10-20). */
+async function NotificationsSection() {
+  const me = await requirePage("admin");
+  const [templates, weekAhead, sender] = await Promise.all([notifyTemplates(), weekAheadChoice(me.id), emailSender()]);
+  return (
+    <>
+      <section id="week-ahead" className="card mb-6 scroll-mt-4 p-5">
+        <h2 className="text-lg font-semibold">The Week Ahead</h2>
+        <p className="mb-4 text-sm text-slate-500">
+          An email for you: who&apos;s close to their hour limit, released shifts nobody has picked up, who&apos;s on leave, every training, and the
+          schedule of events. Each administrator picks how often; the day and time are the same for everyone.
+        </p>
+        <WeekAheadSetting choice={weekAhead} email={me.email} />
+        <div className="mt-4 border-t border-slate-100 pt-4">
+          <WeekAheadTimeForm day={rules().weekAheadDay} hour={rules().weekAheadHour} />
+        </div>
+      </section>
+      <section id="reminders" className="card mb-6 scroll-mt-4 p-5">
+        <h2 className="text-lg font-semibold">Shift Reminders</h2>
+        <p className="mb-4 text-sm text-slate-500">
+          When employees are reminded before a shift. Each person can still turn either reminder off for themselves in their profile.
+        </p>
+        <ReminderTimesForm first={rules().reminderFirst} second={rules().reminderSecond} />
+      </section>
+      <section id="email-sender" className="card mb-6 scroll-mt-4 p-5">
+        <h2 className="text-lg font-semibold">Email Sender</h2>
+        <p className="mb-4 text-sm text-slate-500">
+          The name people see on CallTime&apos;s emails, and where their replies go. The sending address itself is set when CallTime is set up.
+        </p>
+        <EmailSenderForm fromName={sender.fromName} replyTo={sender.replyTo} placeholder={(await departmentName()) ?? "CallTime"} />
+      </section>
+      <section id="feedback-copy" className="card mb-6 scroll-mt-4 p-5">
+        <h2 className="text-lg font-semibold">Feedback and Feature Requests</h2>
+        <p className="mb-4 text-sm text-slate-500">
+          Leave Feedback and Request a Feature (in everyone&apos;s photo menu) go to CallTime&apos;s maker. Add your email to get a copy too.
+        </p>
+        <FeedbackCopyForm to={sender.feedbackCopy} />
+      </section>
+      <NotificationReadiness />
+      <section id="templates" className="card mt-6 mb-6 scroll-mt-4">
+        <div className="border-b border-slate-100 p-5 pb-3">
+          <h2 className="text-lg font-semibold">Message Templates</h2>
+          <p className="text-sm text-slate-500">
+            The wording of each email and push notification. Each person&apos;s name, their shifts and a link to CallTime are filled in when it&apos;s
+            sent.
+          </p>
+        </div>
+        <NotifyTemplates templates={templates} />
+      </section>
+    </>
+  );
+}
+
 async function IntegrationSection() {
-  const [slack, weather] = await Promise.all([slackStatus(), weatherEnabled()]);
+  const [slack, weather, place, school] = await Promise.all([slackStatus(), weatherEnabled(), weatherPlace(), matchupSchool()]);
   return (
     <>
       <section id="weather" className="card mb-6 scroll-mt-4 p-5">
@@ -395,6 +552,23 @@ async function IntegrationSection() {
             </button>
           </form>
         </div>
+        {weather && (
+          <div className="mt-4 border-t border-slate-100 pt-4">
+            <WeatherPlaceForm current={place.name} isDefault={place === DEFAULT_WEATHER_PLACE} />
+          </div>
+        )}
+      </section>
+      <section id="matchup" className="card mb-6 scroll-mt-4 p-5">
+        <FeatureHeader feature="matchup" on={features().matchup} title="Matchup Preview">
+          {features().matchup
+            ? "A Matchup Preview button on employees' upcoming games: both teams' records, rankings, RPI or NET, streaks, last results and stat leaders, from ESPN and NCAA.com. It shows on games whose Sport, title or show type names the sport, like Football or Volleyball."
+            : "Off: there's no Matchup Preview button on employees' shifts."}
+        </FeatureHeader>
+        {features().matchup && (
+          <div className="mt-4 border-t border-slate-100 pt-4">
+            <MatchupSchoolForm current={school} />
+          </div>
+        )}
       </section>
       <SlackCard slack={slack} />
     </>
@@ -419,8 +593,27 @@ function SlackCard({ slack }: { slack: Awaited<ReturnType<typeof slackStatus>> }
   );
 }
 
+/** Your Data (Jake, 2026-10-21): take everything. */
+function DataSection() {
+  return (
+    <section id="data" className="card mb-6 scroll-mt-4 p-5">
+      <h2 className="text-lg font-semibold">Your Data</h2>
+      <p className="mt-1 text-sm text-slate-500">Your department&apos;s data belongs to your department. You can take all of it, any time.</p>
+      <h3 className="mt-5 font-semibold">Export All Data</h3>
+      <p className="mb-3 text-sm text-slate-500">
+        One spreadsheet with a sheet for everything CallTime keeps: staff, show types, positions, pay rates, games, shifts and their history, time
+        sheets, leave, availability, certifications, polls, settings and the activity log. Passwords, sign-in codes, private schedule links and keys
+        for other services are left out, and so are uploaded files.
+      </p>
+      <a href="/admin/export-all" className="btn-primary inline-block">
+        Export All Data
+      </a>
+    </section>
+  );
+}
+
 async function ActivitySection() {
-  const recent = await listAudit({ limit: 8 });
+  const [recent, errors] = await Promise.all([listAudit({ limit: 8 }), errorCount(7)]);
   return (
     <section id="activity" className="card mb-6 scroll-mt-4">
       <div className="flex items-baseline justify-between gap-3 border-b border-slate-100 p-5 pb-3">
@@ -433,6 +626,14 @@ async function ActivitySection() {
         </Link>
       </div>
       <ActivityList entries={recent} />
+      <div className="flex items-baseline justify-between gap-3 border-t border-slate-100 px-5 py-3">
+        <p className="text-sm text-slate-500">
+          {errors === 0 ? "No errors in the last 7 days." : `${errors} ${errors === 1 ? "error" : "errors"} in the last 7 days.`}
+        </p>
+        <Link href="/admin/errors" className="text-sm font-medium whitespace-nowrap text-brand hover:underline">
+          Errors ›
+        </Link>
+      </div>
     </section>
   );
 }

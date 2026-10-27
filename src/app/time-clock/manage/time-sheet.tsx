@@ -6,6 +6,7 @@ import { ConfirmButton } from "@/components/confirm-button";
 import type { Punch } from "@/lib/data";
 import { dateLocale, formatTime } from "@/lib/time";
 import { workedHours } from "@/lib/clock";
+import { CheckIcon } from "@/components/ui";
 
 const toDate = (local: string) => new Date(`${local.replace(" ", "T")}Z`);
 const clock = (local: string) => formatTime(local);
@@ -134,13 +135,13 @@ export function TimeSheet({ punches }: { punches: Punch[] }) {
                         {p.approvedAt ? (
                           <form action={unapprovePunch} className="inline-flex items-center gap-2">
                             <input type="hidden" name="punchId" value={p.id} />
-                            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800 ring-1 ring-emerald-200 ring-inset">
-                              ✓ Approved
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800 ring-1 ring-emerald-200 ring-inset">
+                              <CheckIcon className="h-3.5 w-3.5" /> Approved
                             </span>
                             <button className="text-xs text-slate-500 hover:underline">Undo</button>
                           </form>
                         ) : (
-                          <button type="button" className="btn-secondary px-3 py-1 text-xs" disabled={pending} onClick={() => approve([p.id])}>
+                          <button type="button" className="btn-secondary btn-sm" disabled={pending} onClick={() => approve([p.id])}>
                             Approve
                           </button>
                         )}

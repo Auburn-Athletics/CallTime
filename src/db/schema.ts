@@ -6,6 +6,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
@@ -28,6 +29,37 @@ const bytea = customType<{ data: Uint8Array }>({ dataType: () => "bytea" });
 // types and positions in their scheduler scope. Administrator: everything.
 export const personRole = pgEnum("person_role", ["employee", "scheduler", "admin"]);
 
+// Employee types (Staff › Employee Types, Jake 2026-10-21): the department's own names, each working like one of
+// the four built-in kinds (people.type), which still decides pay, hour limits and the student fields.
+export const employeeTypes = pgTable("employee_types", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull().unique(),
+  worksLike: personType("works_like").notNull(),
+  sortOrder: integer("sort_order").notNull().default(0),
+});
+
+// Roles the department adds (Admin settings › Scheduling › Roles, Jake 2026-10-21): a name, the built-in role it
+// starts from (employee or scheduler), and the administrator jobs it may also do (src/lib/role-powers.ts).
+export const customRoles = pgTable("custom_roles", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull().unique(),
+  base: personRole("base").notNull(),
+  powers: text("powers")
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
+});
+
+// Rate types (Payroll › Show Type Rates, Jake 2026-10-21). The five built-in keys are hourly (Digital), vb,
+// linear, football and wepav; the department's own are "c1", "c2"… and keep their amounts in extra_rates.
+// A null name keeps the built-in name.
+export const rateTypes = pgTable("rate_types", {
+  key: text("key").primaryKey(),
+  name: text("name"),
+  perHour: boolean("per_hour").notNull(),
+  sortOrder: integer("sort_order").notNull().default(0),
+});
+
 export const shiftStatus = pgEnum("shift_status", ["open", "offered", "confirmed", "declined"]);
 
 // How an event is produced, e.g. "Linear broadcast" or "Football videoboard".
@@ -37,6 +69,11 @@ export const showTypes = pgTable("show_types", {
   name: text("name").notNull().unique(),
   color: text("color").notNull().default("slate"),
   sortOrder: integer("sort_order").notNull().default(0),
+  // Its pay gets its own Units and Adjusted Unit columns in Payroll › Pay Period instead of
+  // counting with the rest (Jake, 2026-10-19: Auburn's WEP-AV; Special events on the demo).
+  ownUnits: boolean("own_units").notNull().default(false),
+  // The rate type it pays (Payroll › Show Type Rates). Null picks one by its name (src/lib/pay.ts payBasis).
+  rateKey: text("rate_key"),
 });
 
 export const people = pgTable(
@@ -59,11 +96,15 @@ export const people = pgTable(
     // who worked here before the app existed.
     joinedOn: date("joined_on", { mode: "string" }).notNull().defaultNow(),
     type: personType("type").notNull().default("full_time"),
+    // Their employee type by the department's name for it; type above is what that works like.
+    employeeTypeId: integer("employee_type_id").references(() => employeeTypes.id, { onDelete: "set null" }),
     active: boolean("active").notNull().default(true),
     // False for profiles new hires created themselves until a scheduler approves them.
     approved: boolean("approved").notNull().default(true),
     notes: text("notes"),
     role: personRole("role").notNull().default("employee"),
+    // A role the department added; role above is the built-in one it starts from.
+    customRoleId: integer("custom_role_id").references(() => customRoles.id, { onDelete: "set null" }),
     // Most hours they can be scheduled in a week (0–29), set on their profile.
     // Empty means the department default for their type (Admin settings).
     weeklyHourLimit: integer("weekly_hour_limit"),
@@ -107,10 +148,16 @@ export const positions = pgTable("positions", {
   // linear show types and one for football (see src/lib/pay.ts).
   linearRateCents: integer("linear_rate_cents"),
   footballRateCents: integer("football_rate_cents"),
+  // WEP-AV shows (Special events on the demo) pay their own rate per hour (Jake, 2026-10-19).
+  wepAvRateCents: integer("wep_av_rate_cents"),
   // Positions like Office Hours and Training pay one hourly rate whatever the
   // show type: hourly_rate_cents for students and tes_rate_cents for TES.
   hourlyOnly: boolean("hourly_only").notNull().default(false),
   tesRateCents: integer("tes_rate_cents"),
+  // Amounts for the department's own rate types, in cents, by rate type key.
+  extraRates: jsonb("extra_rates").$type<Record<string, number>>(),
+  // How many a show type starts with when this position is added to it (Jake, 2026-10-21); null = 1.
+  defaultCount: integer("default_count"),
 });
 
 // Which positions a person is qualified to work.
@@ -128,6 +175,8 @@ export const personPositions = pgTable(
     vbRateCents: integer("vb_rate_cents"),
     linearRateCents: integer("linear_rate_cents"),
     footballRateCents: integer("football_rate_cents"),
+    wepAvRateCents: integer("wep_av_rate_cents"),
+    extraRates: jsonb("extra_rates").$type<Record<string, number>>(),
   },
   (t) => [primaryKey({ columns: [t.personId, t.positionId] })],
 );
@@ -351,6 +400,42 @@ export const shiftHistory = pgTable(
   (t) => [index("shift_history_event").on(t.eventId, t.positionId)],
 );
 
+// Shift swaps (Jake, 2026-10-20): someone offers one of their shifts for a coworker's. The coworker
+// accepts ("asked" → "accepted"), then an administrator approves ("approved") and the two trade.
+// "declined" (by the coworker or an administrator) and "cancelled" (by the asker, or when a shift changes) end it.
+export const swapStatus = pgEnum("swap_status", ["asked", "accepted", "approved", "declined", "cancelled"]);
+export const shiftSwaps = pgTable(
+  "shift_swaps",
+  {
+    id: serial("id").primaryKey(),
+    requesterId: integer("requester_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    partnerId: integer("partner_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    // The asker's shift and the coworker's shift they'd trade it for.
+    fromShiftId: integer("from_shift_id")
+      .notNull()
+      .references(() => shifts.id, { onDelete: "cascade" }),
+    toShiftId: integer("to_shift_id")
+      .notNull()
+      .references(() => shifts.id, { onDelete: "cascade" }),
+    note: text("note"),
+    status: swapStatus("status").notNull().default("asked"),
+    createdAt: localTime("created_at").notNull(),
+    answeredAt: localTime("answered_at"),
+    decidedAt: localTime("decided_at"),
+  },
+  (t) => [
+    index("shift_swaps_status").on(t.status),
+    // One open request per pair of shifts, even when the button is tapped twice (2026-10-25).
+    uniqueIndex("shift_swaps_one_open")
+      .on(t.fromShiftId, t.toShiftId)
+      .where(sql`${t.status} in ('asked', 'accepted')`),
+  ],
+);
+
 export const pickupRequests = pgTable(
   "pickup_requests",
   {
@@ -370,7 +455,13 @@ export const pickupRequests = pgTable(
     createdAt: localTime("created_at").notNull(),
     decidedAt: localTime("decided_at"),
   },
-  (t) => [index("pickup_requests_status").on(t.status)],
+  (t) => [
+    index("pickup_requests_status").on(t.status),
+    // One pending request per person and shift, even when the button is tapped twice (2026-10-25).
+    uniqueIndex("pickup_requests_one_pending")
+      .on(t.personId, t.eventId, t.positionId, sql`coalesce(${t.shiftId}, 0)`)
+      .where(sql`${t.status} = 'pending'`),
+  ],
 );
 
 // Clock-ins and clock-outs. A punch links to the shift it was for when there
@@ -504,7 +595,25 @@ export type Role = (typeof personRole.enumValues)[number];
 // How each person wants to hear about things. Everything is on by default; a
 // row here turns one alert off for one way of being notified.
 export const notifyChannel = pgEnum("notify_channel", ["sms", "email", "push"]);
-export const notifyEvent = pgEnum("notify_event", ["published", "changed", "pickup", "shift24h", "shift60m", "clockout"]);
+// released, pickup_asked, leave_asked, poll_results and cert_expiring_admin go to administrators only (Jake, 2026-10-21).
+export const notifyEvent = pgEnum("notify_event", [
+  "published",
+  "changed",
+  "pickup",
+  "shift24h",
+  "shift60m",
+  "clockout",
+  "released",
+  "pickup_asked",
+  "leave_asked",
+  "poll_results",
+  "cert_expiring",
+  "cert_expiring_admin",
+  "achievement",
+  // Jake, 2026-10-27: a greeting on your birthday, and a coworker wishing you a happy one.
+  "birthday",
+  "birthday_wish",
+]);
 
 export const notificationOptOuts = pgTable(
   "notification_opt_outs",
@@ -528,6 +637,33 @@ export const pushSubscriptions = pgTable("push_subscriptions", {
   p256dh: text("p256dh").notNull(),
   auth: text("auth").notNull(),
   createdAt: localTime("created_at").notNull(),
+});
+
+// Passwords (Jake, 2026-10-21): set right after the first emailed-code sign-in.
+// Kept apart from people so a hash never rides along with a person's row.
+export const passwords = pgTable("passwords", {
+  personId: integer("person_id")
+    .primaryKey()
+    .references(() => people.id, { onDelete: "cascade" }),
+  hash: text("hash").notNull(), // scrypt$<salt>$<key>, both base64url
+  setAt: localTime("set_at").notNull(),
+  // Wrong passwords in a row; at the limit, password sign-in waits until lockedUntil.
+  failures: integer("failures").notNull().default(0),
+  lockedUntil: localTime("locked_until"),
+});
+
+// Face ID / Touch ID / fingerprint sign-in (passkeys, Jake 2026-10-21), one row per device.
+export const passkeys = pgTable("passkeys", {
+  id: text("id").primaryKey(), // the credential ID, base64url
+  personId: integer("person_id")
+    .notNull()
+    .references(() => people.id, { onDelete: "cascade" }),
+  publicKey: text("public_key").notNull(), // base64url
+  counter: integer("counter").notNull().default(0),
+  transports: text("transports").array(),
+  deviceName: text("device_name").notNull(),
+  createdAt: localTime("created_at").notNull(),
+  lastUsedAt: localTime("last_used_at"),
 });
 
 // Shift reminders already sent, so each goes out once.
@@ -566,4 +702,195 @@ export const auditLog = pgTable(
     personId: integer("person_id"),
   },
   (t) => [index("audit_log_at").on(t.at), index("audit_log_event").on(t.eventId), index("audit_log_person").on(t.personId)],
+);
+
+// Dashboard polls (Jake, 2026-10-21): an administrator asks a question with answer choices,
+// open between two times. Everyone votes once (and can change it while it's open); when it
+// closes the results are emailed to the administrators, once.
+export const polls = pgTable("polls", {
+  id: serial("id").primaryKey(),
+  question: text("question").notNull(),
+  // Hides who picked what from administrators: only the counts show.
+  anonymous: boolean("anonymous").notNull().default(false),
+  // Who it asks (Jake, 2026-10-21): null is every employee, otherwise the people qualified for these positions.
+  positionIds: integer("position_ids").array(),
+  opensAt: localTime("opens_at").notNull(),
+  closesAt: localTime("closes_at").notNull(),
+  createdById: integer("created_by_id").references(() => people.id, { onDelete: "set null" }),
+  createdAt: localTime("created_at").notNull(),
+  resultsSentAt: localTime("results_sent_at"),
+});
+
+export const pollChoices = pgTable("poll_choices", {
+  id: serial("id").primaryKey(),
+  pollId: integer("poll_id")
+    .notNull()
+    .references(() => polls.id, { onDelete: "cascade" }),
+  label: text("label").notNull(),
+  sortOrder: integer("sort_order").notNull().default(0),
+});
+
+export const pollVotes = pgTable(
+  "poll_votes",
+  {
+    pollId: integer("poll_id")
+      .notNull()
+      .references(() => polls.id, { onDelete: "cascade" }),
+    personId: integer("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    choiceId: integer("choice_id")
+      .notNull()
+      .references(() => pollChoices.id, { onDelete: "cascade" }),
+    votedAt: localTime("voted_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.pollId, t.personId] })],
+);
+
+// Certifications (Jake, 2026-10-21): licenses and trainings like an FAA drone license or
+// rigging safety. A position can require some; people without a current one aren't
+// offered that position, and they and the administrators are warned before one expires.
+export const certifications = pgTable("certifications", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull().unique(),
+  // How long one lasts from the day it's earned; empty means it never expires.
+  validMonths: integer("valid_months"),
+  createdAt: localTime("created_at").notNull(),
+});
+
+// The certifications someone needs, current, to work a position.
+export const positionCertifications = pgTable(
+  "position_certifications",
+  {
+    positionId: integer("position_id")
+      .notNull()
+      .references(() => positions.id, { onDelete: "cascade" }),
+    certificationId: integer("certification_id")
+      .notNull()
+      .references(() => certifications.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.positionId, t.certificationId] })],
+);
+
+// One person's certification: the latest one they've earned (a renewal replaces it).
+export const personCertifications = pgTable(
+  "person_certifications",
+  {
+    id: serial("id").primaryKey(),
+    personId: integer("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    certificationId: integer("certification_id")
+      .notNull()
+      .references(() => certifications.id, { onDelete: "cascade" }),
+    earnedOn: date("earned_on", { mode: "string" }),
+    // The last day it's good for; empty means it doesn't expire.
+    expiresOn: date("expires_on", { mode: "string" }),
+    note: text("note"),
+    // A photo or PDF of the card or certificate.
+    proofName: text("proof_name"),
+    proofType: text("proof_type"),
+    proof: bytea("proof"),
+    updatedAt: localTime("updated_at").notNull(),
+    // When the "expires soon" and "expired" alerts went out; cleared when the dates change.
+    warnedAt: localTime("warned_at"),
+    expiredNoticeAt: localTime("expired_notice_at"),
+  },
+  (t) => [uniqueIndex("person_certifications_person_cert").on(t.personId, t.certificationId)],
+);
+
+// Leave Feedback and Request a Feature messages, kept for the Wednesday "What Changed This Week"
+// email (Jake, 2026-10-21). They're still emailed when sent.
+export const feedback = pgTable("feedback", {
+  id: serial("id").primaryKey(),
+  kind: text("kind").notNull(), // "feedback" or "feature"
+  name: text("name").notNull(),
+  message: text("message").notNull(),
+  personId: integer("person_id").references(() => people.id, { onDelete: "set null" }),
+  sentAt: localTime("sent_at").notNull(),
+});
+
+// Errors from the server and from people's browsers (Admin settings › Errors, 2026-10-25), kept 30 days.
+// "source" is "server" or "browser"; "digest" is the code shown on the error page.
+export const errorLog = pgTable(
+  "error_log",
+  {
+    id: serial("id").primaryKey(),
+    at: localTime("at").notNull(),
+    source: text("source").notNull(),
+    path: text("path"),
+    message: text("message").notNull(),
+    digest: text("digest"),
+    personId: integer("person_id").references(() => people.id, { onDelete: "set null" }),
+  },
+  (t) => [index("error_log_at").on(t.at)],
+);
+
+// Counters for rate limits (src/lib/rate-limit.ts), shared by every server copy.
+export const rateLimits = pgTable("rate_limits", {
+  key: text("key").primaryKey(),
+  windowStart: timestamp("window_start", { withTimezone: true, mode: "string" }).notNull(),
+  hits: integer("hits").notNull(),
+});
+
+// Achievements (Jake, 2026-10-26): badges administrators make for their staff. "manual" ones are
+// given by hand; the others unlock on their own (src/lib/achievements.ts) and can be given by hand too.
+// birthday_wishes (Jake, 2026-10-27): wished this many coworkers a happy birthday.
+export const achievementRule = ["manual", "shifts", "availability", "first_position", "birthday_wishes"] as const;
+export type AchievementRule = (typeof achievementRule)[number];
+export const achievements = pgTable("achievements", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  description: text("description"),
+  // An emoji shown as the badge.
+  badge: text("badge").notNull().default("🏆"),
+  rule: text("rule").$type<AchievementRule>().notNull().default("manual"),
+  // shifts: how many; availability: months in a row.
+  count: integer("count"),
+  // shifts: "school_year" (Aug 1 – Jul 31), "calendar_year" or "all_time".
+  period: text("period"),
+  // shifts and first_position: only these show types (empty = any; Jake, 2026-10-26: several, so trainings and
+  // Office Hours can be left out) and this position (null = any).
+  showTypeIds: integer("show_type_ids").array().notNull().default([]),
+  positionId: integer("position_id").references(() => positions.id, { onDelete: "set null" }),
+  active: boolean("active").notNull().default(true),
+  createdAt: localTime("created_at").notNull(),
+});
+
+export const personAchievements = pgTable(
+  "person_achievements",
+  {
+    id: serial("id").primaryKey(),
+    achievementId: integer("achievement_id")
+      .notNull()
+      .references(() => achievements.id, { onDelete: "cascade" }),
+    personId: integer("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    // What it was earned for, so it's earned once each: the school year ("2026-27"), the position, or "" for once ever.
+    ref: text("ref").notNull().default(""),
+    detail: text("detail"),
+    awardedAt: localTime("awarded_at").notNull(),
+    // Null when it unlocked on its own.
+    awardedById: integer("awarded_by_id").references(() => people.id, { onDelete: "set null" }),
+    note: text("note"),
+  },
+  (t) => [uniqueIndex("person_achievements_once").on(t.achievementId, t.personId, t.ref), index("person_achievements_person").on(t.personId)],
+);
+
+// Wish Happy Birthday on the Dashboard's birthday banner (Jake, 2026-10-27): once per coworker per year.
+export const birthdayWishes = pgTable(
+  "birthday_wishes",
+  {
+    id: serial("id").primaryKey(),
+    fromPersonId: integer("from_person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    toPersonId: integer("to_person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    year: integer("year").notNull(),
+    wishedAt: localTime("wished_at").notNull(),
+  },
+  (t) => [uniqueIndex("birthday_wishes_once").on(t.fromPersonId, t.toPersonId, t.year), index("birthday_wishes_to").on(t.toPersonId, t.year)],
 );

@@ -7,6 +7,7 @@ import { signOut } from "@/app/actions";
 import type { FeedbackKind } from "@/app/feedback-actions";
 import { FeedbackDialog } from "@/components/feedback-dialog";
 import { HeaderRequests } from "@/components/header-requests";
+import { pillText } from "@/lib/colors";
 import { Brand } from "@/components/nav";
 import { Avatar } from "@/components/ui";
 import type { Role } from "@/db/schema";
@@ -26,15 +27,20 @@ type Me = { id: number; firstName: string; lastName: string; photoVersion: strin
 export function AccountMenu({
   me,
   logoUrl,
+  departmentName = null,
   navColor,
   navText,
   topColor,
   topText,
   requests,
+  requestKinds,
 }: {
   me: Me | null;
   requests?: AdminRequests | null;
+  /** Which buttons to show: shift requests, leave, or both (administrators get both). */
+  requestKinds?: { shifts: boolean; leave: boolean };
   logoUrl: string | null;
+  departmentName?: string | null;
   navColor: string;
   navText: string;
   topColor: string | null;
@@ -66,7 +72,13 @@ export function AccountMenu({
     <header
       className={`mb-4 bg-(--bar) py-2 text-(--bar-text) ${topColor ? "" : "md:mb-2 md:bg-transparent md:pt-4 md:pb-0 md:text-inherit"} print:hidden`}
       data-on-page={topColor ? undefined : ""}
-      style={{ "--bar": topColor ?? navColor, "--bar-text": topColor ? topText : navText } as React.CSSProperties}
+      style={
+        {
+          "--bar": topColor ?? navColor,
+          "--bar-text": topColor ? topText : navText,
+          "--pill-text": pillText(topColor ?? navColor, (topColor ? topText : navText) ?? "#ffffff"),
+        } as React.CSSProperties
+      }
     >
       {inner}
     </header>
@@ -74,7 +86,7 @@ export function AccountMenu({
   if (!me) {
     return bar(
       <div className="mx-auto flex max-w-6xl justify-end px-4 md:px-8">
-        <Link href={`/sign-in?next=${encodeURIComponent(pathname)}`} className="btn-secondary px-3 py-1.5 text-sm">
+        <Link href={`/sign-in?next=${encodeURIComponent(pathname)}`} className="btn-secondary btn-sm">
           Sign in
         </Link>
       </div>,
@@ -89,10 +101,10 @@ export function AccountMenu({
         style={logoUrl ? { background: navColor } : undefined}
         className={`min-w-0 text-base font-semibold tracking-tight md:invisible ${topColor ? "" : "md:text-brand"} ${logoUrl ? "rounded-lg px-2.5 py-1.5" : ""}`}
       >
-        <Brand logoUrl={logoUrl} className="max-h-8" />
+        <Brand logoUrl={logoUrl} name={departmentName} className="max-h-8" />
       </Link>
       <div className="flex items-center gap-2 sm:gap-3">
-        {requests && pathname === "/" && <HeaderRequests data={requests} />}
+        {requests && pathname === "/" && <HeaderRequests data={requests} kinds={requestKinds} />}
         <button
           type="button"
           onClick={() => setOpen(!open)}

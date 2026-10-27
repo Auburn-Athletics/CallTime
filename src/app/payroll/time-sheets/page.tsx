@@ -6,7 +6,7 @@ import { payFor, rateLabel } from "@/lib/pay";
 import { formatDay, formatTime } from "@/lib/time";
 import { workedHours } from "@/lib/clock";
 import { PayrollHeader, payrollWindow, Tile, type WindowSearch } from "../window";
-import { requirePage } from "@/lib/permissions";
+import { requirePagePower } from "@/lib/permissions";
 import { features } from "@/lib/features";
 import { redirect } from "next/navigation";
 
@@ -19,7 +19,7 @@ const h = (n: number) => n.toFixed(2);
  * approved. Anything not yet approved stays off this page.
  */
 export default async function ConfirmedTimeSheetsPage({ searchParams }: { searchParams: Promise<WindowSearch> }) {
-  await requirePage("admin");
+  await requirePagePower("payroll");
   // No time sheets when employees don't clock in (Admin settings › Scheduling).
   if (!features().clockIn) redirect("/payroll");
   const { from, to, end } = payrollWindow(await searchParams);

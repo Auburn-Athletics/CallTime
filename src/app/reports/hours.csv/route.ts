@@ -1,4 +1,4 @@
-import { isAdmin, viewer } from "@/lib/permissions";
+import { viewer, can } from "@/lib/permissions";
 import { hoursReport } from "@/lib/data";
 import { addDays, hoursBetween, today } from "@/lib/time";
 
@@ -11,7 +11,7 @@ function cell(v: string | number) {
 
 /** One row per confirmed shift, for payroll. */
 export async function GET(req: Request) {
-  if (!isAdmin(await viewer())) return new Response("Only administrators can download this.", { status: 403 });
+  if (!can(await viewer(), "payroll")) return new Response("Only administrators can download this.", { status: 403 });
   const url = new URL(req.url);
   const fromParam = url.searchParams.get("from");
   const toParam = url.searchParams.get("to");

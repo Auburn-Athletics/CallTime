@@ -50,6 +50,7 @@ export default async function PositionsPage() {
                       staff={staff}
                       hourlyOnly={p.hourlyOnly}
                       tesCents={p.tesRateCents}
+                      defaultCount={p.defaultCount ?? 1}
                       showTypes={showTypes.map((t) => ({ id: t.id, name: t.name }))}
                       uses={usedIn.map((t) => ({ showTypeId: t.id, count: t.positions.find((tp) => tp.positionId === p.id)?.count ?? 1 }))}
                     />
@@ -90,9 +91,9 @@ export default async function PositionsPage() {
           </ul>
         )}
         <p className="mt-3 text-xs text-slate-500">
-          Linear show types pay the Linear rate per game and football show types the Football rate per game; videoboard show types pay the VB rate per
-          hour, and the rest the Digital rate per hour. Hourly-only positions, like Office Hours, pay their student or TES hourly rate on every show
-          type. Set how many of each position a game needs on the Show Types tab. Approve staff for positions on their profile.
+          Each show type pays one of these rates, picked on Payroll › Show Type Rates. Hourly-only positions, like Office Hours, pay their student or
+          TES hourly rate on every show type. Set how many of each position a game needs on the Show Types tab. Approve staff for positions on their
+          profile.
         </p>
       </div>
     </>

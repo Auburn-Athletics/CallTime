@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useId, useState } from "react";
-import { Avatar } from "@/components/ui";
+import { Avatar, XIcon } from "@/components/ui";
 
 type Person = { id: number; firstName: string; lastName: string; photoVersion: string | null };
 
@@ -46,7 +46,7 @@ export function PersonSearch({ people, selected }: { people: Person[]; selected?
           aria-label="Show everyone again"
           title="Show everyone again"
         >
-          ✕
+          <XIcon />
         </button>
       </div>
     );

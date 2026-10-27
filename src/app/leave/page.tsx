@@ -5,7 +5,9 @@ import { RequestLeave } from "@/components/leave-request";
 import { Avatar, Empty, PageHeader } from "@/components/ui";
 import { listLeave, listPeople, type LeaveRow } from "@/lib/data";
 import { formatDay, formatShortDay, formatTime, today } from "@/lib/time";
-import { isAdmin, requirePage } from "@/lib/permissions";
+import { can, requirePage } from "@/lib/permissions";
+import { features } from "@/lib/features";
+import { redirect } from "next/navigation";
 
 export const metadata = { title: "Leave" };
 
@@ -21,7 +23,10 @@ const range = (r: LeaveRow) =>
  * so the crew picker stops offering that person.
  */
 export default async function LeavePage() {
-  const admin = isAdmin(await requirePage("scheduler"));
+  // Administrators, and added roles with Approve Leave (Jake, 2026-10-21), decide requests.
+  const admin = can(await requirePage("scheduler"), "leave");
+  // The department can turn the Leave tab off (Admin settings › Scheduling, Jake 2026-10-21).
+  if (!features().leave) redirect("/");
   const day = today();
   const [requests, people] = await Promise.all([listLeave(), listPeople()]);
   const pending = requests.filter((r) => r.status === "pending");

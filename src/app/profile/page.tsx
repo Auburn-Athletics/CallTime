@@ -1,8 +1,9 @@
 import Link from "next/link";
+import { typeLabel } from "@/lib/employee-types";
 import { redirect } from "next/navigation";
 import { updateMyProfile } from "@/app/actions";
 import { ProfileFields } from "@/components/person-form";
-import { Avatar, PERSON_TYPE_LABEL } from "@/components/ui";
+import { Avatar } from "@/components/ui";
 import { NotificationSettings } from "@/components/notification-settings";
 import { notifyPrefs } from "@/lib/notify";
 import { vapidKeys } from "@/lib/push";
@@ -10,6 +11,13 @@ import { currentPerson } from "@/lib/session";
 import { getPerson } from "@/lib/data";
 import { addDays, today } from "@/lib/time";
 import { profileData, ShiftSections } from "@/app/staff/[id]/profile-parts";
+import { SignInSettings } from "@/components/sign-in-security";
+import { Appearance } from "@/components/appearance";
+import { signInMethods } from "@/lib/auth";
+import { PersonCertifications } from "@/components/certifications";
+import { Badges } from "@/components/achievements";
+import { achievementsOf } from "@/lib/achievements";
+import { certsOfPerson, missingCertsOf } from "@/lib/certifications";
 
 export const metadata = { title: "My profile" };
 
@@ -20,11 +28,19 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const { saved } = await searchParams;
   const day = today();
   const person = (await getPerson(me.id))!;
-  const [prefs, { publicKey }, data] = await Promise.all([notifyPrefs(me.id), vapidKeys(), profileData(person, day)]);
+  const [prefs, { publicKey }, data, signIn, certs, missingCerts, earned] = await Promise.all([
+    notifyPrefs(me.id),
+    vapidKeys(),
+    profileData(person, day),
+    signInMethods(me.id),
+    certsOfPerson(me.id),
+    missingCertsOf(me.id),
+    achievementsOf(me.id),
+  ]);
 
   return (
     <>
-      <header className="mb-6 overflow-hidden rounded-2xl bg-brand text-white shadow-sm">
+      <header className="mb-6 overflow-hidden rounded-xl bg-brand text-white shadow-sm">
         <div className="flex flex-wrap items-center gap-4 p-5">
           <div className="rounded-full ring-4 ring-white/20">
             <Avatar person={me} size={72} />
@@ -33,7 +49,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             <h1 className="text-2xl font-semibold tracking-tight">
               {me.lastName}, {me.firstName}
             </h1>
-            <p className="mt-1 text-sm text-white/80">{PERSON_TYPE_LABEL[me.type]}</p>
+            <p className="mt-1 text-sm text-white/80">{typeLabel(me.type, me.employeeTypeId)}</p>
           </div>
           <Link href={`/my/${me.scheduleToken}`} className="rounded-lg bg-white/15 px-3 py-2 text-sm font-medium hover:bg-white/25">
             My schedule
@@ -55,13 +71,42 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
           </form>
 
           <section id="notifications" className="card scroll-mt-4 p-5">
-            <h2 className="font-semibold">Notifications</h2>
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 className="font-semibold">Notifications</h2>
+              <Link href="/welcome?next=/profile%23notifications" className="text-sm font-medium whitespace-nowrap text-brand hover:underline">
+                Setup Guide
+              </Link>
+            </div>
             <p className="mb-4 text-sm text-slate-500">How we let you know about your schedule. Tap one to choose what it tells you about.</p>
-            <NotificationSettings prefs={prefs} email={me.email} vapidKey={publicKey} />
+            <NotificationSettings prefs={prefs} email={me.email} vapidKey={publicKey} admin={me.role === "admin"} />
+          </section>
+
+          <section id="sign-in" className="card scroll-mt-4 p-5">
+            <h2 className="mb-3 font-semibold">Sign-In</h2>
+            <SignInSettings hasPassword={signIn.hasPassword} keys={signIn.keys} />
+          </section>
+
+          <section id="appearance" className="card scroll-mt-4 p-5">
+            <h2 className="font-semibold">Appearance</h2>
+            <p className="mb-3 text-sm text-slate-500">Dark mode for this device.</p>
+            <Appearance />
           </section>
         </div>
 
         <div className="min-w-0 space-y-6 lg:col-span-2">
+          {(certs.length > 0 || missingCerts.length > 0) && (
+            <PersonCertifications personId={me.id} rows={certs} types={[]} missing={missingCerts} day={day} editable={false} mine />
+          )}
+          {earned.length > 0 && (
+            <section id="achievements" className="card scroll-mt-4">
+              <h2 className="border-b border-slate-100 p-4 font-semibold">
+                My Achievements <span className="font-normal text-slate-500">({earned.length})</span>
+              </h2>
+              <div className="p-4">
+                <Badges rows={earned} />
+              </div>
+            </section>
+          )}
           <DownloadShifts day={day} joinedOn={me.joinedOn} />
           <ShiftSections data={data} day={day} scheduleHref={`/my/${me.scheduleToken}`} own />
         </div>

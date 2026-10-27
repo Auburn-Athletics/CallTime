@@ -12,6 +12,7 @@ export function HourLimitPicker({ personId, own, fallback }: { personId: number;
     <form action={action} className="flex flex-wrap items-center gap-3">
       <input type="hidden" name="personId" value={personId} />
       <select
+        key={own ?? ""}
         name="limit"
         defaultValue={own ?? ""}
         aria-label="Weekly hour limit"

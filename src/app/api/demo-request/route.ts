@@ -1,13 +1,35 @@
+import { eq } from "drizzle-orm";
 import { z } from "zod";
+import { getDb } from "@/db";
+import { appSettings } from "@/db/schema";
 import { sendEmail } from "@/lib/email";
 import { formatDay, formatTime, nowLocal } from "@/lib/time";
 
 // Request a Demo on the CallTime website (/calltime, Jake 2026-10-15) emails
 // Jake. Anyone can send it, so it checks the fields, ignores bots that fill
-// the hidden "website" box, and takes at most 5 requests an hour per address.
+// the hidden "website" box, and takes at most 5 requests an hour per address and
+// 30 a day in all. The counts are kept in the database (2026-10-22): Vercel restarts
+// servers often, and a count kept in memory started over each time.
 const TO = process.env.FEEDBACK_EMAIL || "jrm0052@auburn.edu";
 const HOUR = 60 * 60 * 1000;
-const recent = new Map<string, number[]>();
+const DAY = 24 * HOUR;
+const PER_ADDRESS_PER_HOUR = 5;
+const PER_DAY = 30;
+const LOG_KEY = "demoRequestLog";
+
+/** Records this request, unless it's over a limit. Returns whether it may go out. */
+async function allow(ip: string, now: number) {
+  const db = await getDb();
+  const [row] = await db.select().from(appSettings).where(eq(appSettings.key, LOG_KEY));
+  let log: { ip: string; t: number }[] = [];
+  try {
+    log = (JSON.parse(row?.value ?? "[]") as typeof log).filter((r) => now - r.t < DAY);
+  } catch {}
+  if (log.length >= PER_DAY || log.filter((r) => r.ip === ip && now - r.t < HOUR).length >= PER_ADDRESS_PER_HOUR) return false;
+  const value = JSON.stringify([...log, { ip, t: now }]);
+  await db.insert(appSettings).values({ key: LOG_KEY, value }).onConflictDoUpdate({ target: appSettings.key, set: { value } });
+  return true;
+}
 
 const input = z.object({
   name: z.string().trim().min(1).max(120),
@@ -26,10 +48,7 @@ export async function POST(req: Request) {
   if (website) return Response.json({ ok: true });
 
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-  const now = Date.now();
-  const times = (recent.get(ip) ?? []).filter((t) => now - t < HOUR);
-  if (times.length >= 5) return Response.json({ error: "We already have your request. We'll be in touch soon." }, { status: 429 });
-  recent.set(ip, [...times, now]);
+  if (!(await allow(ip, Date.now()))) return Response.json({ error: "We already have your request. We'll be in touch soon." }, { status: 429 });
 
   const at = nowLocal();
   const text = [

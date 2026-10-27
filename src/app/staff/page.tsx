@@ -1,6 +1,7 @@
 import Link from "next/link";
+import { typeLabel } from "@/lib/employee-types";
 import { headers } from "next/headers";
-import { Avatar, Empty, PageHeader, PERSON_TYPE_LABEL } from "@/components/ui";
+import { Avatar, Empty, PageHeader } from "@/components/ui";
 import { graduationLabel, STAFF_LISTS as LISTS, staffList, type StaffList as List, type StaffSearch } from "@/lib/staff-list";
 import { showColor } from "@/lib/show-colors";
 import { ExportMenu } from "./export-menu";
@@ -9,7 +10,8 @@ import { BulkEditButton, BulkProvider, SelectAvatar } from "./bulk-edit";
 import { StaffTabs } from "./tabs";
 import { ImportStaff } from "./import-staff";
 import { isAdmin, requirePage } from "@/lib/permissions";
-import { approvePeople, deletePerson } from "@/app/actions";
+import { approvePeople, deletePerson, resetJoinLink } from "@/app/actions";
+import { joinCode } from "@/lib/settings";
 import { ConfirmButton } from "@/components/confirm-button";
 import { deleteMessage, TrashIcon } from "@/components/delete-person";
 
@@ -32,7 +34,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
   const page = Math.min(pages, Math.max(1, Math.floor(Number(search.page)) || 1));
   const onPage = people.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const h = await headers();
-  const joinUrl = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}/join`;
+  const joinUrl = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}/join?code=${encodeURIComponent(await joinCode())}`;
 
   const href = (over: StaffSearch) => {
     const params = new URLSearchParams(Object.entries(over).filter(([, v]) => v) as [string, string][]);
@@ -238,7 +240,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                         </td>
                         <td className="min-w-0 truncate text-slate-600 md:px-4 md:py-2.5">
                           {p.email ? (
-                            <a href={`mailto:${p.email}`} className="relative z-10 hover:underline">
+                            <a href={`mailto:${p.email}`} title={p.email} className="relative z-10 hover:underline">
                               {p.email}
                             </a>
                           ) : (
@@ -247,7 +249,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                         </td>
                         <td className="md:px-4 md:py-2.5">
                           <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
-                            {PERSON_TYPE_LABEL[p.type]}
+                            {typeLabel(p.type, p.employeeTypeId)}
                           </span>
                         </td>
                         <td className="text-slate-600 md:px-4 md:py-2.5">
@@ -285,6 +287,17 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
               <div className="card mt-2 p-4 text-sm">
                 <p className="mb-2 text-slate-600">Send this to a new hire. Their profile shows up under Waiting for approval.</p>
                 <code className="block rounded-lg bg-slate-100 px-3 py-2 break-all select-all">{joinUrl}</code>
+                {admin && (
+                  <form action={resetJoinLink} className="mt-3">
+                    <p className="mb-2 text-slate-600">If the link got passed around, get a new one. The old link stops working.</p>
+                    <ConfirmButton
+                      message="Make a new link? The old link stops working, so send the new one to anyone still signing up."
+                      className="btn-secondary"
+                    >
+                      Get a New Link
+                    </ConfirmButton>
+                  </form>
+                )}
               </div>
             </details>
           </div>

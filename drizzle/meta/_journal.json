@@ -246,6 +246,111 @@
       "when": 1792161450515,
       "tag": "0034_shift_history",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1792439999807,
+      "tag": "0035_own_units",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1792442088197,
+      "tag": "0036_wep_av_rate",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1792476079003,
+      "tag": "0037_shift_swaps",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1792539312239,
+      "tag": "0038_enable_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1792542990611,
+      "tag": "0039_polls",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1792557210180,
+      "tag": "0040_passwords_passkeys",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1792561774005,
+      "tag": "0041_certifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1792589644167,
+      "tag": "0042_custom_types",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1792596000000,
+      "tag": "0043_default_crew",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1792610000000,
+      "tag": "0044_poll_audience",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1792620000000,
+      "tag": "0045_feedback",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1792630000000,
+      "tag": "0046_hardening",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1792700000000,
+      "tag": "0047_achievements",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1792710000000,
+      "tag": "0048_achievement_show_types",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1792800000000,
+      "tag": "0049_birthday_wishes",
+      "breakpoints": true
     }
   ]
 }

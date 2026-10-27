@@ -1,9 +1,13 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
-import { inArray } from "drizzle-orm";
+import { asc, inArray } from "drizzle-orm";
+import { setEmployeeTypes } from "@/lib/employee-types";
+import { setPayConfig } from "@/lib/pay";
 import { DEFAULT_TIME_PREFS, setTimePrefs } from "@/lib/time";
 import { FEATURE_KEYS, setFeatures } from "@/lib/features";
+import { parseRules, RULE_KEYS, setRules } from "@/lib/rules";
+import { setCustomShowColors } from "@/lib/show-colors";
 import * as schema from "./schema";
 
 export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
@@ -22,7 +26,8 @@ async function connect(): Promise<Db> {
     // node-postgres sends each query in one go (parse, bind, run). The postgres
     // package asked the database for parameter types first and waited for the
     // answer, and through Supabase's pooler that wait could hang a page for good.
-    const { Pool } = await import("pg");
+    // pg is a CommonJS package: its exports sit on `default` both in Next and in scripts run with tsx.
+    const { Pool } = (await import("pg")).default;
     const { drizzle } = await import("drizzle-orm/node-postgres");
     const { migrate } = await import("drizzle-orm/node-postgres/migrator");
     // Idle connections close after 20 seconds (a server copy can sit idle a long time and the network may drop
@@ -43,7 +48,9 @@ async function connect(): Promise<Db> {
     pool.on("error", (error) => console.error("Database connection dropped:", error.message));
     const db = drizzle(pool, { schema });
     try {
-      await migrate(db, { migrationsFolder });
+      // Updates normally run once, while a new version is built (scripts/migrate.ts), so server copies
+      // starting together don't race to run them (2026-10-22). Here only as a backstop.
+      if (process.env.SKIP_MIGRATIONS !== "1" && (await migrationsBehind(pool, migrationsFolder))) await migrate(db, { migrationsFolder });
     } catch (error) {
       await pool.end().catch(() => {});
       // The query wrapper hides the reason (wrong password, unknown host…) in error.cause; put it up front for the logs.
@@ -62,6 +69,24 @@ async function connect(): Promise<Db> {
   const db = drizzle(new PGlite(dataDir), { schema });
   await migrate(db, { migrationsFolder });
   return db as unknown as Db;
+}
+
+/** Whether the database is missing any update in the drizzle folder (drizzle notes each one it ran). */
+async function migrationsBehind(pool: import("pg").Pool, migrationsFolder: string) {
+  const journal = JSON.parse(readFileSync(path.join(migrationsFolder, "meta", "_journal.json"), "utf8")) as { entries: { when: number }[] };
+  const latest = Math.max(...journal.entries.map((e) => e.when));
+  try {
+    const { rows } = await pool.query<{ last: string | null }>('select max(created_at)::text as last from drizzle."__drizzle_migrations"');
+    return !(Number(rows[0]?.last) >= latest);
+  } catch {
+    // No record of updates yet: a new database.
+    return true;
+  }
+}
+
+/** Brings the database up to date. For scripts/migrate.ts, which runs while a new version is built. */
+export async function migrateDatabase() {
+  await connect();
 }
 
 // Reuse one connection across hot reloads in development.
@@ -97,8 +122,8 @@ export async function getDb(): Promise<Db> {
 // The department's time zone and date and time formats (Admin settings ›
 // Time and Language) are read here, at most every 30 seconds, so the time
 // helpers in src/lib/time.ts have them before any page, action or job uses them.
-// The on/off parts of the app (src/lib/features.ts) come along with them.
-const TIME_KEYS = ["country", "timeZone", "dateFormat", "timeFormat", ...Object.values(FEATURE_KEYS)];
+// The on/off parts of the app (src/lib/features.ts) and the department's own numbers (src/lib/rules.ts) come along with them.
+const TIME_KEYS = ["country", "timeZone", "dateFormat", "timeFormat", "weekStartsOn", ...Object.values(FEATURE_KEYS), ...Object.values(RULE_KEYS)];
 const prefsState = globalThis as unknown as { timePrefsAt?: number; timePrefsLoading?: Promise<void> };
 export function forgetTimePrefs() {
   prefsState.timePrefsAt = 0;
@@ -107,20 +132,38 @@ async function refreshTimePrefs(db: Db) {
   if (Date.now() - (prefsState.timePrefsAt ?? 0) < 30_000) return;
   prefsState.timePrefsLoading ??= (async () => {
     try {
-      const rows = await db.select().from(schema.appSettings).where(inArray(schema.appSettings.key, TIME_KEYS));
+      const [rows, types, rateTypes, shows] = await Promise.all([
+        db.select().from(schema.appSettings).where(inArray(schema.appSettings.key, TIME_KEYS)),
+        // Employee types and rate types (Jake, 2026-10-21) are named by the department, so they come along too.
+        db.select().from(schema.employeeTypes).orderBy(asc(schema.employeeTypes.sortOrder), asc(schema.employeeTypes.id)),
+        db.select().from(schema.rateTypes).orderBy(asc(schema.rateTypes.sortOrder), asc(schema.rateTypes.key)),
+        db.select({ name: schema.showTypes.name, rateKey: schema.showTypes.rateKey, color: schema.showTypes.color }).from(schema.showTypes),
+      ]);
+      setCustomShowColors(shows.map((s) => s.color));
+      setEmployeeTypes(types.map((t) => ({ id: t.id, name: t.name, worksLike: t.worksLike })));
+      setPayConfig({
+        types: rateTypes.map((t) => ({ key: t.key, name: t.name, perHour: t.perHour })),
+        showTypes: Object.fromEntries(shows.filter((s) => s.rateKey).map((s) => [s.name.trim().toLowerCase(), s.rateKey!])),
+      });
       const v = Object.fromEntries(rows.map((r) => [r.key, r.value]));
       setTimePrefs({
         country: v.country || DEFAULT_TIME_PREFS.country,
         timeZone: v.timeZone || DEFAULT_TIME_PREFS.timeZone,
         dateFormat: v.dateFormat === "dmy" || v.dateFormat === "ymd" ? v.dateFormat : "mdy",
         timeFormat: v.timeFormat === "24" ? "24" : "12",
+        weekStartsOn: /^[0-6]$/.test(v.weekStartsOn ?? "") ? Number(v.weekStartsOn) : 0,
       });
       setFeatures({
         clockIn: v[FEATURE_KEYS.clockIn] !== "off",
         slack: v[FEATURE_KEYS.slack] !== "off",
         hourLimits: v[FEATURE_KEYS.hourLimits] !== "off",
-        availabilityDue: v[FEATURE_KEYS.availabilityDue] !== "off",
+        availabilityDue: v[FEATURE_KEYS.availabilityDue] !== "off" && v[FEATURE_KEYS.availability] !== "off",
+        autoClockOut: v[FEATURE_KEYS.autoClockOut] !== "off",
+        leave: v[FEATURE_KEYS.leave] !== "off",
+        availability: v[FEATURE_KEYS.availability] !== "off",
+        matchup: v[FEATURE_KEYS.matchup] !== "off",
       });
+      setRules(parseRules(v));
       prefsState.timePrefsAt = Date.now();
     } catch (error) {
       console.error("Time settings:", error);

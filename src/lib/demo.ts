@@ -1,5 +1,7 @@
 import "server-only";
-import { eq, sql } from "drizzle-orm";
+import { eq, getTableName, is, sql } from "drizzle-orm";
+import { PgTable } from "drizzle-orm/pg-core";
+import * as schema from "@/db/schema";
 import { forgetTimePrefs, getDb, type Db } from "@/db";
 import { appSettings, people } from "@/db/schema";
 import { seedSampleDepartment } from "@/lib/sample-data";
@@ -33,11 +35,8 @@ async function reset(db: Db, day: string, force: boolean) {
           "DEMO_MODE is on, but DATABASE_URL points at a database with real data, so the demo will not wipe it. Use the demo database.",
         );
     }
-    // Both drivers (node-postgres live, PGlite local) wrap the rows in { rows }; a bare array is allowed too.
-    const result = (await tx.execute(sql`select tablename from pg_tables where schemaname = 'public'`)) as unknown as
-      | { tablename: string }[]
-      | { rows: { tablename: string }[] };
-    const names = (Array.isArray(result) ? result : result.rows).map((t) => `"${t.tablename}"`);
+    // Only CallTime's own tables: anything else someone keeps in this database is left alone.
+    const names = (Object.values(schema) as unknown[]).flatMap((t) => (is(t, PgTable) ? [`"${getTableName(t)}"`] : []));
     if (names.length) await tx.execute(sql.raw(`TRUNCATE ${names.join(", ")} RESTART IDENTITY CASCADE`));
     await seedSampleDepartment(tx as unknown as Db);
     await tx.insert(appSettings).values({ key: RESET_KEY, value: day });

@@ -6,8 +6,9 @@ import { Avatar, Empty } from "@/components/ui";
 import { listEvents, listPeople, punchesFor } from "@/lib/data";
 import { hours, lateBy, punchLabel, PunchTable } from "./punch-table";
 import { addDays, formatDay, formatTime, nowLocal, today } from "@/lib/time";
-import { requirePage } from "@/lib/permissions";
+import { requirePagePower } from "@/lib/permissions";
 import { forgotClockOut } from "@/lib/clock";
+import { PersonSelect } from "@/components/person-select";
 
 export const metadata = { title: "Time Clock" };
 
@@ -18,7 +19,7 @@ const isDay = (v?: string) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
  * be and isn't, and each punch with its times (schedulers can fix them).
  */
 export default async function TimeClockPage({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
-  await requirePage("admin");
+  await requirePagePower("timeClock");
   const { date: picked } = await searchParams;
   const now = nowLocal();
   const day = isDay(picked) ? picked! : today();
@@ -150,18 +151,17 @@ export default async function TimeClockPage({ searchParams }: { searchParams: Pr
                 .
               </p>
               <form action={clockForPerson} className="flex gap-2">
-                <select name="personId" className="input" required aria-label="Person" defaultValue="">
-                  <option value="" disabled>
-                    Pick a person
-                  </option>
-                  {people
-                    .filter((p) => !onClockIds.has(p.id))
-                    .map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.lastName}, {p.firstName}
-                      </option>
-                    ))}
-                </select>
+                <div className="min-w-0 flex-1">
+                  <PersonSelect
+                    name="personId"
+                    required
+                    label="Person"
+                    placeholder="Type a name"
+                    options={people
+                      .filter((p) => !onClockIds.has(p.id))
+                      .map((p) => ({ value: String(p.id), label: `${p.lastName}, ${p.firstName}` }))}
+                  />
+                </div>
                 <button className="btn-primary shrink-0">Clock in</button>
               </form>
             </section>

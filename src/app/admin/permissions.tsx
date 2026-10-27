@@ -4,6 +4,7 @@ import { startTransition, useActionState, useState } from "react";
 import { Avatar } from "@/components/ui";
 import { showColor } from "@/lib/show-colors";
 import type { Role } from "@/db/schema";
+import type { CustomRole } from "@/lib/role-powers";
 import { savePermissions } from "./actions";
 
 type Person = {
@@ -12,6 +13,8 @@ type Person = {
   lastName: string;
   photoVersion: string | null;
   role: Role;
+  /** A role the department added (Admin settings › Roles), built on `role`. */
+  customRoleId?: number | null;
   active: boolean;
   showTypeIds: number[];
   positionIds: number[];
@@ -24,6 +27,16 @@ const ROLES: { value: Role; label: string }[] = [
   { value: "scheduler", label: "Scheduler" },
   { value: "admin", label: "Administrator" },
 ];
+/** The role someone picks or has: a built-in role, or "custom:<id>" for one the department added. */
+const roleValue = (p: Pick<Person, "role" | "customRoleId">, roles: CustomRole[]) =>
+  p.customRoleId != null && p.role !== "admin" && roles.some((r) => r.id === p.customRoleId && r.base === p.role)
+    ? `custom:${p.customRoleId}`
+    : p.role;
+const roleLabel = (value: string, roles: CustomRole[]) =>
+  value.startsWith("custom:") ? (roles.find((r) => `custom:${r.id}` === value)?.name ?? "") : (ROLES.find((r) => r.value === value)?.label ?? "");
+const baseOf = (value: string, roles: CustomRole[]): Role =>
+  value.startsWith("custom:") ? (roles.find((r) => `custom:${r.id}` === value)?.base ?? "employee") : (value as Role);
+
 const BADGE: Record<Role, string> = {
   employee: "bg-slate-100 text-slate-700",
   scheduler: "bg-sky-100 text-sky-800",
@@ -39,18 +52,20 @@ export function PermissionsList({
   people,
   showTypes,
   positions,
+  roles = [],
 }: {
   meId: number;
   people: Person[];
   showTypes: ShowType[];
   positions: Position[];
+  roles?: CustomRole[];
 }) {
   const [query, setQuery] = useState("");
-  const [role, setRole] = useState<Role | "">("");
+  const [role, setRole] = useState("");
   const [openId, setOpenId] = useState<number | null>(null);
   const [page, setPage] = useState(0);
   const q = query.trim().toLowerCase();
-  const matching = people.filter((p) => (!role || p.role === role) && (!q || `${p.firstName} ${p.lastName}`.toLowerCase().includes(q)));
+  const matching = people.filter((p) => (!role || roleValue(p, roles) === role) && (!q || `${p.firstName} ${p.lastName}`.toLowerCase().includes(q)));
   const pages = Math.max(1, Math.ceil(matching.length / PAGE_SIZE));
   const at = Math.min(page, pages - 1);
   const shown = matching.slice(at * PAGE_SIZE, (at + 1) * PAGE_SIZE);
@@ -79,7 +94,7 @@ export function PermissionsList({
         <select
           value={role}
           onChange={(e) => {
-            setRole(e.target.value as Role | "");
+            setRole(e.target.value);
             setPage(0);
           }}
           aria-label="Filter by role"
@@ -89,6 +104,11 @@ export function PermissionsList({
           {ROLES.map((r) => (
             <option key={r.value} value={r.value}>
               {r.label}s
+            </option>
+          ))}
+          {roles.map((r) => (
+            <option key={r.id} value={`custom:${r.id}`}>
+              {r.name}
             </option>
           ))}
         </select>
@@ -117,7 +137,7 @@ export function PermissionsList({
                 )}
               </span>
               {!p.active && <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700">Disabled</span>}
-              <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${BADGE[p.role]}`}>{ROLES.find((r) => r.value === p.role)?.label}</span>
+              <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${BADGE[p.role]}`}>{roleLabel(roleValue(p, roles), roles)}</span>
               <svg
                 viewBox="0 0 20 20"
                 className={`h-4 w-4 shrink-0 text-slate-500 transition-transform ${openId === p.id ? "rotate-180" : ""}`}
@@ -127,7 +147,9 @@ export function PermissionsList({
                 <path d="M5 8l5 5 5-5z" />
               </svg>
             </button>
-            {openId === p.id && <PermissionForm key={p.id} person={p} isMe={p.id === meId} showTypes={showTypes} positions={positions} />}
+            {openId === p.id && (
+              <PermissionForm key={p.id} person={p} isMe={p.id === meId} showTypes={showTypes} positions={positions} roles={roles} />
+            )}
           </li>
         ))}
         {!shown.length && <li className="p-4 text-center text-sm text-slate-500">No one matches.</li>}
@@ -138,7 +160,19 @@ export function PermissionsList({
 }
 
 /** "21–40 of 87" with arrows to the previous and next 20. */
-function Pager({ first, last, total, onPrev, onNext }: { first: number; last: number; total: number; onPrev?: () => void; onNext?: () => void }) {
+export function Pager({
+  first,
+  last,
+  total,
+  onPrev,
+  onNext,
+}: {
+  first: number;
+  last: number;
+  total: number;
+  onPrev?: () => void;
+  onNext?: () => void;
+}) {
   const arrow = (dir: "prev" | "next", onClick?: () => void) => (
     <button
       type="button"
@@ -183,15 +217,22 @@ export function PermissionForm({
   showTypes,
   positions,
   withAccount = true,
+  roles = [],
 }: {
   person: Person;
   isMe: boolean;
   showTypes: ShowType[];
   positions: Position[];
   withAccount?: boolean;
+  roles?: CustomRole[];
 }) {
   const [state, action, saving] = useActionState(savePermissions, null);
-  const [role, setRole] = useState<Role>(person.role);
+  const [picked, setPicked] = useState(roleValue(person, roles));
+  const role = baseOf(picked, roles);
+  const choices = [
+    ...ROLES.map((r) => ({ value: r.value as string, label: r.label })),
+    ...roles.map((r) => ({ value: `custom:${r.id}`, label: r.name })),
+  ];
   return (
     <form
       // Submitted by hand so React doesn't reset the form afterwards, which would put the role and checkboxes back.
@@ -206,12 +247,12 @@ export function PermissionForm({
       <fieldset>
         <legend className="label">Role</legend>
         <div className="flex flex-wrap gap-2">
-          {ROLES.map((r) => (
+          {choices.map((r) => (
             <label
               key={r.value}
-              className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm ${role === r.value ? "border-brand bg-white font-medium" : "border-slate-200 bg-white"}`}
+              className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm ${picked === r.value ? "border-brand bg-white font-medium" : "border-slate-200 bg-white"}`}
             >
-              <input type="radio" name="role" value={r.value} checked={role === r.value} onChange={() => setRole(r.value)} />
+              <input type="radio" name="role" value={r.value} checked={picked === r.value} onChange={() => setPicked(r.value)} />
               {r.label}
             </label>
           ))}
@@ -245,7 +286,10 @@ export function PermissionForm({
             </div>
           </fieldset>
           <p className="text-xs text-slate-500 sm:col-span-2">
-            They can add games and pick crew for anything checked here. Only administrators publish, approve time and approve leave.
+            They can add games and pick crew for anything checked here.{" "}
+            {picked.startsWith("custom:")
+              ? "Their role also lets them do the administrator jobs picked for it in Roles."
+              : "Only administrators publish, approve time and approve leave."}
           </p>
         </div>
       )}

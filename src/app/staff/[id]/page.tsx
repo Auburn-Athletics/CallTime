@@ -1,4 +1,5 @@
 import { features } from "@/lib/features";
+import { typeLabel } from "@/lib/employee-types";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
@@ -7,13 +8,17 @@ import { deleteMessage, TrashIcon } from "@/components/delete-person";
 import { ActivityList } from "@/components/activity-list";
 import { ConfirmButton } from "@/components/confirm-button";
 import { listAudit } from "@/lib/audit";
-import { Avatar, Empty, PERSON_TYPE_LABEL, SegmentTabs } from "@/components/ui";
+import { Avatar, Empty, SegmentTabs } from "@/components/ui";
 import { getPerson, hoursWorked } from "@/lib/data";
 import { graduationLabel } from "@/lib/staff-list";
 import { addDays, formatDay, timeSince, today } from "@/lib/time";
 import { AssignmentsSection, HourLimitSection, profileData, PscRateSection, ShiftSections } from "./profile-parts";
-import { isAdmin, requirePage, schedulerScope } from "@/lib/permissions";
+import { isAdmin, listCustomRoles, requirePage, schedulerScope } from "@/lib/permissions";
 import { PermissionForm } from "@/app/admin/permissions";
+import { PersonCertifications } from "@/components/certifications";
+import { certsOfPerson, listCertifications, missingCertsOf } from "@/lib/certifications";
+import { Badges, GiveAchievementButton } from "@/components/achievements";
+import { achievementsOf, listAchievements } from "@/lib/achievements";
 
 export default async function PersonPage({ params }: { params: Promise<{ id: string }> }) {
   const me = await requirePage("scheduler");
@@ -22,8 +27,17 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   const person = await getPerson(Number(id));
   if (!person) notFound();
   const scope = admin ? await schedulerScope(person.id) : null;
+  const roles = admin ? await listCustomRoles() : [];
   const day = today();
-  const [data, worked] = await Promise.all([profileData(person, day), hoursWorked(person.id, addDays(day, 1))]);
+  const [data, worked, certs, certTypes, missingCerts, earned, allAchievements] = await Promise.all([
+    profileData(person, day),
+    hoursWorked(person.id, addDays(day, 1)),
+    certsOfPerson(person.id),
+    listCertifications(),
+    missingCertsOf(person.id),
+    achievementsOf(person.id),
+    admin ? listAchievements() : [],
+  ]);
   const futureOff = person.unavailable.filter((u) => u.day >= day);
   const history = admin ? await listAudit({ personId: person.id, limit: 25 }) : [];
   const h = await headers();
@@ -31,7 +45,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
 
   const details: [string, React.ReactNode][] = [
     ["Full name", `${person.lastName}, ${person.firstName}`],
-    ["Employee status", PERSON_TYPE_LABEL[person.type]],
+    ["Employee status", typeLabel(person.type, person.employeeTypeId)],
     [
       "Phone",
       person.phone ? (
@@ -58,7 +72,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
         ‹ Staff
       </Link>
 
-      <header className="mb-6 overflow-hidden rounded-2xl bg-brand text-white shadow-sm">
+      <header className="mb-6 overflow-hidden rounded-xl bg-brand text-white shadow-sm">
         <div className="flex flex-wrap items-center gap-4 p-5">
           <div className="rounded-full ring-4 ring-white/20">
             <Avatar person={person} size={72} />
@@ -68,7 +82,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
               {person.lastName}, {person.firstName}
             </h1>
             <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-white/80">
-              {PERSON_TYPE_LABEL[person.type]}
+              {typeLabel(person.type, person.employeeTypeId)}
               {!person.active && <span className="rounded-full bg-red-500/90 px-2 py-0.5 text-xs font-medium text-white">Account disabled</span>}
               {!person.approved && <span className="rounded-full bg-amber-400 px-2 py-0.5 text-xs font-medium text-amber-950">Needs approval</span>}
             </p>
@@ -221,6 +235,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
               </div>
               <PermissionForm
                 person={{ ...person, role: person.role, showTypeIds: scope.showTypeIds, positionIds: scope.positionIds }}
+                roles={roles}
                 isMe={person.id === me.id}
                 showTypes={data.levels.map((t) => ({ id: t.id, name: t.name, color: t.color }))}
                 positions={data.positionRows.map((p) => ({ id: p.id, name: p.name }))}
@@ -235,6 +250,34 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
         <div className="min-w-0 space-y-6 lg:col-span-2">
           <PscRateSection person={person} editable={admin} />
           {features().hourLimits && <HourLimitSection personId={person.id} data={data} editable={admin} />}
+          {(certTypes.length > 0 || certs.length > 0) && (
+            <PersonCertifications
+              personId={person.id}
+              rows={certs}
+              types={certTypes.map(({ id, name, validMonths }) => ({ id, name, validMonths }))}
+              missing={missingCerts}
+              day={day}
+              editable={admin}
+            />
+          )}
+          {(earned.length > 0 || admin) && (
+            <section id="achievements" className="card scroll-mt-4">
+              <div className="flex items-center justify-between gap-2 border-b border-slate-100 p-4">
+                <h2 className="font-semibold">Achievements</h2>
+                {admin && (
+                  <GiveAchievementButton
+                    achievements={allAchievements.filter((a) => a.active).map((a) => ({ id: a.id, name: `${a.badge} ${a.name}` }))}
+                    personId={person.id}
+                    label="Give"
+                    className="rounded-md px-2 py-1 text-sm font-medium text-brand hover:bg-slate-100"
+                  />
+                )}
+              </div>
+              <div className="p-4">
+                {earned.length ? <Badges rows={earned} removable={admin} /> : <p className="text-sm text-slate-500">None yet.</p>}
+              </div>
+            </section>
+          )}
           <ShiftSections data={data} day={day} scheduleHref={`/schedule?view=list&person=${person.id}`} />
 
           <section className="card">

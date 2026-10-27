@@ -1,9 +1,12 @@
 import "server-only";
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db";
-import { schedulerPositions, schedulerShowTypes, type Role } from "@/db/schema";
+import { customRoles, schedulerPositions, schedulerShowTypes, type Role } from "@/db/schema";
+import { isPower, type CustomRole, type Power } from "@/lib/role-powers";
 import { currentPerson } from "@/lib/session";
+import { listPositions, listShowTypes } from "@/lib/data";
+import { schedulerPublish } from "@/lib/settings";
 
 // Who may do what:
 // - Employee: their own profile, schedule (My schedule) and availability.
@@ -11,8 +14,18 @@ import { currentPerson } from "@/lib/session";
 //   show types and positions in their scope. A show type in scope covers all
 //   of its positions; a position in scope covers it in every show type.
 // - Administrator: everything, including payroll, staff, show types and roles.
+// - Publishing: administrators; schedulers what Admin settings allows (publishCheck).
+// - Roles the department adds (Jake, 2026-10-21) start from Employee or Scheduler; one
+//   built on Scheduler can also do the administrator jobs picked for it (`can`).
 
-export type Viewer = NonNullable<Awaited<ReturnType<typeof currentPerson>>> & { showTypeIds: Set<number>; positionIds: Set<number> };
+export type Viewer = NonNullable<Awaited<ReturnType<typeof currentPerson>>> & {
+  showTypeIds: Set<number>;
+  positionIds: Set<number>;
+  /** The added role's name, if they have one. */
+  roleName: string | null;
+  /** Administrator jobs their added role may do. */
+  powers: Set<Power>;
+};
 
 const RANK: Record<Role, number> = { employee: 0, scheduler: 1, admin: 2 };
 
@@ -32,9 +45,47 @@ export async function schedulerScope(personId: number) {
 export async function viewer(): Promise<Viewer | null> {
   const me = await currentPerson();
   if (!me) return null;
-  if (me.role !== "scheduler") return { ...me, showTypeIds: new Set(), positionIds: new Set() };
+  const role = me.customRoleId != null && me.role !== "admin" ? await customRoleOf(me.customRoleId) : null;
+  // An added role counts only while it's built on the role they have.
+  const added = role && role.base === me.role ? role : null;
+  const extra = {
+    roleName: added?.name ?? null,
+    powers: new Set(me.role === "scheduler" ? (added?.powers ?? []).filter(isPower) : []),
+  };
+  if (me.role !== "scheduler") return { ...me, ...extra, showTypeIds: new Set(), positionIds: new Set() };
   const scope = await schedulerScope(me.id);
-  return { ...me, showTypeIds: new Set(scope.showTypeIds), positionIds: new Set(scope.positionIds) };
+  return { ...me, ...extra, showTypeIds: new Set(scope.showTypeIds), positionIds: new Set(scope.positionIds) };
+}
+
+/** The roles the department added (Admin settings › Roles), by name. */
+export async function listCustomRoles(): Promise<CustomRole[]> {
+  const db = await getDb();
+  const rows = await db.select().from(customRoles).orderBy(asc(customRoles.name));
+  return rows.map((r) => ({ id: r.id, name: r.name, base: r.base === "scheduler" ? "scheduler" : "employee", powers: r.powers.filter(isPower) }));
+}
+
+async function customRoleOf(id: number) {
+  const db = await getDb();
+  const [row] = await db.select().from(customRoles).where(eq(customRoles.id, id));
+  return row ?? null;
+}
+
+/** Administrators, or someone whose added role may do this administrator job. */
+export const can = (v: Pick<Viewer, "role" | "powers"> | null, power: Power) => isAdmin(v) || !!v?.powers.has(power);
+
+/** For pages: people who can't do `power` go to their dashboard. */
+export async function requirePagePower(power: Power): Promise<Viewer> {
+  const v = await viewer();
+  if (!v) redirect("/sign-in");
+  if (can(v, power)) return v;
+  redirect("/");
+}
+
+/** For server actions and downloads: throws unless the signed-in person can do `power`. */
+export async function requirePower(power: Power): Promise<Viewer> {
+  const v = await viewer();
+  if (!v || !can(v, power)) throw new PermissionError();
+  return v;
 }
 
 export const atLeast = (v: Pick<Viewer, "role"> | null, role: Role) => !!v && RANK[v.role] >= RANK[role];
@@ -75,4 +126,21 @@ export async function requireRole(role: Role): Promise<Viewer> {
   const v = await viewer();
   if (!v || !atLeast(v, role)) throw new PermissionError();
   return v;
+}
+
+/**
+ * Who may publish what: administrators publish everything; schedulers publish what Admin settings ›
+ * Scheduling › Scheduler Publishing allows (to start, trainings and Office Hours; Jake, 2026-10-21),
+ * and only within what they schedule. Returns a check for one shift's show type and position.
+ */
+export async function publishCheck(v: Viewer | null): Promise<(showTypeId: number | null, positionId: number) => boolean> {
+  if (isAdmin(v)) return () => true;
+  if (v?.role !== "scheduler") return () => false;
+  // An added role with Publish Schedules publishes everything they schedule.
+  if (v.powers.has("publish")) return (showTypeId, positionId) => canSchedule(v, showTypeId, positionId);
+  const [types, positions, rules] = await Promise.all([listShowTypes(), listPositions(), schedulerPublish()]);
+  const allowedTypes = new Set(rules.showTypeIds ?? types.filter((t) => /train/i.test(t.name)).map((t) => t.id));
+  const hourly = new Set(rules.hourlyOnly ? positions.filter((p) => p.hourlyOnly).map((p) => p.id) : []);
+  return (showTypeId, positionId) =>
+    canSchedule(v, showTypeId, positionId) && ((showTypeId != null && allowedTypes.has(showTypeId)) || hourly.has(positionId));
 }

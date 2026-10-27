@@ -33,7 +33,29 @@ export function graduationTerm(d: string | null | undefined) {
 /**
  * Whether someone can be crewed in a position on a show type: approved for
  * that position at that show level (Jake, 2026-10-13). Games with no show type
- * only need the position.
+ * only need the position. Given the game's day, it also needs the position's
+ * required certifications to be current that day (see certCurrent).
  */
-export const worksAt = (p: { positionIds: number[]; levelKeys: string[] }, positionId: number, showTypeId: number | null | undefined) =>
-  p.positionIds.includes(positionId) && (showTypeId == null || p.levelKeys.includes(`${positionId}:${showTypeId}`));
+export const worksAt = (
+  p: { positionIds: number[]; levelKeys: string[]; certUntil?: CertUntil },
+  positionId: number,
+  showTypeId: number | null | undefined,
+  day?: string,
+) =>
+  p.positionIds.includes(positionId) &&
+  (showTypeId == null || p.levelKeys.includes(`${positionId}:${showTypeId}`)) &&
+  (day == null || certCurrent(p, positionId, day));
+
+/**
+ * For each position that requires certifications: the last day all of this
+ * person's are good ("" when one is missing, null when none of them expire).
+ * Positions with no requirement aren't listed.
+ */
+export type CertUntil = Record<number, string | null>;
+
+/** Whether someone's certifications for a position are current on `day` ("YYYY-MM-DD"). */
+export function certCurrent(p: { certUntil?: CertUntil }, positionId: number, day: string) {
+  const until = p.certUntil?.[positionId];
+  if (until === undefined || until === null) return true;
+  return until !== "" && day.slice(0, 10) <= until;
+}

@@ -1,16 +1,20 @@
+import { redirect } from "next/navigation";
+import { typeLabel } from "@/lib/employee-types";
 import { features } from "@/lib/features";
 import Link from "next/link";
-import { Empty, PageHeader, PERSON_TYPE_LABEL, SegmentTabs, ShowTypeChip } from "@/components/ui";
+import { Empty, PageHeader, SegmentTabs, ShowTypeChip } from "@/components/ui";
 import { coverage, hoursReport, listEvents, listPeople, listShowTypes } from "@/lib/data";
 import { graduationTerm } from "@/lib/people";
 import { showColor } from "@/lib/show-colors";
 import { addDays, dateLocale, formatDay, formatShortDay, hoursBetween, toDate, today, weekStart } from "@/lib/time";
-import { requirePage } from "@/lib/permissions";
+import { requirePagePower } from "@/lib/permissions";
 import { availabilityDueDates } from "@/lib/settings";
 import { defaultDueMonth, LateAvailability } from "./late-availability";
 import { ReleasedShifts } from "./released-shifts";
 import { LateClockIns } from "./late-clock-ins";
 import { LinkSelect } from "@/components/link-select";
+import { CheckAllEvents, CoverageDownload } from "./coverage-download";
+import { ScheduledVsActual } from "./scheduled-vs-actual";
 
 export const metadata = { title: "Reports" };
 
@@ -25,6 +29,7 @@ const REPORTS = [
   { id: "late", label: "Late Availability" },
   { id: "releases", label: "Released Shifts" },
   { id: "lateclock", label: "Late Clock-Ins" },
+  { id: "actual", label: "Scheduled vs. Actual" },
 ] as const;
 type Report = (typeof REPORTS)[number]["id"];
 
@@ -71,10 +76,14 @@ export default async function ReportsPage({
     month?: string;
   }>;
 }) {
-  await requirePage("admin");
+  await requirePagePower("payroll");
   const search = await searchParams;
+  // Notifications moved to Admin settings (Jake, 2026-10-20); old links still land there.
+  if (search.report === "notifications") redirect("/admin?section=notifications");
   // Late Clock-Ins and Late Availability go when the department turns off clocking in or due dates (Admin settings).
-  const reports = REPORTS.filter((r) => (r.id !== "lateclock" || features().clockIn) && (r.id !== "late" || features().availabilityDue));
+  const reports = REPORTS.filter(
+    (r) => ((r.id !== "lateclock" && r.id !== "actual") || features().clockIn) && (r.id !== "late" || features().availabilityDue),
+  );
   const report: Report = reports.some((r) => r.id === search.report) ? (search.report as Report) : "hours";
   const span: Span = SPANS.some((x) => x.id === search.span) ? (search.span as Span) : "week";
   const date = isDay(search.date) ? search.date! : today();
@@ -107,7 +116,7 @@ export default async function ReportsPage({
     return `/reports?${q}`;
   };
   const reportLinks = reports.map((r) => ({
-    href: r.id === "releases" ? "/reports?report=releases" : link({ report: r.id }),
+    href: r.id === "releases" ? `/reports?report=${r.id}` : link({ report: r.id }),
     label: r.label,
     on: r.id === report,
   }));
@@ -148,8 +157,10 @@ export default async function ReportsPage({
   for (const t of totals) {
     const g = gradOf.get(t.personId);
     // Full-time staff get their own row (Jake, 2026-10-14).
-    const key = g ? g : t.type === "tes" ? "~tes" : t.type === "psc" ? "~psc" : t.type === "full_time" ? "~~full" : "~~~blank";
-    const label = g ? graduationTerm(g) : t.type === "tes" ? "TES" : t.type === "psc" ? "PSC" : t.type === "full_time" ? "Full-time" : "Blank";
+    // Everyone else by their employee type (Staff › Employee Types), full-time after the rest.
+    const named = typeLabel(t.type, t.employeeTypeId);
+    const key = g ? g : !named ? "~~~blank" : t.type === "full_time" ? `~~${named}` : `~${named}`;
+    const label = g ? graduationTerm(g) : named || "Blank";
     const row = groups.get(key) ?? { key, label, people: [], shifts: 0, hours: 0 };
     row.people.push(t.name);
     row.shifts += t.shifts;
@@ -268,6 +279,7 @@ export default async function ReportsPage({
             <p className="text-sm text-slate-500">{totalHours.toFixed(1)} confirmed hours</p>
           </div>
           {totals.length ? (
+            <div className="relative overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-slate-50 text-left text-xs font-medium text-slate-500">
                 <tr>
@@ -285,13 +297,14 @@ export default async function ReportsPage({
                         {t.name}
                       </Link>
                     </td>
-                    <td className="hidden px-4 py-2 text-slate-500 sm:table-cell">{PERSON_TYPE_LABEL[t.type]}</td>
+                    <td className="hidden px-4 py-2 text-slate-500 sm:table-cell">{typeLabel(t.type, t.employeeTypeId)}</td>
                     <td className="px-4 py-2 text-right tabular-nums">{t.shifts}</td>
                     <td className="px-4 py-2 text-right font-medium tabular-nums">{t.hours.toFixed(1)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            </div>
           ) : (
             <div className="p-4">
               <Empty>No confirmed shifts in this range.</Empty>
@@ -353,11 +366,18 @@ export default async function ReportsPage({
           </section>
 
           <section className="card">
-            <h2 className="border-b border-slate-100 p-4 font-semibold">Event Coverage</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 p-4">
+              <h2 className="font-semibold">Event Coverage</h2>
+              {events.length > 0 && <CoverageDownload allIds={events.map((e) => e.id)} />}
+            </div>
             {events.length ? (
+              <div className="relative overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="bg-slate-50 text-left text-xs font-medium text-slate-500">
                   <tr>
+                    <th className="w-10 py-2 pr-0 pl-4">
+                      <CheckAllEvents />
+                    </th>
                     <th className="px-4 py-2">Event</th>
                     <th className="hidden px-4 py-2 sm:table-cell">Show type</th>
                     <th className="px-4 py-2 text-right">Confirmed</th>
@@ -369,6 +389,16 @@ export default async function ReportsPage({
                     const c = coverage(e);
                     return (
                       <tr key={e.id}>
+                        <td className="py-2 pr-0 pl-4 align-top">
+                          <input
+                            type="checkbox"
+                            name="id"
+                            value={e.id}
+                            form="coverage-download"
+                            aria-label={`Download ${e.title}`}
+                            className="mt-0.5 h-4 w-4 accent-brand"
+                          />
+                        </td>
                         <td className="px-4 py-2">
                           <Link href={`/events/${e.id}`} className="hover:underline">
                             {e.title}
@@ -391,6 +421,7 @@ export default async function ReportsPage({
                   })}
                 </tbody>
               </table>
+              </div>
             ) : (
               <div className="p-4">
                 <Empty>No events in this range.</Empty>
@@ -409,6 +440,7 @@ export default async function ReportsPage({
             </p>
           </div>
           {byGraduation.length ? (
+            <div className="relative overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-slate-50 text-left text-xs font-medium text-slate-500">
                 <tr>
@@ -432,6 +464,7 @@ export default async function ReportsPage({
                 ))}
               </tbody>
             </table>
+            </div>
           ) : (
             <div className="p-4">
               <Empty>No confirmed shifts in this range.</Empty>
@@ -448,6 +481,8 @@ export default async function ReportsPage({
 
       {report === "lateclock" && <LateClockIns from={from} end={end} />}
 
+      {report === "actual" && <ScheduledVsActual from={from} end={end} />}
+
       {report === "releases" && <ReleasedShifts from={isDay(search.from) ? search.from : undefined} to={isDay(search.to) ? search.to : undefined} />}
 
       {report === "trainings" && (
@@ -460,6 +495,7 @@ export default async function ReportsPage({
             </p>
           </div>
           {trainings.length ? (
+            <div className="relative overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-slate-50 text-left text-xs font-medium text-slate-500">
                 <tr>
@@ -494,9 +530,10 @@ export default async function ReportsPage({
                 ))}
               </tbody>
             </table>
+            </div>
           ) : (
             <div className="p-4">
-              <Empty>
+              <Empty action={trainingTypes.size ? undefined : { href: "/staff/show-types", label: "Open Show Types" }}>
                 {trainingTypes.size
                   ? "No trainings in this range."
                   : 'No training show type yet. Name a show type with "Training" in it to use this report.'}

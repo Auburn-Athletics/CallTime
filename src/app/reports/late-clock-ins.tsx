@@ -1,23 +1,28 @@
+import { ListSort } from "@/components/list-sort";
 import Link from "next/link";
 import { Avatar, Empty } from "@/components/ui";
 import { punchesBetween } from "@/lib/data";
 import { formatShortDay, formatTime, hoursBetween } from "@/lib/time";
+import { rules } from "@/lib/rules";
 
-/** Clocked in this many minutes after the shift started, inclusive (Jake, 2026-10-15). */
-export const LATE_FROM_MINUTES = 2;
-export const LATE_TO_MINUTES = 10;
+/** "2 to 10 minutes", or "15 or more minutes": the range set in Admin settings › Scheduling › Late Clock-Ins. */
+const rangeLabel = () => {
+  const { lateReportFrom: from, lateReportTo: to } = rules();
+  return to === null ? `${from} or more minutes` : `${from} to ${to} minutes`;
+};
 
 /**
- * Late Clock-Ins (Jake, 2026-10-15): everyone who clocked in 2 to 10 minutes
- * after their shift's start (call time) in the dates picked, most late first,
+ * Late Clock-Ins (Jake, 2026-10-15): everyone who clocked in 2 to 10 minutes (or
+ * the department's own range, 2026-10-21) after their shift's start (call time) in the dates picked, most late first,
  * with each time. Inactive people stay in.
  */
 export async function LateClockIns({ from, end }: { from: string; end: string }) {
   const punches = await punchesBetween(from, end);
+  const { lateReportFrom: lo, lateReportTo: hi } = rules();
   const late = punches
     .filter((p) => p.shiftStart)
     .map((p) => ({ p, minutes: Math.round(hoursBetween(p.shiftStart!, p.clockIn) * 60) }))
-    .filter(({ p, minutes }) => p.clockIn > p.shiftStart! && minutes >= LATE_FROM_MINUTES && minutes <= LATE_TO_MINUTES);
+    .filter(({ p, minutes }) => p.clockIn > p.shiftStart! && minutes >= lo && (hi === null || minutes <= hi));
   const byPerson = new Map<number, { p: (typeof late)[number]["p"]; times: typeof late }>();
   for (const l of late) {
     const row = byPerson.get(l.p.personId) ?? { p: l.p, times: [] };
@@ -31,15 +36,24 @@ export async function LateClockIns({ from, end }: { from: string; end: string })
     <section className="card">
       <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-100 p-4">
         <h2 className="font-semibold">Late Clock-Ins</h2>
-        <p className="text-sm text-slate-500">
+        {rows.length > 1 && (
+          <ListSort
+            target="late-clock-list"
+            keys={[
+              { id: "name", label: "Name", attr: "sortName" },
+              { id: "count", label: "Times late", attr: "sortCount", numeric: true, desc: true },
+            ]}
+          />
+        )}
+        <p className="w-full text-sm text-slate-500">
           {late.length} late {late.length === 1 ? "clock-in" : "clock-ins"} by {rows.length} {rows.length === 1 ? "employee" : "employees"} ·{" "}
-          {LATE_FROM_MINUTES} to {LATE_TO_MINUTES} minutes after the shift started
+          {rangeLabel()} after the shift started
         </p>
       </div>
       {rows.length ? (
-        <ul className="divide-y divide-slate-100">
+        <ul id="late-clock-list" className="divide-y divide-slate-100">
           {rows.map(({ p, times }) => (
-            <li key={p.personId} className="p-4">
+            <li key={p.personId} className="p-4" data-sort-name={`${p.lastName} ${p.firstName}`.toLowerCase()} data-sort-count={times.length}>
               <div className="mb-2 flex items-center gap-3">
                 <Avatar person={{ id: p.personId, firstName: p.firstName, lastName: p.lastName, photoVersion: p.photoVersion }} size={36} />
                 <Link href={`/staff/${p.personId}`} className="min-w-0 flex-1 font-medium hover:underline">
@@ -67,9 +81,7 @@ export async function LateClockIns({ from, end }: { from: string; end: string })
           ))}
         </ul>
       ) : (
-        <Empty>
-          No one clocked in {LATE_FROM_MINUTES} to {LATE_TO_MINUTES} minutes late in these dates.
-        </Empty>
+        <Empty>No one clocked in {rangeLabel()} late in these dates.</Empty>
       )}
     </section>
   );

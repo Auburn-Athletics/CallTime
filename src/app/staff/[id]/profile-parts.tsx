@@ -3,7 +3,7 @@ import { SeenEye, StatusBadge } from "@/components/ui";
 import { getPerson, hourLimitFor, listPositions, listShowTypesWithPositions, recentShiftsFor, upcomingShiftsFor } from "@/lib/data";
 import { money } from "@/lib/money";
 import { payBasis, payFor, paysNothing, personRate, rateLabel, ratesOf, startingHourly, type Rate } from "@/lib/pay";
-import { formatTime, hoursBetween, toDate } from "@/lib/time";
+import { formatTime, hoursBetween, toDate, weekSpan } from "@/lib/time";
 import { HourLimitPicker } from "./hour-limit";
 import { PscRateForm } from "./psc-rate";
 import { PositionAssignments } from "./position-assignments";
@@ -50,7 +50,7 @@ export async function profileData(person: Person, day: string) {
   // A position's starting rates for this person; an hourly-only one starts at the student or TES rate.
   const assignmentRates = (x: (typeof positions)[number] | undefined) =>
     x?.hourlyOnly
-      ? { hourlyOnly: true, rates: { hourly: startingHourly(x, person.type), vb: null, linear: null, football: null } }
+      ? { hourlyOnly: true, rates: { hourly: startingHourly(x, person.type), vb: null, linear: null, football: null, wepav: null } }
       : { rates: ratesOf(x) };
 
   // Every position with the show types that use it, and every show type as a show level with the rate it pays.
@@ -208,9 +208,7 @@ export function HourLimitSection({ personId, data, editable }: { personId: numbe
             <p className="text-xs text-slate-500">Left this week</p>
           </div>
         </div>
-        <p className="text-xs text-slate-500">
-          Weeks run Sunday to Saturday. Released and open shifts are only offered when they fit in the hours left.
-        </p>
+        <p className="text-xs text-slate-500">Weeks run {weekSpan()}. Released and open shifts are only offered when they fit in the hours left.</p>
       </div>
     </section>
   );

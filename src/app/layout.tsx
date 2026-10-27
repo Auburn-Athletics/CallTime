@@ -1,10 +1,14 @@
+import { THEME_SCRIPT } from "@/lib/theme";
 import type { Metadata, Viewport } from "next";
 import { AccountMenu } from "@/components/account-menu";
 import { Nav } from "@/components/nav";
 import { adminRequests, clockOutsWaiting, openPunch } from "@/lib/data";
 import { LegalFooter } from "@/components/legal";
+import { SortableTables } from "@/components/sortable-tables";
+import { OfflineSaver } from "@/components/offline-saver";
+import { SubmitGuard } from "@/components/submit-guard";
 import { LocationWatcher } from "@/components/location-watcher";
-import { isAdmin, viewer } from "@/lib/permissions";
+import { can, isAdmin, viewer } from "@/lib/permissions";
 import { autoClockOutOn, getBranding } from "@/lib/settings";
 import { BackgroundImage } from "@/components/background-image";
 import { readableOnWhite } from "@/lib/colors";
@@ -13,6 +17,10 @@ import { DemoBanner } from "@/components/demo-banner";
 import { ensureDemoData, isDemo } from "@/lib/demo";
 import { nowLocal, timePrefs } from "@/lib/time";
 import { features } from "@/lib/features";
+import { rules } from "@/lib/rules";
+import { customShowColors, showColorCss } from "@/lib/show-colors";
+import { employeeTypeList } from "@/lib/employee-types";
+import { payConfig } from "@/lib/pay";
 import "./globals.css";
 
 // Every page reads live schedule data.
@@ -44,12 +52,30 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   // Auto Clock-Out watches where someone on the clock is while CallTime is open (Admin settings › Scheduling).
   const watchLocation = !!me && clockIn && (await autoClockOutOn());
   const onTheClock = watchLocation && !!(await openPunch(me!.id));
-  const [waiting, requests] = admin
-    ? await Promise.all([clockIn ? clockOutsWaiting().then((w) => w.length) : 0, adminRequests(nowLocal())])
-    : [0, null];
+  // Added roles (Admin settings › Roles) get the count and buttons for the jobs they may do.
+  const timeClock = can(me, "timeClock");
+  const shiftAsks = can(me, "requests");
+  const leaveAsks = can(me, "leave") && features().leave;
+  const [waiting, all] = await Promise.all([
+    timeClock && clockIn ? clockOutsWaiting().then((w) => w.length) : 0,
+    shiftAsks || leaveAsks ? adminRequests(nowLocal()) : null,
+  ]);
+  const requests =
+    all && !admin
+      ? {
+          ...all,
+          releases: shiftAsks ? all.releases : [],
+          open: shiftAsks ? all.open : [],
+          swaps: shiftAsks ? all.swaps : [],
+          leave: leaveAsks ? all.leave : [],
+        }
+      : all;
+  const requestKinds = { shifts: shiftAsks, leave: leaveAsks };
   return (
-    <html lang="en" style={brandVars(branding)} data-bg={fullBackground ? "full" : undefined}>
+    <html lang="en" style={brandVars(branding)} data-bg={fullBackground ? "full" : undefined} suppressHydrationWarning>
       <head>
+        {/* Dark mode (Profile › Appearance), set before anything is drawn so pages don't flash white. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         {/* The browser formats dates and times the same way the server did (Admin settings › Time and Language). */}
         {fullBackground?.fit === "fill" && (
           // The text color worked out for this picture last time, before anything is drawn.
@@ -61,9 +87,11 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         )}
         <script
           dangerouslySetInnerHTML={{
-            __html: `globalThis.__TIME_PREFS=${JSON.stringify(timePrefs())};globalThis.__FEATURES=${JSON.stringify(features())}`,
+            __html: `globalThis.__TIME_PREFS=${json(timePrefs())};globalThis.__FEATURES=${json(features())};globalThis.__DEMO=${isDemo()};globalThis.__EMPLOYEE_TYPES=${json(employeeTypeList())};globalThis.__PAY=${json(payConfig())};globalThis.__RULES=${json(rules())}`,
           }}
         />
+        {/* Show types with a custom color (only "#rrggbb" values reach here). */}
+        {customShowColors().length > 0 && <style dangerouslySetInnerHTML={{ __html: showColorCss(customShowColors()) }} />}
       </head>
       <body>
         <a
@@ -75,12 +103,18 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         {isDemo() && <DemoBanner admin={admin} signedIn={!!me} />}
         {me && branding.background && <BackgroundImage {...branding.background} />}
         {watchLocation && <LocationWatcher active={onTheClock} />}
+        {me && <OfflineSaver />}
+        <SubmitGuard />
         <div className="md:flex md:min-h-screen">
           <Nav
-            me={me && { role: me.role, scheduleToken: me.scheduleToken }}
+            me={me && { role: me.role, scheduleToken: me.scheduleToken, powers: [...me.powers] }}
             branding={branding}
             badges={{ "/time-clock": waiting }}
-            hidden={clockIn ? [] : ["/time-clock"]}
+            hidden={[
+              ...(clockIn ? [] : ["/time-clock"]),
+              ...(features().leave ? [] : ["/leave"]),
+              ...(features().availability ? [] : ["/availability"]),
+            ]}
           />
           <div className="min-w-0 flex-1">
             <AccountMenu
@@ -95,22 +129,28 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                 }
               }
               logoUrl={branding.logoUrl}
+              departmentName={branding.departmentName}
               navColor={branding.navColor}
               navText={branding.navText}
               topColor={branding.topColor}
               topText={branding.topText}
               requests={requests}
+              requestKinds={requestKinds}
             />
             <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl px-4 pb-8 outline-none md:px-8">
               {children}
             </main>
             <LegalFooter />
+            <SortableTables />
           </div>
         </div>
       </body>
     </html>
   );
 }
+
+/** JSON for an inline script: names the department typed can't close the script tag. */
+const json = (value: unknown) => JSON.stringify(value).replace(/</g, "\\u003c");
 
 /**
  * Buttons, links and selected tabs take the department's colors from Admin

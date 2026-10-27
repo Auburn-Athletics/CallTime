@@ -1,4 +1,5 @@
 import type { NotifyChannel, NotifyEvent } from "@/db/schema";
+import { DEFAULT_RULES, duration, rules } from "@/lib/rules";
 
 // The ways crew can be notified and what about. Shared by the settings screen and the server.
 
@@ -9,14 +10,46 @@ export const CHANNELS: { id: Exclude<NotifyChannel, "sms">; label: string }[] = 
   { id: "push", label: "Push notification" },
 ];
 
-export const EVENTS: { id: NotifyEvent; label: string }[] = [
+export const EVENTS: { id: NotifyEvent; label: string; adminOnly?: boolean }[] = [
   { id: "published", label: "Upcoming schedule is posted" },
   { id: "changed", label: "Changes are made to my schedule" },
   { id: "pickup", label: "A position is available for pick up" },
-  { id: "shift24h", label: "My shift starts in 24 hours" },
-  { id: "shift60m", label: "My shift starts in 60 minutes" },
+  // Their times are the department's (Admin settings › Notifications › Shift Reminders), so the labels follow them.
+  {
+    id: "shift24h",
+    get label() {
+      return `My shift starts in ${duration(rules().reminderFirst ?? DEFAULT_RULES.reminderFirst!)}`;
+    },
+  },
+  {
+    id: "shift60m",
+    get label() {
+      return `My shift starts in ${duration(rules().reminderSecond ?? DEFAULT_RULES.reminderSecond!)}`;
+    },
+  },
   { id: "clockout", label: "I'm still clocked in after my shift ends" },
+  { id: "cert_expiring", label: "My certification is about to expire" },
+  { id: "achievement", label: "I unlock an achievement" },
+  // Jake, 2026-10-27.
+  { id: "birthday", label: "It's my birthday (a happy birthday greeting)" },
+  { id: "birthday_wish", label: "A coworker wishes me a happy birthday" },
+  // Administrators only (Jake, 2026-10-21).
+  { id: "released", label: "Someone releases a shift", adminOnly: true },
+  { id: "pickup_asked", label: "Someone asks to pick up a shift", adminOnly: true },
+  { id: "leave_asked", label: "Someone requests leave", adminOnly: true },
+  { id: "poll_results", label: "A poll closes (the results)", adminOnly: true },
+  { id: "cert_expiring_admin", label: "Someone's certification is about to expire", adminOnly: true },
 ];
+
+/** The alerts someone can get: administrators also get the ones about requests waiting on them. */
+export const eventsFor = (admin: boolean) =>
+  EVENTS.filter(
+    (e) =>
+      (admin || !e.adminOnly) &&
+      // A reminder the department turned off isn't offered.
+      !(e.id === "shift24h" && rules().reminderFirst === null) &&
+      !(e.id === "shift60m" && rules().reminderSecond === null),
+  );
 
 /** For each channel, the alerts that are on. */
 export type NotifyPrefs = Record<(typeof CHANNELS)[number]["id"], NotifyEvent[]>;

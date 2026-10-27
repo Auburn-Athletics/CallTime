@@ -1,15 +1,17 @@
 "use server";
 
-import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, ne, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lt, ne, notInArray, or, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { features } from "@/lib/features";
+import { loadMatchup, type MatchupResult } from "@/lib/matchup";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { getDb, type Queryable } from "@/db";
+import { forgetTimePrefs, getDb, type Queryable } from "@/db";
 import {
   documents,
   events,
+  employeeTypes,
   people,
   personPhotos,
   personPositions,
@@ -26,6 +28,7 @@ import {
   unavailability,
   availabilitySlots,
   loginCodes,
+  passwords,
 } from "@/db/schema";
 import {
   clockState,
@@ -43,23 +46,26 @@ import {
   shiftToClockInto,
 } from "@/lib/data";
 import { parsePrefs, PREFS_COOKIE, type WidgetId } from "@/lib/dashboard-prefs";
-import { SHOW_TYPE_COLORS } from "@/lib/show-colors";
+import { parseShowColor } from "@/lib/show-colors";
 import { parseRate } from "@/lib/money";
-import { RATE_FIELD, RATE_KINDS, startingHourly, type RateKind } from "@/lib/pay";
+import { rateField, rateKinds, startingHourly, type RateKind, BUILT_IN_RATES, isBuiltInRate } from "@/lib/pay";
 import { defaultCount } from "@/lib/positions";
 import { audit } from "@/lib/audit";
 import { isUniqueViolation } from "@/lib/db-errors";
 import { emailConfigured, sendEmail } from "@/lib/email";
-import { canManageGames, canSchedule, isAdmin, PermissionError, requireRole, viewer } from "@/lib/permissions";
-import { notify } from "@/lib/notify";
+import { canManageGames, canSchedule, isAdmin, PermissionError, publishCheck, requireRole, viewer, requirePower } from "@/lib/permissions";
+import { notify, notifyAdmins } from "@/lib/notify";
+import { notifySchedulers } from "@/lib/scheduler-alerts";
 import { publishPosition } from "@/app/schedule/tools-actions";
 import { currentPerson } from "@/lib/session";
-import { makeSessionToken, SESSION_COOKIE, SESSION_DAYS } from "@/lib/session-token";
+import { SESSION_COOKIE } from "@/lib/session-token";
+import { markCodeSignIn, safeNext, startSession } from "@/lib/auth";
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { addDays, dayKey, formatDay, formatTime, fromInputValue, hoursBetween, nowLocal, toDate, toLocal, today } from "@/lib/time";
 import { endBreakAt } from "@/lib/clock";
 import { nearestPlace } from "@/lib/geo";
-import { autoClockOut } from "@/lib/settings";
+import { autoClockOut, joinCode, newJoinCode } from "@/lib/settings";
+import { allowFromAddress } from "@/lib/rate-limit";
 
 const optional = z
   .string()
@@ -97,7 +103,7 @@ async function needShift(shiftId: number) {
 
 /** Timesheets (approving, changing or deleting clock-ins) are for administrators only (Jake, 2026-10-13). */
 async function needPunches() {
-  await requireRole("admin");
+  await requirePower("timeClock");
 }
 
 const eventInput = z
@@ -431,13 +437,15 @@ export async function setPositionCrew(form: FormData) {
  */
 export async function saveCrew(_prev: { ok?: string; error?: string } | null, form: FormData): Promise<{ ok?: string; error?: string }> {
   const publish = form.get("intent") === "publish";
-  // Only administrators publish (Jake, 2026-10-13); schedulers save, and an admin publishes.
-  const admin = isAdmin(await viewer());
-  if (publish && !admin) return { error: "Only administrators can publish. Use Update to save the crew." };
+  // Administrators publish; schedulers what Admin settings › Scheduler Publishing allows (Jake, 2026-10-21).
+  const v = await viewer();
+  const event = await getEvent(id.parse(form.get("eventId")));
+  const mayPublish = !!event && (await publishCheck(v))(event.showTypeId, id.parse(form.get("positionId")));
+  if (publish && !mayPublish) return { error: "Only administrators can publish games. Use Update to save the crew." };
   const saved = await applyCrew(form);
   if (!saved) return { error: "That game is gone. Go back and refresh." };
   if (!publish)
-    return { ok: admin ? "Updated. Publish when you're ready to notify them." : "Updated. An administrator will publish it and notify them." };
+    return { ok: mayPublish ? "Updated. Publish when you're ready to notify them." : "Updated. An administrator will publish it and notify them." };
   const r = await publishPosition(saved.eventId, saved.positionId);
   if (!r.shifts) return { ok: "Updated. Everything here was already published." };
   const told = r.people + r.openNotified;
@@ -701,6 +709,20 @@ const personInput = z
     p.type === "student" ? { ...p, graduationDate: `${graduationMonth}-01` } : { ...p, bannerId: null, graduationDate: null },
   );
 
+/**
+ * The person form's fields with their employee type (Staff › Employee Types): the picked
+ * type sets what they work like, so the student checks above follow the department's type.
+ */
+async function personFields(form: FormData) {
+  const raw: Record<string, unknown> = fields(form);
+  const db = await getDb();
+  const types = await db.select().from(employeeTypes).orderBy(asc(employeeTypes.sortOrder), asc(employeeTypes.id));
+  const pickedId = Number(raw.employeeTypeId);
+  const picked = types.find((t) => t.id === pickedId) ?? types.find((t) => t.worksLike === raw.type);
+  if (picked) raw.type = picked.worksLike;
+  return { ...personInput.parse(raw), employeeTypeId: picked?.id ?? null };
+}
+
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
 
@@ -752,6 +774,8 @@ async function saveQualifications(personId: number, form: FormData, db: Queryabl
             vbRateCents: null,
             linearRateCents: null,
             footballRateCents: null,
+            wepAvRateCents: null,
+            extraRates: null,
           };
         return {
           personId,
@@ -760,6 +784,8 @@ async function saveQualifications(personId: number, form: FormData, db: Queryabl
           vbRateCents: r?.vbRateCents ?? null,
           linearRateCents: r?.linearRateCents ?? null,
           footballRateCents: r?.footballRateCents ?? null,
+          wepAvRateCents: r?.wepAvRateCents ?? null,
+          extraRates: r?.extraRates ?? null,
         };
       }),
     );
@@ -775,7 +801,7 @@ async function saveQualifications(personId: number, form: FormData, db: Queryabl
 
 export async function createPerson(form: FormData) {
   await requireRole("admin");
-  const data = personInput.parse(fields(form));
+  const data = await personFields(form);
   if (!form.getAll("positionIds").length) throw new Error("Pick at least one position.");
   const db = await getDb();
   const person = await db.transaction(async (tx) => {
@@ -795,7 +821,7 @@ export async function createPerson(form: FormData) {
 export async function updatePerson(form: FormData) {
   await requireRole("admin");
   const personId = id.parse(form.get("id"));
-  const data = personInput.parse(fields(form));
+  const data = await personFields(form);
   const db = await getDb();
   await db.transaction(async (tx) => {
     await tx.update(people).set(data).where(eq(people.id, personId));
@@ -837,17 +863,38 @@ export async function savePositionAssignments(_prev: { error?: string; ok?: stri
   return { ok: "Saved." };
 }
 
-type RateColumns = { hourlyRateCents: number | null; vbRateCents: number | null; linearRateCents: number | null; footballRateCents: number | null };
+type RateColumns = {
+  hourlyRateCents: number | null;
+  vbRateCents: number | null;
+  linearRateCents: number | null;
+  footballRateCents: number | null;
+  wepAvRateCents: number | null;
+  extraRates: Record<string, number> | null;
+};
 
-/** A position's four rates from their boxes (see RATE_FIELD, plus a suffix); undefined if one isn't a dollar amount. */
+/** A position's rates from their boxes (see rateField, plus a suffix); undefined if one isn't a dollar amount. */
 function formRates(form: FormData, suffix = "", at?: number): RateColumns | undefined {
   const read = (k: RateKind) => {
-    const key = RATE_FIELD[k] + suffix;
+    const key = rateField(k) + suffix;
     return parseRate(String((at == null ? form.get(key) : form.getAll(key)[at]) ?? ""));
   };
-  const [hourly, vb, linear, football] = RATE_KINDS.map(read);
-  if ([hourly, vb, linear, football].includes(undefined)) return undefined;
-  return { hourlyRateCents: hourly!, vbRateCents: vb!, linearRateCents: linear!, footballRateCents: football! };
+  const [hourly, vb, linear, football, wepav] = BUILT_IN_RATES.map(read);
+  if ([hourly, vb, linear, football, wepav].includes(undefined)) return undefined;
+  // The department's own rate types (Payroll › Show Type Rates).
+  const extra: Record<string, number> = {};
+  for (const k of rateKinds().filter((k) => !isBuiltInRate(k))) {
+    const cents = read(k);
+    if (cents === undefined) return undefined;
+    if (cents != null) extra[k] = cents;
+  }
+  return {
+    hourlyRateCents: hourly!,
+    vbRateCents: vb!,
+    linearRateCents: linear!,
+    footballRateCents: football!,
+    wepAvRateCents: wepav!,
+    extraRates: Object.keys(extra).length ? extra : null,
+  };
 }
 
 /** An hourly-only position's student ("rate") and TES ("tes") hourly rates; undefined if one isn't a dollar amount. */
@@ -855,13 +902,21 @@ function formHourlyOnly(form: FormData): (RateColumns & { tesRateCents: number |
   const student = parseRate(String(form.get("rate") ?? ""));
   const tes = parseRate(String(form.get("tes") ?? ""));
   if (student === undefined || tes === undefined) return undefined;
-  return { hourlyRateCents: student, tesRateCents: tes, vbRateCents: null, linearRateCents: null, footballRateCents: null };
+  return {
+    hourlyRateCents: student,
+    tesRateCents: tes,
+    vbRateCents: null,
+    linearRateCents: null,
+    footballRateCents: null,
+    wepAvRateCents: null,
+    extraRates: null,
+  };
 }
 
 /** Gives everyone approved for an hourly-only position its student or TES rate, by their type. */
 async function applyHourlyOnly(db: Queryable, positionId: number, rates: { hourlyRateCents: number | null; tesRateCents?: number | null }) {
   const tes = db.select({ id: people.id }).from(people).where(eq(people.type, "tes"));
-  const clear = { vbRateCents: null, linearRateCents: null, footballRateCents: null };
+  const clear = { vbRateCents: null, linearRateCents: null, footballRateCents: null, wepAvRateCents: null, extraRates: null };
   const a = await db
     .update(personPositions)
     .set({ hourlyRateCents: rates.tesRateCents ?? rates.hourlyRateCents, ...clear })
@@ -875,17 +930,39 @@ async function applyHourlyOnly(db: Queryable, positionId: number, rates: { hourl
   return a.length + b.length;
 }
 
+const JOINS_PER_DAY = 25;
+
+/** Staff › New hire link › Get a New Link: the old link stops working. */
+export async function resetJoinLink() {
+  await requireRole("admin");
+  await newJoinCode();
+  await audit("join.link_reset", "Made a new sign-up link for new hires; the old one stopped working.");
+  revalidatePath("/staff");
+}
+
 /**
  * A new hire creating their own profile from the sign-up link. The profile
  * waits for a scheduler to approve it and set positions and show types.
  */
 export async function submitProfile(form: FormData) {
-  const data = personInput.parse(fields(form));
+  // Only someone sent the current link can sign up, and at most JOINS_PER_DAY a day (2026-10-22), so bots can't flood Waiting for approval.
+  const code = String(form.get("code") ?? "");
+  const current = await joinCode();
+  if (code.length !== current.length || !timingSafeEqual(Buffer.from(code), Buffer.from(current)))
+    throw new Error("This sign-up link is out of date. Ask your scheduler for the new one.");
+  if (!(await allowFromAddress("join", 5, 3600))) throw new Error("Too many sign-ups from here. Try again in an hour.");
+  const db = await getDb();
+  const waiting = await db
+    .select({ id: people.id })
+    .from(people)
+    .where(and(eq(people.approved, false), eq(people.joinedOn, today())))
+    .limit(JOINS_PER_DAY);
+  if (waiting.length >= JOINS_PER_DAY) throw new Error("Too many sign-ups today. Try again tomorrow, or ask your scheduler to add you.");
+  const data = await personFields(form);
   // On the join link every field is required, the picture and phone number too (Jake, 2026-10-14).
   if ((data.phone ?? "").replace(/\D/g, "").length < 10) throw new Error("Enter your phone number");
   const photo = form.get("photo");
   if (!(photo instanceof File) || photo.size === 0) throw new Error("Add a profile picture");
-  const db = await getDb();
   const [person] = await db
     .insert(people)
     .values({ ...data, joinedOn: today(), notes: null, approved: false })
@@ -999,6 +1076,8 @@ export async function bulkAssign(_prev: { error?: string; ok?: string } | null, 
                   vbRateCents: position.vbRateCents,
                   linearRateCents: position.linearRateCents,
                   footballRateCents: position.footballRateCents,
+                  wepAvRateCents: position.wepAvRateCents,
+                  extraRates: position.extraRates,
                 },
           ),
         ),
@@ -1135,7 +1214,7 @@ export async function setShowTypePositions(form: FormData) {
 export async function createShowType(form: FormData) {
   await requireRole("admin");
   const name = z.string().trim().min(1).parse(form.get("name"));
-  const color = z.enum(SHOW_TYPE_COLORS).catch("slate").parse(form.get("color"));
+  const color = parseShowColor(form.get("color"));
   const db = await getDb();
   const existing = await db.select().from(showTypes);
   await db.insert(showTypes).values({ name, color, sortOrder: existing.length }).onConflictDoNothing();
@@ -1155,13 +1234,17 @@ export async function addShowTypePosition(form: FormData) {
     .int()
     .min(1)
     .max(30)
-    .catch(defaultCount(name))
-    .parse(form.get("count") ?? undefined);
+    .optional()
+    .catch(undefined)
+    .parse(form.get("count") || undefined);
   const db = await getDb();
   const all = await db.select().from(positions);
   let position = all.find((p) => p.name.toLowerCase() === name.toLowerCase());
   if (!position) [position] = await db.insert(positions).values({ name, sortOrder: 100 }).returning();
-  await db.insert(showTypePositions).values({ showTypeId, positionId: position.id, count }).onConflictDoNothing();
+  await db
+    .insert(showTypePositions)
+    .values({ showTypeId, positionId: position.id, count: count ?? defaultCount(position) })
+    .onConflictDoNothing();
   revalidatePath("/", "layout");
 }
 
@@ -1207,7 +1290,7 @@ export async function addShowType(_prev: { error?: string; ok?: string } | null,
   const name = String(form.get("name") ?? "").trim();
   if (!name) return { error: "Give the show type a name." };
   if (name.length > 60) return { error: "Keep the name under 60 characters." };
-  const color = z.enum(SHOW_TYPE_COLORS).catch("slate").parse(form.get("color"));
+  const color = parseShowColor(form.get("color"));
   const count = (key: string) => z.coerce.number().int().min(1).max(30).catch(1).parse(form.get(key));
   const picked = form
     .getAll("positionIds")
@@ -1232,7 +1315,7 @@ export async function addShowType(_prev: { error?: string; ok?: string } | null,
     for (const n of newNames) {
       let position = all.find((p) => p.name.toLowerCase() === n.toLowerCase());
       if (!position) [position] = await tx.insert(positions).values({ name: n, sortOrder: 100 }).returning();
-      if (!picked.some((p) => p.positionId === position.id)) picked.push({ positionId: position.id, count: defaultCount(n) });
+      if (!picked.some((p) => p.positionId === position.id)) picked.push({ positionId: position.id, count: defaultCount(position) });
     }
     if (picked.length)
       await tx
@@ -1262,7 +1345,7 @@ export async function addPosition(_prev: { error?: string; ok?: string } | null,
   const rows = form
     .getAll("name")
     .map((v, i) => ({ name: String(v).trim(), i }))
-    .filter((r) => r.name || RATE_KINDS.some((k) => String(form.getAll(RATE_FIELD[k])[r.i] ?? "").trim()));
+    .filter((r) => r.name || rateKinds().some((k) => String(form.getAll(rateField(k))[r.i] ?? "").trim()));
   if (!rows.length) return { error: "Give the position a name." };
   const db = await getDb();
   const taken = new Set((await db.select({ name: positions.name }).from(positions)).map((p) => p.name.toLowerCase()));
@@ -1306,6 +1389,9 @@ export async function editPosition(_prev: { error?: string; ok?: string } | null
   const hourlyOnly = form.get("hourlyOnly") === "on";
   const rates = hourlyOnly ? formHourlyOnly(form) : formRates(form);
   if (!rates) return { error: "Enter the rates as dollar amounts, like 12.50, or leave them blank." };
+  const sizeRaw = String(form.get("defaultCount") ?? "").trim();
+  const defaultCrew = sizeRaw ? Number(sizeRaw) : 1;
+  if (!Number.isInteger(defaultCrew) || defaultCrew < 1 || defaultCrew > 30) return { error: "Default crew size is a whole number from 1 to 30." };
   const db = await getDb();
   const all = await db.select().from(positions);
   if (all.some((p) => p.id !== positionId && p.name.toLowerCase() === name.toLowerCase()))
@@ -1313,7 +1399,7 @@ export async function editPosition(_prev: { error?: string; ok?: string } | null
   await db.transaction(async (tx) => {
     await tx
       .update(positions)
-      .set({ name, hourlyOnly, tesRateCents: null, ...rates })
+      .set({ name, hourlyOnly, tesRateCents: null, defaultCount: defaultCrew, ...rates })
       .where(eq(positions.id, positionId));
     // The show types that use it, from the same Edit (Jake, 2026-10-14). Games already scheduled keep their spots.
     if (form.get("showTypesSent")) {
@@ -1363,6 +1449,31 @@ export async function renameShowType(_prev: { error?: string; ok?: string } | nu
   await db.update(showTypes).set({ name }).where(eq(showTypes.id, showTypeId));
   revalidatePath("/", "layout");
   return { ok: "Renamed." };
+}
+
+/** Staff › Show Types: a show type's color, a preset or any color picked (Jake, 2026-10-21). */
+export async function setShowTypeColor(form: FormData) {
+  await requireRole("admin");
+  const showTypeId = id.parse(form.get("id"));
+  const color = parseShowColor(form.get("color"));
+  const db = await getDb();
+  await db.update(showTypes).set({ color }).where(eq(showTypes.id, showTypeId));
+  forgetTimePrefs();
+  revalidatePath("/", "layout");
+}
+
+/**
+ * Gives a show type its own Units and Adjusted Unit columns in Payroll › Pay Period, kept out of the
+ * total (Jake, 2026-10-19: Auburn's WEP-AV), or puts it back with the rest.
+ */
+export async function setShowTypeOwnUnits(form: FormData) {
+  await requireRole("admin");
+  const showTypeId = id.parse(form.get("id"));
+  const ownUnits = form.get("ownUnits") === "1";
+  const db = await getDb();
+  const [t] = await db.update(showTypes).set({ ownUnits }).where(eq(showTypes.id, showTypeId)).returning({ name: showTypes.name });
+  if (t) await audit("showtype.units", `${t.name}: ${ownUnits ? "its own units in Pay Period" : "counted with the rest in Pay Period"}.`);
+  revalidatePath("/", "layout");
 }
 
 /** Deleting a show type keeps its events; they just lose the label. */
@@ -1484,7 +1595,12 @@ export async function clockIn(_prev: ClockResult, form: FormData): Promise<Clock
   }
   if (!state.shift) return { error: "You don't have a shift to clock in for." };
   if (!state.shift.canClockIn)
-    return { error: `You can clock in from ${formatTime(state.shift.opensAt)}, ${state.shift.earlyMinutes} minutes before your shift.` };
+    return {
+      error:
+        state.shift.earlyMinutes === null
+          ? `You can clock in on ${formatDay(state.shift.startsAt)}, the day of your shift.`
+          : `You can clock in from ${formatTime(state.shift.opensAt)}, ${state.shift.earlyMinutes} minutes before your shift.`,
+    };
   if (!state.positions.some((p) => p.id === positionId)) return { error: "You aren't approved for that position." };
   const db = await getDb();
   const [shift] = await db
@@ -1552,7 +1668,7 @@ export async function clockOut(_prev: ClockResult, form: FormData): Promise<Cloc
  * rough the reading is) clocks them out then, with a note saying why.
  */
 export async function reportLocation(lat: number, lng: number, accuracyMeters: number, token?: string): Promise<{ clockedOut?: string } | null> {
-  if (!features().clockIn || ![lat, lng, accuracyMeters].every(Number.isFinite)) return null;
+  if (!features().clockIn || !features().autoClockOut || ![lat, lng, accuracyMeters].every(Number.isFinite)) return null;
   const form = new FormData();
   if (token) form.set("token", token);
   const person = await clockPerson(form);
@@ -1636,19 +1752,34 @@ export async function pickUpShift(_prev: ClockResult, form: FormData): Promise<C
     };
   if (offer.requested) return { ok: "You already asked for that shift. An administrator will approve it." };
   const db = await getDb();
-  await db.insert(pickupRequests).values({
-    personId: person.id,
-    eventId: offer.eventId,
-    positionId: offer.positionId,
-    shiftId: released ? offer.shiftId : null,
-    createdAt: nowLocal(),
-  });
+  // The database keeps one pending request per person and shift, so a double tap files it once.
+  const [filed] = await db
+    .insert(pickupRequests)
+    .values({
+      personId: person.id,
+      eventId: offer.eventId,
+      positionId: offer.positionId,
+      shiftId: released ? offer.shiftId : null,
+      createdAt: nowLocal(),
+    })
+    .onConflictDoNothing()
+    .returning({ id: pickupRequests.id });
+  if (!filed) return { ok: "You already asked for that shift. An administrator will approve it." };
   await audit(
     "shift.pickup_requested",
     `asked to pick up ${offer.released ? `${offer.released.byName}'s released shift` : "an open shift"}: ${shiftLine(offer)}.`,
     { eventId: offer.eventId, personId: person.id },
     person,
   );
+  const who = `${person.firstName} ${person.lastName}`;
+  const pickupAlert = {
+    subject: `${who} asked to pick up a shift`,
+    text: `${who} asked to pick up ${offer.released ? `${offer.released.byName}'s released shift` : "an open shift"}: ${shiftLine(offer)}.`,
+    shifts: [{ title: offer.title, position: offer.positionName, startsAt: offer.startsAt, endsAt: offer.endsAt }],
+    sender: who,
+  };
+  await notifyAdmins("pickup_asked", pickupAlert, person.id);
+  await notifySchedulers("pickup_asked", offer, pickupAlert, person.id);
   revalidatePath("/", "layout");
   return {
     ok: `Request sent for ${offer.title}, ${offer.positionName}. An administrator will approve it, and you'll be told once it's on your schedule.`,
@@ -1724,13 +1855,27 @@ async function declineRequests(reqs: PickupRequest[], why: string) {
  * Anyone else asking for that shift is told it went to someone else.
  */
 export async function approvePickup(_prev: ClockResult, form: FormData): Promise<ClockResult> {
-  await requireRole("admin");
+  await requirePower("requests");
   const db = await getDb();
+  // Claimed first, so two approvals at once (a double tap, or two admins) can't both fill a spot.
+  // It goes back to pending if it can't be approved after all.
   const [req] = await db
-    .select()
-    .from(pickupRequests)
-    .where(and(eq(pickupRequests.id, id.safeParse(form.get("id")).data ?? 0), eq(pickupRequests.status, "pending")));
+    .update(pickupRequests)
+    .set({ status: "approved", decidedAt: nowLocal() })
+    .where(and(eq(pickupRequests.id, id.safeParse(form.get("id")).data ?? 0), eq(pickupRequests.status, "pending")))
+    .returning();
   if (!req) return { error: "That request was already handled." };
+  const result = await approveClaimedPickup(req);
+  if (result.error)
+    await db
+      .update(pickupRequests)
+      .set({ status: "pending", decidedAt: null })
+      .where(and(eq(pickupRequests.id, req.id), eq(pickupRequests.status, "approved")));
+  return result;
+}
+
+async function approveClaimedPickup(req: PickupRequest): Promise<NonNullable<ClockResult>> {
+  const db = await getDb();
   const [person] = await db
     .select({ id: people.id, name: people.name, firstName: people.firstName, lastName: people.lastName })
     .from(people)
@@ -1814,7 +1959,6 @@ export async function approvePickup(_prev: ClockResult, form: FormData): Promise
               ),
             );
   }
-  await db.update(pickupRequests).set({ status: "approved", decidedAt: now }).where(eq(pickupRequests.id, req.id));
   await notify(person.id, "changed", { subject: "Shift pickup approved", text: `You're on ${line}. It's on your schedule.` });
   await declineRequests(others, "someone else was approved for it.");
   revalidatePath("/", "layout");
@@ -1823,7 +1967,7 @@ export async function approvePickup(_prev: ClockResult, form: FormData): Promise
 
 /** An administrator turning down a pickup request. */
 export async function declinePickup(_prev: ClockResult, form: FormData): Promise<ClockResult> {
-  await requireRole("admin");
+  await requirePower("requests");
   const db = await getDb();
   const [req] = await db
     .select()
@@ -1938,6 +2082,28 @@ export async function crewList(shiftId: number, token?: string): Promise<CrewLis
 }
 
 /**
+ * The Matchup Preview button on an employee's shift (Jake, 2026-10-26): both
+ * teams' records, rankings, streaks, last results and stat leaders, from
+ * ESPN and NCAA.com (src/lib/matchup.ts). Only for someone on the shift.
+ */
+export async function matchupPreview(shiftId: number, token?: string): Promise<MatchupResult> {
+  const form = new FormData();
+  if (token) form.set("token", token);
+  const person = await clockPerson(form);
+  if (!person) return { error: "Sign in again to see the matchup." };
+  if (!features().matchup) return { error: "Matchup Preview is turned off." };
+  const db = await getDb();
+  const [mine] = await db
+    .select({ personId: shifts.personId, title: events.title, sport: events.sport, startsAt: events.startsAt, showTypeName: showTypes.name })
+    .from(shifts)
+    .innerJoin(events, eq(events.id, shifts.eventId))
+    .leftJoin(showTypes, eq(showTypes.id, events.showTypeId))
+    .where(eq(shifts.id, z.number().int().parse(shiftId)));
+  if (!mine || mine.personId !== person.id) return { error: "That shift isn't on your schedule anymore." };
+  return loadMatchup(mine);
+}
+
+/**
  * Crew releasing one of their published, upcoming shifts to the coworkers
  * they pick (sendTo) from those who can work it. It stays theirs until one of
  * them picks it up and an administrator approves.
@@ -1984,6 +2150,20 @@ export async function releaseShift(_prev: ClockResult, form: FormData): Promise<
     { eventId: shift.eventId, personId: person.id },
     person,
   );
+  if (released) {
+    const releaseAlert = {
+      subject: `${person.firstName} ${person.lastName} released a shift`,
+      text: [
+        `${person.firstName} ${person.lastName} released ${shiftLine(released)}.`,
+        `Reason: ${note}`,
+        candidates.length ? `Sent to: ${candidates.map((c) => c.name).join(", ")}` : "No one qualified was free to send it to.",
+      ].join("\n"),
+      shifts: [{ title: released.title, position: released.positionName, startsAt: released.startsAt, endsAt: released.endsAt }],
+      sender: `${person.firstName} ${person.lastName}`,
+    };
+    await notifyAdmins("released", releaseAlert, person.id);
+    await notifySchedulers("released", released, releaseAlert, person.id);
+  }
   // A few at a time, so a long list doesn't send dozens of emails at once.
   for (let i = 0; released && i < candidates.length; i += 5) {
     await Promise.all(
@@ -2046,7 +2226,7 @@ export async function takeBackShift(_prev: ClockResult, form: FormData): Promise
 /** A scheduler clocking someone in or out by hand from the Time Clock tab. */
 export async function clockForPerson(form: FormData) {
   // Clocking someone else in or out is for administrators only.
-  await requireRole("admin");
+  await requirePower("timeClock");
   await togglePunch(id.parse(form.get("personId")), "scheduler");
 }
 
@@ -2125,7 +2305,7 @@ export async function addClockTime(_prev: { error?: string; ok?: string } | null
     .safeParse(Object.fromEntries([...form.entries()].filter(([, v]) => v !== "")));
   if (!parsed.success) return { error: "Pick the employee, show type, position, and times." };
   const { personId, showTypeId, positionId, notes, onlyClockIn } = parsed.data;
-  await requireRole("admin");
+  await requirePower("timeClock");
   const clockIn = fromInputValue(parsed.data.clockIn);
   const clockOut = onlyClockIn || !parsed.data.clockOut ? null : fromInputValue(parsed.data.clockOut);
   if (!onlyClockIn && !clockOut) return { error: "Pick the clock-out time, or check Only clock in." };
@@ -2224,6 +2404,7 @@ const MAX_LEAVE_DAYS = 120;
  * schedule page (person from their link). It waits for an admin to approve.
  */
 export async function requestLeave(_prev: { error?: string; ok?: string } | null, form: FormData) {
+  if (!features().leave) return { error: "Leave requests are turned off." };
   const parsed = z
     .object({
       personId: id.optional(),
@@ -2243,6 +2424,14 @@ export async function requestLeave(_prev: { error?: string; ok?: string } | null
 
   const db = await getDb();
   await db.insert(leaveRequests).values({ personId, startDay, endDay, notes: notes || null, createdAt: nowLocal() });
+  const [who] = await db.select({ firstName: people.firstName, lastName: people.lastName }).from(people).where(eq(people.id, personId));
+  const name = who ? `${who.firstName} ${who.lastName}` : "Someone";
+  const dates = startDay === endDay ? formatDay(`${startDay} 00:00:00`) : `${formatDay(`${startDay} 00:00:00`)} – ${formatDay(`${endDay} 00:00:00`)}`;
+  await notifyAdmins(
+    "leave_asked",
+    { subject: `${name} requested leave`, text: `${name} asked for leave: ${dates}.${notes ? `\nNote: ${notes}` : ""}`, sender: name },
+    (await viewer())?.id ?? personId,
+  );
   revalidatePath("/leave");
   if (token) revalidatePath(`/my/${token}`);
   return { ok: "Leave request sent. An administrator will approve it." };
@@ -2250,7 +2439,7 @@ export async function requestLeave(_prev: { error?: string; ok?: string } | null
 
 /** Approves leave: every day in it becomes unavailable for that person. */
 export async function approveLeave(form: FormData) {
-  await requireRole("admin");
+  await requirePower("leave");
   const leaveId = id.parse(form.get("id"));
   const db = await getDb();
   const [leave] = await db.select().from(leaveRequests).where(eq(leaveRequests.id, leaveId));
@@ -2273,7 +2462,7 @@ export async function approveLeave(form: FormData) {
 
 /** Denies leave, or takes back an approval (freeing the days it marked unavailable). */
 export async function denyLeave(form: FormData) {
-  await requireRole("admin");
+  await requirePower("leave");
   const leaveId = id.parse(form.get("id"));
   const db = await getDb();
   const leave = await db.transaction(async (tx) => {
@@ -2294,7 +2483,7 @@ export async function denyLeave(form: FormData) {
  * the position gets it too.
  */
 export async function setPositionRate(_prev: { error?: string; ok?: string } | null, form: FormData) {
-  await requireRole("admin");
+  await requirePower("payroll");
   const positionId = id.parse(form.get("positionId"));
   const db = await getDb();
   const [position] = await db.select().from(positions).where(eq(positions.id, positionId));
@@ -2333,6 +2522,7 @@ async function availabilityPerson(form: FormData) {
  * replaces that slot (the whole repeating series).
  */
 export async function saveAvailability(_prev: { error?: string; ok?: string } | null, form: FormData) {
+  if (!features().availability) return { error: "Availability is turned off." };
   const personId = await availabilityPerson(form);
   if (!personId) return { error: "Pick the employee." };
   const startDay = String(form.get("startDay") ?? "");
@@ -2384,6 +2574,44 @@ export type SignInState = { step: "email" | "code"; email?: string; error?: stri
 const CODE_MINUTES = 10;
 const MAX_CODE_ATTEMPTS = 5;
 const MAX_CODES_PER_15_MIN = 5;
+/** Wrong codes allowed for one account in a day; then emailed codes stop until tomorrow and the administrators are told (2026-10-22). */
+const MAX_WRONG_CODES_PER_DAY = 20;
+const TOO_MANY_WRONG = "Too many wrong codes were tried for this account today. Sign in with your password, or try again tomorrow.";
+
+/** Wrong codes typed for this person in the last 24 hours (each try counts, less the one that worked). */
+async function wrongCodesToday(personId: number) {
+  const db = await getDb();
+  const [row] = await db
+    .select({ wrong: sql<number>`coalesce(sum(${loginCodes.attempts}), 0) - count(${loginCodes.usedAt})` })
+    .from(loginCodes)
+    .where(and(eq(loginCodes.personId, personId), gt(loginCodes.createdAt, minutesFromNow(-24 * 60))));
+  return Number(row?.wrong ?? 0);
+}
+
+/** Tells the administrators once that someone kept guessing an account's sign-in code. */
+async function warnAdminsAboutGuessing(person: { id: number; firstName: string; lastName: string; email: string | null }) {
+  await audit(
+    "signin.locked",
+    `Emailed sign-in codes stopped for today for ${person.firstName} ${person.lastName}: too many wrong codes.`,
+    { personId: person.id },
+    null,
+  );
+  const db = await getDb();
+  const admins = await db
+    .select({ email: people.email })
+    .from(people)
+    .where(and(eq(people.role, "admin"), eq(people.active, true)));
+  await Promise.all(
+    admins.map((a) =>
+      sendEmail(
+        a.email,
+        "Sign-in codes stopped for an account",
+        `Someone typed ${MAX_WRONG_CODES_PER_DAY} wrong sign-in codes for ${person.firstName} ${person.lastName} (${person.email}) today, so emailed codes for that account are stopped until tomorrow. Their password and Face ID still work.\n\nIf ${person.firstName} wasn't trying to sign in, someone may be trying to get into the account.`,
+      ),
+    ),
+  );
+}
+
 const hashCode = (code: string) => createHash("sha256").update(code).digest("hex");
 const minutesFromNow = (m: number) => toLocal(new Date(toDate(nowLocal()).getTime() + m * 60_000));
 
@@ -2397,6 +2625,9 @@ export async function requestSignInCode(_prev: SignInState, form: FormData): Pro
     .trim()
     .toLowerCase();
   if (!/^\S+@\S+\.\S+$/.test(email)) return { step: "email", error: "Enter your email." };
+  // Besides the per-person limit below, one address can't ask for codes for lots of emails (2026-10-25).
+  if (!(await allowFromAddress("sign-in-code", 30, 3600)))
+    return { step: "email", error: "Too many codes asked for from here. Wait a while, then try again." };
   const sent: SignInState = {
     step: "code",
     email,
@@ -2411,6 +2642,7 @@ export async function requestSignInCode(_prev: SignInState, form: FormData): Pro
     .from(loginCodes)
     .where(and(eq(loginCodes.personId, person.id), gt(loginCodes.createdAt, minutesFromNow(-15))));
   if (recent.length >= MAX_CODES_PER_15_MIN) return { step: "code", email, error: "Too many codes asked for. Wait a few minutes, then try again." };
+  if ((await wrongCodesToday(person.id)) >= MAX_WRONG_CODES_PER_DAY) return { step: "email", email, error: TOO_MANY_WRONG };
 
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
   await db
@@ -2471,6 +2703,7 @@ export async function verifySignInCode(_prev: SignInState, form: FormData): Prom
   const code = String(form.get("code") ?? "").replace(/\D/g, "");
   const again = (error: string): SignInState => ({ step: "code", email, error });
   if (code.length !== 6) return again("Enter the 6-digit code from the email.");
+  if (!(await allowFromAddress("sign-in-check", 60, 3600))) return again("Too many tries from here. Wait a while, then try again.");
   const db = await getDb();
   const person = await staffByEmail(email);
   if (!person) return again("That code isn't right, or it expired. Ask for a new one.");
@@ -2481,6 +2714,8 @@ export async function verifySignInCode(_prev: SignInState, form: FormData): Prom
     .orderBy(desc(loginCodes.id))
     .limit(1);
   if (!latest || latest.attempts >= MAX_CODE_ATTEMPTS) return again("That code isn't right, or it expired. Ask for a new one.");
+  const wrongBefore = await wrongCodesToday(person.id);
+  if (wrongBefore >= MAX_WRONG_CODES_PER_DAY) return again(TOO_MANY_WRONG);
   // Each try is counted before the code is checked, in one step, so guesses sent all at once still stop at the limit.
   const [tried] = await db
     .update(loginCodes)
@@ -2490,6 +2725,10 @@ export async function verifySignInCode(_prev: SignInState, form: FormData): Prom
   if (!tried) return again("Too many tries. Ask for a new code.");
   const ok = timingSafeEqual(Buffer.from(latest.codeHash), Buffer.from(hashCode(code)));
   if (!ok) {
+    if (wrongBefore + 1 === MAX_WRONG_CODES_PER_DAY) {
+      await warnAdminsAboutGuessing(person);
+      return again(TOO_MANY_WRONG);
+    }
     return again(
       tried.attempts >= MAX_CODE_ATTEMPTS ? "Too many tries. Ask for a new code." : "That code isn't right. Check the email and try again.",
     );
@@ -2508,17 +2747,14 @@ export async function verifySignInCode(_prev: SignInState, form: FormData): Prom
     .where(and(eq(people.role, "admin"), eq(people.active, true)))
     .limit(1);
   if (!anyAdmin) await db.update(people).set({ role: "admin" }).where(eq(people.id, person.id));
-  (await cookies()).set(SESSION_COOKIE, makeSessionToken(person.id), {
-    path: "/",
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production" && !!process.env.APP_URL?.startsWith("https"),
-    maxAge: SESSION_DAYS * 86_400,
-  });
-  const next = String(form.get("next") ?? "");
-  const to = next.startsWith("/") && !next.startsWith("//") ? next : "/";
+  await startSession(person.id);
+  await markCodeSignIn(person.id);
+  const to = safeNext(form.get("next"));
   // The first time they sign in, ask how they want to be notified.
-  redirect(person.notificationsSetAt ? to : `/welcome?next=${encodeURIComponent(to)}`);
+  const then = person.notificationsSetAt ? to : `/welcome?next=${encodeURIComponent(to)}`;
+  // No password yet (first sign-in), or they forgot it: make one first, then Face ID (Jake, 2026-10-21).
+  const [saved] = await db.select({ personId: passwords.personId }).from(passwords).where(eq(passwords.personId, person.id));
+  redirect(!saved || form.get("reset") === "1" ? `/set-password?next=${encodeURIComponent(then)}` : then);
 }
 
 export async function signOut() {
@@ -2533,7 +2769,7 @@ export async function signOut() {
 export async function updateMyProfile(form: FormData) {
   const me = await currentPerson();
   if (!me) redirect("/sign-in?next=/profile");
-  const { notes, joinedOn, ...data } = personInput.parse(fields(form));
+  const { notes, joinedOn, ...data } = await personFields(form);
   void notes;
   void joinedOn;
   const db = await getDb();

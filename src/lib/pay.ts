@@ -1,27 +1,80 @@
 import { money } from "@/lib/money";
 import { features } from "@/lib/features";
+import { isDemo } from "@/lib/demo-mode";
 
 /**
- * How a show type pays, by its name: "linear" pays the position's Linear rate
- * per game, "football" its Football rate per game, "videoboard" (or "VB") its
- * VB rate per hour, and everything else its Digital rate per hour.
+ * How a show type pays. Payroll › Show Type Rates (Jake, 2026-10-21) names the
+ * rate types, says which are paid by the hour, adds the department's own, and
+ * picks the rate type for each show type. A show type with none picked goes by
+ * its name: "linear" pays the position's Linear rate per game, "football" its
+ * Football rate per game, "videoboard" (or "VB") its VB rate per hour, "WEP-AV"
+ * its WEP-AV rate per hour, and everything else its Digital rate per hour.
  */
-export const RATE_KINDS = ["hourly", "vb", "linear", "football"] as const;
-export type RateKind = (typeof RATE_KINDS)[number];
+export const BUILT_IN_RATES = ["hourly", "vb", "linear", "football", "wepav"] as const;
+/** A built-in rate type, or one the department added ("c1", "c2"…). */
+export type RateKind = string;
+
+export type RateType = { key: RateKind; name: string | null; perHour: boolean };
+/** The rate types in order, and the rate type each show type picked, by its name in lowercase. */
+export type PayConfig = { types: RateType[]; showTypes: Record<string, RateKind> };
+
+const DEFAULT_TYPES: RateType[] = [
+  { key: "hourly", name: null, perHour: true },
+  { key: "vb", name: null, perHour: true },
+  { key: "linear", name: null, perHour: false },
+  { key: "football", name: null, perHour: false },
+  { key: "wepav", name: null, perHour: true },
+];
+
+// Loaded with the time settings (src/db/index.ts); the root layout hands the same to the browser.
+const holder = globalThis as unknown as { __PAY?: PayConfig };
+export const payConfig = (): PayConfig =>
+  holder.__PAY?.types.length ? holder.__PAY : { types: DEFAULT_TYPES, showTypes: holder.__PAY?.showTypes ?? {} };
+export function setPayConfig(c: PayConfig) {
+  holder.__PAY = c;
+}
+
+/** Every rate type's key, in order. */
+export const rateKinds = (): RateKind[] => payConfig().types.map((t) => t.key);
+export const isBuiltInRate = (kind: RateKind) => (BUILT_IN_RATES as readonly string[]).includes(kind);
+const typeOf = (kind: RateKind) => payConfig().types.find((t) => t.key === kind);
 
 /**
- * Box headings for the four rates. "hourly" is the Digital rate (the default for any other show type).
- * When employees don't clock in (Admin settings › Scheduling, Jake 2026-10-15) Digital and VB are flat rates per game too.
+ * The show type with its own rate (Jake, 2026-10-19): WEP-AV at Auburn, Special events on the demo site.
+ * The root layout tells the browser which site it's on (globalThis.__DEMO), since DEMO_MODE is server-only.
  */
-export const rateKindLabel = (kind: RateKind) =>
-  ({ hourly: "Digital", vb: "VB", linear: "Linear", football: "Football" })[kind] +
-  (kind === "hourly" || kind === "vb" ? (features().clockIn ? " per hour" : " per game") : "");
+const ownRateDefault = () => (((globalThis as { __DEMO?: boolean }).__DEMO ?? isDemo()) ? "Special events" : "WEP-AV");
+const ownRateMatch = (name: string) => (ownRateDefault() === "WEP-AV" ? /wep\W*av/i : /special\s*events?/i).test(name);
+const BUILT_IN_NAME: Record<string, () => string> = {
+  hourly: () => "Digital",
+  vb: () => "VB",
+  linear: () => "Linear",
+  football: () => "Football",
+  wepav: ownRateDefault,
+};
 
-/** Form field names for the four rates (the Digital box predates the others and is "rate"). */
-export const RATE_FIELD: Record<RateKind, string> = { hourly: "rate", vb: "vb", linear: "linear", football: "football" };
+/** A built-in rate type's own name ("Digital", "VB"…); null for the department's own. */
+export const builtInRateName = (kind: RateKind) => BUILT_IN_NAME[kind]?.() ?? null;
+/** A rate type's name: what the department called it, or the built-in name. */
+export const rateName = (kind: RateKind) => typeOf(kind)?.name || builtInRateName(kind) || "Rate";
+/** The WEP-AV rate type's name (Special events on the demo). */
+export const ownRateName = () => rateName("wepav");
+
+/** Whether a rate type is paid by the hour when employees clock in. */
+export const hourlyType = (kind: RateKind) => typeOf(kind)?.perHour ?? false;
+
+/**
+ * Box headings for the rates. "hourly" is the Digital rate (the default for any other show type).
+ * When employees don't clock in (Admin settings › Scheduling, Jake 2026-10-15) hourly rates are flat rates per game too.
+ */
+export const rateKindLabel = (kind: RateKind) => rateName(kind) + (hourlyType(kind) ? (features().clockIn ? " per hour" : " per game") : "");
+
+/** Form field name for a rate's box (the Digital box predates the others and is "rate"). */
+const BUILT_IN_FIELD: Record<string, string> = { hourly: "rate", vb: "vb", linear: "linear", football: "football", wepav: "wepav" };
+export const rateField = (kind: RateKind) => BUILT_IN_FIELD[kind] ?? `rate_${kind}`;
 
 /** Rates paid by the hour; the rest are paid once per game. With no clocking in, every rate is paid once per shift. */
-export const perHour = (kind: RateKind) => features().clockIn && (kind === "hourly" || kind === "vb");
+export const perHour = (kind: RateKind) => features().clockIn && hourlyType(kind);
 
 /** "Hourly", or "Flat" when employees don't clock in: the heading for an hourly-only position's rates. */
 export const plainKind = () => (features().clockIn ? "Hourly" : "Flat");
@@ -29,15 +82,24 @@ export const plainKind = () => (features().clockIn ? "Hourly" : "Flat");
 /** "/hr" for an hourly rate, "/shift" when employees don't clock in and it's a flat rate. */
 export const plainUnit = () => (features().clockIn ? "/hr" : "/shift");
 
+/** The rate type a show type pays: the one picked on Show Type Rates, else one by its name. */
 export const payBasis = (showTypeName: string | null | undefined): RateKind => {
   const name = showTypeName ?? "";
+  const picked = payConfig().showTypes[name.trim().toLowerCase()];
+  if (picked && typeOf(picked)) return picked;
+  return guessBasis(name);
+};
+
+/** The rate type a show type's name points to, used when none is picked. */
+export const guessBasis = (name: string): RateKind => {
+  if (ownRateMatch(name)) return "wepav";
   if (/linear/i.test(name)) return "linear";
   if (/football/i.test(name)) return "football";
   if (/videoboard|\bvb\b/i.test(name)) return "vb";
   return "hourly";
 };
 
-/** A position's (or a person's) four rates in cents. */
+/** A position's (or a person's) rates in cents. */
 export type RateSet = Record<RateKind, number | null | undefined>;
 
 /** A rate in cents and which kind it is. "plain" marks an hourly-only position's rate (labelled just "/hr"). */
@@ -46,15 +108,20 @@ export type Rate = { basis: RateKind; cents: number; plain?: boolean };
 /** What a shift pays: hours times an hourly rate, or the per-game amount. */
 export const payFor = (rate: Rate, hours: number) => (perHour(rate.basis) ? Math.round(hours * rate.cents) : rate.cents);
 
-const SHORT: Record<RateKind, string> = { hourly: " digital", vb: " VB", linear: " linear", football: " football" };
+const short = (kind: RateKind) => {
+  const name = rateName(kind);
+  return ` ${!typeOf(kind)?.name && (kind === "hourly" || kind === "linear" || kind === "football") ? name.toLowerCase() : name}`;
+};
 
-/** "$15.50/hr digital", "$14.00/hr VB", "$75.00 linear" or "$90.00 football" (no "/hr" when employees don't clock in). */
+/** "$15.50/hr digital", "$14.00/hr VB", "$75.00 linear", "$90.00 football" or "$16.00/hr WEP-AV" (no "/hr" when employees don't clock in). */
 export const rateLabel = (rate: Rate) =>
-  `${money(rate.cents)}${rate.plain ? plainUnit() : `${perHour(rate.basis) ? "/hr" : ""}${SHORT[rate.basis]}`}`;
+  `${money(rate.cents)}${rate.plain ? plainUnit() : `${perHour(rate.basis) ? "/hr" : ""}${short(rate.basis)}`}`;
 
 /** Every rate that's set, joined with dots, or "No rate set". */
 export const ratesLabel = (rates: RateSet) =>
-  RATE_KINDS.flatMap((k) => (rates[k] == null ? [] : [rateLabel({ basis: k, cents: rates[k]! })])).join(" · ") || "No rate set";
+  rateKinds()
+    .flatMap((k) => (rates[k] == null ? [] : [rateLabel({ basis: k, cents: rates[k]! })]))
+    .join(" · ") || "No rate set";
 
 /** The rate a show type pays out of a set. Null when that one isn't set. */
 export const pickRate = (showTypeName: string | null | undefined, rates: RateSet): Rate | null => {
@@ -110,12 +177,25 @@ export const personRate = (
   return paysNothing(personType) ? { basis: payBasis(showTypeName), cents: 0 } : pickRate(showTypeName, ratesOf(own, position));
 };
 
-type RateRow = { hourlyRateCents?: number | null; vbRateCents?: number | null; linearRateCents?: number | null; footballRateCents?: number | null };
+type RateRow = {
+  hourlyRateCents?: number | null;
+  vbRateCents?: number | null;
+  linearRateCents?: number | null;
+  footballRateCents?: number | null;
+  wepAvRateCents?: number | null;
+  /** The department's own rate types, by key. */
+  extraRates?: Record<string, number> | null;
+};
 
 /** A position's rates from its row (or a person's own, each falling back to the position's). */
-export const ratesOf = (own: RateRow | null | undefined, base?: RateRow | null): RateSet => ({
-  hourly: own?.hourlyRateCents ?? base?.hourlyRateCents ?? null,
-  vb: own?.vbRateCents ?? base?.vbRateCents ?? null,
-  linear: own?.linearRateCents ?? base?.linearRateCents ?? null,
-  football: own?.footballRateCents ?? base?.footballRateCents ?? null,
-});
+export const ratesOf = (own: RateRow | null | undefined, base?: RateRow | null): RateSet => {
+  const set: RateSet = {
+    hourly: own?.hourlyRateCents ?? base?.hourlyRateCents ?? null,
+    vb: own?.vbRateCents ?? base?.vbRateCents ?? null,
+    linear: own?.linearRateCents ?? base?.linearRateCents ?? null,
+    football: own?.footballRateCents ?? base?.footballRateCents ?? null,
+    wepav: own?.wepAvRateCents ?? base?.wepAvRateCents ?? null,
+  };
+  for (const k of rateKinds()) if (!isBuiltInRate(k)) set[k] = own?.extraRates?.[k] ?? base?.extraRates?.[k] ?? null;
+  return set;
+};

@@ -1,11 +1,11 @@
 import { features } from "@/lib/features";
 import Link from "next/link";
 import { positionRates } from "@/lib/data";
-import { positionRatesLabel, RATE_KINDS, rateLabel, ratesLabel, ratesOf, startingHourly } from "@/lib/pay";
+import { positionRatesLabel, rateKinds, rateLabel, ratesLabel, ratesOf, startingHourly } from "@/lib/pay";
 import { showColor } from "@/lib/show-colors";
 import { PayrollHeader } from "../window";
 import { PositionRateForm } from "./rate-form";
-import { requirePage } from "@/lib/permissions";
+import { requirePagePower } from "@/lib/permissions";
 
 export const metadata = { title: "Payroll · Time Card" };
 
@@ -14,9 +14,9 @@ export const metadata = { title: "Payroll · Time Card" };
  * approved for a position, they start at that position's rate.
  */
 export default async function TimeCardPage() {
-  await requirePage("admin");
+  await requirePagePower("payroll");
   const rows = await positionRates();
-  const missing = rows.filter((p) => RATE_KINDS.every((k) => ratesOf(p)[k] == null) && p.tesRateCents == null).length;
+  const missing = rows.filter((p) => rateKinds().every((k) => ratesOf(p)[k] == null) && p.tesRateCents == null).length;
   type Row = (typeof rows)[number];
   type Person = Row["staff"][number];
   // A person's rates match the position's: for an hourly-only position, the student or TES rate for their type.
@@ -34,8 +34,8 @@ export default async function TimeCardPage() {
       <PayrollHeader path="/payroll/time-card" />
       <p className="mb-4 max-w-3xl text-sm text-slate-600">
         {features().clockIn
-          ? "Set the pay for each position. Linear show types pay the Linear rate per game and football show types the Football rate per game; videoboard show types pay the VB rate per hour, and the rest the Digital rate per hour. Hourly-only positions, like Office Hours, pay one hourly rate for students and one for TES on every show type."
-          : "Set the pay for each position. Employees don't clock in, so every rate is a flat amount per shift: Linear, Football, VB and Digital each by show type. Positions like Office Hours pay one flat rate for students and one for TES on every show type."}{" "}
+          ? "Set the pay for each position. Each show type pays one of these rates, picked on Show Type Rates. Hourly-only positions, like Office Hours, pay one hourly rate for students and one for TES on every show type."
+          : "Set the pay for each position. Employees don't clock in, so every rate is a flat amount per shift, and each show type pays the one picked on Show Type Rates. Positions like Office Hours pay one flat rate for students and one for TES on every show type."}{" "}
         When an employee is approved for a position on their staff profile, they get that position&rsquo;s rate. You can change one person&rsquo;s
         rate on their profile.
       </p>

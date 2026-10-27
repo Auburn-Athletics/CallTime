@@ -7,7 +7,7 @@ import { people, personPositions, personPositionShowTypes, positions, showTypes,
 import { audit } from "@/lib/audit";
 import { startingHourly } from "@/lib/pay";
 import { requireRole } from "@/lib/permissions";
-import { PERSON_TYPE_LABEL } from "@/lib/people";
+import { employeeTypeFor, employeeTypeList, typeLabel } from "@/lib/employee-types";
 import { listCell, nameKey, parseDay, parseGraduation, parseType, readStaffFile, splitName } from "@/lib/staff-import";
 import { today } from "@/lib/time";
 
@@ -36,6 +36,7 @@ type Person = {
   email: string;
   phone?: string | null;
   type?: PersonType;
+  employeeTypeId?: number;
   bannerId?: string | null;
   birthday?: string | null;
   graduationDate?: string | null;
@@ -125,13 +126,22 @@ async function checkOrImport(_prev: ImportResult, form: FormData): Promise<Impor
     seen.add(email);
     const match = byEmail.get(email);
 
-    const type = parseType(cells.type);
+    // The department's own employee type names come first (Staff › Employee Types), then the usual spellings.
+    const flat = (v: unknown) =>
+      String(v ?? "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, "");
+    const named = cells.type != null && cells.type !== "" ? employeeTypeList().find((t) => t.id > 0 && flat(t.name) === flat(cells.type)) : undefined;
+    const type = named ? named.worksLike : parseType(cells.type);
+    const typeNames = employeeTypeList()
+      .map((t) => t.name)
+      .join(", ");
     if (type === null) {
-      fail(`Status "${cells.type}" should be Student, TES or Full-time.`);
+      fail(`Status "${cells.type}" should be one of your employee types: ${typeNames}.`);
       continue;
     }
     if (!type && !match) {
-      fail("Needs a Status: Student, TES or Full-time.");
+      fail(`Needs a Status: ${typeNames}.`);
       continue;
     }
     const kind = type ?? match!.type;
@@ -156,7 +166,11 @@ async function checkOrImport(_prev: ImportResult, form: FormData): Promise<Impor
 
     const person: Person = { firstName, lastName, email };
     if (cells.phone != null) person.phone = String(cells.phone);
-    if (type) person.type = type;
+    if (type) {
+      person.type = type;
+      const picked = named ?? employeeTypeFor(type);
+      if (picked && picked.id > 0) person.employeeTypeId = picked.id;
+    }
     // Banner IDs are kept for students and full-time staff; graduation only for students.
     if (bannerRaw !== undefined) {
       if (kind === "tes") warn("TES staff don't have a Banner ID here, so it was left off.");
@@ -210,7 +224,7 @@ async function checkOrImport(_prev: ImportResult, form: FormData): Promise<Impor
       line: p.line,
       name: `${p.person.firstName} ${p.person.lastName}`,
       email: p.person.email,
-      type: p.person.type ? PERSON_TYPE_LABEL[p.person.type] : "No change",
+      type: p.person.type ? typeLabel(p.person.type, p.person.employeeTypeId) : "No change",
       action: p.existingId ? ("Update" as const) : p.person.approved === false ? ("Add for approval" as const) : ("Add" as const),
     })),
     pending: plan.filter((p) => p.person.approved === false).length,
@@ -248,6 +262,8 @@ async function checkOrImport(_prev: ImportResult, form: FormData): Promise<Impor
                     vbRateCents: r.vbRateCents,
                     linearRateCents: r.linearRateCents,
                     footballRateCents: r.footballRateCents,
+                    wepAvRateCents: r.wepAvRateCents,
+                    extraRates: r.extraRates,
                   };
             }),
           )

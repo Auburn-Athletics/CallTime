@@ -5,12 +5,19 @@ import { Avatar, ShowTypeChip } from "@/components/ui";
 import { ClockCard } from "@/components/clock-card";
 import { features } from "@/lib/features";
 import { LocationWatcher } from "@/components/location-watcher";
+import { OfflineSaver } from "@/components/offline-saver";
 import { autoClockOutOn } from "@/lib/settings";
 import { viewer } from "@/lib/permissions";
 import { OpenShifts } from "@/components/open-shifts";
+import { Polls } from "@/components/polls";
+import { pollsFor } from "@/lib/polls";
 import { RequestLeave } from "@/components/leave-request";
 import { ReleaseShift } from "@/components/release-shift";
+import { SwapRequests, SwapShift } from "@/components/swap-shift";
+import { swapItemsFor } from "@/lib/swaps";
 import { CrewList } from "@/components/crew-list";
+import { MatchupPreview } from "@/components/matchup-preview";
+import { sportOf } from "@/lib/matchup-sports";
 import {
   getPhoto,
   listLeave,
@@ -43,10 +50,13 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
     getPhoto(person.id),
     notificationsFor(person.id, 1),
   ]);
-  const [clock, leave, offers] = await Promise.all([
+  const [clock, leave, offers, swaps, polls] = await Promise.all([
     clockState(person.id, nowLocal()),
     listLeave({ personId: person.id }),
     openShiftsFor(person.id, nowLocal()),
+    swapItemsFor(person.id),
+    // Voting only here; administrators manage polls from the Dashboard.
+    person.active ? pollsFor(person.id, "employee") : [],
   ]);
   const myLeave = leave.filter((l) => l.endDay >= day);
   const typeById = new Map(showTypes.map((t) => [t.id, t]));
@@ -61,17 +71,23 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
           <h1 className="text-2xl font-semibold tracking-tight">My schedule</h1>
           <p className="text-sm text-slate-500">{person.name}</p>
         </div>
-        <Link href={`/my/${token}/availability`} className="btn-secondary ml-auto">
-          My availability
-        </Link>
+        {features().availability && (
+          <Link href={`/my/${token}/availability`} className="btn-secondary ml-auto">
+            My availability
+          </Link>
+        )}
       </div>
 
+      {/* Signed in, the layout already saves the offline call sheet; a My schedule link alone saves its own. */}
+      {(await viewer())?.id !== person.id && <OfflineSaver token={token} />}
       {features().clockIn && <ClockCard state={clock} token={token} />}
       {/* Signed in as this person, the layout already watches; a My schedule link alone needs its own. */}
       {features().clockIn && (await viewer())?.id !== person.id && (await autoClockOutOn()) && (
         <LocationWatcher token={token} active={!!clock.open} />
       )}
       <OpenShifts offers={offers} token={token} />
+      <SwapRequests items={swaps} token={token} />
+      <Polls polls={polls} now={now} token={token} />
 
       {notes[0] && (
         <div className="mb-4 rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900" role="status">
@@ -113,48 +129,59 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
                   released={!!s.releasedAt}
                   token={token}
                   label={`${s.title} · ${s.positionName}`}
-                  extra={<CrewList shiftId={s.id} token={token} label={s.title} />}
+                  extra={
+                    <>
+                      {!s.releasedAt && (
+                        <SwapShift shiftId={s.id} token={token} label={`${s.title} · ${s.positionName} · ${formatDay(s.startsAt)}`} />
+                      )}
+                      <CrewList shiftId={s.id} token={token} label={s.title} />
+                      {features().matchup && sportOf(s) && <MatchupPreview shiftId={s.id} token={token} label={s.title} />}
+                    </>
+                  }
                 />
               ) : (
-                <div className="mt-3 flex">
+                <div className="mt-3 flex flex-wrap gap-2">
                   <CrewList shiftId={s.id} token={token} label={s.title} />
+                  {features().matchup && sportOf(s) && <MatchupPreview shiftId={s.id} token={token} label={s.title} />}
                 </div>
               )}
             </li>
           ))}
         </ul>
       )}
-      <section className="mt-8">
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold">My leave</h2>
-          <RequestLeave person={{ id: person.id, name: person.name }} token={token} today={day} />
-        </div>
-        {myLeave.length ? (
-          <ul className="card divide-y divide-slate-100">
-            {myLeave.map((l) => (
-              <li key={l.id} className="flex items-center justify-between gap-3 p-4 text-sm">
-                <span>
-                  {formatDay(`${l.startDay} 00:00:00`)}
-                  {l.endDay !== l.startDay && ` – ${formatDay(`${l.endDay} 00:00:00`)}`}
-                </span>
-                <span
-                  className={`rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${
-                    l.status === "approved"
-                      ? "bg-emerald-50 text-emerald-800 ring-emerald-200"
-                      : l.status === "denied"
-                        ? "bg-red-50 text-red-700 ring-red-200"
-                        : "bg-amber-50 text-amber-800 ring-amber-200"
-                  }`}
-                >
-                  {{ pending: "Waiting for approval", approved: "Approved", denied: "Denied" }[l.status]}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-slate-500">No leave requested.</p>
-        )}
-      </section>
+      {features().leave && (
+        <section className="mt-8">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold">My leave</h2>
+            <RequestLeave person={{ id: person.id, name: person.name }} token={token} today={day} />
+          </div>
+          {myLeave.length ? (
+            <ul className="card divide-y divide-slate-100">
+              {myLeave.map((l) => (
+                <li key={l.id} className="flex items-center justify-between gap-3 p-4 text-sm">
+                  <span>
+                    {formatDay(`${l.startDay} 00:00:00`)}
+                    {l.endDay !== l.startDay && ` – ${formatDay(`${l.endDay} 00:00:00`)}`}
+                  </span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${
+                      l.status === "approved"
+                        ? "bg-emerald-50 text-emerald-800 ring-emerald-200"
+                        : l.status === "denied"
+                          ? "bg-red-50 text-red-700 ring-red-200"
+                          : "bg-amber-50 text-amber-800 ring-amber-200"
+                    }`}
+                  >
+                    {{ pending: "Waiting for approval", approved: "Approved", denied: "Denied" }[l.status]}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-slate-500">No leave requested.</p>
+          )}
+        </section>
+      )}
 
       <section className="card mt-8 p-4">
         <h2 className="font-semibold">Add your shifts to your calendar</h2>

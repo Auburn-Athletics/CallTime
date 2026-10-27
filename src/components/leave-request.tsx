@@ -3,7 +3,9 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import { requestLeave } from "@/app/actions";
 import { MONTHS, monthWeeks } from "./mini-calendar";
-import { dateLocale } from "@/lib/time";
+import { dateLocale, weekdayHeaders } from "@/lib/time";
+import { PersonSelect } from "@/components/person-select";
+import { XIcon } from "@/components/ui";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const label = (d: string) =>
@@ -50,7 +52,7 @@ function LeaveCalendar({
         <button
           type="button"
           onClick={() => step(-1)}
-          className="rounded-md px-2 py-1 text-slate-600 hover:bg-slate-100"
+          className="rounded-md px-2 py-1 text-slate-600 hover:bg-slate-100 max-sm:px-3 max-sm:py-2"
           aria-label={`${name} previous month`}
         >
           ‹
@@ -82,20 +84,22 @@ function LeaveCalendar({
         <button
           type="button"
           onClick={() => step(1)}
-          className="rounded-md px-2 py-1 text-slate-600 hover:bg-slate-100"
+          className="rounded-md px-2 py-1 text-slate-600 hover:bg-slate-100 max-sm:px-3 max-sm:py-2"
           aria-label={`${name} next month`}
         >
           ›
         </button>
       </div>
-      <table className="w-full text-center text-sm">
+      <table data-nosort className="w-full text-center text-sm">
         <thead>
           <tr className="text-xs text-slate-500">
-            {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((d) => (
-              <th key={d} className="pb-1 font-medium">
-                {d}
-              </th>
-            ))}
+            {weekdayHeaders()
+              .map((d) => d.slice(0, 2))
+              .map((d) => (
+                <th key={d} className="pb-1 font-medium">
+                  {d}
+                </th>
+              ))}
           </tr>
         </thead>
         <tbody>
@@ -186,7 +190,7 @@ export function RequestLeave({
         ref={dialog}
         aria-label="Request leave"
         onClick={(e) => e.target === dialog.current && dialog.current?.close()}
-        className="m-auto w-[min(30rem,calc(100vw-1.5rem))] rounded-2xl p-0 shadow-xl backdrop:bg-slate-900/40"
+        className="m-auto w-[min(30rem,calc(100vw-1.5rem))] rounded-xl p-0 shadow-xl backdrop:bg-slate-900/40"
       >
         <LeaveForm key={round} people={people} person={person} token={token} today={today} close={() => dialog.current?.close()} />
       </dialog>
@@ -221,7 +225,7 @@ function LeaveForm({
       <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
         <h2 className="text-lg font-semibold">Request leave</h2>
         <button type="button" onClick={close} className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="Close">
-          ✕
+          <XIcon />
         </button>
       </div>
       <div className="space-y-4 overflow-y-auto p-5">
@@ -236,16 +240,12 @@ function LeaveForm({
         ) : (
           <label className="block text-sm">
             <span className="label">Employee</span>
-            <select name="personId" className="input" required defaultValue="">
-              <option value="" disabled>
-                Pick an employee
-              </option>
-              {people?.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
+            <PersonSelect
+              name="personId"
+              required
+              placeholder="Type a name"
+              options={(people ?? []).map((p) => ({ value: String(p.id), label: p.name }))}
+            />
           </label>
         )}
 
@@ -276,13 +276,13 @@ function LeaveForm({
               <div className="mt-2 flex justify-between border-t border-slate-100 pt-2">
                 <button
                   type="button"
-                  className="btn-secondary px-3 py-1 text-xs"
+                  className="btn-secondary btn-sm"
                   disabled={opened === "end" && !!start && today < start}
                   onClick={() => (opened === "start" ? (setStart(today), end && end < today && setEnd("")) : setEnd(today))}
                 >
                   Today
                 </button>
-                <button type="button" className="btn-primary px-3 py-1 text-xs" onClick={() => setOpened(opened === "start" && !end ? "end" : null)}>
+                <button type="button" className="btn-primary btn-sm" onClick={() => setOpened(opened === "start" && !end ? "end" : null)}>
                   Done
                 </button>
               </div>

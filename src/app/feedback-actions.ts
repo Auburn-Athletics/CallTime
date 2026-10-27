@@ -1,7 +1,11 @@
 "use server";
 
 import { z } from "zod";
+import { getDb } from "@/db";
+import { feedback } from "@/db/schema";
 import { sendEmail } from "@/lib/email";
+import { allowHit } from "@/lib/rate-limit";
+import { emailSender } from "@/lib/settings";
 import { isDemo } from "@/lib/demo-mode";
 import { ROLE_LABEL } from "@/lib/permissions";
 import { currentPerson } from "@/lib/session";
@@ -25,6 +29,8 @@ export async function sendFeedback(_prev: FeedbackResult, form: FormData): Promi
   if (!me) return { error: "Sign in again, then send it." };
   const parsed = input.safeParse({ kind: form.get("kind"), name: form.get("name"), message: form.get("message") });
   if (!parsed.success) return { error: "Fill in your name and your message." };
+  // Each one is an email, so at most 10 an hour per person (2026-10-25).
+  if (!(await allowHit(`feedback:${me.id}`, 10, 3600))) return { error: "You've sent a lot in the last hour. Try again later." };
   const { kind, name, message } = parsed.data;
   const at = nowLocal();
   const when = `${formatDay(at)}, ${at.slice(0, 4)} at ${formatTime(at)}`;
@@ -37,10 +43,17 @@ export async function sendFeedback(_prev: FeedbackResult, form: FormData): Promi
     kind === "feature" ? "Feature request:" : "Feedback:",
     message,
   ].join("\n");
-  const sent = await sendEmail(FEEDBACK_TO, `CallTime ${label.toLowerCase()} from ${name}`, text, {
-    replyTo: me.email ?? undefined,
-    evenInDemo: true,
-  });
+  // Kept for the Wednesday "What Changed This Week" email. A failed save never stops the email.
+  if (!isDemo())
+    await getDb()
+      .then((db) => db.insert(feedback).values({ kind, name, message, personId: me.id, sentAt: at }))
+      .catch((e) => console.error("Saving feedback failed:", e));
+  const subject = `CallTime ${label.toLowerCase()} from ${name}`;
+  const sent = await sendEmail(FEEDBACK_TO, subject, text, { replyTo: me.email ?? undefined, evenInDemo: true });
+  // A copy for the department's own administrator, when one is set (Admin settings › Notifications, Jake 2026-10-21).
+  const { feedbackCopy } = await emailSender();
+  if (feedbackCopy && feedbackCopy.toLowerCase() !== FEEDBACK_TO.toLowerCase())
+    await sendEmail(feedbackCopy, subject, text, { replyTo: me.email ?? undefined });
   if (!sent && isDemo()) return { ok: "Thanks! This is the demo site, so it wasn't emailed. Tell the person showing you the demo." };
   if (!sent) return { error: "It didn't send. Check your connection and try again in a minute." };
   return { ok: kind === "feature" ? "Thanks! Your feature request was sent." : "Thanks! Your feedback was sent." };

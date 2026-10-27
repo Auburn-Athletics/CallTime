@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Avatar } from "@/components/ui";
-import { addDays, dateLocale, weekStart } from "@/lib/time";
+import { WishBirthdayButton } from "@/components/wish-birthday";
+import { addDays, dateLocale, weekdayHeaders, weekStart } from "@/lib/time";
 
 type Birthday = { id: number; name: string; firstName: string; lastName: string; photoVersion: string | null; on: string };
 
@@ -27,12 +28,21 @@ const list = (names: string[]) => (names.length < 3 ? names.join(" and ") : `${n
  * Across the top of the Dashboard on someone's birthday. The birthday person
  * gets their own greeting; everyone else is told whose birthday it is.
  */
-export function BirthdayBanner({ today, meId }: { today: Birthday[]; meId: number }) {
+export function BirthdayBanner({
+  today,
+  meId,
+  wishes = { sentTo: [], received: 0 },
+}: {
+  today: Birthday[];
+  meId: number;
+  /** Whose birthdays this person already wished today, and how many coworkers wished them (Jake, 2026-10-27). */
+  wishes?: { sentTo: number[]; received: number };
+}) {
   if (!today.length) return null;
   const mine = today.some((b) => b.id === meId);
   const others = today.filter((b) => b.id !== meId);
   return (
-    <div className="relative mb-6 overflow-hidden rounded-2xl border border-orange-200 bg-gradient-to-r from-orange-50 via-amber-50 to-pink-50 p-4 sm:p-5">
+    <div className="relative mb-6 overflow-hidden rounded-xl border border-orange-200 bg-gradient-to-r from-orange-50 via-amber-50 to-pink-50 p-4 sm:p-5">
       <Confetti />
       <div className="relative flex items-center gap-4">
         <span className="balloon text-4xl" aria-hidden>
@@ -46,12 +56,24 @@ export function BirthdayBanner({ today, meId }: { today: Birthday[]; meId: numbe
                 The whole crew is celebrating you today.
                 {others.length > 0 && ` You share it with ${list(others.map((b) => b.firstName))}.`}
               </p>
+              {wishes.received > 0 && (
+                <p className="mt-1 text-sm font-medium text-slate-800">
+                  🎈 {wishes.received} {wishes.received === 1 ? "coworker has" : "coworkers have"} wished you a happy birthday.
+                </p>
+              )}
             </>
           ) : (
             <>
               <p className="text-lg font-bold text-brand">It&apos;s {list(others.map((b) => b.firstName))}&apos;s birthday today!</p>
               <p className="text-sm text-slate-700">Be sure to wish {others.length === 1 ? "them" : "them all"} a happy birthday.</p>
             </>
+          )}
+          {others.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-2">
+              {others.map((b) => (
+                <WishBirthdayButton key={b.id} personId={b.id} firstName={b.firstName} wished={wishes.sentTo.includes(b.id)} />
+              ))}
+            </div>
           )}
         </div>
         <div className="ml-auto hidden -space-x-2 sm:flex">
@@ -65,8 +87,6 @@ export function BirthdayBanner({ today, meId }: { today: Birthday[]; meId: numbe
     </div>
   );
 }
-
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 /** "2026-10" moved by n months. */
 export function addMonths(month: string, n: number) {
@@ -96,7 +116,7 @@ export function BirthdayCalendar({ list, month, day, linkNames = true }: { list:
   return (
     <div className="card max-w-2xl overflow-hidden">
       <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-1.5">
-        <Link href={link(addMonths(month, -1))} className="btn-secondary px-2.5 py-0.5" aria-label="Previous month">
+        <Link href={link(addMonths(month, -1))} className="btn-secondary btn-sm" aria-label="Previous month">
           ‹
         </Link>
         <p className="text-sm font-semibold">
@@ -105,12 +125,12 @@ export function BirthdayCalendar({ list, month, day, linkNames = true }: { list:
             {list.length} {list.length === 1 ? "birthday" : "birthdays"}
           </span>
         </p>
-        <Link href={link(addMonths(month, 1))} className="btn-secondary px-2.5 py-0.5" aria-label="Next month">
+        <Link href={link(addMonths(month, 1))} className="btn-secondary btn-sm" aria-label="Next month">
           ›
         </Link>
       </div>
       <div className="grid grid-cols-7 border-b border-slate-100 bg-slate-50 text-center text-[10px] font-semibold text-slate-500 uppercase">
-        {WEEKDAYS.map((w) => (
+        {weekdayHeaders().map((w) => (
           <div key={w} className="py-1">
             <span className="sm:hidden">{w[0]}</span>
             <span className="hidden sm:inline">{w}</span>

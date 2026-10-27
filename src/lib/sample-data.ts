@@ -5,6 +5,8 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import {
+  employeeTypes,
+  rateTypes,
   documents,
   events,
   people,
@@ -22,9 +24,19 @@ import {
   schedulerPositions,
   pickupRequests,
   shiftReleases,
+  shiftSwaps,
+  polls,
+  pollChoices,
+  pollVotes,
+  certifications,
+  achievements,
+  personAchievements,
+  positionCertifications,
+  personCertifications,
 } from "@/db/schema";
 import { addDays, formatDay, formatTime, nowLocal, today } from "@/lib/time";
-import { DEFAULT_PERIOD_START, PERIOD_DAYS, periodStartFor } from "@/lib/pay-period";
+import { DEFAULT_PERIOD_START, periodBefore, periodStartFor } from "@/lib/pay-period";
+import { expiresFrom } from "@/lib/cert-rules";
 
 /** "HH:MM" moved by a few minutes, within the day. */
 const addMinutes = (hm: string, m: number) => {
@@ -32,7 +44,7 @@ const addMinutes = (hm: string, m: number) => {
   return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
 };
 
-const POSITIONS = ["Producer", "Director", "Technical Director", "Audio (A1)", "Replay", "Graphics", "Camera", "Utility"];
+const POSITIONS = ["Producer", "Director", "Technical Director", "Audio (A1)", "Replay", "Graphics", "Camera", "Utility", "Student Leadership Team"];
 
 const SHOW_TYPES: [string, string][] = [
   ["Linear broadcast", "blue"],
@@ -90,16 +102,32 @@ const ROSTER: { name: string; type: "full_time" | "tes" | "student"; positions: 
 
 /** Fills an empty database with the sample department. Returns how many people and games it added. */
 export async function seedSampleDepartment(db: Db) {
+  // The built-in employee types and rate types (Jake, 2026-10-21), as a new department starts with.
+  await db.insert(employeeTypes).values([
+    { name: "Student", worksLike: "student", sortOrder: 0 },
+    { name: "TES", worksLike: "tes", sortOrder: 1 },
+    { name: "PSC", worksLike: "psc", sortOrder: 2 },
+    { name: "Full-time", worksLike: "full_time", sortOrder: 3 },
+  ]);
+  await db.insert(rateTypes).values([
+    { key: "hourly", perHour: true, sortOrder: 0 },
+    { key: "vb", perHour: true, sortOrder: 1 },
+    { key: "linear", perHour: false, sortOrder: 2 },
+    { key: "football", perHour: false, sortOrder: 3 },
+    { key: "wepav", perHour: true, sortOrder: 4 },
+  ]);
   const posRows = await db
     .insert(positions)
     .values(
       POSITIONS.map((name, i) => ({
         name,
         sortOrder: i,
+        defaultCount: /utility/i.test(name) ? 4 : /camera/i.test(name) ? 5 : 1,
         hourlyRateCents: RATES[name] ?? null,
         vbRateCents: RATES[name] ? RATES[name] - 100 : null,
         linearRateCents: RATES[name] ? RATES[name] * 5 : null,
         footballRateCents: RATES[name] ? RATES[name] * 6 : null,
+        wepAvRateCents: RATES[name] ? RATES[name] + 200 : null,
       })),
     )
     .returning();
@@ -107,7 +135,8 @@ export async function seedSampleDepartment(db: Db) {
 
   const showRows = await db
     .insert(showTypes)
-    .values(SHOW_TYPES.map(([name, color], i) => ({ name, color, sortOrder: i })))
+    // Special events stands in for Auburn's WEP-AV: its own units in Pay Period (Jake, 2026-10-19).
+    .values(SHOW_TYPES.map(([name, color], i) => ({ name, color, sortOrder: i, ownUnits: name === "Special events" })))
     .returning();
   const show = Object.fromEntries(showRows.map((s) => [s.name, s.id]));
 
@@ -157,6 +186,7 @@ export async function seedSampleDepartment(db: Db) {
         vbRateCents: RATES[p] ? RATES[p] - 100 : null,
         linearRateCents: RATES[p] ? RATES[p] * 5 : null,
         footballRateCents: RATES[p] ? RATES[p] * 6 : null,
+        wepAvRateCents: RATES[p] ? RATES[p] + 200 : null,
       })),
     ),
   );
@@ -400,9 +430,10 @@ export async function seedSampleDepartment(db: Db) {
     );
   }
 
-  // A linear broadcast and a football videoboard game in the last finished pay period, the one Payroll ›
-  // Pay Period opens on, so its Linear and Football (flat per game) columns have something to show (Jake, 2026-10-16).
-  const lastPeriod = addDays(periodStartFor(start, DEFAULT_PERIOD_START), -PERIOD_DAYS);
+  // A linear broadcast, a football videoboard game and a special event in the last finished pay period, the one
+  // Payroll › Pay Period opens on, so its Linear and Football (flat per game) and Special events units columns have
+  // something to show (Jake, 2026-10-16 and 10-19).
+  const lastPeriod = periodBefore(periodStartFor(start, DEFAULT_PERIOD_START), DEFAULT_PERIOD_START);
   const flatGames: {
     show: string;
     title: string;
@@ -459,6 +490,96 @@ export async function seedSampleDepartment(db: Db) {
         ["Camera", 10],
       ],
     },
+    // Special events stands in for Auburn's WEP-AV, which has its own units columns (Jake, 2026-10-19).
+    {
+      show: "Special events",
+      title: "Spring Commencement",
+      sport: "",
+      venue: "University Arena",
+      offset: 6,
+      call: "07:30",
+      air: "10:00",
+      end: "13:15",
+      crew: [
+        ["Director", 0],
+        ["Audio (A1)", 3],
+        ["Camera", 6],
+        ["Camera", 12],
+        ["Graphics", 4],
+      ],
+    },
+    // More special events so the Special events Unit and Adjusted Unit columns fill out for a demo (Jake, 2026-10-19).
+    {
+      show: "Special events",
+      title: "Fall Convocation",
+      sport: "",
+      venue: "University Arena",
+      offset: 1,
+      call: "08:00",
+      air: "10:00",
+      end: "12:10",
+      crew: [
+        ["Producer", 13],
+        ["Audio (A1)", 4],
+        ["Camera", 7],
+        ["Camera", 9],
+        ["Camera", 11],
+        ["Graphics", 5],
+      ],
+    },
+    {
+      show: "Special events",
+      title: "Alumni Awards Gala",
+      sport: "",
+      venue: "Student Center Ballroom",
+      offset: 4,
+      call: "17:30",
+      air: "19:00",
+      end: "22:20",
+      crew: [
+        ["Audio (A1)", 3],
+        ["Replay", 7],
+        ["Camera", 6],
+        ["Camera", 8],
+        ["Camera", 10],
+        ["Graphics", 12],
+      ],
+    },
+    {
+      show: "Special events",
+      title: "Career Fair Livestream",
+      sport: "",
+      venue: "Student Center Ballroom",
+      offset: 8,
+      call: "09:30",
+      air: "11:00",
+      end: "15:45",
+      crew: [
+        ["Audio (A1)", 4],
+        ["Camera", 9],
+        ["Camera", 12],
+        ["Graphics", 5],
+      ],
+    },
+    {
+      show: "Special events",
+      title: "Holiday Concert",
+      sport: "",
+      venue: "Performing Arts Center",
+      offset: 12,
+      call: "16:30",
+      air: "18:00",
+      end: "20:50",
+      crew: [
+        ["Producer", 13],
+        ["Audio (A1)", 3],
+        ["Replay", 10],
+        ["Camera", 6],
+        ["Camera", 7],
+        ["Camera", 11],
+        ["Graphics", 8],
+      ],
+    },
   ];
   for (const g of flatGames) {
     const day = addDays(lastPeriod, g.offset);
@@ -467,7 +588,7 @@ export async function seedSampleDepartment(db: Db) {
       .values({
         title: g.title,
         showTypeId: show[g.show],
-        sport: g.sport,
+        sport: g.sport || null,
         outlet: g.show === "Linear broadcast" ? "Conference Network" : null,
         venue: g.venue,
         callTime: `${day} ${g.call}:00`,
@@ -597,6 +718,69 @@ export async function seedSampleDepartment(db: Db) {
     pickup: true,
   });
   await db.insert(pickupRequests).values({ personId: quinn.id, eventId: soccer.id, positionId: pos["Camera"], createdAt: at });
+  // A shift swap Parker asked Taylor (the demo Employee) for: Parker takes Taylor's Volleyball graphics and
+  // Taylor takes Parker's Soccer graphics. Taylor accepts it on the dashboard, then an administrator approves.
+  const taylor = personRows[5];
+  const graphics = (eventId: number) => and(eq(shifts.eventId, eventId), eq(shifts.positionId, pos["Graphics"]));
+  const [soccerGraphics] = await db.update(shifts).set({ personId: parker.id }).where(graphics(soccer.id)).returning();
+  const [volleyballGraphics] = await db
+    .select()
+    .from(shifts)
+    .where(and(graphics(volleyball.id), eq(shifts.personId, taylor.id)));
+  if (soccerGraphics && volleyballGraphics) {
+    await db.insert(shiftSwaps).values({
+      requesterId: parker.id,
+      partnerId: taylor.id,
+      fromShiftId: soccerGraphics.id,
+      toShiftId: volleyballGraphics.id,
+      note: "I have a midterm review session that night",
+      createdAt: at,
+    });
+  }
+  // Dashboard polls: one open for Taylor to vote in, and one an administrator already got the results of.
+  const poll = async (question: string, labels: string[], opensAt: string, closesAt: string, votes: [number, number][]) => {
+    const [row] = await db
+      .insert(polls)
+      .values({ question, opensAt, closesAt, createdById: personRows[0].id, createdAt: opensAt, resultsSentAt: closesAt < at ? closesAt : null })
+      .returning();
+    const choices = await db
+      .insert(pollChoices)
+      .values(labels.map((label, i) => ({ pollId: row.id, label, sortOrder: i })))
+      .returning();
+    if (votes.length)
+      await db
+        .insert(pollVotes)
+        .values(
+          votes.map(([person, choice]) => ({ pollId: row.id, personId: personRows[person].id, choiceId: choices[choice].id, votedAt: opensAt })),
+        );
+  };
+  await poll(
+    "Which night works best for the spring crew meeting?",
+    ["Monday", "Tuesday", "Wednesday", "Thursday"],
+    `${addDays(start, -1)} 09:00:00`,
+    `${addDays(start, 3)} 17:00:00`,
+    [
+      [1, 1],
+      [2, 1],
+      [3, 2],
+      [4, 0],
+      [6, 1],
+      [7, 3],
+    ],
+  );
+  await poll(
+    "Pizza or wings at the season wrap party?",
+    ["Pizza", "Wings", "Both"],
+    `${addDays(start, -10)} 09:00:00`,
+    `${addDays(start, -5)} 17:00:00`,
+    [
+      [1, 0],
+      [2, 2],
+      [3, 2],
+      [5, 1],
+      [6, 2],
+    ],
+  );
   // Earlier releases for the Released Shifts report: one picked up, one taken back.
   const lastWeek = addDays(start, -6);
   await db.insert(shiftReleases).values([
@@ -618,6 +802,109 @@ export async function seedSampleDepartment(db: Db) {
       endedAt: `${addDays(start, -15)} 08:30:00`,
     },
   ]);
+
+  // Certifications (Jake, 2026-10-21): Utility needs Rigging & Fall Protection. Quinn's runs out
+  // soon and Reese's just expired, so Staff › Certifications and Check Schedule have something to show.
+  const certRows = await db
+    .insert(certifications)
+    .values([
+      { name: "Rigging & Fall Protection", validMonths: 12, createdAt: nowLocal() },
+      { name: "CPR / First Aid", validMonths: 24, createdAt: nowLocal() },
+      { name: "Drone Pilot (FAA Part 107)", validMonths: 24, createdAt: nowLocal() },
+    ])
+    .returning();
+  const cert = Object.fromEntries(certRows.map((c) => [c.name, c]));
+  await db.insert(positionCertifications).values({ positionId: pos["Utility"], certificationId: cert["Rigging & Fall Protection"].id });
+  const who = (name: string) => personRows[ROSTER.findIndex((r) => r.name === name)].id;
+  const held: [string, string, string][] = [
+    ["Riley Carter", "Rigging & Fall Protection", addDays(start, -90)],
+    ["Morgan Hayes", "Rigging & Fall Protection", addDays(start, -200)],
+    ["Quinn Walker", "Rigging & Fall Protection", addDays(start, -353)],
+    ["Reese Adams", "Rigging & Fall Protection", addDays(start, -370)],
+    ["Alex Rivera", "CPR / First Aid", addDays(start, -400)],
+    ["Casey Brooks", "CPR / First Aid", addDays(start, -120)],
+    ["Taylor Nguyen", "Drone Pilot (FAA Part 107)", addDays(start, -150)],
+  ];
+  await db.insert(personCertifications).values(
+    held.map(([name, certName, earnedOn]) => ({
+      personId: who(name),
+      certificationId: cert[certName].id,
+      earnedOn,
+      expiresOn: expiresFrom(earnedOn, cert[certName].validMonths!),
+      note: certName === "Drone Pilot (FAA Part 107)" ? "Certificate #4410982" : null,
+      updatedAt: nowLocal(),
+    })),
+  );
+
+  // Achievements (Jake, 2026-10-26): Jake's three examples turned on, plus one given by hand. The automatic
+  // ones unlock at the first check (opening Staff › Achievements runs it).
+  const achRows = await db
+    .insert(achievements)
+    .values([
+      {
+        name: "Season Regular",
+        description: "Worked 5 shifts this school year.",
+        badge: "🎬",
+        rule: "shifts",
+        count: 5,
+        period: "school_year",
+        createdAt: nowLocal(),
+      },
+      {
+        name: "Always On Time",
+        description: "Turned in availability on time 2 months in a row.",
+        badge: "📅",
+        rule: "availability",
+        count: 2,
+        createdAt: nowLocal(),
+      },
+      {
+        name: "New Seat",
+        description: "Worked a first linear shift at a new position.",
+        badge: "🎧",
+        rule: "first_position",
+        showTypeIds: [show["Linear broadcast"]],
+        createdAt: nowLocal(),
+      },
+      { name: "Team Player", description: "Went above and beyond for the crew.", badge: "⭐", rule: "manual", createdAt: nowLocal() },
+      {
+        name: "Birthday Buddy",
+        description: "Wished 5 coworkers a happy birthday.",
+        badge: "🎂",
+        rule: "birthday_wishes",
+        count: 5,
+        createdAt: nowLocal(),
+      },
+      {
+        name: "Party Starter",
+        description: "Wished 10 coworkers a happy birthday.",
+        badge: "🎈",
+        rule: "birthday_wishes",
+        count: 10,
+        createdAt: nowLocal(),
+      },
+      {
+        name: "Birthday Champion",
+        description: "Wished 20 coworkers a happy birthday.",
+        badge: "🥳",
+        rule: "birthday_wishes",
+        count: 20,
+        createdAt: nowLocal(),
+      },
+    ])
+    .returning();
+  await db.insert(personAchievements).values({
+    achievementId: achRows.find((a) => a.name === "Team Player")!.id,
+    personId: who("Taylor Nguyen"),
+    ref: "by-hand",
+    awardedAt: `${addDays(start, -3)} 10:00:00`,
+    awardedById: personRows[0].id,
+    note: "Thanks for covering three games in one weekend.",
+  });
+
+  await db.execute(
+    sql`update people set employee_type_id = et.id from employee_types et where et.works_like = people.type and people.employee_type_id is null`,
+  );
 
   return { people: personRows.length, events: plan.length + 2 };
 }

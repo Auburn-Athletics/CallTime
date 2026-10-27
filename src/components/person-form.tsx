@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import type { Person, PersonType, Position, ShowType } from "@/db/schema";
-import { GRADUATION_TERMS, graduationTerm, PERSON_TYPE_LABEL, PERSON_TYPES } from "@/lib/people";
+import { GRADUATION_TERMS, graduationTerm } from "@/lib/people";
+import { employeeTypeFor, employeeTypeList } from "@/lib/employee-types";
 import { showColor } from "@/lib/show-colors";
 
 /** The profile a new hire fills in: name, contact, IDs, employment type, photo. */
@@ -11,7 +12,14 @@ import { showColor } from "@/lib/show-colors";
  * picture and phone number too (Jake, 2026-10-14).
  */
 export function ProfileFields({ person, photoUrl, joining = false }: { person?: Person; photoUrl?: string | null; joining?: boolean }) {
-  const [type, setType] = useState<PersonType>(person?.type ?? "student");
+  // Staff › Employee Types: the department's own names, each working like a built-in kind.
+  const types = employeeTypeList();
+  const [typeId, setTypeId] = useState<number | undefined>(
+    (person?.employeeTypeId != null && types.some((t) => t.id === person.employeeTypeId) ? person.employeeTypeId : undefined) ??
+      employeeTypeFor(person?.type ?? "student")?.id ??
+      types[0]?.id,
+  );
+  const type: PersonType = types.find((t) => t.id === typeId)?.worksLike ?? person?.type ?? "student";
   const [preview, setPreview] = useState<string | null>(photoUrl ?? null);
   const grad = person?.graduationDate?.slice(0, 7) ?? "";
 
@@ -74,13 +82,21 @@ export function ProfileFields({ person, photoUrl, joining = false }: { person?: 
       <fieldset className="sm:col-span-2">
         <legend className="label">Employee type</legend>
         <div className="flex flex-wrap gap-2">
-          {PERSON_TYPES.map((t) => (
+          <input type="hidden" name="type" value={type} />
+          {types.map((t) => (
             <label
-              key={t}
+              key={t.id}
               className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm has-[:checked]:border-brand has-[:checked]:bg-brand-light has-[:checked]:font-medium"
             >
-              <input type="radio" name="type" value={t} checked={type === t} onChange={() => setType(t)} className="accent-brand" />
-              {PERSON_TYPE_LABEL[t]}
+              <input
+                type="radio"
+                name="employeeTypeId"
+                value={t.id}
+                checked={typeId === t.id}
+                onChange={() => setTypeId(t.id)}
+                className="accent-brand"
+              />
+              {t.name}
             </label>
           ))}
         </div>

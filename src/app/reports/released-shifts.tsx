@@ -1,5 +1,7 @@
+import { ListSort } from "@/components/list-sort";
+import { typeLabel } from "@/lib/employee-types";
 import Link from "next/link";
-import { Avatar, Empty, PERSON_TYPE_LABEL } from "@/components/ui";
+import { Avatar, Empty } from "@/components/ui";
 import { releaseHistory, type ReleaseHistoryRow } from "@/lib/data";
 import { formatShortDay, formatTime } from "@/lib/time";
 
@@ -42,14 +44,23 @@ export async function ReleasedShifts({ from, to }: { from?: string; to?: string 
       <section className="card">
         <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-100 p-4">
           <h2 className="font-semibold">Released Shifts</h2>
-          <p className="text-sm text-slate-500">
+          {rows.length > 1 && (
+            <ListSort
+              target="released-list"
+              keys={[
+                { id: "name", label: "Name", attr: "sortName" },
+                { id: "count", label: "Releases", attr: "sortCount", numeric: true, desc: true },
+              ]}
+            />
+          )}
+          <p className="w-full text-sm text-slate-500">
             {total} {total === 1 ? "release" : "releases"} by {rows.length} {rows.length === 1 ? "employee" : "employees"}
           </p>
         </div>
         {rows.length ? (
-          <ul className="divide-y divide-slate-100">
+          <ul id="released-list" className="divide-y divide-slate-100">
             {rows.map((r) => (
-              <li key={r.personId}>
+              <li key={r.personId} data-sort-name={`${r.lastName} ${r.firstName}`.toLowerCase()} data-sort-count={r.releases.length}>
                 <details className="group">
                   <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 hover:bg-slate-50">
                     <Avatar person={{ id: r.personId, firstName: r.firstName, lastName: r.lastName, photoVersion: r.photoVersion }} size={36} />
@@ -58,7 +69,7 @@ export async function ReleasedShifts({ from, to }: { from?: string; to?: string 
                         {r.lastName}, {r.firstName}
                       </span>
                       <span className="block text-xs text-slate-500">
-                        {PERSON_TYPE_LABEL[r.type]} · {r.pickedUp} picked up · {r.takenBack} taken back
+                        {typeLabel(r.type, r.employeeTypeId)} · {r.pickedUp} picked up · {r.takenBack} taken back
                       </span>
                     </span>
                     <span className="text-right">

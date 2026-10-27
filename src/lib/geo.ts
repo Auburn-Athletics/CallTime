@@ -76,13 +76,28 @@ type PhotonFeature = {
  * 2026-10-16), from Photon: free, no key, OpenStreetMap data, and knows names
  * like "Jordan-Hare Stadium". `near` puts nearby matches first.
  */
-export async function suggestAddresses(q: string, near?: { lat: number; lng: number } | null): Promise<AddressSuggestion[]> {
+export async function suggestAddresses(
+  q: string,
+  near?: { lat: number; lng: number } | null,
+  { cities = false }: { cities?: boolean } = {},
+): Promise<AddressSuggestion[]> {
   if (q.trim().length < 3) return [];
   const params = new URLSearchParams({ q: q.trim(), limit: "6", lang: "en" });
   if (near) {
     params.set("lat", String(near.lat));
     params.set("lon", String(near.lng));
   }
+  // Cities and towns only, for the weather's place. If nothing matches as a city, any place will do.
+  if (cities) {
+    params.append("layer", "city");
+    const found = await photon(params);
+    if (found.length) return found;
+    params.delete("layer");
+  }
+  return photon(params);
+}
+
+async function photon(params: URLSearchParams): Promise<AddressSuggestion[]> {
   try {
     const res = await fetch(`${PHOTON}/api/?${params}`, { headers: HEADERS, signal: AbortSignal.timeout(5000) });
     if (!res.ok) return [];
@@ -94,7 +109,7 @@ export async function suggestAddresses(q: string, near?: { lat: number; lng: num
       const label = [
         p.name !== p.street ? p.name : null,
         street,
-        p.city,
+        p.city !== p.name ? p.city : null,
         [p.state, p.postcode].filter(Boolean).join(" "),
         p.country !== "United States" ? p.country : null,
       ]

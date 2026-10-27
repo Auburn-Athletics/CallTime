@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { setPositionRate } from "@/app/actions";
 import { rateInput } from "@/lib/money";
-import { perHour, plainKind, plainUnit, RATE_FIELD, rateKindLabel, RATE_KINDS, type RateSet } from "@/lib/pay";
+import { perHour, plainKind, plainUnit, rateField, rateKindLabel, rateKinds, type RateSet } from "@/lib/pay";
 
 function Feedback({ state }: { state: { error?: string; ok?: string } | null }) {
   if (state?.error)
@@ -95,10 +95,10 @@ export function PositionRateForm({
             />
           </>
         ) : (
-          RATE_KINDS.map((k) => (
+          rateKinds().map((k) => (
             <RateInput
               key={k}
-              name={RATE_FIELD[k]}
+              name={rateField(k)}
               heading={rateKindLabel(k)}
               cents={rates[k]}
               unit={perHour(k) ? "/hr" : "/game"}

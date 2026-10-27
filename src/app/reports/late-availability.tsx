@@ -1,5 +1,7 @@
+import { ListSort } from "@/components/list-sort";
+import { typeLabel } from "@/lib/employee-types";
 import Link from "next/link";
-import { Avatar, Empty, PERSON_TYPE_LABEL } from "@/components/ui";
+import { Avatar, Empty } from "@/components/ui";
 import { repeatLabel } from "@/lib/availability";
 import { lateAvailability } from "@/lib/data";
 import { dateLocale, formatDay, formatShortDay, formatTime } from "@/lib/time";
@@ -51,7 +53,7 @@ export async function LateAvailability({ dates, month }: { dates: Record<string,
       {month && due ? (
         <Report due={due} month={month} />
       ) : (
-        <Empty>No availability due dates are set yet. Set one for each month in Admin settings › Scheduling.</Empty>
+        <Empty action={{ href: "/admin?section=scheduling", label: "Set due dates" }}>No availability due dates are set yet. Set one for each month in Admin settings › Scheduling.</Empty>
       )}
     </>
   );
@@ -63,17 +65,26 @@ async function Report({ due, month }: { due: string; month: string }) {
     <section className="card">
       <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-100 p-4">
         <h2 className="font-semibold">Late Availability</h2>
-        <p className="text-sm text-slate-500">
+        {rows.length > 1 && (
+          <ListSort
+            target="late-availability-list"
+            keys={[
+              { id: "name", label: "Name", attr: "sortName" },
+              { id: "late", label: "Days late", attr: "sortCount", numeric: true, desc: true },
+            ]}
+          />
+        )}
+        <p className="w-full text-sm text-slate-500">
           {rows.length} {rows.length === 1 ? "employee" : "employees"} put in {monthName(month)} availability after it was due{" "}
           {formatDay(`${due} 00:00:00`)}
         </p>
       </div>
       {rows.length ? (
-        <ul className="divide-y divide-slate-100">
+        <ul id="late-availability-list" className="divide-y divide-slate-100">
           {rows.map((r) => {
             const late = daysLate(due, r.first);
             return (
-              <li key={r.personId}>
+              <li key={r.personId} data-sort-name={`${r.lastName} ${r.firstName}`.toLowerCase()} data-sort-count={late}>
                 <details className="group">
                   <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 hover:bg-slate-50">
                     <Avatar person={{ id: r.personId, firstName: r.firstName, lastName: r.lastName, photoVersion: r.photoVersion }} size={36} />
@@ -82,7 +93,7 @@ async function Report({ due, month }: { due: string; month: string }) {
                         {r.lastName}, {r.firstName}
                       </span>
                       <span className="block text-xs text-slate-500">
-                        {PERSON_TYPE_LABEL[r.type]} · First late entry {when(r.first)}
+                        {typeLabel(r.type, r.employeeTypeId)} · First late entry {when(r.first)}
                       </span>
                     </span>
                     <span className="hidden text-right text-sm sm:block">

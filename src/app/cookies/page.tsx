@@ -8,13 +8,13 @@ export default function CookiesPage() {
   return (
     <LegalPage title="Cookies">
       <p>
-        CallTime uses two cookies and a small amount of storage in your browser, all needed for it to work. It uses no advertising, analytics or
+        CallTime uses a few cookies and a small amount of storage in your browser, all needed for it to work. It uses no advertising, analytics or
         tracking cookies, and nothing from other companies that follows you around the web. Because everything below is needed to run CallTime,
         there&rsquo;s nothing to accept or turn off.
       </p>
 
       <h2>What CallTime stores</h2>
-      <table className="w-full text-sm">
+      <table data-nosort className="w-full text-sm">
         <thead>
           <tr>
             <th>Name</th>
@@ -29,9 +29,29 @@ export default function CookiesPage() {
             <td>30 days, or until you sign out</td>
           </tr>
           <tr>
+            <td>crew_fresh_code (cookie)</td>
+            <td>Right after you sign in with an emailed code, lets you set a new password without typing the old one.</td>
+            <td>30 minutes</td>
+          </tr>
+          <tr>
+            <td>crew_passkey_challenge (cookie)</td>
+            <td>While you sign in with Face ID or turn it on, holds the one-time puzzle your device answers.</td>
+            <td>5 minutes</td>
+          </tr>
+          <tr>
+            <td>crew_link (cookie)</td>
+            <td>After you open your My Schedule link, lets your crew&rsquo;s profile pictures show on it. It holds that link&rsquo;s code.</td>
+            <td>30 days</td>
+          </tr>
+          <tr>
             <td>dashboard (cookie)</td>
             <td>Remembers which Dashboard panels you showed, hid or moved. Only set if you change them.</td>
             <td>1 year</td>
+          </tr>
+          <tr>
+            <td>calltime-theme (browser storage)</td>
+            <td>Remembers whether you picked Light or Dark in Profile › Appearance.</td>
+            <td>Until you clear your browser data</td>
           </tr>
           <tr>
             <td>bgTone (browser storage)</td>

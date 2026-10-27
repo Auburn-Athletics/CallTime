@@ -1,14 +1,14 @@
-import { isAdmin, viewer } from "@/lib/permissions";
+import { viewer, can } from "@/lib/permissions";
 import { csvResponse } from "../../csv";
 import { periodFromUrl } from "../period-from-url";
-import { otherLabel } from "../totals";
+import { codesText, otherLabel } from "../totals";
 
 const dollars = (cents: number) => (cents / 100).toFixed(2);
 
-/** Payroll › Pay Period as CSV: one row per employee, linear + football + time sheets ÷ 25. */
+/** Payroll › Pay Period as CSV: one row per employee, linear + football + time sheets ÷ the unit's dollars, then each own-units show type. */
 export async function GET(req: Request) {
-  if (!isAdmin(await viewer())) return new Response("Only administrators can download this.", { status: 403 });
-  const { from, to, rows, totals } = await periodFromUrl(req);
+  if (!can(await viewer(), "payroll")) return new Response("Only administrators can download this.", { status: 403 });
+  const { from, to, rows, totals, ownTypes } = await periodFromUrl(req);
   return csvResponse(
     [
       [
@@ -16,6 +16,7 @@ export async function GET(req: Request) {
         "Banner ID",
         "Last name",
         "First name",
+        "Pay codes",
         "Linear games",
         "Linear",
         "Football games",
@@ -24,12 +25,15 @@ export async function GET(req: Request) {
         otherLabel().many,
         "Total",
         "Units",
+        "Adjusted Unit",
+        ...ownTypes.flatMap((t) => [`${t} hours`, `${t} pay`, `${t} Unit`, `${t} Adjusted Unit`]),
       ],
       ...rows.map((r) => [
         r.employeeId,
         r.bannerId,
         r.lastName,
         r.firstName,
+        codesText(r.codes, "; "),
         String(r.linear.games),
         dollars(r.linear.pay),
         String(r.football.games),
@@ -38,11 +42,14 @@ export async function GET(req: Request) {
         dollars(r.timesheets.pay),
         dollars(r.totalCents),
         r.units.toFixed(2),
+        r.adjustedUnits.toFixed(2),
+        ...ownTypes.flatMap((t) => [r.own[t].hours.toFixed(2), dollars(r.own[t].pay), r.own[t].units.toFixed(2), r.own[t].adjustedUnits.toFixed(2)]),
       ]),
       [
         null,
         null,
         "Total",
+        null,
         null,
         null,
         dollars(totals.linear),
@@ -52,6 +59,13 @@ export async function GET(req: Request) {
         dollars(totals.timesheets),
         dollars(totals.total),
         totals.units.toFixed(2),
+        totals.adjustedUnits.toFixed(2),
+        ...ownTypes.flatMap((t) => [
+          totals.own[t].hours.toFixed(2),
+          dollars(totals.own[t].pay),
+          totals.own[t].units.toFixed(2),
+          totals.own[t].adjustedUnits.toFixed(2),
+        ]),
       ],
     ],
     `pay-period-${from}-to-${to}.csv`,

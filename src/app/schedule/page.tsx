@@ -19,7 +19,7 @@ import {
   type EventWithShifts,
 } from "@/lib/data";
 import { showColor } from "@/lib/show-colors";
-import { addDays, dateLocale, dayKey, formatDay, formatShortDay, formatTime, toDate, today, weekStart } from "@/lib/time";
+import { addDays, dateLocale, dayKey, formatDay, formatShortDay, formatTime, toDate, today, weekdayHeaders, weekStart } from "@/lib/time";
 import { canManageGames, canSchedule, isAdmin, requirePage } from "@/lib/permissions";
 
 export const metadata = { title: "Schedule" };
@@ -218,7 +218,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
               to={to}
               showTypes={showTypes.map(({ id, name, color }) => ({ id, name, color }))}
               unpublished={allEvents.reduce((n, e) => n + e.shifts.filter((s) => !s.publishedAt).length, 0)}
-              canPublish={isAdmin(viewer)}
+              canPublish={viewer.role !== "employee"}
               exportQuery={new URLSearchParams(
                 Object.entries({ from, to, f: search.f, person: focus ? String(focus.id) : undefined }).filter((e): e is [string, string] => !!e[1]),
               ).toString()}
@@ -293,13 +293,13 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
             ) : (
               <div className="flex flex-wrap items-center gap-2">
                 <div className="flex items-center gap-1">
-                  <Link href={href({ date: shiftDate(view, date, -1, span) })} className="btn-secondary" aria-label="Previous">
+                  <Link href={href({ date: shiftDate(view, date, -1, span) })} className="btn-secondary max-sm:min-w-11 max-sm:justify-center" aria-label="Previous">
                     ‹
                   </Link>
                   <Link href={href({ date: today() })} className="btn-secondary">
                     Today
                   </Link>
-                  <Link href={href({ date: shiftDate(view, date, 1, span) })} className="btn-secondary" aria-label="Next">
+                  <Link href={href({ date: shiftDate(view, date, 1, span) })} className="btn-secondary max-sm:min-w-11 max-sm:justify-center" aria-label="Next">
                     ›
                   </Link>
                 </div>
@@ -591,7 +591,7 @@ function MonthView({
   return (
     <div className="card overflow-hidden">
       <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50 text-center text-xs font-medium text-slate-500">
-        {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
+        {weekdayHeaders().map((d) => (
           <div key={d} className="py-2">
             {d}
           </div>

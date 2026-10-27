@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { AvailabilityBody } from "@/components/availability-page";
 import { Empty, PageHeader } from "@/components/ui";
 import { listPeople } from "@/lib/data";
+import { features } from "@/lib/features";
 import { isAdmin, viewer } from "@/lib/permissions";
 import { today as todayFn } from "@/lib/time";
 import { PersonPicker } from "./person-picker";
@@ -12,11 +13,14 @@ export const metadata = { title: "Availability" };
 
 /**
  * Availability: pick an employee, then tap a day in the week to add a time
- * they aren't available, repeating on chosen weekdays if needed.
+ * they aren't available, repeating on chosen weekdays if needed. Pick two or
+ * more (schedulers and administrators, Jake 2026-10-19) to see when the most of them are free.
  */
-export default async function AvailabilityPage({ searchParams }: { searchParams: Promise<{ person?: string; date?: string }> }) {
+export default async function AvailabilityPage({ searchParams }: { searchParams: Promise<{ person?: string; people?: string; date?: string }> }) {
   const v = await viewer();
   if (!v) redirect("/sign-in");
+  // The department can turn the Availability tab off (Admin settings › Scheduling, Jake 2026-10-21).
+  if (!features().availability) redirect("/");
   if (v.role === "employee") redirect(`/my/${v.scheduleToken}/availability`);
   const search = await searchParams;
   const today = todayFn();
@@ -24,10 +28,13 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
   const admin = isAdmin(v);
   // All employees: administrators only.
   const all = admin && search.person === "all";
-  const personId = people.find((p) => p.id === Number(search.person))?.id;
+  const known = new Set(people.map((p) => p.id));
+  const many = [...new Set((search.people ?? "").split(",").map(Number))].filter((id) => known.has(id));
+  const personId = many.length === 1 ? many[0] : people.find((p) => p.id === Number(search.person))?.id;
+  const group = many.length > 1 ? many : null;
   const [week, team] = await Promise.all([
-    personId ? availabilityWeek(personId, search.date, today) : null,
-    all ? teamAvailabilityWeek(search.date, today) : null,
+    personId && !group ? availabilityWeek(personId, search.date, today) : null,
+    all || group ? teamAvailabilityWeek(search.date, today, group ?? undefined) : null,
   ]);
   const date = week?.days[0] ?? team?.days[0] ?? search.date ?? today;
 
@@ -35,10 +42,10 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
     <>
       <PageHeader title="Availability" subtitle="Times people can't work. The schedule won't offer them shifts then." />
       <div className="mb-5">
-        <PersonPicker people={people} value={all ? "all" : personId} date={date} allowAll={admin} />
+        <PersonPicker people={people} selected={group ?? (personId ? [personId] : [])} all={all} date={date} allowAll={admin} />
       </div>
       {team ? (
-        <TeamAvailability team={team} today={today} />
+        <TeamAvailability team={team} today={today} query={group ? `people=${group.join(",")}` : undefined} picked={!!group} />
       ) : week?.person ? (
         <AvailabilityBody
           base="/availability"
@@ -51,8 +58,8 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
       ) : (
         <Empty>
           {admin
-            ? "Pick an employee to see and set their availability, or All employees to see when the most people are free."
-            : "Pick an employee to see and set their availability."}
+            ? "Search for an employee to see and set their availability. Pick two or more, or All employees, to see when the most of them are free."
+            : "Search for an employee to see and set their availability. Pick two or more to see when the most of them are free."}
         </Empty>
       )}
     </>

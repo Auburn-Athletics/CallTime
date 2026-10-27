@@ -5,6 +5,7 @@ import { deleteAvailability, saveAvailability } from "@/app/actions";
 import { TimePicker } from "@/components/time-picker";
 import { WEEKDAY_NAMES, WEEKDAY_SHORT } from "@/lib/availability";
 import { dateLocale } from "@/lib/time";
+import { XIcon } from "@/components/ui";
 
 export type SlotData = {
   id: number;
@@ -138,7 +139,7 @@ export function AvailabilityWeek({
         ref={dialog}
         aria-label="Unavailable time"
         onClick={(e) => e.target === dialog.current && dialog.current?.close()}
-        className="m-auto w-[min(32rem,calc(100vw-1.5rem))] rounded-2xl p-0 shadow-xl backdrop:bg-slate-900/40"
+        className="m-auto w-[min(32rem,calc(100vw-1.5rem))] rounded-xl p-0 shadow-xl backdrop:bg-slate-900/40"
       >
         {editing && (
           <SlotForm key={editing.round} day={editing.day} slot={editing.slot} person={person} token={token} close={() => dialog.current?.close()} />
@@ -184,7 +185,7 @@ function SlotForm({
       <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
         <h2 className="text-lg font-semibold">{slot ? "Edit unavailable time" : "New unavailable time"}</h2>
         <button type="button" onClick={close} className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="Close">
-          ✕
+          <XIcon />
         </button>
       </div>
 

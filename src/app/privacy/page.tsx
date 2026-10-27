@@ -32,6 +32,11 @@ export default function PrivacyPage() {
           limits, notes, your role, and when you joined.
         </li>
         <li>
+          <strong>Certifications, if your department tracks them:</strong> which certifications or licenses you hold (like a drone license), when you
+          earned them and when they expire, a note, and any photo or PDF of the card your administrators add. Administrators, schedulers and you can
+          see them.
+        </li>
+        <li>
           <strong>Scheduling and time:</strong> your shifts, whether you&rsquo;ve seen them, availability, leave requests and their reasons, shift
           releases and pickups, and clock-in, break and clock-out times with any notes. CallTime keeps a history of changes to shifts and an activity
           log of who changed what, so mistakes can be traced and fixed.
@@ -47,15 +52,24 @@ export default function PrivacyPage() {
           your browser gives us to deliver them.
         </li>
         <li>
-          <strong>Sign-in:</strong> a one-time 6-digit code we email you, and a cookie that keeps you signed in (see <a href="/cookies">Cookies</a>
-          ).
+          <strong>Sign-in:</strong> a one-time 6-digit code we email you the first time (or when you forget your password); your password, which we
+          keep only in scrambled form (a salted scrypt hash) that can&rsquo;t be turned back into the password; and, if you turn on Face ID or
+          fingerprint sign-in, a passkey&rsquo;s public key and the kind of device it&rsquo;s on. Your face and fingerprint never leave your device;
+          CallTime never sees them. A cookie keeps you signed in (see <a href="/cookies">Cookies</a>).
         </li>
         <li>
-          <strong>Feedback you send:</strong> the message and any pictures you attach to Leave Feedback or Request a Feature.
+          <strong>Feedback you send:</strong> the message and any pictures you attach to Leave Feedback or Request a Feature. It goes to CallTime, and
+          to your department&apos;s administrator too if they asked for a copy. The words (not the pictures) are also saved so they can be listed in
+          CallTime&apos;s weekly summary of changes and requests.
         </li>
         <li>
           <strong>Request a Demo form:</strong> your name, email, school or company, and, if you choose, a phone number and message. To stop spam, the
-          address your request came from is held in memory for up to an hour and then discarded.
+          address your request came from is saved for up to a day and then discarded.
+        </li>
+        <li>
+          <strong>Errors and misuse limits:</strong> when something goes wrong, CallTime saves the error, the page it happened on, and who was signed
+          in, for 30 days, so it can be fixed. To stop guessing and spam, the internet address that signs in, signs up or reports an error is counted
+          for up to an hour, and the counts are deleted within two days.
         </li>
       </ul>
       <p>
@@ -86,8 +100,9 @@ export default function PrivacyPage() {
         <li>
           <strong>For features your department turns on:</strong> work place addresses an administrator enters are looked up with the U.S. Census
           Bureau and OpenStreetMap (Nominatim and Photon) to find them on a map; Game Day Weather asks the National Weather Service for the forecast
-          at a venue; and Slack messages from channels your department connects are shown on the Dashboard. No staff information is sent to these
-          services.
+          at a venue; Matchup Preview asks ESPN and NCAA.com (through ncaa-api.henrygd.me) for team records and stats, with only the school, sport and
+          game date, and team logos in it load from ESPN&rsquo;s image server; and Slack messages from channels your department connects are shown on
+          the Dashboard. No staff information is sent to these services.
         </li>
         <li>When the law requires it, or to protect the safety of people or CallTime.</li>
       </ul>
@@ -101,8 +116,9 @@ export default function PrivacyPage() {
       <h2>How long we keep it</h2>
       <p>
         We keep information while your department uses CallTime. When someone leaves, administrators can deactivate or delete them. Their past shifts
-        and hours stay in reports and payroll records, which departments are often required to keep. Demo requests and feedback are kept only as
-        emails to us. When a department stops using CallTime, we delete its information when it asks us to, unless the law requires us to keep it.
+        and hours stay in reports and payroll records, which departments are often required to keep. Demo requests are kept only as emails to us,
+        feedback as emails plus the saved words of the message, and errors for 30 days. When a department stops using CallTime, we delete its
+        information when it asks us to, unless the law requires us to keep it.
       </p>
 
       <h2>Your choices and rights</h2>
@@ -117,9 +133,10 @@ export default function PrivacyPage() {
 
       <h2>Security</h2>
       <p>
-        CallTime is served over an encrypted connection, signs you in with one-time codes instead of passwords, and limits what each role can see and
-        change. Your personal My schedule link and calendar feed show your schedule to anyone who has the link, so keep them to yourself. No system is
-        perfectly secure. If a breach affects your information, we will tell you and your department as the law requires.
+        CallTime is served over an encrypted connection, stores passwords only as salted hashes, supports Face ID and fingerprint sign-in that never
+        sends your face or fingerprint to us, and limits what each role can see and change. Your personal My schedule link and calendar feed show your
+        schedule to anyone who has the link, so keep them to yourself. No system is perfectly secure. If a breach affects your information, we will
+        tell you and your department as the law requires.
       </p>
 
       <h2>Children</h2>
