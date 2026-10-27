@@ -44,6 +44,11 @@ export default function CookiesPage() {
             <td>30 days</td>
           </tr>
           <tr>
+            <td>dashboard (cookie)</td>
+            <td>Remembers which Dashboard panels you showed, hid or moved. Only set if you change them.</td>
+            <td>1 year</td>
+          </tr>
+          <tr>
             <td>calltime-theme (browser storage)</td>
             <td>Remembers whether you picked Light or Dark in Profile › Appearance.</td>
             <td>Until you clear your browser data</td>

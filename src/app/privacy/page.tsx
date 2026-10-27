@@ -24,7 +24,7 @@ export default function PrivacyPage() {
       <h2>What we collect</h2>
       <ul>
         <li>
-          <strong>Your profile:</strong> name, email, phone number, employee type, and an optional profile picture. Students also give a Banner ID
+          <strong>Your profile:</strong> name, email, phone number, employee type, and a profile picture so crews can recognize each other. Students also give a Banner ID
           (for payroll) and an expected graduation term. A birthday is optional and only used for the crew birthday calendar.
         </li>
         <li>
