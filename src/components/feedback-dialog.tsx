@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import { sendFeedback, type FeedbackKind } from "@/app/feedback-actions";
 import { formatDay, formatTime, nowLocal } from "@/lib/time";
+import { CheckIcon } from "@/components/ui";
 
 const COPY: Record<FeedbackKind, { title: string; intro: string; label: string; placeholder: string }> = {
   feedback: {
@@ -35,7 +36,7 @@ export function FeedbackDialog({ kind, name, onClose }: { kind: FeedbackKind | n
       aria-label={kind ? COPY[kind].title : undefined}
       onClose={onClose}
       onClick={(e) => e.target === dialog.current && dialog.current?.close()}
-      className="m-auto w-[min(30rem,calc(100vw-1.5rem))] rounded-2xl p-0 shadow-xl backdrop:bg-slate-900/40"
+      className="m-auto w-[min(30rem,calc(100vw-1.5rem))] rounded-xl p-0 shadow-xl backdrop:bg-slate-900/40"
     >
       {kind && <FeedbackForm key={kind} kind={kind} name={name} close={() => dialog.current?.close()} />}
     </dialog>
@@ -49,9 +50,9 @@ function FeedbackForm({ kind, name, close }: { kind: FeedbackKind; name: string;
   if (state?.ok)
     return (
       <div className="space-y-4 p-5 text-center">
-        <p className="text-3xl" aria-hidden>
-          ✓
-        </p>
+        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+          <CheckIcon className="h-6 w-6" />
+        </span>
         <p className="font-semibold">{state.ok}</p>
         <button type="button" onClick={close} className="btn-primary w-full">
           Done

@@ -42,7 +42,7 @@ export function BirthdayBanner({
   const mine = today.some((b) => b.id === meId);
   const others = today.filter((b) => b.id !== meId);
   return (
-    <div className="relative mb-6 overflow-hidden rounded-2xl border border-orange-200 bg-gradient-to-r from-orange-50 via-amber-50 to-pink-50 p-4 sm:p-5">
+    <div className="relative mb-6 overflow-hidden rounded-xl border border-orange-200 bg-gradient-to-r from-orange-50 via-amber-50 to-pink-50 p-4 sm:p-5">
       <Confetti />
       <div className="relative flex items-center gap-4">
         <span className="balloon text-4xl" aria-hidden>
@@ -116,7 +116,7 @@ export function BirthdayCalendar({ list, month, day, linkNames = true }: { list:
   return (
     <div className="card max-w-2xl overflow-hidden">
       <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-1.5">
-        <Link href={link(addMonths(month, -1))} className="btn-secondary px-2.5 py-0.5" aria-label="Previous month">
+        <Link href={link(addMonths(month, -1))} className="btn-secondary btn-sm" aria-label="Previous month">
           ‹
         </Link>
         <p className="text-sm font-semibold">
@@ -125,7 +125,7 @@ export function BirthdayCalendar({ list, month, day, linkNames = true }: { list:
             {list.length} {list.length === 1 ? "birthday" : "birthdays"}
           </span>
         </p>
-        <Link href={link(addMonths(month, 1))} className="btn-secondary px-2.5 py-0.5" aria-label="Next month">
+        <Link href={link(addMonths(month, 1))} className="btn-secondary btn-sm" aria-label="Next month">
           ›
         </Link>
       </div>

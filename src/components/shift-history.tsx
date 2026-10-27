@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { changeShowType, loadShiftHistory, showTypeChoices, type HistoryEntry, type ShowTypeChoice } from "@/app/schedule/picker-actions";
 import { formatShortDay, formatTime } from "@/lib/time";
+import { XIcon } from "@/components/ui";
 
 /**
  * The ⋯ menu in the top right of the crew picker, with Shift History (Jake,
@@ -78,7 +79,7 @@ export function ShiftMenu({ eventId, positionId, label }: { eventId: number; pos
           e.stopPropagation();
           if (e.target === typeDialog.current) typeDialog.current?.close();
         }}
-        className="m-auto w-[min(28rem,calc(100vw-1.5rem))] rounded-2xl p-0 text-slate-900 shadow-xl backdrop:bg-slate-900/40"
+        className="m-auto w-[min(28rem,calc(100vw-1.5rem))] rounded-xl p-0 text-slate-900 shadow-xl backdrop:bg-slate-900/40"
       >
         {types?.choices ? (
           <ShowTypeForm
@@ -111,7 +112,7 @@ export function ShiftMenu({ eventId, positionId, label }: { eventId: number; pos
           e.stopPropagation();
           if (e.target === dialog.current) dialog.current?.close();
         }}
-        className="m-auto max-h-[min(44rem,calc(100dvh-2rem))] w-[min(34rem,calc(100vw-1.5rem))] rounded-2xl p-0 text-slate-900 shadow-xl backdrop:bg-slate-900/40"
+        className="m-auto max-h-[min(44rem,calc(100dvh-2rem))] w-[min(34rem,calc(100vw-1.5rem))] rounded-xl p-0 text-slate-900 shadow-xl backdrop:bg-slate-900/40"
       >
         <div className="p-5 text-sm">
           <div className="flex items-start justify-between gap-3">
@@ -125,7 +126,7 @@ export function ShiftMenu({ eventId, positionId, label }: { eventId: number; pos
               className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100"
               aria-label="Close"
             >
-              ✕
+              <XIcon />
             </button>
           </div>
           {loading || !result ? (

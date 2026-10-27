@@ -533,7 +533,7 @@ export default async function ReportsPage({
             </div>
           ) : (
             <div className="p-4">
-              <Empty>
+              <Empty action={trainingTypes.size ? undefined : { href: "/staff/show-types", label: "Open Show Types" }}>
                 {trainingTypes.size
                   ? "No trainings in this range."
                   : 'No training show type yet. Name a show type with "Training" in it to use this report.'}

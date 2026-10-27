@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { crewList, type CrewListResult } from "@/app/actions";
-import { Avatar } from "@/components/ui";
+import { Avatar, XIcon } from "@/components/ui";
 import { formatTime } from "@/lib/time";
 
 /**
@@ -33,7 +33,7 @@ export function CrewList({ shiftId, token, label }: { shiftId: number; token?: s
         ref={dialog}
         aria-label="Crew List"
         onClick={(e) => e.target === dialog.current && dialog.current?.close()}
-        className="m-auto max-h-[min(44rem,calc(100dvh-2rem))] w-[min(32rem,calc(100vw-1.5rem))] rounded-2xl p-0 text-slate-900 shadow-xl backdrop:bg-slate-900/40"
+        className="m-auto max-h-[min(44rem,calc(100dvh-2rem))] w-[min(32rem,calc(100vw-1.5rem))] rounded-xl p-0 text-slate-900 shadow-xl backdrop:bg-slate-900/40"
       >
         <div className="p-5 text-sm">
           <div className="flex items-start justify-between gap-3">
@@ -47,7 +47,7 @@ export function CrewList({ shiftId, token, label }: { shiftId: number; token?: s
               className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100"
               aria-label="Close"
             >
-              ✕
+              <XIcon />
             </button>
           </div>
           {loading || !result ? (

@@ -56,7 +56,7 @@ export function ReleaseShift({
         >
           {hidden}
           <span>Released. It stays yours until someone picks it up.</span>
-          <button className="btn-secondary px-3 py-1 text-xs" disabled={takingBack}>
+          <button className="btn-secondary btn-sm" disabled={takingBack}>
             {takingBack ? "Taking back…" : "Take it back"}
           </button>
         </form>
@@ -103,7 +103,7 @@ export function ReleaseShift({
         ref={dialog}
         aria-label="Release Shift"
         onClick={(e) => e.target === dialog.current && dialog.current?.close()}
-        className="m-auto max-h-[min(44rem,calc(100dvh-2rem))] w-[min(32rem,calc(100vw-1.5rem))] rounded-2xl p-0 text-slate-900 shadow-xl backdrop:bg-slate-900/40"
+        className="m-auto max-h-[min(44rem,calc(100dvh-2rem))] w-[min(32rem,calc(100vw-1.5rem))] rounded-xl p-0 text-slate-900 shadow-xl backdrop:bg-slate-900/40"
       >
         <form
           action={(form) => {

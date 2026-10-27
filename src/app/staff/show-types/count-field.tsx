@@ -15,7 +15,7 @@ export function CountField({ showTypeId, positionId, count, label }: { showTypeI
         max={30}
         defaultValue={count}
         onChange={(e) => e.target.value && e.target.form?.requestSubmit()}
-        className="w-14 rounded border border-slate-300 px-1 py-0.5 text-right text-sm text-slate-900"
+        className="w-14 rounded-md border border-slate-300 px-1 py-0.5 text-right text-sm text-slate-900"
         aria-label={label}
       />
       <span>per game</span>

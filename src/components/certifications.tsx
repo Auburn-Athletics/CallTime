@@ -4,6 +4,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { removePersonCert, saveCertification, savePersonCert } from "@/app/staff/certifications/actions";
 import { ConfirmButton } from "@/components/confirm-button";
 import { certDate, certStatus, expiresFrom, lastsLabel, STATUS_STYLE, statusText, VALID_MONTHS, type CertStatus } from "@/lib/cert-rules";
+import { XIcon } from "@/components/ui";
 
 type Result = { error?: string; ok?: string } | null;
 type CertType = { id: number; name: string; validMonths: number | null; positionIds?: number[] };
@@ -59,13 +60,13 @@ export function DialogButton({
         ref={dialog}
         aria-label={title}
         onClick={(e) => e.target === dialog.current && close()}
-        className="m-auto w-[min(34rem,calc(100vw-1.5rem))] rounded-2xl p-0 shadow-xl backdrop:bg-slate-900/40"
+        className="m-auto w-[min(34rem,calc(100vw-1.5rem))] rounded-xl p-0 shadow-xl backdrop:bg-slate-900/40"
       >
         <div className="flex max-h-[90vh] flex-col" key={round}>
           <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
             <h2 className="text-lg font-semibold">{title}</h2>
             <button type="button" onClick={close} className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="Close">
-              ✕
+              <XIcon />
             </button>
           </div>
           {children(close)}

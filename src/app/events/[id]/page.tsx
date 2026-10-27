@@ -213,7 +213,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
                             {!s.personId && (
                               <form action={removeShift}>
                                 <input type="hidden" name="shiftId" value={s.id} />
-                                <button className="btn px-2 py-1 text-xs text-slate-500 hover:text-red-600" title="Remove this open spot">
+                                <button className="btn btn-sm text-slate-500 hover:text-red-600" title="Remove this open spot">
                                   Remove spot
                                 </button>
                               </form>

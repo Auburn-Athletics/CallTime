@@ -178,7 +178,7 @@ export function NotificationSettings({
         ref={dialog}
         aria-label="Notification alerts"
         onClick={(e) => e.target === dialog.current && dialog.current?.close()}
-        className="m-auto w-[min(26rem,calc(100vw-1.5rem))] rounded-2xl p-0 shadow-xl backdrop:bg-slate-900/40"
+        className="m-auto w-[min(26rem,calc(100vw-1.5rem))] rounded-xl p-0 shadow-xl backdrop:bg-slate-900/40"
       >
         {editing && (
           <AlertsForm key={editing.round} channel={editing.channel} initial={editing.events} events={EVENTS} close={() => dialog.current?.close()} />

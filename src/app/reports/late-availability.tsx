@@ -53,7 +53,7 @@ export async function LateAvailability({ dates, month }: { dates: Record<string,
       {month && due ? (
         <Report due={due} month={month} />
       ) : (
-        <Empty>No availability due dates are set yet. Set one for each month in Admin settings › Scheduling.</Empty>
+        <Empty action={{ href: "/admin?section=scheduling", label: "Set due dates" }}>No availability due dates are set yet. Set one for each month in Admin settings › Scheduling.</Empty>
       )}
     </>
   );

@@ -97,8 +97,36 @@ export function Avatar({
   );
 }
 
-export function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">{children}</p>;
+/**
+ * The box shown when a list has nothing in it (2026-10-27): a soft icon, the sentence, and the next
+ * step as a button when there is one. Pass icon={null} when the message brings its own picture.
+ */
+export function Empty({
+  children,
+  icon,
+  action,
+}: {
+  children: React.ReactNode;
+  icon?: React.ReactNode;
+  action?: { href: string; label: string };
+}) {
+  return (
+    <div className="rounded-xl border border-dashed border-slate-300 px-6 py-8 text-center text-sm text-slate-500">
+      {icon === undefined ? (
+        <span className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+          <LineIcon d="M4 13h4l1.5 3h5l1.5-3h4M4 13l2.5-7h11l2.5 7v5H4z" className="h-5 w-5" />
+        </span>
+      ) : (
+        icon
+      )}
+      <p>{children}</p>
+      {action && (
+        <Link href={action.href} className="btn-secondary btn-sm mt-4">
+          {action.label}
+        </Link>
+      )}
+    </div>
+  );
 }
 
 export function ShowTypeChip({ showType }: { showType?: { name: string; color: string } | null }) {
@@ -172,4 +200,21 @@ export function SegmentTabs({
       </div>
     </nav>
   );
+}
+
+/** Line icons drawn like the tab icons (2026-10-27), so close and done marks match everywhere instead of typed ✕ and ✓. */
+function LineIcon({ d, className = "h-4 w-4" }: { d: string; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+      <path d={d} />
+    </svg>
+  );
+}
+
+export function XIcon({ className }: { className?: string }) {
+  return <LineIcon d="M6 6l12 12M18 6L6 18" className={className} />;
+}
+
+export function CheckIcon({ className }: { className?: string }) {
+  return <LineIcon d="M5 12.5l4.5 4.5L19 7" className={className} />;
 }

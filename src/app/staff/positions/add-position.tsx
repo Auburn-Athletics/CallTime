@@ -3,6 +3,7 @@
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { addPosition } from "@/app/actions";
 import { ShowTypePicks } from "./show-type-picks";
+import { XIcon } from "@/components/ui";
 
 /**
  * The Add position button and its pop-up: one or more position names and the show types that use them.
@@ -27,7 +28,7 @@ export function AddPosition({ showTypes }: { showTypes: { id: number; name: stri
         ref={dialog}
         aria-label="Add position"
         onClick={(e) => e.target === dialog.current && dialog.current?.close()}
-        className="m-auto w-[min(34rem,calc(100vw-1.5rem))] rounded-2xl p-0 shadow-xl backdrop:bg-slate-900/40"
+        className="m-auto w-[min(34rem,calc(100vw-1.5rem))] rounded-xl p-0 shadow-xl backdrop:bg-slate-900/40"
       >
         <AddPositionForm key={round} showTypes={showTypes} close={() => dialog.current?.close()} />
       </dialog>
@@ -56,7 +57,7 @@ function AddPositionForm({ showTypes, close }: { showTypes: { id: number; name: 
       <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
         <h2 className="text-lg font-semibold">Add position</h2>
         <button type="button" onClick={close} className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="Close">
-          ✕
+          <XIcon />
         </button>
       </div>
 
@@ -92,7 +93,7 @@ function AddPositionForm({ showTypes, close }: { showTypes: { id: number; name: 
                       className="mb-1 rounded-md px-2 py-1.5 text-slate-500 hover:bg-red-50 hover:text-red-700"
                       aria-label={`Remove position ${i + 1}`}
                     >
-                      ✕
+                      <XIcon />
                     </button>
                   )}
                 </div>

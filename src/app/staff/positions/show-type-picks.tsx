@@ -52,7 +52,7 @@ export function ShowTypePicks({
                 min={1}
                 max={30}
                 defaultValue={countOf.get(t.id) ?? 1}
-                className="w-14 rounded border border-slate-300 px-1 py-0.5 text-right text-sm"
+                className="w-14 rounded-md border border-slate-300 px-1 py-0.5 text-right text-sm"
                 aria-label={`Number per ${t.name} game`}
               />
             )}

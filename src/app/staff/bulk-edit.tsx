@@ -2,6 +2,7 @@
 
 import { createContext, useActionState, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { bulkAssign } from "@/app/actions";
+import { XIcon } from "@/components/ui";
 
 type Shown = { id: number; name: string };
 type Selection = { checked: Set<number>; toggle: (id: number) => void; set: (ids: number[]) => void; shown: Shown[]; picked: Shown[] };
@@ -91,7 +92,7 @@ export function BulkEditButton({ positions, showTypes }: { positions: Position[]
         ref={dialog}
         aria-label="Bulk Edit"
         onClick={(e) => e.target === dialog.current && dialog.current?.close()}
-        className="m-auto w-[min(34rem,calc(100vw-1.5rem))] rounded-2xl p-0 shadow-xl backdrop:bg-slate-900/40"
+        className="m-auto w-[min(34rem,calc(100vw-1.5rem))] rounded-xl p-0 shadow-xl backdrop:bg-slate-900/40"
       >
         <BulkEditForm key={round} positions={positions} showTypes={showTypes} close={() => dialog.current?.close()} />
       </dialog>
@@ -149,7 +150,7 @@ function BulkEditForm({ positions, showTypes, close }: { positions: Position[]; 
       <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
         <h2 className="text-lg font-semibold">Bulk Edit</h2>
         <button type="button" onClick={close} className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="Close">
-          ✕
+          <XIcon />
         </button>
       </div>
 

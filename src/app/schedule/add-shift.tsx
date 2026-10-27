@@ -7,6 +7,7 @@ import { NewGameForm } from "@/components/new-game-form";
 import type { ShowTypeWithPositions } from "@/lib/data";
 import { today } from "@/lib/time";
 import { loadCrewPicker, type CrewPickerData } from "./picker-actions";
+import { XIcon } from "@/components/ui";
 
 /** A game this week, and the positions the viewer may add to it ("all" for administrators). */
 export type AddShiftGame = { id: number; title: string; day: string; label: string; showTypeId: number | null; positionIds: number[] | "all" };
@@ -218,12 +219,12 @@ function Modal({ title, close, wide, children }: { title: string; close: () => v
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`flex max-h-[92vh] flex-col rounded-2xl bg-white shadow-xl ${wide ? "w-[min(48rem,100%)]" : "w-[min(26rem,100%)]"}`}
+        className={`flex max-h-[92vh] flex-col rounded-xl bg-white shadow-xl ${wide ? "w-[min(48rem,100%)]" : "w-[min(26rem,100%)]"}`}
       >
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
           <h2 className="text-lg font-semibold">{title}</h2>
           <button type="button" onClick={close} className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="Close">
-            ✕
+            <XIcon />
           </button>
         </div>
         <div className="overflow-y-auto">{children}</div>

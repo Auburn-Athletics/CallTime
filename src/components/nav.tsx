@@ -205,7 +205,7 @@ function PhoneBar({
           <div
             id="more-tabs"
             style={colors}
-            className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 rounded-t-2xl border-t border-black/10 p-2 shadow-lg md:hidden print:hidden"
+            className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 rounded-t-xl border-t border-black/10 p-2 shadow-lg md:hidden print:hidden"
           >
             {more.map((item) => {
               const on = active(item.href);

@@ -96,10 +96,10 @@ export function EditPosition({
         </label>
       )}
       <div className="flex gap-2">
-        <button className="btn-primary py-1" disabled={pending}>
+        <button className="btn-primary btn-sm" disabled={pending}>
           {pending ? "Saving…" : "Save"}
         </button>
-        <button type="button" className="btn-secondary py-1" onClick={() => setEditing(false)}>
+        <button type="button" className="btn-secondary btn-sm" onClick={() => setEditing(false)}>
           Cancel
         </button>
       </div>
