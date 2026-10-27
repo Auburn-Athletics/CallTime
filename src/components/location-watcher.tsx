@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { reportLocation } from "@/app/actions";
+import { XIcon } from "@/components/ui";
 
 /**
  * Auto Clock-Out (Jake, 2026-10-16): while the person is on the clock and
@@ -48,7 +49,7 @@ export function LocationWatcher({ token, active }: { token?: string; active: boo
     >
       <span>{message}</span>
       <button type="button" className="font-semibold text-white/80 hover:text-white" onClick={() => setMessage(undefined)} aria-label="Close">
-        ✕
+        <XIcon />
       </button>
     </div>
   );

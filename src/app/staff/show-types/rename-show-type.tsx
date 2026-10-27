@@ -22,7 +22,7 @@ export function RenameShowType({ id, name }: { id: number; name: string }) {
         className="input max-w-xs min-w-0 flex-1 py-1.5 text-sm"
         aria-label={`Rename ${name}`}
       />
-      <button className="btn-secondary px-3 py-1.5 text-sm" disabled={pending || value.trim() === name}>
+      <button className="btn-secondary btn-sm" disabled={pending || value.trim() === name}>
         {pending ? "Saving…" : "Rename"}
       </button>
       {state?.error ? (

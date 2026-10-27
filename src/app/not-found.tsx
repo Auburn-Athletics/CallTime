@@ -6,7 +6,7 @@ export const metadata = { title: "Page not found" };
 export default function NotFound() {
   return (
     <div className="card mx-auto mt-10 max-w-md p-6 text-center">
-      <h1 className="text-lg font-semibold">Page not found</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Page not found</h1>
       <p className="mt-2 text-sm text-slate-600">
         This page doesn&apos;t exist. If it was a game or a person, it may have been deleted. Check the link, or start from the Dashboard.
       </p>

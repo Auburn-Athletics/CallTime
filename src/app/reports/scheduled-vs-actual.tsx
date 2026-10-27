@@ -25,7 +25,11 @@ const tone = (h: number) => (Math.abs(h) < 0.25 ? "text-slate-600" : h > 0 ? "te
  */
 export async function ScheduledVsActual({ from, end }: { from: string; end: string }) {
   if (!features().clockIn)
-    return <Empty>Employees don&rsquo;t clock in (Admin settings › Scheduling), so there are no actual hours to compare.</Empty>;
+    return (
+      <Empty action={{ href: "/admin?section=scheduling", label: "Open Admin settings" }}>
+        Employees don&rsquo;t clock in (Admin settings › Scheduling), so there are no actual hours to compare.
+      </Empty>
+    );
   const now = nowLocal();
   const [scheduled, punches, staff, rateOf] = await Promise.all([
     scheduledHours(from, end),

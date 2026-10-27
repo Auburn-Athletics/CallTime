@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { wishBirthday } from "@/app/birthday-actions";
+import { CheckIcon } from "@/components/ui";
 
 /** Wish Happy Birthday on the Dashboard's birthday banner (Jake, 2026-10-27): once a year per coworker. */
 export function WishBirthdayButton({ personId, firstName, wished }: { personId: number; firstName: string; wished: boolean }) {
@@ -11,7 +12,7 @@ export function WishBirthdayButton({ personId, firstName, wished }: { personId: 
   if (done)
     return (
       <span className="inline-flex items-center gap-1 rounded-full bg-white/80 px-3 py-1.5 text-sm font-medium text-emerald-700 ring-1 ring-emerald-200">
-        ✓ You wished {firstName} a happy birthday
+        <CheckIcon className="h-4 w-4" /> You wished {firstName} a happy birthday
       </span>
     );
   return (
@@ -26,7 +27,7 @@ export function WishBirthdayButton({ personId, firstName, wished }: { personId: 
             else setDone(true);
           })
         }
-        className="btn-primary px-3 py-1.5"
+        className="btn-primary btn-sm"
       >
         {pending ? "Sending…" : `🎂 Wish ${firstName} Happy Birthday`}
       </button>

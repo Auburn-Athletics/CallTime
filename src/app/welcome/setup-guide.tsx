@@ -4,6 +4,7 @@ import { useActionState, useEffect, useState } from "react";
 import { finishNotificationSetup, sendTestNotification } from "@/app/notification-actions";
 import { NotificationSettings, usePushDevice } from "@/components/notification-settings";
 import type { NotifyPrefs } from "@/lib/notify-options";
+import { CheckIcon } from "@/components/ui";
 
 type Device = "iphone" | "android" | "computer";
 type InstallPrompt = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
@@ -181,8 +182,8 @@ export function SetupGuide({
           <>
             <p>Push notifications pop up on {device === "computer" ? "this computer" : "your phone"} like a text, even when CallTime is closed.</p>
             {push.state === "on" ? (
-              <p className="rounded-xl bg-emerald-50 p-4 font-medium text-emerald-800" role="status">
-                ✓ Push notifications are on for this {device === "computer" ? "computer" : "phone"}.
+              <p className="flex items-center gap-2 rounded-xl bg-emerald-50 p-4 font-medium text-emerald-800" role="status">
+                <CheckIcon className="h-5 w-5 shrink-0" /> Push notifications are on for this {device === "computer" ? "computer" : "phone"}.
               </p>
             ) : push.state === "blocked" ? (
               <div className="rounded-xl bg-amber-50 p-4 text-amber-900" role="alert">
@@ -242,7 +243,7 @@ export function SetupGuide({
               </p>
             )}
             <form action={sendTest}>
-              <button className="btn-primary w-full py-3 text-base" disabled={testing}>
+              <button className="btn-primary btn-lg w-full" disabled={testing}>
                 {testing ? "Sending…" : "Send Me a Test"}
               </button>
             </form>
@@ -276,7 +277,7 @@ export function SetupGuide({
             <NotificationSettings prefs={prefs} email={email} vapidKey={vapidKey} admin={admin} />
             <form action={finishNotificationSetup}>
               <input type="hidden" name="next" value={next} />
-              <button className="btn-primary w-full py-3 text-base">Done</button>
+              <button className="btn-primary btn-lg w-full">Done</button>
             </form>
           </>
         )}

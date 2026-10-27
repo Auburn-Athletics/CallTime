@@ -124,7 +124,7 @@ export default async function ShowTypesPage() {
                       ? `Pay Period gives ${t.name} its own Unit and Adjusted Unit columns, kept out of the total.`
                       : `Pay Period counts ${t.name} with the rest of the pay.`}
                   </span>
-                  <button className="btn-secondary px-3 py-1.5 text-sm">{t.ownUnits ? "Count With the Rest" : "Give It Its Own Units"}</button>
+                  <button className="btn-secondary btn-sm">{t.ownUnits ? "Count With the Rest" : "Give It Its Own Units"}</button>
                 </form>
 
                 <EditShowTypeColor id={t.id} color={t.color} />

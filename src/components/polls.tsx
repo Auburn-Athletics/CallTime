@@ -4,6 +4,7 @@ import { useRef, useState, useTransition } from "react";
 import { closePollNow, createPoll, deletePoll, votePoll } from "@/app/poll-actions";
 import type { Poll } from "@/lib/polls";
 import { formatDay, formatTime, toInputValue } from "@/lib/time";
+import { XIcon } from "@/components/ui";
 
 const at = (local: string) => `${formatDay(local)} at ${formatTime(local)}`;
 
@@ -222,7 +223,7 @@ function NewPollDialog({ now, positions }: { now: string; positions: { id: numbe
       }}
       aria-label="New Poll"
       onClick={(e) => e.target === dialog.current && dialog.current?.close()}
-      className="m-auto w-[min(32rem,calc(100vw-1.5rem))] rounded-2xl p-0 shadow-xl backdrop:bg-slate-900/40"
+      className="m-auto w-[min(32rem,calc(100vw-1.5rem))] rounded-xl p-0 shadow-xl backdrop:bg-slate-900/40"
     >
       <div className="flex max-h-[92vh] flex-col">
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
@@ -233,7 +234,7 @@ function NewPollDialog({ now, positions }: { now: string; positions: { id: numbe
             className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100"
             aria-label="Close"
           >
-            ✕
+            <XIcon />
           </button>
         </div>
         <div className="space-y-4 overflow-y-auto p-5 text-sm">
@@ -267,7 +268,7 @@ function NewPollDialog({ now, positions }: { now: string; positions: { id: numbe
                       aria-label={`Remove choice ${i + 1}`}
                       onClick={() => setChoices(choices.filter((_, j) => j !== i))}
                     >
-                      ✕
+                      <XIcon />
                     </button>
                   )}
                 </div>

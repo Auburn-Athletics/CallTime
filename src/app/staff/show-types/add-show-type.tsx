@@ -4,6 +4,7 @@ import { defaultCount } from "@/lib/positions";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { addShowType } from "@/app/actions";
 import { ShowColorPicker } from "./color-picker";
+import { XIcon } from "@/components/ui";
 
 /** The Add show type button and its pop-up: a name, a color, and the positions it needs. */
 export function AddShowType({ positions }: { positions: { id: number; name: string; defaultCount: number | null }[] }) {
@@ -25,7 +26,7 @@ export function AddShowType({ positions }: { positions: { id: number; name: stri
         ref={dialog}
         aria-label="Add show type"
         onClick={(e) => e.target === dialog.current && dialog.current?.close()}
-        className="m-auto w-[min(34rem,calc(100vw-1.5rem))] rounded-2xl p-0 shadow-xl backdrop:bg-slate-900/40"
+        className="m-auto w-[min(34rem,calc(100vw-1.5rem))] rounded-xl p-0 shadow-xl backdrop:bg-slate-900/40"
       >
         <AddShowTypeForm key={round} positions={positions} close={() => dialog.current?.close()} />
       </dialog>
@@ -65,7 +66,7 @@ function AddShowTypeForm({ positions, close }: { positions: { id: number; name: 
       <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
         <h2 className="text-lg font-semibold">Add show type</h2>
         <button type="button" onClick={close} className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="Close">
-          ✕
+          <XIcon />
         </button>
       </div>
 
@@ -116,7 +117,7 @@ function AddShowTypeForm({ positions, close }: { positions: { id: number; name: 
                     min={1}
                     max={30}
                     defaultValue={defaultCount(p)}
-                    className="w-14 rounded border border-slate-300 px-1 py-0.5 text-right text-sm"
+                    className="w-14 rounded-md border border-slate-300 px-1 py-0.5 text-right text-sm"
                     aria-label={`Number of ${p.name}`}
                   />
                 )}

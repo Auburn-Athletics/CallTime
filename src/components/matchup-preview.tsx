@@ -4,6 +4,7 @@ import { useRef, useState, useTransition } from "react";
 import { matchupPreview } from "@/app/actions";
 import type { LastGame, MatchupResult, TeamSide } from "@/lib/matchup";
 import { formatDay, formatShortDay, formatTime } from "@/lib/time";
+import { XIcon } from "@/components/ui";
 
 /**
  * Matchup Preview, beside Crew List on an employee's upcoming shifts (Jake,
@@ -37,7 +38,7 @@ export function MatchupPreview({ shiftId, token, label }: { shiftId: number; tok
         ref={dialog}
         aria-label="Matchup Preview"
         onClick={(e) => e.target === dialog.current && dialog.current?.close()}
-        className="m-auto max-h-[min(46rem,calc(100dvh-2rem))] w-[min(34rem,calc(100vw-1.5rem))] rounded-2xl p-0 text-slate-900 shadow-xl backdrop:bg-slate-900/40"
+        className="m-auto max-h-[min(46rem,calc(100dvh-2rem))] w-[min(34rem,calc(100vw-1.5rem))] rounded-xl p-0 text-slate-900 shadow-xl backdrop:bg-slate-900/40"
       >
         <div className="p-5 text-sm">
           <div className="flex items-start justify-between gap-3">
@@ -58,7 +59,7 @@ export function MatchupPreview({ shiftId, token, label }: { shiftId: number; tok
               className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100"
               aria-label="Close"
             >
-              ✕
+              <XIcon />
             </button>
           </div>
           {loading || !result ? (

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useId, useMemo, useRef, useState } from "react";
+import { XIcon, CheckIcon } from "@/components/ui";
 
 const squash = (s: string) =>
   s
@@ -117,7 +118,7 @@ export function PersonPicker({
                       aria-hidden
                       className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px] ${on ? "border-brand bg-brand text-white" : "border-slate-400"}`}
                     >
-                      {on ? "✓" : ""}
+                      {on && <CheckIcon className="h-3 w-3" />}
                     </span>
                     {o.name}
                   </li>
@@ -150,7 +151,7 @@ function Chip({ label, onRemove }: { label: string; onRemove: () => void }) {
     <span className="inline-flex items-center gap-1 rounded-full bg-brand-light py-1 pr-1 pl-3 text-sm font-medium text-slate-800">
       {label}
       <button type="button" onClick={onRemove} aria-label={`Remove ${label}`} className="rounded-full px-1.5 text-slate-600 hover:bg-white/70">
-        ✕
+        <XIcon />
       </button>
     </span>
   );

@@ -486,7 +486,7 @@ function PositionRow({
           max={30}
           defaultValue={position.count}
           disabled={!on}
-          className="w-14 rounded border border-slate-300 bg-white px-1 py-0.5 text-right text-sm text-slate-900 disabled:opacity-40"
+          className="w-14 rounded-md border border-slate-300 bg-white px-1 py-0.5 text-right text-sm text-slate-900 disabled:opacity-40"
           aria-label={`How many ${position.name}`}
         />
       </label>

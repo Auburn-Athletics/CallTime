@@ -23,7 +23,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
         <div className="mb-6 flex min-h-16 max-w-full items-center justify-center text-2xl font-semibold tracking-tight">
           <Brand logoUrl={logoUrl} name={departmentName} withName className="max-h-24" />
         </div>
-        <div className="w-full overflow-hidden rounded-2xl bg-white text-slate-900 shadow-xl">
+        <div className="w-full overflow-hidden rounded-xl bg-white text-slate-900 shadow-xl">
           <div className="h-1.5" style={{ background: topColor ?? "var(--color-accent)" }} aria-hidden />
           <div className="p-6">
             <h1 className="mb-1 text-2xl font-semibold tracking-tight">Sign in</h1>

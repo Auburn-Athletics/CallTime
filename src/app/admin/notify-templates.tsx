@@ -14,6 +14,7 @@ import {
   type Template,
   type Templates,
 } from "@/lib/notify-templates";
+import { XIcon } from "@/components/ui";
 
 type Field = keyof Template;
 
@@ -114,7 +115,7 @@ function TemplateDialog({ event, saved, onClose }: { event: NotifyEvent; saved: 
       aria-label={`Edit ${label}`}
       onClose={onClose}
       onClick={(e) => e.target === dialog.current && dialog.current?.close()}
-      className="m-auto w-[min(64rem,calc(100vw-1.5rem))] rounded-2xl p-0 shadow-xl backdrop:bg-slate-900/40"
+      className="m-auto w-[min(64rem,calc(100vw-1.5rem))] rounded-xl p-0 shadow-xl backdrop:bg-slate-900/40"
     >
       <div className="flex max-h-[92vh] flex-col">
         <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
@@ -128,7 +129,7 @@ function TemplateDialog({ event, saved, onClose }: { event: NotifyEvent; saved: 
             className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100"
             aria-label="Close"
           >
-            ✕
+            <XIcon />
           </button>
         </div>
         <div className="grid flex-1 gap-5 overflow-y-auto p-5 lg:grid-cols-2">
@@ -196,7 +197,7 @@ function TemplateDialog({ event, saved, onClose }: { event: NotifyEvent; saved: 
             </div>
             <div>
               <p className="label">Push preview</p>
-              <div className="flex gap-3 rounded-2xl bg-slate-100 p-3 shadow-inner">
+              <div className="flex gap-3 rounded-xl bg-slate-100 p-3 shadow-inner">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src="/apple-icon" alt="" className="h-9 w-9 shrink-0 rounded-lg" />
                 <div className="min-w-0 text-sm">

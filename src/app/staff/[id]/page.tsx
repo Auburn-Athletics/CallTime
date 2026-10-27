@@ -72,7 +72,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
         ‹ Staff
       </Link>
 
-      <header className="mb-6 overflow-hidden rounded-2xl bg-brand text-white shadow-sm">
+      <header className="mb-6 overflow-hidden rounded-xl bg-brand text-white shadow-sm">
         <div className="flex flex-wrap items-center gap-4 p-5">
           <div className="rounded-full ring-4 ring-white/20">
             <Avatar person={person} size={72} />

@@ -89,7 +89,7 @@ function OnTheClock({ open, token }: { open: NonNullable<ClockState["open"]>; to
         {token && <input type="hidden" name="token" value={token} />}
         {onBreak && <input type="hidden" name="back" value="1" />}
         <button
-          className={`btn w-full py-3 text-base ${onBreak ? "bg-emerald-600 text-white hover:bg-emerald-700" : "border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"}`}
+          className={`btn btn-lg w-full ${onBreak ? "bg-emerald-600 text-white hover:bg-emerald-700" : "border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"}`}
           disabled={breakPending}
         >
           {breakPending ? "One moment…" : onBreak ? "Clock Back In" : "Take a Break"}
@@ -97,7 +97,7 @@ function OnTheClock({ open, token }: { open: NonNullable<ClockState["open"]>; to
       </form>
       <button
         type="button"
-        className="btn w-full max-w-xs bg-red-600 py-3 text-base text-white hover:bg-red-700"
+        className="btn btn-lg w-full max-w-xs bg-red-600 text-white hover:bg-red-700"
         onClick={() => dialog.current?.showModal()}
       >
         Clock out
@@ -108,7 +108,7 @@ function OnTheClock({ open, token }: { open: NonNullable<ClockState["open"]>; to
         ref={dialog}
         aria-label="Confirm clock out"
         onClick={(e) => e.target === dialog.current && dialog.current?.close()}
-        className="m-auto w-[min(24rem,calc(100vw-1.5rem))] rounded-2xl p-0 shadow-xl backdrop:bg-slate-900/40"
+        className="m-auto w-[min(24rem,calc(100vw-1.5rem))] rounded-xl p-0 shadow-xl backdrop:bg-slate-900/40"
       >
         <form action={action} onSubmit={() => setTimeout(() => dialog.current?.close())} className="p-5 text-center">
           {token && <input type="hidden" name="token" value={token} />}
@@ -131,7 +131,7 @@ function OnTheClock({ open, token }: { open: NonNullable<ClockState["open"]>; to
               className="input"
             />
           </label>
-          <button className="btn w-full bg-red-600 py-3 text-base text-white hover:bg-red-700" disabled={pending}>
+          <button className="btn btn-lg w-full bg-red-600 text-white hover:bg-red-700" disabled={pending}>
             {pending ? "Clocking out…" : "Confirm clock out"}
           </button>
           <button type="button" className="btn-secondary mt-2 w-full" onClick={() => dialog.current?.close()}>
@@ -184,7 +184,7 @@ function ClockInStep({ state, token }: { state: ClockState; token?: string }) {
 
       {shift && !shift.canClockIn && !picking && (
         <>
-          <button type="button" className="btn-primary w-full py-3 text-base" disabled>
+          <button type="button" className="btn-primary btn-lg w-full" disabled>
             Clock in
           </button>
           <p className="mt-2 text-center text-sm text-slate-500">
@@ -196,7 +196,7 @@ function ClockInStep({ state, token }: { state: ClockState; token?: string }) {
       )}
 
       {shift?.canClockIn && !picking && (
-        <button type="button" className="btn-primary w-full py-3 text-base" onClick={() => setPicking(true)}>
+        <button type="button" className="btn-primary btn-lg w-full" onClick={() => setPicking(true)}>
           Clock in
         </button>
       )}
@@ -238,7 +238,7 @@ function ClockInStep({ state, token }: { state: ClockState; token?: string }) {
             )}
           </fieldset>
           <div className="mt-4 flex gap-2">
-            <button className="btn-primary flex-1 py-3 text-base" disabled={!positionId || pending}>
+            <button className="btn-primary btn-lg flex-1" disabled={!positionId || pending}>
               {pending ? "Clocking in…" : "Clock in"}
             </button>
             <button type="button" className="btn-secondary" onClick={() => setPicking(false)}>
@@ -275,7 +275,7 @@ function AnytimeClockIn({ positions, token }: { positions: ClockState["anytime"]
           ))}
         </div>
       </fieldset>
-      <button className="btn-secondary mt-3 w-full py-2.5" disabled={!positionId || pending}>
+      <button className="btn-secondary mt-3 w-full" disabled={!positionId || pending}>
         {pending ? "Clocking in…" : "Clock in"}
       </button>
       <Notice state={result} />

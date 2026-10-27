@@ -63,7 +63,7 @@ export function SwapShift({ shiftId, label, token }: { shiftId: number; label: s
         ref={dialog}
         aria-label="Swap Shift"
         onClick={(e) => e.target === dialog.current && dialog.current?.close()}
-        className="m-auto max-h-[min(46rem,calc(100dvh-2rem))] w-[min(34rem,calc(100vw-1.5rem))] rounded-2xl p-0 text-slate-900 shadow-xl backdrop:bg-slate-900/40"
+        className="m-auto max-h-[min(46rem,calc(100dvh-2rem))] w-[min(34rem,calc(100vw-1.5rem))] rounded-xl p-0 text-slate-900 shadow-xl backdrop:bg-slate-900/40"
       >
         <form
           action={(form) => {
@@ -199,14 +199,14 @@ function SwapItemRow({ item: s, token }: { item: SwapItem; token?: string }) {
             <form action={answer}>
               {hidden}
               <input type="hidden" name="answer" value="decline" />
-              <button className="btn-secondary px-3 py-1.5 text-sm" disabled={answering}>
+              <button className="btn-secondary btn-sm" disabled={answering}>
                 Decline
               </button>
             </form>
             <form action={answer}>
               {hidden}
               <input type="hidden" name="answer" value="accept" />
-              <button className="btn-primary px-3 py-1.5 text-sm" disabled={answering}>
+              <button className="btn-primary btn-sm" disabled={answering}>
                 Accept
               </button>
             </form>

@@ -143,7 +143,7 @@ function RequestsDialog({ which, onClose, children }: { which: Which | null; onC
       aria-label={copy?.title}
       onClose={onClose}
       onClick={(e) => e.target === dialog.current && dialog.current?.close()}
-      className="m-auto max-h-[min(44rem,calc(100dvh-2rem))] w-[min(36rem,calc(100vw-1.5rem))] rounded-2xl p-0 text-slate-900 shadow-xl backdrop:bg-slate-900/40"
+      className="m-auto max-h-[min(44rem,calc(100dvh-2rem))] w-[min(36rem,calc(100vw-1.5rem))] rounded-xl p-0 text-slate-900 shadow-xl backdrop:bg-slate-900/40"
     >
       {copy && (
         <div className="p-5">
@@ -152,7 +152,7 @@ function RequestsDialog({ which, onClose, children }: { which: Which | null; onC
               <h2 className="text-lg font-semibold">{copy.title}</h2>
               <p className="text-sm text-slate-500">{copy.intro}</p>
             </div>
-            <button type="button" onClick={() => dialog.current?.close()} className="btn-secondary px-3 py-1.5 text-sm">
+            <button type="button" onClick={() => dialog.current?.close()} className="btn-secondary btn-sm">
               Close
             </button>
           </div>
@@ -199,13 +199,13 @@ function PickupButtons({
     <div className="flex shrink-0 gap-2">
       <form action={decline}>
         <input type="hidden" name="id" value={id} />
-        <button className="btn-secondary px-3 py-1.5 text-sm" disabled={pending}>
+        <button className="btn-secondary btn-sm" disabled={pending}>
           Decline
         </button>
       </form>
       <form action={approve}>
         <input type="hidden" name="id" value={id} />
-        <button className="btn-primary px-3 py-1.5 text-sm" disabled={pending}>
+        <button className="btn-primary btn-sm" disabled={pending}>
           Approve
         </button>
       </form>
@@ -357,13 +357,13 @@ function Swaps({ swaps }: { swaps: AdminRequests["swaps"] }) {
                 <div className="flex gap-2">
                   <form action={(f) => (setLast("decline"), decline(f))}>
                     <input type="hidden" name="id" value={s.id} />
-                    <button className="btn-secondary px-3 py-1.5 text-sm" disabled={approving || declining}>
+                    <button className="btn-secondary btn-sm" disabled={approving || declining}>
                       Decline
                     </button>
                   </form>
                   <form action={(f) => (setLast("approve"), approve(f))}>
                     <input type="hidden" name="id" value={s.id} />
-                    <button className="btn-primary px-3 py-1.5 text-sm" disabled={approving || declining}>
+                    <button className="btn-primary btn-sm" disabled={approving || declining}>
                       Approve
                     </button>
                   </form>
@@ -397,11 +397,11 @@ function LeaveRequests({ leave }: { leave: AdminRequests["leave"] }) {
             <div className="flex shrink-0 gap-2">
               <form action={denyLeave}>
                 <input type="hidden" name="id" value={l.id} />
-                <button className="btn-secondary px-3 py-1.5 text-sm">Decline</button>
+                <button className="btn-secondary btn-sm">Decline</button>
               </form>
               <form action={approveLeave}>
                 <input type="hidden" name="id" value={l.id} />
-                <button className="btn-primary px-3 py-1.5 text-sm">Approve</button>
+                <button className="btn-primary btn-sm">Approve</button>
               </form>
             </div>
           </div>

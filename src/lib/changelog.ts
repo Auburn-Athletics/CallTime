@@ -8,6 +8,10 @@ export type ChangeAudience = "all" | "admin" | "scheduler" | "employee";
 export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
+  // October 27, 2026
+  { date: "2026-10-27", for: "all", text: "Design polish: matching corners on cards, pop-ups and buttons, three button sizes used everywhere, softer shadows under pop-ups and menus, and line icons for close and done marks instead of typed symbols." },
+  { date: "2026-10-27", for: "all", text: "Pages load with a gray outline in the shape of the page (Dashboard, Schedule, Staff, Payroll, Reports, Time Clock), so nothing jumps when it arrives. Empty lists show a small icon, and a button for the next step where there is one." },
+  { date: "2026-10-27", for: "admin", text: "The CallTime website now uses the app's burnt orange as its one accent color, has the CallTime icon in the browser tab, and matches the app's corner sizes. Its small orange labels now meet the color contrast rule." },
   { date: "2026-10-26", for: "all", text: "On a coworker's birthday, the Dashboard banner has a Wish Happy Birthday button. They get a notification saying you wished them, and on your birthday you'll see how many coworkers wished you." },
   { date: "2026-10-26", for: "all", text: "A happy birthday push notification on your birthday. Turn it off in Profile › Notifications (\"It's my birthday\")." },
   { date: "2026-10-26", for: "admin", text: "Achievements can unlock for birthday wishes sent. Birthday Buddy (5), Party Starter (10) and Birthday Champion (20) are added and on. The birthday greeting's wording is in Admin settings › Notifications › Message Templates." },

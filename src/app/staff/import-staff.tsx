@@ -2,6 +2,7 @@
 
 import { startTransition, useActionState, useRef, useState } from "react";
 import { importStaff, type ImportNote } from "./import/actions";
+import { XIcon } from "@/components/ui";
 
 /** The most a file can be once empty rows are dropped; the site takes a little over 4 MB per upload. */
 const UPLOAD_LIMIT = 4 * 1024 * 1024;
@@ -26,7 +27,7 @@ export function ImportStaff() {
         ref={dialog}
         aria-label="Import staff"
         onClick={(e) => e.target === dialog.current && dialog.current?.close()}
-        className="m-auto w-[min(40rem,calc(100vw-1.5rem))] rounded-2xl p-0 shadow-xl backdrop:bg-slate-900/40"
+        className="m-auto w-[min(40rem,calc(100vw-1.5rem))] rounded-xl p-0 shadow-xl backdrop:bg-slate-900/40"
       >
         <ImportForm key={round} close={() => dialog.current?.close()} />
       </dialog>
@@ -97,7 +98,7 @@ function ImportForm({ close }: { close: () => void }) {
       <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
         <h2 className="text-lg font-semibold">Import staff</h2>
         <button type="button" onClick={close} className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="Close">
-          ✕
+          <XIcon />
         </button>
       </div>
 

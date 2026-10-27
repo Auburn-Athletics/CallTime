@@ -8,6 +8,7 @@ import { CHECK_KINDS, type CheckIssue } from "@/lib/check-kinds";
 import { showColor } from "@/lib/show-colors";
 import { MONTHS, monthWeeks } from "./mini-calendar";
 import { dateLocale, formatTime, weekdayHeaders, weekStart } from "@/lib/time";
+import { XIcon } from "@/components/ui";
 
 type TypeInfo = { id: number; name: string; color: string };
 type Mode = "day" | "week" | "month";
@@ -237,7 +238,7 @@ function Dialog({
       aria-label={title}
       onClose={onClose}
       onClick={(e) => e.target === dialogRef.current && dialogRef.current?.close()}
-      className="m-auto w-[min(52rem,calc(100vw-1.5rem))] rounded-2xl p-0 shadow-xl backdrop:bg-slate-900/40"
+      className="m-auto w-[min(52rem,calc(100vw-1.5rem))] rounded-xl p-0 shadow-xl backdrop:bg-slate-900/40"
     >
       <div className="flex max-h-[90vh] flex-col">
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
@@ -248,7 +249,7 @@ function Dialog({
             className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100"
             aria-label="Close"
           >
-            ✕
+            <XIcon />
           </button>
         </div>
         {children}

@@ -86,7 +86,7 @@ export function AccountMenu({
   if (!me) {
     return bar(
       <div className="mx-auto flex max-w-6xl justify-end px-4 md:px-8">
-        <Link href={`/sign-in?next=${encodeURIComponent(pathname)}`} className="btn-secondary px-3 py-1.5 text-sm">
+        <Link href={`/sign-in?next=${encodeURIComponent(pathname)}`} className="btn-secondary btn-sm">
           Sign in
         </Link>
       </div>,

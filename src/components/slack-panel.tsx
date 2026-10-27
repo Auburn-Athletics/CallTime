@@ -38,8 +38,7 @@ export function SlackPanel({ feeds, admin }: { feeds: SlackChannelFeed[] | null;
   const [pick, setPick] = useState(0);
   if (!feeds)
     return (
-      <Empty>
-        <SlackLogo className="mx-auto mb-2 h-7 w-7" />
+      <Empty icon={<SlackLogo className="mx-auto mb-2 h-7 w-7" />}>
         Slack isn&apos;t connected yet.
         {admin && (
           <>
