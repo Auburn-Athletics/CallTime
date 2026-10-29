@@ -8,6 +8,7 @@ const GAME_EXAMPLE: Record<string, string>[] = [
     date: "10/17/2026",
     title: "Volleyball vs. LSU",
     showType: "Digital broadcast",
+    showType2: "Videoboard",
     call: "4:30 PM",
     onAir: "6:00 PM",
     end: "9:00 PM",

@@ -149,3 +149,39 @@ describe("sports on a show type", () => {
     expect((await listShowTypesWithPositions()).find((t) => t.id === d.show.id)!.sports).toEqual([]);
   });
 });
+
+describe("second show type in a games import", () => {
+  it("adds a second crew from the Second Show Type column, with the sport's positions when it has sports", async () => {
+    const { importGames } = await import("@/app/schedule/import/actions");
+    const { saveSport } = await import("@/app/staff/show-types/sport-actions");
+    const { eq } = await import("drizzle-orm");
+    await signInAs(d.admin.id);
+    const [vb] = await d.db.insert(d.s.showTypes).values({ name: "Videoboard", color: "emerald" }).returning();
+    await d.db.insert(d.s.showTypePositions).values({ showTypeId: vb.id, positionId: d.director.id, count: 1 });
+    await saveSport(null, form({ showTypeId: vb.id, name: "Baseball", [`pos-${d.camera.id}`]: "on", [`count-${d.camera.id}`]: 2 }));
+    const csv = [
+      "Date,Game,Show Type,Second Show Type,Sport,Call time,End",
+      "12/5/2026,Baseball vs. Tech,Digital broadcast,Videoboard,Baseball,5:00 PM,9:00 PM",
+      "12/6/2026,Bad second,Digital broadcast,Radio,,5:00 PM,9:00 PM",
+    ].join("\n");
+    const fd = (confirm: boolean) => {
+      const f = new FormData();
+      f.set("file", new File([csv], "season.csv", { type: "text/csv" }));
+      if (confirm) f.set("confirm", "1");
+      return f;
+    };
+    const check = await importGames(null, fd(false));
+    expect(check!.problems.map((p) => p.message)).toEqual(['There\'s no show type called "Radio" for the second show type.']);
+    expect(check!.sample[0]).toMatchObject({ showType: "Digital broadcast + Videoboard", spots: 5 });
+    expect(await importGames(null, fd(true))).toMatchObject({ adding: 1, done: true });
+    const games = await d.db.select().from(d.s.events).where(eq(d.s.events.title, "Baseball vs. Tech"));
+    expect(games.map((g) => g.showTypeId).sort()).toEqual([d.show.id, vb.id].sort());
+    const first = games.find((g) => g.showTypeId === d.show.id)!;
+    expect(games.every((g) => g.groupId === first.id)).toBe(true);
+    const vbShifts = await d.db
+      .select()
+      .from(d.s.shifts)
+      .where(eq(d.s.shifts.eventId, games.find((g) => g.showTypeId === vb.id)!.id));
+    expect(vbShifts.map((s) => s.positionId)).toEqual([d.camera.id, d.camera.id]);
+  });
+});

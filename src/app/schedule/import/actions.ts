@@ -3,7 +3,7 @@
 import { and, eq, gte, inArray, isNull, lt } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/db";
-import { events, people, positions, shifts, showTypePositions } from "@/db/schema";
+import { events, people, positions, shifts, showTypePositions, showTypeSportPositions, showTypeSports } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import { listShowTypes } from "@/lib/data";
 import { planGames, type GameProblem } from "@/lib/game-import";
@@ -53,7 +53,7 @@ export async function importGames(_prev: GameImportResult, form: FormData): Prom
   if ("error" in plan) return { ...empty, error: plan.error };
 
   const db = await getDb();
-  const [existing, needs] = await Promise.all([
+  const [existing, needs, sportNeeds] = await Promise.all([
     plan.games.length
       ? db
           .select({ title: events.title, callTime: events.callTime })
@@ -69,6 +69,18 @@ export async function importGames(_prev: GameImportResult, form: FormData): Prom
       })
       .from(showTypePositions)
       .innerJoin(positions, eq(positions.id, showTypePositions.positionId)),
+    // A show type with sports (videoboard, Jake 2026-10-29) uses the Sport column's positions.
+    db
+      .select({
+        showTypeId: showTypeSports.showTypeId,
+        sport: showTypeSports.name,
+        positionId: showTypeSportPositions.positionId,
+        count: showTypeSportPositions.count,
+        name: positions.name,
+      })
+      .from(showTypeSportPositions)
+      .innerJoin(showTypeSports, eq(showTypeSports.id, showTypeSportPositions.sportId))
+      .innerJoin(positions, eq(positions.id, showTypeSportPositions.positionId)),
   ]);
   const key = (title: string, callTime: string) => `${title.toLowerCase()}|${callTime}`;
   const already = new Set(existing.map((e) => key(e.title, e.callTime)));
@@ -84,7 +96,12 @@ export async function importGames(_prev: GameImportResult, form: FormData): Prom
     return true;
   });
   // Observe and the like are added on select games, so imports leave them off (Jake, 2026-10-14).
-  const spotsFor = (showTypeId: number) => needs.filter((n) => n.showTypeId === showTypeId && !addedOnSelectGames(n.name));
+  const spotsFor = (showTypeId: number, sport: string | null) => {
+    const bySport = sport ? sportNeeds.filter((n) => n.showTypeId === showTypeId && n.sport.toLowerCase() === sport.toLowerCase()) : [];
+    return (bySport.length ? bySport : needs.filter((n) => n.showTypeId === showTypeId)).filter((n) => !addedOnSelectGames(n.name));
+  };
+  const spotsOf = (g: (typeof games)[number]) =>
+    [g.showTypeId, g.showTypeId2].reduce<number>((n, t) => n + (t ? spotsFor(t, g.sport).reduce((m, p) => m + p.count, 0) : 0), 0);
   const summary = {
     kind: "games" as const,
     file: file.name,
@@ -95,22 +112,34 @@ export async function importGames(_prev: GameImportResult, form: FormData): Prom
       line: g.line,
       title: g.title,
       when: `${formatShortDay(g.callTime)}, ${formatTime(g.callTime)} – ${formatTime(g.endsAt)}`,
-      showType: g.showTypeName,
-      spots: spotsFor(g.showTypeId).reduce((n, p) => n + p.count, 0),
+      showType: g.showTypeName2 ? `${g.showTypeName} + ${g.showTypeName2}` : g.showTypeName,
+      spots: spotsOf(g),
     })),
   };
   if (form.get("confirm") !== "1" || !games.length) return summary;
 
   // Every game in the file goes in together, or none do.
   await db.transaction(async (tx) => {
-    for (const { line, showTypeName, ...g } of games) {
+    for (const { line, showTypeName, showTypeId2, showTypeName2, ...g } of games) {
       void line;
       void showTypeName;
-      const [{ id: eventId }] = await tx.insert(events).values(g).returning({ id: events.id });
-      const rows = spotsFor(g.showTypeId).flatMap((p) =>
-        Array.from({ length: p.count }, () => ({ eventId, positionId: p.positionId, startsAt: g.callTime, endsAt: g.endsAt })),
-      );
-      if (rows.length) await tx.insert(shifts).values(rows);
+      void showTypeName2;
+      // A second show type is a second crew on the same game, linked by groupId like New Game's (first crew first).
+      let groupId: number | null = null;
+      for (const showTypeId of showTypeId2 ? [g.showTypeId, showTypeId2] : [g.showTypeId]) {
+        const [{ id: eventId }]: { id: number }[] = await tx
+          .insert(events)
+          .values({ ...g, showTypeId, groupId })
+          .returning({ id: events.id });
+        if (showTypeId2 && groupId == null) {
+          groupId = eventId;
+          await tx.update(events).set({ groupId }).where(eq(events.id, eventId));
+        }
+        const rows = spotsFor(showTypeId, g.sport).flatMap((p) =>
+          Array.from({ length: p.count }, () => ({ eventId, positionId: p.positionId, startsAt: g.callTime, endsAt: g.endsAt })),
+        );
+        if (rows.length) await tx.insert(shifts).values(rows);
+      }
     }
   });
   await audit("games.imported", `Imported ${games.length} ${games.length === 1 ? "game" : "games"} from ${file.name}.`);
@@ -256,12 +285,17 @@ async function importSchedule(viewer: Viewer, grid: Cell[][], fileName: string, 
 
   // The whole file goes in together, or none of it does.
   await db.transaction(async (tx) => {
+    // New games with the same name on the same day but another show type are one game with two crews,
+    // linked by groupId like New Game's second show type (Jake, 2026-10-29).
+    const crewOf = new Map<string, number>();
     for (const g of list) {
       let eventId = g.eventId;
       if (eventId == null) {
         const first = g.rows[0];
         const { callTime, endsAt } = span(g);
         const onAir = g.rows.find((r) => r.onAir)?.onAir;
+        const same = `${first.title.toLowerCase()}|${callTime.slice(0, 10)}`;
+        const groupId = crewOf.get(same) ?? null;
         [{ id: eventId }] = await tx
           .insert(events)
           .values({
@@ -271,8 +305,11 @@ async function importSchedule(viewer: Viewer, grid: Cell[][], fileName: string, 
             callTime,
             startsAt: onAir && onAir >= callTime && onAir <= endsAt ? onAir : callTime,
             endsAt,
+            groupId,
           })
           .returning({ id: events.id });
+        if (groupId == null) crewOf.set(same, eventId);
+        else await tx.update(events).set({ groupId }).where(eq(events.id, groupId));
       }
       const shiftValues = (r: ShiftDraft) => ({
         personId: r.personId,

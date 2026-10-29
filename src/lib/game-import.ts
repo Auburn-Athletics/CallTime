@@ -10,6 +10,8 @@ export const GAME_COLUMNS = [
   { key: "date", header: "Date", aliases: ["day", "game date"] },
   { key: "title", header: "Game", aliases: ["title", "event", "name", "opponent", "matchup", "game name"] },
   { key: "showType", header: "Show type", aliases: ["show", "showtype", "production", "type"] },
+  // A second crew on the same game, like New Game's second show type (Jake, 2026-10-29).
+  { key: "showType2", header: "Second Show Type", aliases: ["second show", "show type 2", "showtype2", "2nd show type", "second crew"] },
   { key: "call", header: "Call time", aliases: ["call", "crew call", "calltime"] },
   { key: "onAir", header: "On air", aliases: ["start", "start time", "first pitch", "kickoff", "tip", "tipoff", "air time", "game time", "time"] },
   { key: "end", header: "End", aliases: ["end time", "ends", "finish"] },
@@ -54,6 +56,9 @@ export type GameDraft = {
   title: string;
   showTypeId: number;
   showTypeName: string;
+  /** The second crew's show type, when the game has two. */
+  showTypeId2: number | null;
+  showTypeName2: string | null;
   callTime: string;
   startsAt: string;
   endsAt: string;
@@ -108,6 +113,12 @@ export function planGames(grid: Cell[][], showTypes: { id: number; name: string 
       fail(text("showType") ? `There's no show type called "${text("showType")}".` : "Needs a show type.");
       continue;
     }
+    const second = text("showType2");
+    const type2 = second ? typeByName.get(squash(second)) : undefined;
+    if (second && !type2) {
+      fail(`There's no show type called "${second}" for the second show type.`);
+      continue;
+    }
     const call = parseTime(cells.call);
     const end = parseTime(cells.end);
     const onAir = parseTime(cells.onAir);
@@ -130,6 +141,8 @@ export function planGames(grid: Cell[][], showTypes: { id: number; name: string 
       title: title.slice(0, 200),
       showTypeId: type.id,
       showTypeName: type.name,
+      showTypeId2: type2 && type2.id !== type.id ? type2.id : null,
+      showTypeName2: type2 && type2.id !== type.id ? type2.name : null,
       callTime,
       startsAt: startsAt > endsAt ? callTime : startsAt,
       endsAt,
