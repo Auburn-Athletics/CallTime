@@ -7,7 +7,8 @@ import { errorCount } from "@/lib/errors";
 import { PageHeader, SegmentTabs } from "@/components/ui";
 import { listAudit } from "@/lib/audit";
 import { getDb } from "@/db";
-import { schedulerPositions, schedulerShowTypes } from "@/db/schema";
+import { people, schedulerPositions, schedulerShowTypes } from "@/db/schema";
+import { and, isNull, ne, sql } from "drizzle-orm";
 import type { CustomRole } from "@/lib/role-powers";
 import { RolesCard } from "./roles";
 import { listPeople, listPositions, listShowTypes } from "@/lib/data";
@@ -53,6 +54,7 @@ import { dueMonths } from "@/lib/due-months";
 import { PermissionsList } from "./permissions";
 import { SlackForm } from "./social";
 import { AchievementTracker } from "./achievement-tracker";
+import { ClearStaffForm } from "./clear-staff";
 import { slackStatus } from "@/lib/slack";
 import { notifyTemplates } from "@/lib/notify";
 import { NotificationReadiness } from "./notification-readiness";
@@ -95,7 +97,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
       {section === "integration" && <IntegrationSection />}
       {section === "achievements" && <AchievementTracker only={a} sort={sort} />}
       {section === "activity" && <ActivitySection />}
-      {section === "data" && <DataSection />}
+      {section === "data" && <DataSection meId={me.id} />}
     </>
   );
 }
@@ -597,7 +599,12 @@ function SlackCard({ slack }: { slack: Awaited<ReturnType<typeof slackStatus>> }
 }
 
 /** Your Data (Jake, 2026-10-21): take everything. */
-function DataSection() {
+async function DataSection({ meId }: { meId: number }) {
+  const db = await getDb();
+  const [{ n: others }] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(people)
+    .where(and(ne(people.id, meId), isNull(people.removedAt)));
   return (
     <section id="data" className="card mb-6 scroll-mt-4 p-5">
       <h2 className="text-lg font-semibold">Your Data</h2>
@@ -611,6 +618,14 @@ function DataSection() {
       <a href="/admin/export-all" className="btn-primary inline-block">
         Export All Data
       </a>
+      <h3 id="clear-staff" className="mt-8 font-semibold">
+        Clear Staff
+      </h3>
+      <p id="clear-staff-note" className="mb-3 text-sm text-slate-500">
+        Before your staff sign up, take every test employee off: this deletes everyone but you, the same way as Delete on the Staff page. Their
+        upcoming shifts become open spots, and anything they already worked stays in Reports and Payroll. Games, show types and positions stay.
+      </p>
+      <ClearStaffForm others={others} />
     </section>
   );
 }

@@ -1171,6 +1171,41 @@ export async function deletePeople(form: FormData) {
   revalidatePath("/", "layout");
 }
 
+/**
+ * Admin settings › Your Data › Clear Staff (Jake, 2026-10-29): before real sign-ups, deletes everyone
+ * but the administrator doing it, the same way as Delete on Staff. Typing DELETE confirms it.
+ */
+export async function clearStaff(_prev: { error?: string; ok?: string } | null, form: FormData) {
+  const me = await requireRole("admin");
+  if (String(form.get("confirm") ?? "").trim() !== "DELETE") return { error: "Type DELETE to confirm." };
+  const db = await getDb();
+  const now = nowLocal();
+  const gone = await db.transaction(async (tx) => {
+    const rows = await tx
+      .update(people)
+      .set({ active: false, removedAt: now })
+      .where(and(ne(people.id, me.id), isNull(people.removedAt)))
+      .returning({ id: people.id });
+    if (rows.length)
+      await tx
+        .update(shifts)
+        .set({ personId: null, status: "open", seenAt: null, publishedAt: null, ...NOT_RELEASED })
+        .where(
+          and(
+            inArray(
+              shifts.personId,
+              rows.map((r) => r.id),
+            ),
+            gt(shifts.startsAt, now),
+          ),
+        );
+    return rows;
+  });
+  await audit("person.deleted", `Cleared staff: deleted ${gone.length} ${gone.length === 1 ? "person" : "people"}, everyone but ${me.name}.`);
+  revalidatePath("/", "layout");
+  return { ok: `Deleted ${gone.length} ${gone.length === 1 ? "person" : "people"}. You're the only one left on Staff.` };
+}
+
 export async function setPersonActive(form: FormData) {
   const me = await requireRole("admin");
   const personId = id.parse(form.get("id"));

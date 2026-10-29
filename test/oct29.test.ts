@@ -96,3 +96,16 @@ describe("achievement tracker", () => {
     expect(rows.some((r) => r.id === d.ben.id)).toBe(false);
   });
 });
+
+describe("clear staff", () => {
+  it("deletes everyone but the administrator doing it, only after typing DELETE", async () => {
+    const { clearStaff } = await import("@/app/actions");
+    await signInAs(d.sched.id);
+    await expect(clearStaff(null, form({ confirm: "DELETE" }))).rejects.toThrow();
+    await signInAs(d.admin.id);
+    expect((await clearStaff(null, form({ confirm: "delete it" }))).error).toMatch(/DELETE/);
+    expect((await clearStaff(null, form({ confirm: "DELETE" }))).ok).toMatch(/Deleted/);
+    const left = (await d.db.select().from(d.s.people)).filter((p) => p.removedAt == null);
+    expect(left.map((p) => p.id)).toEqual([d.admin.id]);
+  });
+});

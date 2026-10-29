@@ -9,6 +9,7 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
   // October 29, 2026
+  { date: "2026-10-29", for: "admin", text: "New Admin settings › Your Data › Clear Staff: deletes everyone but you (type DELETE to confirm), for taking test employees off before real staff sign up. Their past work stays in Reports and Payroll." },
   { date: "2026-10-29", for: "admin", text: "New Pay for This Game on each game's page: set a different rate for any position on just that game, like extra pay over a holiday or school break. \"Add $ to every usual rate\" fills them in quickly. Payroll, time sheets, the schedule budget and Reports use it; full-time staff still aren't paid, and employees never see pay." },
   { date: "2026-10-29", for: "admin", text: "Staff › Inactive has a Delete All button (administrators only) that deletes everyone listed there at once. Like deleting one person, their upcoming shifts become open spots and their past work stays in Reports and Payroll." },
   { date: "2026-10-29", for: "admin", text: "New Admin settings › Achievements: an achievement tracker showing every employee and the achievements they've earned, with dates. Pick one achievement to see who has it, or sort by most earned." },
