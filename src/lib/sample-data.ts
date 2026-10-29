@@ -15,6 +15,8 @@ import {
   positions,
   shifts,
   showTypePositions,
+  showTypeSportPositions,
+  showTypeSports,
   showTypes,
   timePunches,
   leaveRequests,
@@ -147,6 +149,22 @@ export async function seedSampleDepartment(db: Db) {
         Object.entries(counts).map(([p, count]) => ({ showTypeId: show[showName], positionId: pos[p], count })),
       ),
     );
+
+  // Videoboard crews by sport (Jake, 2026-10-29): New Game asks which sport.
+  const sportRows = await db
+    .insert(showTypeSports)
+    .values([
+      { showTypeId: show["Videoboard"], name: "Baseball" },
+      { showTypeId: show["Videoboard"], name: "Volleyball" },
+    ])
+    .returning();
+  const SPORT_POSITIONS: Record<string, Record<string, number>> = {
+    Baseball: { Director: 1, Replay: 2, Graphics: 1, Camera: 3 },
+    Volleyball: { Director: 1, Replay: 1, Graphics: 1, Camera: 2 },
+  };
+  await db
+    .insert(showTypeSportPositions)
+    .values(sportRows.flatMap((sp) => Object.entries(SPORT_POSITIONS[sp.name]).map(([p, count]) => ({ sportId: sp.id, positionId: pos[p], count }))));
 
   const start = today();
   const personRows = await db

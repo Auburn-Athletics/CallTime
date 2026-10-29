@@ -40,6 +40,13 @@ export function NewGameForm({
   const [second, setSecond] = useState(false);
   const [showTypeId2, setShowTypeId2] = useState<number | null>(null);
   const showType2 = second ? showTypes.find((t) => t.id === showTypeId2 && t.id !== showTypeId) : undefined;
+  // Sports (Jake, 2026-10-29): a show type with sports (videoboard) asks which one, and its positions follow the sport.
+  const [sportId, setSportId] = useState<number | null>(null);
+  const [sportId2, setSportId2] = useState<number | null>(null);
+  const sport = showType?.sports.find((x) => x.id === sportId);
+  const sport2 = showType2?.sports.find((x) => x.id === sportId2);
+  const needSport = !!showType?.sports.length && !sport;
+  const needSport2 = !!showType2?.sports.length && !sport2;
   // The first crew's times; the second crew's follow them until changed.
   const [times, setTimes] = useState<Times>({ start: "17:00", onAir: "18:00", end: "21:00" });
   const [times2, setTimes2] = useState<Partial<Times>>({});
@@ -79,7 +86,10 @@ export function NewGameForm({
               name="showTypeId"
               required
               value={showTypeId ?? ""}
-              onChange={(e) => setShowTypeId(Number(e.target.value) || null)}
+              onChange={(e) => {
+                setShowTypeId(Number(e.target.value) || null);
+                setSportId(null);
+              }}
               className="input"
             >
               <option value="" disabled>
@@ -92,6 +102,8 @@ export function NewGameForm({
               ))}
             </select>
           </label>
+          {showType && showType.sports.length > 0 && <SportSelect name="sport" showType={showType} value={sportId} onChange={setSportId} />}
+          {showType2 && showType2.sports.length > 0 && <SportSelect name="sport2" showType={showType2} value={sportId2} onChange={setSportId2} />}
           {second ? (
             <label className="sm:col-start-2">
               <span className="flex items-baseline justify-between">
@@ -111,7 +123,10 @@ export function NewGameForm({
                 name="showTypeId2"
                 required
                 value={showTypeId2 ?? ""}
-                onChange={(e) => setShowTypeId2(Number(e.target.value) || null)}
+                onChange={(e) => {
+                  setShowTypeId2(Number(e.target.value) || null);
+                  setSportId2(null);
+                }}
                 className="input"
               >
                 <option value="" disabled>
@@ -152,8 +167,29 @@ export function NewGameForm({
         {showType ? (
           <div className="space-y-6">
             {/* Keyed by show type so switching resets the boxes to that show type's list. */}
-            <PositionPicker key={showType.id} showType={showType} allPositions={allPositions} crew={showType2 ? 1 : undefined} />
-            {showType2 && <PositionPicker key={`2-${showType2.id}`} showType={showType2} allPositions={allPositions} crew={2} />}
+            {needSport ? (
+              <p className="text-sm text-slate-500">Choose the {showType.name} sport to see its positions.</p>
+            ) : (
+              <PositionPicker
+                key={`${showType.id}-${sport?.id ?? ""}`}
+                showType={showType}
+                sport={sport}
+                allPositions={allPositions}
+                crew={showType2 ? 1 : undefined}
+              />
+            )}
+            {showType2 &&
+              (needSport2 ? (
+                <p className="text-sm text-slate-500">Choose the {showType2.name} sport to see its positions.</p>
+              ) : (
+                <PositionPicker
+                  key={`2-${showType2.id}-${sport2?.id ?? ""}`}
+                  showType={showType2}
+                  sport={sport2}
+                  allPositions={allPositions}
+                  crew={2}
+                />
+              ))}
           </div>
         ) : (
           <p className="text-sm text-slate-500">Choose a show type to see its positions.</p>
@@ -201,7 +237,15 @@ export function NewGameForm({
       <div className="flex gap-2 p-5">
         <button
           className="btn-primary"
-          disabled={!showType || (second && !showType2) || saving || count > MAX_REPEATS || (training && repeat.length > 0 && !until)}
+          disabled={
+            !showType ||
+            (second && !showType2) ||
+            needSport ||
+            needSport2 ||
+            saving ||
+            count > MAX_REPEATS ||
+            (training && repeat.length > 0 && !until)
+          }
         >
           {saving ? "Creating…" : count > 1 ? `Create ${count} ${noun}s` : `Create ${noun}`}
         </button>
@@ -361,6 +405,37 @@ function TimeRow({
   );
 }
 
+/** Which sport, for a show type whose crews differ by sport (videoboard). The sport is saved on the game. */
+function SportSelect({
+  name,
+  showType,
+  value,
+  onChange,
+}: {
+  name: string;
+  showType: ShowTypeWithPositions;
+  value: number | null;
+  onChange: (id: number | null) => void;
+}) {
+  const picked = showType.sports.find((x) => x.id === value);
+  return (
+    <label>
+      <span className="label">{showType.name} sport</span>
+      <select required value={value ?? ""} onChange={(e) => onChange(Number(e.target.value) || null)} className="input">
+        <option value="" disabled>
+          Choose a sport
+        </option>
+        {showType.sports.map((x) => (
+          <option key={x.id} value={x.id}>
+            {x.name}
+          </option>
+        ))}
+      </select>
+      <input type="hidden" name={name} value={picked?.name ?? ""} />
+    </label>
+  );
+}
+
 function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
   return (
     <section className="p-5">
@@ -374,19 +449,27 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
 }
 
 /** One crew's positions. `crew` is 1 or 2 when the game has two show types; the second crew's fields end in "2". */
-function PositionPicker({ showType, allPositions, crew }: { showType: ShowTypeWithPositions; allPositions: Position[]; crew?: 1 | 2 }) {
+function PositionPicker({
+  showType,
+  sport,
+  allPositions,
+  crew,
+}: {
+  showType: ShowTypeWithPositions;
+  sport?: ShowTypeWithPositions["sports"][number];
+  allPositions: Position[];
+  crew?: 1 | 2;
+}) {
+  const defaults = sport?.positions ?? showType.positions;
   const suffix = crew === 2 ? "2" : "";
   const [extra, setExtra] = useState<Position[]>([]);
   // Positions unchecked for this game.
   // A training show type starts with nothing checked: usually one training group at a time (Jake, 2026-10-14).
   // Observe and the like start unchecked too: they're added on select games.
   const [off, setOff] = useState<Set<number>>(
-    () => new Set(showType.positions.filter((p) => isTraining(showType.name) || addedOnSelectGames(p.positionName)).map((p) => p.positionId)),
+    () => new Set(defaults.filter((p) => isTraining(showType.name) || addedOnSelectGames(p.positionName)).map((p) => p.positionId)),
   );
-  const listed = [
-    ...showType.positions.map((p) => ({ id: p.positionId, name: p.positionName, count: p.count })),
-    ...extra.map((p) => ({ ...p, count: 1 })),
-  ];
+  const listed = [...defaults.map((p) => ({ id: p.positionId, name: p.positionName, count: p.count })), ...extra.map((p) => ({ ...p, count: 1 }))];
   const others = allPositions.filter((p) => !listed.some((l) => l.id === p.id));
   const allOff = listed.length > 0 && listed.every((p) => off.has(p.id));
 
@@ -410,11 +493,13 @@ function PositionPicker({ showType, allPositions, crew }: { showType: ShowTypeWi
       </div>
       <p className="mb-3 flex items-center gap-2 text-sm text-slate-600">
         <span className={`h-2 w-2 rounded-full ${showColor(showType.color).dot}`} />
-        {showType.positions.length
-          ? isTraining(showType.name)
-            ? `${showType.name} groups. Check the ones you're scheduling.`
-            : `${showType.name} positions. Uncheck any this game doesn't need.`
-          : `${showType.name} has no positions set up yet. Add them below, or set defaults under Staff › Show Types.`}
+        {sport
+          ? `${showType.name} positions for ${sport.name}. Uncheck any this game doesn't need.`
+          : showType.positions.length
+            ? isTraining(showType.name)
+              ? `${showType.name} groups. Check the ones you're scheduling.`
+              : `${showType.name} positions. Uncheck any this game doesn't need.`
+            : `${showType.name} has no positions set up yet. Add them below, or set defaults under Staff › Show Types.`}
       </p>
       <ul className="grid gap-2 sm:grid-cols-2">
         {listed.map((p) => (

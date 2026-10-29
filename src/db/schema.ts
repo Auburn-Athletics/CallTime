@@ -910,3 +910,31 @@ export const eventPayRates = pgTable(
   },
   (t) => [primaryKey({ columns: [t.eventId, t.positionId] })],
 );
+
+// Sports on a show type (Jake, 2026-10-29): videoboard positions vary by sport, so New Game asks
+// which sport and starts with that sport's positions.
+export const showTypeSports = pgTable(
+  "show_type_sports",
+  {
+    id: serial("id").primaryKey(),
+    showTypeId: integer("show_type_id")
+      .notNull()
+      .references(() => showTypes.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+  },
+  (t) => [uniqueIndex("show_type_sports_name").on(t.showTypeId, sql`lower(${t.name})`)],
+);
+
+export const showTypeSportPositions = pgTable(
+  "show_type_sport_positions",
+  {
+    sportId: integer("sport_id")
+      .notNull()
+      .references(() => showTypeSports.id, { onDelete: "cascade" }),
+    positionId: integer("position_id")
+      .notNull()
+      .references(() => positions.id, { onDelete: "cascade" }),
+    count: integer("count").notNull().default(1),
+  },
+  (t) => [primaryKey({ columns: [t.sportId, t.positionId] })],
+);

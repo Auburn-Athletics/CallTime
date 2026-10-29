@@ -232,6 +232,12 @@ export async function createEvent(form: FormData) {
     { showTypeId: game.showTypeId, picked: pickedPositions(form), times: { callTime: game.callTime, startsAt: game.startsAt, endsAt: game.endsAt } },
   ];
   if (showTypeId2) crews.push({ showTypeId: showTypeId2, picked: pickedPositions(form, "2"), times: times2 });
+  // The sport picked for a show type with sports (Jake, 2026-10-29), saved on the game; a crew with none takes the other's.
+  const sportOf = (key: string) =>
+    String(form.get(key) ?? "")
+      .trim()
+      .slice(0, 40) || null;
+  const sports = [sportOf("sport"), sportOf("sport2")];
   // Repeat (Jake, 2026-10-14, for weekly trainings): the same game on the picked weekdays through the last day.
   const days = repeatDaysFrom(form, dayKey(game.callTime));
   if ("error" in days) throw new Error(days.error);
@@ -246,11 +252,12 @@ export async function createEvent(form: FormData) {
     const ids: number[] = [];
     for (const offset of days) {
       let groupId: number | null = null;
-      for (const crew of crews) {
+      for (const [i, crew] of crews.entries()) {
         const times = moved(crew.times, offset);
+        const sport = sports[i] ?? sports[1 - i] ?? null;
         const [{ id: eventId }]: { id: number }[] = await tx
           .insert(events)
-          .values({ ...game, ...times, showTypeId: crew.showTypeId, groupId })
+          .values({ ...game, ...times, showTypeId: crew.showTypeId, groupId, ...(sport ? { sport } : {}) })
           .returning({ id: events.id });
         if (crews.length > 1 && groupId == null) {
           groupId = eventId;

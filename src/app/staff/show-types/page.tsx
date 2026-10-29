@@ -11,6 +11,8 @@ import { StaffTabs } from "../tabs";
 import { AddShowType } from "./add-show-type";
 import { CountField } from "./count-field";
 import { requirePage } from "@/lib/permissions";
+import { deleteSport } from "./sport-actions";
+import { SportEditor } from "./sport-editor";
 
 export const metadata = { title: "Show Types" };
 
@@ -112,6 +114,58 @@ export default async function ShowTypesPage() {
                   />
                   <button className="btn-secondary">Add position</button>
                 </form>
+
+                {/* Sports (Jake, 2026-10-29): videoboard positions vary by sport; New Game asks which sport. */}
+                <div className="border-t border-slate-100 px-4 py-3">
+                  <p className="text-sm font-semibold">Sports</p>
+                  <p className="mb-2 text-xs text-slate-500">
+                    {t.sports.length
+                      ? `New ${t.name} games ask which sport and start with that sport's positions.`
+                      : `Add sports when ${t.name} crews differ by sport. New games then ask which sport and start with its positions.`}
+                  </p>
+                  {t.sports.length > 0 && (
+                    <ul className="mb-2 space-y-1.5">
+                      {t.sports.map((sp) => (
+                        <li key={sp.id}>
+                          <details className="rounded-lg border border-slate-200">
+                            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-sm hover:bg-slate-50">
+                              <span className="font-medium">{sp.name}</span>
+                              <span className="text-xs text-slate-500">{sp.positions.reduce((n, p) => n + p.count, 0)} spots · Edit</span>
+                            </summary>
+                            <div className="space-y-3 border-t border-slate-100 p-3">
+                              <SportEditor
+                                showTypeId={t.id}
+                                sport={{ id: sp.id, name: sp.name }}
+                                start={sp.positions}
+                                positions={positions.map((p) => ({ id: p.id, name: p.name }))}
+                              />
+                              <form action={deleteSport}>
+                                <input type="hidden" name="sportId" value={sp.id} />
+                                <ConfirmButton
+                                  message={`Delete ${sp.name} from ${t.name}? Games already on the schedule keep their positions.`}
+                                  className="rounded-md px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-50"
+                                >
+                                  Delete Sport
+                                </ConfirmButton>
+                              </form>
+                            </div>
+                          </details>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <details className="rounded-lg border border-dashed border-slate-300">
+                    <summary className="cursor-pointer list-none px-3 py-2 text-sm font-medium text-brand hover:bg-slate-50">+ Add Sport</summary>
+                    <div className="border-t border-slate-100 p-3">
+                      <SportEditor
+                        key={t.sports.length}
+                        showTypeId={t.id}
+                        start={t.positions.map((p) => ({ positionId: p.positionId, count: p.count }))}
+                        positions={positions.map((p) => ({ id: p.id, name: p.name }))}
+                      />
+                    </div>
+                  </details>
+                </div>
 
                 <form
                   action={setShowTypeOwnUnits}

@@ -14,6 +14,8 @@ import {
   positions,
   shifts,
   showTypePositions,
+  showTypeSportPositions,
+  showTypeSports,
   showTypes,
   unavailability,
   availabilitySlots,
@@ -187,6 +189,8 @@ export async function getPerson(id: number) {
 
 export type ShowTypeWithPositions = ShowType & {
   positions: { positionId: number; positionName: string; count: number }[];
+  /** Sports with their own positions (Jake, 2026-10-29), e.g. videoboard for volleyball vs. baseball. */
+  sports: { id: number; name: string; positions: { positionId: number; positionName: string; count: number }[] }[];
 };
 
 /** Show types with the positions each one normally needs, in position order. */
@@ -203,9 +207,31 @@ export async function listShowTypesWithPositions(): Promise<ShowTypeWithPosition
     .from(showTypePositions)
     .innerJoin(positions, eq(positions.id, showTypePositions.positionId))
     .orderBy(...positionOrder);
+  const [sports, sportRows] = await Promise.all([
+    db.select().from(showTypeSports).orderBy(asc(showTypeSports.name)),
+    db
+      .select({
+        sportId: showTypeSportPositions.sportId,
+        positionId: showTypeSportPositions.positionId,
+        positionName: positions.name,
+        count: showTypeSportPositions.count,
+      })
+      .from(showTypeSportPositions)
+      .innerJoin(positions, eq(positions.id, showTypeSportPositions.positionId))
+      .orderBy(...positionOrder),
+  ]);
   return types.map((t) => ({
     ...t,
     positions: rows.filter((r) => r.showTypeId === t.id).map((r) => ({ positionId: r.positionId, positionName: r.positionName, count: r.count })),
+    sports: sports
+      .filter((x) => x.showTypeId === t.id)
+      .map((x) => ({
+        id: x.id,
+        name: x.name,
+        positions: sportRows
+          .filter((r) => r.sportId === x.id)
+          .map((r) => ({ positionId: r.positionId, positionName: r.positionName, count: r.count })),
+      })),
   }));
 }
 

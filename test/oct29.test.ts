@@ -109,3 +109,43 @@ describe("clear staff", () => {
     expect(left.map((p) => p.id)).toEqual([d.admin.id]);
   });
 });
+
+describe("sports on a show type", () => {
+  it("saves a sport's positions, lists them, and New Game uses the sport's positions and saves the sport", async () => {
+    const { saveSport, deleteSport } = await import("@/app/staff/show-types/sport-actions");
+    const { createEvent } = await import("@/app/actions");
+    const { listShowTypesWithPositions } = await import("@/lib/data");
+    const { eq } = await import("drizzle-orm");
+    await signInAs(d.sched.id);
+    await expect(saveSport(null, form({ showTypeId: d.show.id, name: "Volleyball", [`pos-${d.camera.id}`]: "on" }))).rejects.toThrow();
+    await signInAs(d.admin.id);
+    expect((await saveSport(null, form({ showTypeId: d.show.id, name: "Volleyball" }))).error).toMatch(/at least one/);
+    expect(
+      (await saveSport(null, form({ showTypeId: d.show.id, name: "Volleyball", [`pos-${d.camera.id}`]: "on", [`count-${d.camera.id}`]: 3 }))).ok,
+    ).toBe("Added Volleyball.");
+    expect((await saveSport(null, form({ showTypeId: d.show.id, name: "volleyball", [`pos-${d.camera.id}`]: "on" }))).error).toMatch(/already/);
+    const sport = (await listShowTypesWithPositions()).find((t) => t.id === d.show.id)!.sports[0];
+    expect(sport).toMatchObject({ name: "Volleyball", positions: [{ positionId: d.camera.id, count: 3 }] });
+
+    await createEvent(
+      form({
+        stay: "1",
+        day: "2026-11-20",
+        showTypeId: d.show.id,
+        title: "Volleyball vs. State",
+        sport: "Volleyball",
+        start: "17:00",
+        onAir: "18:00",
+        end: "21:00",
+        [`pos-${d.camera.id}`]: "on",
+        [`count-${d.camera.id}`]: 3,
+      }),
+    );
+    const [game] = await d.db.select().from(d.s.events).where(eq(d.s.events.title, "Volleyball vs. State"));
+    expect(game.sport).toBe("Volleyball");
+    expect((await d.db.select().from(d.s.shifts).where(eq(d.s.shifts.eventId, game.id))).length).toBe(3);
+
+    await deleteSport(form({ sportId: sport.id }));
+    expect((await listShowTypesWithPositions()).find((t) => t.id === d.show.id)!.sports).toEqual([]);
+  });
+});
