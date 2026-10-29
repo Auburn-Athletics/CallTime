@@ -86,7 +86,23 @@ export async function importGames(_prev: GameImportResult, form: FormData): Prom
   const already = new Set(existing.map((e) => key(e.title, e.callTime)));
   const skipped: GameProblem[] = [];
   const seen = new Set<string>();
+  // A show type with sports (videoboard) needs the game's sport, so its crew isn't every position (Jake, 2026-10-29).
+  const sportsOf = (showTypeId: number) => [...new Set(sportNeeds.filter((n) => n.showTypeId === showTypeId).map((n) => n.sport))];
   const games = plan.games.filter((g) => {
+    for (const t of [g.showTypeId, g.showTypeId2]) {
+      const list = t ? sportsOf(t) : [];
+      if (list.length && !list.some((x) => x.toLowerCase() === (g.sport ?? "").toLowerCase())) {
+        const name = t === g.showTypeId ? g.showTypeName : g.showTypeName2;
+        plan.problems.push({
+          line: g.line,
+          name: g.title,
+          message: g.sport
+            ? `${name} has no sport called "${g.sport}". Use one of: ${list.join(", ")}.`
+            : `${name} needs a Sport column: ${list.join(", ")}.`,
+        });
+        return false;
+      }
+    }
     const k = key(g.title, g.callTime);
     if (already.has(k) || seen.has(k)) {
       skipped.push({ line: g.line, name: g.title, message: already.has(k) ? "Already on the schedule." : "Listed twice in the file." });
@@ -97,8 +113,8 @@ export async function importGames(_prev: GameImportResult, form: FormData): Prom
   });
   // Observe and the like are added on select games, so imports leave them off (Jake, 2026-10-14).
   const spotsFor = (showTypeId: number, sport: string | null) => {
-    const bySport = sport ? sportNeeds.filter((n) => n.showTypeId === showTypeId && n.sport.toLowerCase() === sport.toLowerCase()) : [];
-    return (bySport.length ? bySport : needs.filter((n) => n.showTypeId === showTypeId)).filter((n) => !addedOnSelectGames(n.name));
+    const bySport = sportNeeds.filter((n) => n.showTypeId === showTypeId && n.sport.toLowerCase() === (sport ?? "").toLowerCase());
+    return (sportsOf(showTypeId).length ? bySport : needs.filter((n) => n.showTypeId === showTypeId)).filter((n) => !addedOnSelectGames(n.name));
   };
   const spotsOf = (g: (typeof games)[number]) =>
     [g.showTypeId, g.showTypeId2].reduce<number>((n, t) => n + (t ? spotsFor(t, g.sport).reduce((m, p) => m + p.count, 0) : 0), 0);
@@ -158,7 +174,7 @@ export async function importGames(_prev: GameImportResult, form: FormData): Prom
  */
 async function importSchedule(viewer: Viewer, grid: Cell[][], fileName: string, confirm: boolean): Promise<GameImportResult> {
   const db = await getDb();
-  const [showTypes, positionRows, crew, needs] = await Promise.all([
+  const [showTypes, positionRows, crew, needs, sportNeeds] = await Promise.all([
     listShowTypes(),
     db.select({ id: positions.id, name: positions.name }).from(positions),
     db
@@ -174,6 +190,17 @@ async function importSchedule(viewer: Viewer, grid: Cell[][], fileName: string, 
       })
       .from(showTypePositions)
       .innerJoin(positions, eq(positions.id, showTypePositions.positionId)),
+    db
+      .select({
+        showTypeId: showTypeSports.showTypeId,
+        sport: showTypeSports.name,
+        positionId: showTypeSportPositions.positionId,
+        count: showTypeSportPositions.count,
+        name: positions.name,
+      })
+      .from(showTypeSportPositions)
+      .innerJoin(showTypeSports, eq(showTypeSports.id, showTypeSportPositions.sportId))
+      .innerJoin(positions, eq(positions.id, showTypeSportPositions.positionId)),
   ]);
   const plan = planSchedule(grid, showTypes, positionRows, crew);
   const empty = { kind: "schedule" as const, file: fileName, adding: 0, problems: [], skipped: [], sample: [] };
@@ -248,14 +275,19 @@ async function importSchedule(viewer: Viewer, grid: Cell[][], fileName: string, 
     callTime: g.rows.reduce((m, r) => (r.startsAt < m ? r.startsAt : m), g.rows[0].startsAt),
     endsAt: g.rows.reduce((m, r) => (r.endsAt > m ? r.endsAt : m), g.rows[0].endsAt),
   });
+  // The usual positions of a new game: its sport's when the show type has sports (none when no sport is given).
+  const usualFor = (showTypeId: number, sport: string | null) =>
+    sportNeeds.some((n) => n.showTypeId === showTypeId)
+      ? sportNeeds.filter((n) => n.showTypeId === showTypeId && n.sport.toLowerCase() === (sport ?? "").toLowerCase())
+      : needs.filter((n) => n.showTypeId === showTypeId);
   // A new game still gets every usual position of its show type (Jake, 2026-10-16): the ones the file
   // leaves out are added as empty spots. Not trainings, which are one group at a time, and not
   // positions like Observe that are only added on select games.
   const extra = (g: Game) =>
     g.eventId != null || isTrainingType(g.rows[0].showTypeName)
       ? []
-      : needs
-          .filter((n) => n.showTypeId === g.rows[0].showTypeId && !addedOnSelectGames(n.name))
+      : usualFor(g.rows[0].showTypeId, g.rows.find((r) => r.sport)?.sport ?? null)
+          .filter((n) => !addedOnSelectGames(n.name))
           .flatMap((n) =>
             Array.from({ length: Math.max(0, n.count - g.rows.filter((r) => r.positionId === n.positionId).length) }, () => n.positionId),
           );
@@ -302,6 +334,7 @@ async function importSchedule(viewer: Viewer, grid: Cell[][], fileName: string, 
             title: first.title,
             showTypeId: first.showTypeId,
             venue: g.rows.find((r) => r.venue)?.venue ?? null,
+            sport: g.rows.find((r) => r.sport)?.sport ?? null,
             callTime,
             startsAt: onAir && onAir >= callTime && onAir <= endsAt ? onAir : callTime,
             endsAt,

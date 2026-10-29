@@ -12,6 +12,8 @@ export const SCHEDULE_COLUMNS = [
   { key: "title", header: "Game", aliases: ["title", "event", "game name", "event name", "opponent", "matchup"] },
   { key: "showType", header: "Show Type", aliases: ["show", "production", "showtype"] },
   { key: "venue", header: "Venue", aliases: ["location", "place", "facility", "site"] },
+  // Picks a show type's sport, like Videoboard's (Jake, 2026-10-29).
+  { key: "sport", header: "Sport", aliases: [] },
   { key: "position", header: "Position", aliases: ["role", "job"] },
   { key: "employee", header: "Employee", aliases: ["name", "person", "crew", "crew member", "staff", "worker", "assigned to", "employee name"] },
   { key: "call", header: "Call Time", aliases: ["call", "crew call", "start", "start time", "starts", "shift start"] },
@@ -42,6 +44,7 @@ export type ShiftDraft = {
   showTypeId: number;
   showTypeName: string;
   venue: string | null;
+  sport: string | null;
   onAir: string | null;
   positionId: number;
   positionName: string;
@@ -152,6 +155,7 @@ export function planSchedule(grid: Cell[][], showTypes: Named[], positions: Name
       showTypeId: type.id,
       showTypeName: type.name,
       venue: text("venue"),
+      sport: text("sport"),
       onAir: onAir ? `${onAir < call ? addDays(day, 1) : day} ${onAir}:00` : null,
       positionId: position.id,
       positionName: position.name,

@@ -204,3 +204,36 @@ describe("student leadership team", () => {
     expect(personRate("student", "Linear broadcast", own, pos)).toEqual({ basis: "hourly", cents: 900, plain: true });
   });
 });
+
+describe("imports and sports", () => {
+  it("won't give a show type with sports every position when the sport is missing, and a shift list uses the sport's positions", async () => {
+    const { importGames } = await import("@/app/schedule/import/actions");
+    const { eq } = await import("drizzle-orm");
+    await signInAs(d.admin.id);
+    const file = (csv: string, confirm = false) => {
+      const f = new FormData();
+      f.set("file", new File([csv], "x.csv", { type: "text/csv" }));
+      if (confirm) f.set("confirm", "1");
+      return f;
+    };
+    const games =
+      "Date,Game,Show Type,Sport,Call time,End\n12/9/2026,No sport game,Videoboard,,5 PM,9 PM\n12/9/2026,Odd sport game,Videoboard,Curling,5 PM,9 PM";
+    const check = await importGames(null, file(games));
+    expect(check!.problems.map((p) => p.message)).toEqual([
+      "Videoboard needs a Sport column: Baseball.",
+      'Videoboard has no sport called "Curling". Use one of: Baseball.',
+    ]);
+    expect(check!.adding).toBe(0);
+
+    const list =
+      "Date,Game,Show Type,Sport,Position,Employee,Call Time,End Time\n12/10/2026,Baseball vs. Tech 2,Videoboard,Baseball,Camera,,5 PM,9 PM";
+    expect(await importGames(null, file(list, true))).toMatchObject({ done: true });
+    const [game] = await d.db.select().from(d.s.events).where(eq(d.s.events.title, "Baseball vs. Tech 2"));
+    expect(game.sport).toBe("Baseball");
+    // The file's Camera plus the sport's second Camera; not Videoboard's usual Director.
+    expect((await d.db.select().from(d.s.shifts).where(eq(d.s.shifts.eventId, game.id))).map((s) => s.positionId)).toEqual([
+      d.camera.id,
+      d.camera.id,
+    ]);
+  });
+});
