@@ -130,6 +130,8 @@ export async function seedSampleDepartment(db: Db) {
         linearRateCents: RATES[name] ? RATES[name] * 5 : null,
         footballRateCents: RATES[name] ? RATES[name] * 6 : null,
         wepAvRateCents: RATES[name] ? RATES[name] + 200 : null,
+        // Like Office Hours: one hourly rate, students only (Jake, 2026-10-29).
+        ...(name === "Student Leadership Team" ? { hourlyOnly: true, hourlyRateCents: 900 } : {}),
       })),
     )
     .returning();

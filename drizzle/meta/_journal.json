@@ -365,6 +365,13 @@
       "when": 1792910000000,
       "tag": "0051_show_type_sports",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1792920000000,
+      "tag": "0052_student_leadership_hourly",
+      "breakpoints": true
     }
   ]
 }

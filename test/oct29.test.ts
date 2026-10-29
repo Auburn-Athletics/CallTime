@@ -185,3 +185,22 @@ describe("second show type in a games import", () => {
     expect(vbShifts.map((s) => s.positionId)).toEqual([d.camera.id, d.camera.id]);
   });
 });
+
+describe("student leadership team", () => {
+  it("is hourly-only at $9 for students after migration 0052", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { sql } = await import("drizzle-orm");
+    const [p] = await d.db
+      .insert(d.s.positions)
+      .values({ name: "Student Leadership Team", hourlyRateCents: 1500, linearRateCents: 7000 })
+      .returning();
+    await d.db.insert(d.s.personPositions).values({ personId: d.ann.id, positionId: p.id, hourlyRateCents: 1500 });
+    for (const stmt of readFileSync("drizzle/0052_student_leadership_hourly.sql", "utf8").split("--> statement-breakpoint"))
+      await d.db.execute(sql.raw(stmt));
+    const { personRate } = await import("@/lib/pay");
+    const [pos] = (await d.db.select().from(d.s.positions)).filter((x) => x.id === p.id);
+    const [own] = (await d.db.select().from(d.s.personPositions)).filter((x) => x.positionId === p.id);
+    expect(pos).toMatchObject({ hourlyOnly: true, hourlyRateCents: 900, tesRateCents: null, linearRateCents: null });
+    expect(personRate("student", "Linear broadcast", own, pos)).toEqual({ basis: "hourly", cents: 900, plain: true });
+  });
+});

@@ -9,6 +9,7 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
   // October 29, 2026
+  { date: "2026-10-29", for: "admin", text: "Student Leadership Team now pays like Office Hours: one hourly rate on every show type, $9 an hour for students (no TES rate). Change it in Payroll › Time Card." },
   { date: "2026-10-29", for: "scheduler", text: "Import Schedule now reads a Second Show Type column: each game gets a second crew, like New Game's second show type. A show type with sports (like Videoboard) uses the Sport column's positions. In a one-row-per-shift file, the same game on the same day with two show types becomes one game with two crews." },
   { date: "2026-10-29", for: "admin", text: "Show types can have sports, each with its own positions and how many: open a show type on Staff › Show Types and use + Add Sport (it starts with the show type's positions). Built for videoboard, where the crew depends on the sport." },
   { date: "2026-10-29", for: "scheduler", text: "New Game asks which sport when the show type has sports (like Videoboard), then starts with that sport's positions. The sport is saved on the game." },
