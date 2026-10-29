@@ -17,6 +17,7 @@ import {
   type OnShowEligible,
   type EventWithShifts,
   getEvent,
+  gamePayRates,
   getEventGroup,
   listPeople,
   listPositions,
@@ -28,7 +29,9 @@ import {
   weekHours,
 } from "@/lib/data";
 import { dayKey, formatDay, formatTime, nowLocal, toInputValue } from "@/lib/time";
-import { canManageGames, canSchedule, publishCheck, requirePage } from "@/lib/permissions";
+import { can, canManageGames, canSchedule, publishCheck, requirePage } from "@/lib/permissions";
+import { payBasis, perHour, pickRate, rateLabel, ratesOf, type Rate } from "@/lib/pay";
+import { GamePay, type GamePayRow } from "./game-pay";
 
 export default async function EventPage({ params }: { params: Promise<{ id: string }> }) {
   const viewer = await requirePage("scheduler");
@@ -66,6 +69,28 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   // Who changed this game: crews, publishing, releases and pickups.
   const history = await listAudit({ eventIds: [...new Set([event.groupId ?? event.id, ...crews.map((c) => c.id)])], limit: 50 });
   const canGame = crews.every((crew) => canManageGames(viewer, crew.showTypeId));
+  // Pay for This Game (Jake, 2026-10-29): administrators (and roles with Payroll and Reports) set a different rate per position.
+  const mayPay = can(viewer, "payroll");
+  const special = mayPay ? await gamePayRates(crews.map((c) => c.id)) : new Map<number, Map<number, number>>();
+  const payRows = (crew: EventWithShifts): GamePayRow[] => {
+    const typeName = showTypes.find((t) => t.id === crew.showTypeId)?.name;
+    return [...new Set(crew.shifts.map((s) => s.positionId))].map((positionId) => {
+      const p = allPositions.find((x) => x.id === positionId);
+      const usual: Rate | null = p?.hourlyOnly
+        ? p.hourlyRateCents == null
+          ? null
+          : { basis: "hourly", cents: p.hourlyRateCents, plain: true }
+        : pickRate(typeName, ratesOf(p));
+      return {
+        positionId,
+        name: p?.name ?? "Position",
+        usualCents: usual?.cents ?? null,
+        usualLabel: usual ? rateLabel(usual) : null,
+        gameCents: special.get(crew.id)?.get(positionId) ?? null,
+      };
+    });
+  };
+  const hasSpecial = crews.some((c) => (special.get(c.id)?.size ?? 0) > 0);
   const twoCrews = crews.length > 1;
   // Each crew can have its own call time and on air (Jake, 2026-10-13); then the times show by each crew.
   const ownTimes = crews.some((c) => c.callTime !== event.callTime || c.startsAt !== event.startsAt || c.endsAt !== event.endsAt);
@@ -288,6 +313,40 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
       )}
 
       {crews.map((crew, i) => crewBlock(crew, eligibleOf[i], lateOf[i], onShowOf[i]))}
+
+      {mayPay && crews.some((c) => c.shifts.length > 0) && (
+        <details className="card mt-8" open={hasSpecial}>
+          <summary className="cursor-pointer p-4 font-semibold">
+            Pay for This Game
+            {hasSpecial && (
+              <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-amber-200 ring-inset">
+                Special rates set
+              </span>
+            )}
+          </summary>
+          <div className="space-y-6 px-4 pb-4">
+            <p className="text-sm text-slate-600">
+              A different rate for this game only, such as extra pay over a holiday or school break. Everyone in that position on this game is paid it
+              instead of their usual rate; full-time staff still aren&rsquo;t paid. Leave a box blank for the usual rate. Payroll and the schedule
+              budget use it, and employees don&rsquo;t see pay.
+            </p>
+            {crews
+              .filter((c) => c.shifts.length > 0)
+              .map((crew) => {
+                const typeName = showTypes.find((t) => t.id === crew.showTypeId)?.name;
+                return (
+                  <GamePay
+                    key={crew.id}
+                    eventId={crew.id}
+                    heading={twoCrews ? `${typeName ?? "No show type"} crew` : undefined}
+                    unit={perHour(payBasis(typeName)) ? "per hour" : "per game"}
+                    rows={payRows(crew)}
+                  />
+                );
+              })}
+          </div>
+        </details>
+      )}
 
       <details className="card mt-8">
         <summary className="cursor-pointer p-4 font-semibold">History</summary>

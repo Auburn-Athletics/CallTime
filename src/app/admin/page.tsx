@@ -52,6 +52,7 @@ import { features } from "@/lib/features";
 import { dueMonths } from "@/lib/due-months";
 import { PermissionsList } from "./permissions";
 import { SlackForm } from "./social";
+import { AchievementTracker } from "./achievement-tracker";
 import { slackStatus } from "@/lib/slack";
 import { notifyTemplates } from "@/lib/notify";
 import { NotificationReadiness } from "./notification-readiness";
@@ -65,6 +66,7 @@ const SECTIONS = [
   { id: "time", label: "Time and Language" },
   { id: "notifications", label: "Notifications" },
   { id: "integration", label: "Integration" },
+  { id: "achievements", label: "Achievements" },
   { id: "activity", label: "Activity" },
   { id: "data", label: "Your Data" },
 ] as const;
@@ -75,9 +77,9 @@ type Section = (typeof SECTIONS)[number]["id"];
  * 2026-10-14): Customization (colors and logo), Scheduling (clock-in window,
  * hour limits, permissions), Time and Language (2026-10-15), Notifications (2026-10-20), Integration (Weather, Slack) and Activity.
  */
-export default async function AdminSettingsPage({ searchParams }: { searchParams: Promise<{ section?: string }> }) {
+export default async function AdminSettingsPage({ searchParams }: { searchParams: Promise<{ section?: string; a?: string; sort?: string }> }) {
   const me = await requirePage("admin");
-  const { section: asked } = await searchParams;
+  const { section: asked, a, sort } = await searchParams;
   const section: Section = SECTIONS.find((s) => s.id === (asked === "slack" ? "integration" : asked))?.id ?? "customization";
   return (
     <>
@@ -91,6 +93,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
       {section === "time" && <TimeSection />}
       {section === "notifications" && <NotificationsSection />}
       {section === "integration" && <IntegrationSection />}
+      {section === "achievements" && <AchievementTracker only={a} sort={sort} />}
       {section === "activity" && <ActivitySection />}
       {section === "data" && <DataSection />}
     </>

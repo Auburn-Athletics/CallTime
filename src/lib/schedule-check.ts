@@ -65,7 +65,7 @@ export async function checkSchedule(from: string, to: string, showTypeIds?: Set<
       issues.push({ kind: "qualified", eventId: s.eventId, when: s.startsAt, text: `${name}: ${where}` });
     else if (s.who && !certCurrent(s.who, s.positionId, s.startsAt))
       issues.push({ kind: "cert", eventId: s.eventId, when: s.startsAt, text: `${name}: ${where} (${certNames(s.positionId)})` });
-    if (s.who && !paysNothing(s.who.type) && !rateOf(s.personId, s.positionId, typeName.get(s.event.showTypeId ?? -1)))
+    if (s.who && !paysNothing(s.who.type) && !rateOf(s.personId, s.positionId, typeName.get(s.event.showTypeId ?? -1), s.eventId))
       issues.push({ kind: "rate", eventId: s.eventId, when: s.startsAt, text: `${name}: ${where}` });
     const days = new Set([s.startsAt.slice(0, 10), s.endsAt.slice(0, 10)]);
     const leave = offDays.find((u) => u.personId === s.personId && days.has(u.day));

@@ -351,6 +351,13 @@
       "when": 1792800000000,
       "tag": "0049_birthday_wishes",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1792900000000,
+      "tag": "0050_game_pay_rates",
+      "breakpoints": true
     }
   ]
 }

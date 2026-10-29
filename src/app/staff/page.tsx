@@ -10,7 +10,7 @@ import { BulkEditButton, BulkProvider, SelectAvatar } from "./bulk-edit";
 import { StaffTabs } from "./tabs";
 import { ImportStaff } from "./import-staff";
 import { isAdmin, requirePage } from "@/lib/permissions";
-import { approvePeople, deletePerson, resetJoinLink } from "@/app/actions";
+import { approvePeople, deletePeople, deletePerson, resetJoinLink } from "@/app/actions";
 import { joinCode } from "@/lib/settings";
 import { ConfirmButton } from "@/components/confirm-button";
 import { deleteMessage, TrashIcon } from "@/components/delete-person";
@@ -183,6 +183,23 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                     </ConfirmButton>
                   </form>
                 )}
+              </div>
+            )}
+
+            {list === "inactive" && !show && admin && people.length > 0 && (
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm text-slate-600">People who can&rsquo;t sign in. Delete them one at a time, or everyone listed here.</p>
+                <form action={deletePeople}>
+                  {people.map((p) => (
+                    <input key={p.id} type="hidden" name="ids" value={p.id} />
+                  ))}
+                  <ConfirmButton
+                    message={`Delete all ${people.length} inactive ${people.length === 1 ? "person" : "people"} listed? They come off the Staff lists for good and their upcoming shifts become open spots. Their past shifts, clock-ins and time sheets stay in Reports and Payroll.`}
+                    className="btn-danger"
+                  >
+                    Delete All ({people.length})
+                  </ConfirmButton>
+                </form>
               </div>
             )}
 

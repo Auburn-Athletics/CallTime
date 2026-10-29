@@ -153,7 +153,7 @@ export function PositionView({
   newGameTypes: ShowTypeWithPositions[];
   canPick: CanPick;
   /** The rate for a person (or an open spot) in a position and show type: theirs, else the position's. */
-  rateOf: (personId: number | null, positionId: number, showTypeName: string | null | undefined) => Rate | null;
+  rateOf: (personId: number | null, positionId: number, showTypeName: string | null | undefined, eventId?: number | null) => Rate | null;
 }) {
   const placed = placeShifts(events, typeById);
   const positionList = positions.map((p) => ({ id: p.id, name: p.name }));
@@ -165,7 +165,7 @@ export function PositionView({
     );
   // Budget: each shift's pay at the rate of whoever works it (Linear or Football per game, or hourly, by show type); open shifts use the position's rate.
   const cost = (p: Placed) => {
-    const rate = rateOf(p.shift.personId, p.shift.positionId, p.type?.name);
+    const rate = rateOf(p.shift.personId, p.shift.positionId, p.type?.name, p.event.id);
     return rate == null ? null : payFor(rate, hoursBetween(p.shift.startsAt, p.shift.endsAt));
   };
   const weekBudget = placed.reduce((n, p) => n + (cost(p) ?? 0), 0);

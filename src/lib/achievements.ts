@@ -89,6 +89,27 @@ export async function recentUnlocks(limit = 15) {
     .limit(limit);
 }
 
+/**
+ * Admin settings › Achievements (Jake, 2026-10-29): everyone on staff and every achievement they've
+ * earned, newest first, for the achievement tracker.
+ */
+export async function achievementTracker() {
+  const db = await getDb();
+  const [staff, earned] = await Promise.all([
+    db
+      .select({ id: people.id, firstName: people.firstName, lastName: people.lastName })
+      .from(people)
+      .where(and(eq(people.active, true), eq(people.approved, true), isNull(people.removedAt)))
+      .orderBy(asc(people.lastName), asc(people.firstName)),
+    db
+      .select({ ...earnedColumns, personId: personAchievements.personId })
+      .from(personAchievements)
+      .innerJoin(achievements, eq(achievements.id, personAchievements.achievementId))
+      .orderBy(desc(personAchievements.awardedAt), desc(personAchievements.id)),
+  ]);
+  return staff.map((p) => ({ ...p, earned: earned.filter((e) => e.personId === p.id) }));
+}
+
 /** Gives an achievement once (per ref), and tells the person when it's news. Returns whether it was new. */
 export async function unlock(
   a: { id: number; name: string; badge: string },

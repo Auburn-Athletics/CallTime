@@ -40,9 +40,9 @@ export async function ScheduledVsActual({ from, end }: { from: string; end: stri
   const person = new Map(staff.map((p) => [p.id, p]));
   let unpriced = 0;
   /** Cents for these hours at this person's rate for the position and show type; null when no rate is set. */
-  const pay = (personId: number, positionId: number | null, showTypeName: string | null, hours: number) => {
+  const pay = (personId: number, positionId: number | null, showTypeName: string | null, eventId: number | null, hours: number) => {
     if (paysNothing(person.get(personId)?.type)) return 0;
-    const rate = rateOf(personId, positionId, showTypeName);
+    const rate = rateOf(personId, positionId, showTypeName, eventId);
     if (!rate) unpriced++;
     return rate ? payFor(rate, hours) : 0;
   };
@@ -52,16 +52,19 @@ export async function ScheduledVsActual({ from, end }: { from: string; end: stri
   const byShift = new Map<number, number>();
   for (const p of worked) if (p.shiftId) byShift.set(p.shiftId, (byShift.get(p.shiftId) ?? 0) + p.hours);
   // Actual pay: a shift's clock-ins together (so a per-game rate pays once), and each clock-in with no shift on its own.
-  const groups = new Map<string, { personId: number; positionId: number | null; showTypeName: string | null; hours: number }>();
+  const groups = new Map<
+    string,
+    { personId: number; positionId: number | null; showTypeName: string | null; eventId: number | null; hours: number }
+  >();
   for (const p of worked) {
     const key = p.shiftId ? `s${p.shiftId}` : `p${p.id}`;
-    const g = groups.get(key) ?? { personId: p.personId, positionId: p.positionId, showTypeName: p.showTypeName, hours: 0 };
+    const g = groups.get(key) ?? { personId: p.personId, positionId: p.positionId, showTypeName: p.showTypeName, eventId: p.eventId, hours: 0 };
     g.hours += p.hours;
     groups.set(key, g);
   }
   const actualPay = new Map<string, number>();
-  for (const [key, g] of groups) actualPay.set(key, pay(g.personId, g.positionId, g.showTypeName, g.hours));
-  const scheduledPay = new Map(due.map((s) => [s.shiftId, pay(s.personId, s.positionId, s.showTypeName, s.hours)]));
+  for (const [key, g] of groups) actualPay.set(key, pay(g.personId, g.positionId, g.showTypeName, g.eventId, g.hours));
+  const scheduledPay = new Map(due.map((s) => [s.shiftId, pay(s.personId, s.positionId, s.showTypeName, s.eventId, s.hours)]));
 
   type Row = {
     personId: number;

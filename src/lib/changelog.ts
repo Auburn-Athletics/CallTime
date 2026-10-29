@@ -8,6 +8,10 @@ export type ChangeAudience = "all" | "admin" | "scheduler" | "employee";
 export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
+  // October 29, 2026
+  { date: "2026-10-29", for: "admin", text: "New Pay for This Game on each game's page: set a different rate for any position on just that game, like extra pay over a holiday or school break. \"Add $ to every usual rate\" fills them in quickly. Payroll, time sheets, the schedule budget and Reports use it; full-time staff still aren't paid, and employees never see pay." },
+  { date: "2026-10-29", for: "admin", text: "Staff › Inactive has a Delete All button (administrators only) that deletes everyone listed there at once. Like deleting one person, their upcoming shifts become open spots and their past work stays in Reports and Payroll." },
+  { date: "2026-10-29", for: "admin", text: "New Admin settings › Achievements: an achievement tracker showing every employee and the achievements they've earned, with dates. Pick one achievement to see who has it, or sort by most earned." },
   // October 27, 2026
   { date: "2026-10-27", for: "admin", text: "The CallTime website is ready for Google and AI search: a clearer page title and headings, a description search engines read, a sitemap, a robots file and an llms.txt summary, and it opens much faster (screenshots load as separate files; Lighthouse now scores 100 on speed, accessibility, best practices and SEO). It stays hidden from search until SEARCH_INDEXING is turned on (after the new domain and Auburn's IP answer); the signed-in app is never listed." },
   { date: "2026-10-27", for: "admin", text: "Fixed: the CallTime website's browser-tab icon now shows." },

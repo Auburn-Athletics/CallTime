@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { SeenEye, StatusBadge } from "@/components/ui";
-import { getPerson, hourLimitFor, listPositions, listShowTypesWithPositions, recentShiftsFor, upcomingShiftsFor } from "@/lib/data";
+import { gamePayRates, getPerson, hourLimitFor, listPositions, listShowTypesWithPositions, recentShiftsFor, upcomingShiftsFor } from "@/lib/data";
 import { money } from "@/lib/money";
-import { payBasis, payFor, paysNothing, personRate, rateLabel, ratesOf, startingHourly, type Rate } from "@/lib/pay";
+import { gameRate, payBasis, payFor, paysNothing, personRate, rateLabel, ratesOf, startingHourly, type Rate } from "@/lib/pay";
 import { formatTime, hoursBetween, toDate, weekSpan } from "@/lib/time";
 import { HourLimitPicker } from "./hour-limit";
 import { PscRateForm } from "./psc-rate";
@@ -34,18 +34,19 @@ export async function profileData(person: Person, day: string) {
     recentShiftsFor(person.id, day),
     hourLimitFor(person, day),
   ]);
+  const special = await gamePayRates([...new Set([...upcoming, ...recent].map((s) => s.eventId))]);
 
   // The rate they're paid for a position in a show type (Linear or Football per game, else hourly): their own, else the position's.
   // Full-time staff are paid $0.
   const ownRate = new Map(person.positionRates.map((r) => [r.positionId, r]));
-  const rateOf = (positionId: number, showTypeId: number | null) =>
-    personRate(
-      person.type,
-      showTypes.find((t) => t.id === showTypeId)?.name,
-      ownRate.get(positionId),
-      positions.find((p) => p.id === positionId),
-      person.pscRateCents,
-    );
+  // Pay for This Game, when the game has one for the position, wins.
+  const rateOf = (positionId: number, showTypeId: number | null, eventId?: number) => {
+    const typeName = showTypes.find((t) => t.id === showTypeId)?.name;
+    const position = positions.find((p) => p.id === positionId);
+    const forGame = eventId == null ? undefined : special.get(eventId)?.get(positionId);
+    if (forGame != null) return gameRate(person.type, typeName, position, forGame);
+    return personRate(person.type, typeName, ownRate.get(positionId), position, person.pscRateCents);
+  };
 
   // A position's starting rates for this person; an hourly-only one starts at the student or TES rate.
   const assignmentRates = (x: (typeof positions)[number] | undefined) =>
@@ -69,7 +70,7 @@ type Data = Awaited<ReturnType<typeof profileData>>;
 /** One shift as a date block, the time window, the game and position, and what it pays. */
 function ShiftItem({ s, rateOf, link, aside }: { s: ShiftLine; rateOf: Data["rateOf"] | null; link: boolean; aside?: React.ReactNode }) {
   const d = toDate(s.startsAt);
-  const rate: Rate | null = rateOf ? rateOf(s.positionId, s.showTypeId) : null;
+  const rate: Rate | null = rateOf ? rateOf(s.positionId, s.showTypeId, s.eventId) : null;
   return (
     <li className="flex items-center gap-3 px-4 py-2.5">
       <div className="w-10 shrink-0 border-r border-slate-200 pr-3 text-center leading-tight">

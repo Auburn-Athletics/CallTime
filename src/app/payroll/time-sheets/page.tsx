@@ -32,7 +32,7 @@ export default async function ConfirmedTimeSheetsPage({ searchParams }: { search
   const hoursOf = (p: Punch) => workedHours(p, p.clockOut!);
   const total = rows.reduce((n, p) => n + hoursOf(p), 0);
   // Pay in cents: the person's Linear or Football rate per game for those show types, else hours times their hourly rate.
-  const rate = (p: Punch) => rateOf(p.personId, p.positionId, p.showTypeName);
+  const rate = (p: Punch) => rateOf(p.personId, p.positionId, p.showTypeName, p.eventId);
   const payOf = (p: Punch) => {
     const r = rate(p);
     return r == null ? null : payFor(r, hoursOf(p));

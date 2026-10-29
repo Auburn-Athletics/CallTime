@@ -2,9 +2,10 @@ import "server-only";
 import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, notInArray, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
-import { personRate, ratesOf } from "@/lib/pay";
+import { gameRate, personRate, ratesOf } from "@/lib/pay";
 import {
   documents,
+  eventPayRates,
   events,
   people,
   personPhotos,
@@ -1008,21 +1009,36 @@ export async function positionRates() {
  */
 export async function payRateLookup() {
   const db = await getDb();
-  const [own, list, staff] = await Promise.all([
+  const [own, list, staff, games] = await Promise.all([
     db.select().from(personPositions),
     listPositions(),
     db.select({ id: people.id, type: people.type, pscRateCents: people.pscRateCents }).from(people),
+    db.select().from(eventPayRates),
   ]);
   const mine = new Map(own.map((r) => [`${r.personId}:${r.positionId}`, r]));
   const who = new Map(staff.map((p) => [p.id, p]));
   const base = new Map(list.map((p) => [p.id, p]));
-  return (personId: number | null, positionId: number | null, showTypeName: string | null | undefined) => {
+  const forGame = new Map(games.map((g) => [`${g.eventId}:${g.positionId}`, g.rateCents]));
+  return (personId: number | null, positionId: number | null, showTypeName: string | null | undefined, eventId?: number | null) => {
     if (positionId == null) return null;
     const m = personId == null ? undefined : mine.get(`${personId}:${positionId}`);
     const b = base.get(positionId);
     const person = personId == null ? undefined : who.get(personId);
+    // Pay for This Game wins over everyone's usual rate for that position on that game.
+    const special = eventId == null ? undefined : forGame.get(`${eventId}:${positionId}`);
+    if (special != null) return gameRate(person?.type, showTypeName, b, special);
     return personRate(person?.type, showTypeName, m, b, person?.pscRateCents);
   };
+}
+
+/** Pay for This Game rates on these games, by event id then position id. */
+export async function gamePayRates(eventIds: number[]) {
+  if (!eventIds.length) return new Map<number, Map<number, number>>();
+  const db = await getDb();
+  const rows = await db.select().from(eventPayRates).where(inArray(eventPayRates.eventId, eventIds));
+  const out = new Map<number, Map<number, number>>();
+  for (const r of rows) out.set(r.eventId, (out.get(r.eventId) ?? new Map()).set(r.positionId, r.rateCents));
+  return out;
 }
 
 /** Someone's most recent shifts that started before `beforeDay`, newest first. */

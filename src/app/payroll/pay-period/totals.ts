@@ -116,7 +116,7 @@ export async function periodTotals(from: string, end: string) {
     const column = basis === "linear" || basis === "football" ? basis : null;
     // With no clocking in, every published shift pays its flat rate.
     if ((!flat && clockIn) || !s.published || paysNothing(s.type)) continue;
-    const rate = rateOf(s.personId, s.positionId, s.showTypeName);
+    const rate = rateOf(s.personId, s.positionId, s.showTypeName, s.eventId);
     lines.push({
       ...who(s.personId, s.firstName, s.lastName),
       day: s.startsAt.slice(0, 10),
@@ -133,7 +133,7 @@ export async function periodTotals(from: string, end: string) {
     const basis = payBasis(p.showTypeName);
     if (!hourlyType(basis) || paysNothing(byId.get(p.personId)?.type)) continue;
     const own = isOwn(p.showTypeName);
-    const rate = rateOf(p.personId, p.positionId, p.showTypeName);
+    const rate = rateOf(p.personId, p.positionId, p.showTypeName, p.eventId);
     const hours = workedHours(p, p.clockOut!);
     lines.push({
       ...who(p.personId, p.firstName, p.lastName),

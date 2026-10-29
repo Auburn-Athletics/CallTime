@@ -18,7 +18,7 @@ export async function approvedRows(q: URLSearchParams) {
     punchesBetween(from, addDays(to, 1), { personId: Number(q.get("person")) || undefined, finishedOnly: true, approved: true }),
   ]);
   const rows = (showId ? all.filter((p) => p.showTypeId === showId) : all).reverse().map((p) => {
-    const rate = rateOf(p.personId, p.positionId, p.showTypeName);
+    const rate = rateOf(p.personId, p.positionId, p.showTypeName, p.eventId);
     const hours = workedHours(p, p.clockOut!);
     return {
       personId: p.personId,

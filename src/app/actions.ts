@@ -1132,6 +1132,45 @@ export async function deletePerson(form: FormData) {
   if (form.get("from") === "profile") redirect("/staff?list=inactive");
 }
 
+/**
+ * Delete All on Staff › Inactive (Jake, 2026-10-29): deletes everyone listed there at once, the same
+ * way as one at a time. Only inactive people, never the administrator doing it.
+ */
+export async function deletePeople(form: FormData) {
+  const me = await requireRole("admin");
+  const ids = [...new Set(form.getAll("ids").map((v) => id.parse(v)))].filter((x) => x !== me.id);
+  if (!ids.length) return;
+  const db = await getDb();
+  const now = nowLocal();
+  const gone = await db.transaction(async (tx) => {
+    const rows = await tx
+      .update(people)
+      .set({ removedAt: now })
+      .where(and(inArray(people.id, ids), eq(people.active, false), isNull(people.removedAt)))
+      .returning({ id: people.id, firstName: people.firstName, lastName: people.lastName });
+    if (rows.length)
+      await tx
+        .update(shifts)
+        .set({ personId: null, status: "open", seenAt: null, publishedAt: null, ...NOT_RELEASED })
+        .where(
+          and(
+            inArray(
+              shifts.personId,
+              rows.map((r) => r.id),
+            ),
+            gt(shifts.startsAt, now),
+          ),
+        );
+    return rows;
+  });
+  if (gone.length)
+    await audit(
+      "person.deleted",
+      `Deleted ${gone.length} inactive ${gone.length === 1 ? "person" : "people"} from staff (kept in reports): ${gone.map((p) => `${p.firstName} ${p.lastName}`).join(", ")}.`,
+    );
+  revalidatePath("/", "layout");
+}
+
 export async function setPersonActive(form: FormData) {
   const me = await requireRole("admin");
   const personId = id.parse(form.get("id"));

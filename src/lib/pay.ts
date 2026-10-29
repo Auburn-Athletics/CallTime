@@ -177,6 +177,20 @@ export const personRate = (
   return paysNothing(personType) ? { basis: payBasis(showTypeName), cents: 0 } : pickRate(showTypeName, ratesOf(own, position));
 };
 
+/**
+ * A Pay for This Game rate (Jake, 2026-10-29): paid in the game's own rate type (per hour or per game),
+ * in place of the person's and the position's rates. Full-time staff still aren't paid.
+ */
+export const gameRate = (
+  personType: string | null | undefined,
+  showTypeName: string | null | undefined,
+  position: HourlyOnly | null | undefined,
+  cents: number,
+): Rate =>
+  position?.hourlyOnly
+    ? { basis: "hourly", cents: paysNothing(personType) ? 0 : cents, plain: true }
+    : { basis: payBasis(showTypeName), cents: paysNothing(personType) ? 0 : cents };
+
 type RateRow = {
   hourlyRateCents?: number | null;
   vbRateCents?: number | null;

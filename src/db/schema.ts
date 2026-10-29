@@ -894,3 +894,19 @@ export const birthdayWishes = pgTable(
   },
   (t) => [uniqueIndex("birthday_wishes_once").on(t.fromPersonId, t.toPersonId, t.year), index("birthday_wishes_to").on(t.toPersonId, t.year)],
 );
+
+// Pay for This Game (Jake, 2026-10-29): a different rate for one position on one game (a holiday
+// or school break bonus), in the game's own rate type. Full-time staff still aren't paid.
+export const eventPayRates = pgTable(
+  "event_pay_rates",
+  {
+    eventId: integer("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    positionId: integer("position_id")
+      .notNull()
+      .references(() => positions.id, { onDelete: "cascade" }),
+    rateCents: integer("rate_cents").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.eventId, t.positionId] })],
+);
