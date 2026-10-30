@@ -18,6 +18,7 @@ import {
   showTypeSportPositions,
   showTypeSports,
   showTypes,
+  shiftDetailTemplates,
   timePunches,
   leaveRequests,
   availabilitySlots,
@@ -167,6 +168,32 @@ export async function seedSampleDepartment(db: Db) {
   await db
     .insert(showTypeSportPositions)
     .values(sportRows.flatMap((sp) => Object.entries(SPORT_POSITIONS[sp.name]).map(([p, count]) => ({ sportId: sp.id, positionId: pos[p], count }))));
+
+  // Shift Details (Jake, 2026-10-30): where to start, pass and dress code, per show type and sport.
+  await db.insert(shiftDetailTemplates).values([
+    {
+      showTypeId: show["Linear broadcast"],
+      startAt: "Production truck in Lot B. Check in with the producer at the truck door.",
+      pass: "yes",
+      passNote: "Pick up your credential at the media gate on the north side.",
+      dressCode: "Navy department polo, khakis, closed-toe shoes.",
+    },
+    {
+      showTypeId: show["Digital broadcast"],
+      startAt: "Control room, second floor of the athletics building.",
+      pass: "no",
+      dressCode: "Department polo or quarter-zip, no shorts.",
+    },
+    {
+      showTypeId: show["Videoboard"],
+      startAt: "Videoboard control room.",
+      pass: "yes",
+      passNote: "Your season pass gets you in.",
+      dressCode: "Black department polo.",
+    },
+    { showTypeId: show["Videoboard"], sport: "Baseball", startAt: "Press box, third floor at the ballpark. Use the stairs behind home plate." },
+    { showTypeId: show["Videoboard"], sport: "Volleyball", startAt: "Arena control room, behind section 104.", pass: "no" },
+  ]);
 
   const start = today();
   const personRows = await db

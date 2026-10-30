@@ -110,7 +110,7 @@ export default async function ReportsPage({
       q.set("to", to);
     }
     const show = "show" in over ? over.show : showId;
-    if (show && r === "coverage") q.set("show", String(show));
+    if (show && (r === "coverage" || r === "graduation")) q.set("show", String(show));
     if (r === "hours" && (over.sort ?? (r === report ? sort : "name")) !== "name") q.set("sort", over.sort ?? sort);
     if (r === "hours" && over.dir) q.set("dir", over.dir);
     return `/reports?${q}`;
@@ -129,7 +129,7 @@ export default async function ReportsPage({
         : `${formatShortDay(`${from} 00:00:00`)} – ${formatShortDay(`${to} 00:00:00`)}`;
 
   const [{ totals: unsorted }, allEvents, showTypes, roster] = await Promise.all([
-    hoursReport(from, end),
+    hoursReport(from, end, report === "graduation" ? showId : null),
     listEvents(from, end),
     listShowTypes(),
     report === "graduation" ? listPeople({ includeInactive: true }) : [],
@@ -253,7 +253,20 @@ export default async function ReportsPage({
           {report === "coverage" && <input type="hidden" name="span" value="timeline" />}
           {report === "hours" && sort !== "name" && <input type="hidden" name="sort" value={sort} />}
           {report === "hours" && search.dir && <input type="hidden" name="dir" value={dir} />}
-          {showId && <input type="hidden" name="show" value={showId} />}
+          {showId && report !== "graduation" && <input type="hidden" name="show" value={showId} />}
+          {report === "graduation" && (
+            <label>
+              <span className="label">Show Type</span>
+              <select name="show" defaultValue={showId ?? ""} className="input">
+                <option value="">All Show Types</option>
+                {showTypes.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label>
             <span className="label">From</span>
             <input type="date" name="from" defaultValue={from} className="input" />
@@ -280,30 +293,30 @@ export default async function ReportsPage({
           </div>
           {totals.length ? (
             <div className="relative overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-slate-50 text-left text-xs font-medium text-slate-500">
-                <tr>
-                  <SortHeader col="name" label="Name" sort={sort} dir={dir} link={link} />
-                  <SortHeader col="type" label="Type" sort={sort} dir={dir} link={link} className="hidden sm:table-cell" />
-                  <SortHeader col="shifts" label="Shifts" sort={sort} dir={dir} link={link} right />
-                  <SortHeader col="hours" label="Hours" sort={sort} dir={dir} link={link} right />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {totals.map((t) => (
-                  <tr key={t.personId}>
-                    <td className="px-4 py-2">
-                      <Link href={`/staff/${t.personId}`} className="hover:underline">
-                        {t.name}
-                      </Link>
-                    </td>
-                    <td className="hidden px-4 py-2 text-slate-500 sm:table-cell">{typeLabel(t.type, t.employeeTypeId)}</td>
-                    <td className="px-4 py-2 text-right tabular-nums">{t.shifts}</td>
-                    <td className="px-4 py-2 text-right font-medium tabular-nums">{t.hours.toFixed(1)}</td>
+              <table className="w-full text-sm">
+                <thead className="bg-slate-50 text-left text-xs font-medium text-slate-500">
+                  <tr>
+                    <SortHeader col="name" label="Name" sort={sort} dir={dir} link={link} />
+                    <SortHeader col="type" label="Type" sort={sort} dir={dir} link={link} className="hidden sm:table-cell" />
+                    <SortHeader col="shifts" label="Shifts" sort={sort} dir={dir} link={link} right />
+                    <SortHeader col="hours" label="Hours" sort={sort} dir={dir} link={link} right />
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {totals.map((t) => (
+                    <tr key={t.personId}>
+                      <td className="px-4 py-2">
+                        <Link href={`/staff/${t.personId}`} className="hover:underline">
+                          {t.name}
+                        </Link>
+                      </td>
+                      <td className="hidden px-4 py-2 text-slate-500 sm:table-cell">{typeLabel(t.type, t.employeeTypeId)}</td>
+                      <td className="px-4 py-2 text-right tabular-nums">{t.shifts}</td>
+                      <td className="px-4 py-2 text-right font-medium tabular-nums">{t.hours.toFixed(1)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           ) : (
             <div className="p-4">
@@ -372,55 +385,55 @@ export default async function ReportsPage({
             </div>
             {events.length ? (
               <div className="relative overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-slate-50 text-left text-xs font-medium text-slate-500">
-                  <tr>
-                    <th className="w-10 py-2 pr-0 pl-4">
-                      <CheckAllEvents />
-                    </th>
-                    <th className="px-4 py-2">Event</th>
-                    <th className="hidden px-4 py-2 sm:table-cell">Show type</th>
-                    <th className="px-4 py-2 text-right">Confirmed</th>
-                    <th className="px-4 py-2 text-right">Open</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {events.map((e) => {
-                    const c = coverage(e);
-                    return (
-                      <tr key={e.id}>
-                        <td className="py-2 pr-0 pl-4 align-top">
-                          <input
-                            type="checkbox"
-                            name="id"
-                            value={e.id}
-                            form="coverage-download"
-                            aria-label={`Download ${e.title}`}
-                            className="mt-0.5 h-4 w-4 accent-brand"
-                          />
-                        </td>
-                        <td className="px-4 py-2">
-                          <Link href={`/events/${e.id}`} className="hover:underline">
-                            {e.title}
-                          </Link>
-                          <span className="block text-xs text-slate-500">{formatShortDay(e.callTime)}</span>
-                          {/* On phones the show type sits under the event. */}
-                          <span className="mt-1 block sm:hidden">
+                <table className="w-full text-sm">
+                  <thead className="bg-slate-50 text-left text-xs font-medium text-slate-500">
+                    <tr>
+                      <th className="w-10 py-2 pr-0 pl-4">
+                        <CheckAllEvents />
+                      </th>
+                      <th className="px-4 py-2">Event</th>
+                      <th className="hidden px-4 py-2 sm:table-cell">Show type</th>
+                      <th className="px-4 py-2 text-right">Confirmed</th>
+                      <th className="px-4 py-2 text-right">Open</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {events.map((e) => {
+                      const c = coverage(e);
+                      return (
+                        <tr key={e.id}>
+                          <td className="py-2 pr-0 pl-4 align-top">
+                            <input
+                              type="checkbox"
+                              name="id"
+                              value={e.id}
+                              form="coverage-download"
+                              aria-label={`Download ${e.title}`}
+                              className="mt-0.5 h-4 w-4 accent-brand"
+                            />
+                          </td>
+                          <td className="px-4 py-2">
+                            <Link href={`/events/${e.id}`} className="hover:underline">
+                              {e.title}
+                            </Link>
+                            <span className="block text-xs text-slate-500">{formatShortDay(e.callTime)}</span>
+                            {/* On phones the show type sits under the event. */}
+                            <span className="mt-1 block sm:hidden">
+                              <ShowTypeChip showType={typeById.get(e.showTypeId ?? -1)} />
+                            </span>
+                          </td>
+                          <td className="hidden px-4 py-2 sm:table-cell">
                             <ShowTypeChip showType={typeById.get(e.showTypeId ?? -1)} />
-                          </span>
-                        </td>
-                        <td className="hidden px-4 py-2 sm:table-cell">
-                          <ShowTypeChip showType={typeById.get(e.showTypeId ?? -1)} />
-                        </td>
-                        <td className="px-4 py-2 text-right tabular-nums">
-                          {c.confirmed}/{c.total}
-                        </td>
-                        <td className={`px-4 py-2 text-right tabular-nums ${c.open ? "font-medium text-amber-700" : ""}`}>{c.open}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                          </td>
+                          <td className="px-4 py-2 text-right tabular-nums">
+                            {c.confirmed}/{c.total}
+                          </td>
+                          <td className={`px-4 py-2 text-right tabular-nums ${c.open ? "font-medium text-amber-700" : ""}`}>{c.open}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
             ) : (
               <div className="p-4">
@@ -434,36 +447,39 @@ export default async function ReportsPage({
       {report === "graduation" && (
         <section className="card">
           <div className="flex items-baseline justify-between border-b border-slate-100 p-4">
-            <h2 className="font-semibold">Shifts by Graduation</h2>
+            <h2 className="font-semibold">
+              Shifts by Graduation
+              {showId && <span className="font-normal text-slate-500"> · {typeById.get(showId)?.name ?? "One show type"}</span>}
+            </h2>
             <p className="text-sm text-slate-500">
               {totals.reduce((n, t) => n + t.shifts, 0)} confirmed shifts · {totalHours.toFixed(1)} hours
             </p>
           </div>
           {byGraduation.length ? (
             <div className="relative overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-slate-50 text-left text-xs font-medium text-slate-500">
-                <tr>
-                  <th className="px-4 py-2">Graduation</th>
-                  <th className="px-4 py-2 text-right">People</th>
-                  <th className="px-4 py-2 text-right">Shifts</th>
-                  <th className="px-4 py-2 text-right">Hours</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {byGraduation.map((g) => (
-                  <tr key={g.key} className="align-top">
-                    <td className="px-4 py-2">
-                      <span className={`font-medium ${g.key.startsWith("~") ? "text-slate-500" : ""}`}>{g.label}</span>
-                      <span className="block text-xs text-slate-500">{g.people.join(", ")}</span>
-                    </td>
-                    <td className="px-4 py-2 text-right tabular-nums">{g.people.length}</td>
-                    <td className="px-4 py-2 text-right font-medium tabular-nums">{g.shifts}</td>
-                    <td className="px-4 py-2 text-right tabular-nums">{g.hours.toFixed(1)}</td>
+              <table className="w-full text-sm">
+                <thead className="bg-slate-50 text-left text-xs font-medium text-slate-500">
+                  <tr>
+                    <th className="px-4 py-2">Graduation</th>
+                    <th className="px-4 py-2 text-right">People</th>
+                    <th className="px-4 py-2 text-right">Shifts</th>
+                    <th className="px-4 py-2 text-right">Hours</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {byGraduation.map((g) => (
+                    <tr key={g.key} className="align-top">
+                      <td className="px-4 py-2">
+                        <span className={`font-medium ${g.key.startsWith("~") ? "text-slate-500" : ""}`}>{g.label}</span>
+                        <span className="block text-xs text-slate-500">{g.people.join(", ")}</span>
+                      </td>
+                      <td className="px-4 py-2 text-right tabular-nums">{g.people.length}</td>
+                      <td className="px-4 py-2 text-right font-medium tabular-nums">{g.shifts}</td>
+                      <td className="px-4 py-2 text-right tabular-nums">{g.hours.toFixed(1)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           ) : (
             <div className="p-4">
@@ -471,8 +487,8 @@ export default async function ReportsPage({
             </div>
           )}
           <p className="border-t border-slate-100 p-4 text-xs text-slate-500">
-            Confirmed shifts in the range, by each person&apos;s expected graduation. TES and full-time staff without a date count as TES and
-            Full-time; anyone else without one counts as Blank.
+            Confirmed shifts in the range{showId ? " for this show type" : ""}, by each person&apos;s expected graduation. TES and full-time staff
+            without a date count as TES and Full-time; anyone else without one counts as Blank.
           </p>
         </section>
       )}
@@ -496,40 +512,40 @@ export default async function ReportsPage({
           </div>
           {trainings.length ? (
             <div className="relative overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-slate-50 text-left text-xs font-medium text-slate-500">
-                <tr>
-                  <th className="px-4 py-2">Training position</th>
-                  <th className="hidden px-4 py-2 text-right sm:table-cell">Sessions</th>
-                  <th className="px-4 py-2 text-right">People</th>
-                  <th className="px-4 py-2 text-right">Shifts</th>
-                  <th className="hidden px-4 py-2 text-right sm:table-cell">Open</th>
-                  <th className="px-4 py-2 text-right">Hours</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {trainings.map((t) => (
-                  <tr key={t.name} className="align-top">
-                    <td className="px-4 py-2">
-                      <span className="font-medium">{t.name}</span>
-                      <span className="block text-xs text-slate-500">
-                        {[...t.people]
-                          .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-                          .map(([name, n]) => (n > 1 ? `${name} (${n})` : name))
-                          .join(", ") || "No one scheduled yet"}
-                      </span>
-                    </td>
-                    <td className="hidden px-4 py-2 text-right tabular-nums sm:table-cell">{t.sessions.size}</td>
-                    <td className="px-4 py-2 text-right tabular-nums">{t.people.size}</td>
-                    <td className="px-4 py-2 text-right font-medium tabular-nums">{t.filled}</td>
-                    <td className={`hidden px-4 py-2 text-right tabular-nums sm:table-cell ${t.open ? "font-medium text-amber-700" : ""}`}>
-                      {t.open}
-                    </td>
-                    <td className="px-4 py-2 text-right tabular-nums">{t.hours.toFixed(1)}</td>
+              <table className="w-full text-sm">
+                <thead className="bg-slate-50 text-left text-xs font-medium text-slate-500">
+                  <tr>
+                    <th className="px-4 py-2">Training position</th>
+                    <th className="hidden px-4 py-2 text-right sm:table-cell">Sessions</th>
+                    <th className="px-4 py-2 text-right">People</th>
+                    <th className="px-4 py-2 text-right">Shifts</th>
+                    <th className="hidden px-4 py-2 text-right sm:table-cell">Open</th>
+                    <th className="px-4 py-2 text-right">Hours</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {trainings.map((t) => (
+                    <tr key={t.name} className="align-top">
+                      <td className="px-4 py-2">
+                        <span className="font-medium">{t.name}</span>
+                        <span className="block text-xs text-slate-500">
+                          {[...t.people]
+                            .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+                            .map(([name, n]) => (n > 1 ? `${name} (${n})` : name))
+                            .join(", ") || "No one scheduled yet"}
+                        </span>
+                      </td>
+                      <td className="hidden px-4 py-2 text-right tabular-nums sm:table-cell">{t.sessions.size}</td>
+                      <td className="px-4 py-2 text-right tabular-nums">{t.people.size}</td>
+                      <td className="px-4 py-2 text-right font-medium tabular-nums">{t.filled}</td>
+                      <td className={`hidden px-4 py-2 text-right tabular-nums sm:table-cell ${t.open ? "font-medium text-amber-700" : ""}`}>
+                        {t.open}
+                      </td>
+                      <td className="px-4 py-2 text-right tabular-nums">{t.hours.toFixed(1)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           ) : (
             <div className="p-4">

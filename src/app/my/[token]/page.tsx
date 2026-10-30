@@ -17,6 +17,8 @@ import { SwapRequests, SwapShift } from "@/components/swap-shift";
 import { swapItemsFor } from "@/lib/swaps";
 import { CrewList } from "@/components/crew-list";
 import { MatchupPreview } from "@/components/matchup-preview";
+import { ShiftDetails } from "@/components/shift-details";
+import { listShiftDetailTemplates, shiftDetailsFor } from "@/lib/shift-details";
 import { sportOf } from "@/lib/matchup-sports";
 import {
   getPhoto,
@@ -44,12 +46,14 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
 
   const day = today();
   await markShiftsSeen(person.id, day, nowLocal());
-  const [shifts, showTypes, photo, notes] = await Promise.all([
+  const [shifts, showTypes, photo, notes, detailTemplates] = await Promise.all([
     upcomingShiftsFor(person.id, day, { publishedOnly: true }),
     listShowTypes(),
     getPhoto(person.id),
     notificationsFor(person.id, 1),
+    listShiftDetailTemplates(),
   ]);
+  const detailsOf = (s: (typeof shifts)[number]) => shiftDetailsFor(detailTemplates, s);
   const [clock, leave, offers, swaps, polls] = await Promise.all([
     clockState(person.id, nowLocal()),
     listLeave({ personId: person.id }),
@@ -136,6 +140,7 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
                       )}
                       <CrewList shiftId={s.id} token={token} label={s.title} />
                       {features().matchup && sportOf(s) && <MatchupPreview shiftId={s.id} token={token} label={s.title} />}
+                      {detailsOf(s) && <ShiftDetails details={detailsOf(s)!} label={s.title} />}
                     </>
                   }
                 />
@@ -143,6 +148,7 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
                 <div className="mt-3 flex flex-wrap gap-2">
                   <CrewList shiftId={s.id} token={token} label={s.title} />
                   {features().matchup && sportOf(s) && <MatchupPreview shiftId={s.id} token={token} label={s.title} />}
+                  {detailsOf(s) && <ShiftDetails details={detailsOf(s)!} label={s.title} />}
                 </div>
               )}
             </li>

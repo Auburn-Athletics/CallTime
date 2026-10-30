@@ -938,3 +938,24 @@ export const showTypeSportPositions = pgTable(
   },
   (t) => [primaryKey({ columns: [t.sportId, t.positionId] })],
 );
+
+// Shift Details (Jake, 2026-10-30): where to start, whether the event needs a pass, and the dress code,
+// per show type. A row with a sport is for that sport's games and wins over the show type's own row.
+export const shiftDetailTemplates = pgTable(
+  "shift_detail_templates",
+  {
+    id: serial("id").primaryKey(),
+    showTypeId: integer("show_type_id")
+      .notNull()
+      .references(() => showTypes.id, { onDelete: "cascade" }),
+    /** Blank for every game of the show type. */
+    sport: text("sport").notNull().default(""),
+    startAt: text("start_at").notNull().default(""),
+    /** "yes", "no", or blank when not set. */
+    pass: text("pass").notNull().default(""),
+    passNote: text("pass_note").notNull().default(""),
+    dressCode: text("dress_code").notNull().default(""),
+    updatedAt: timestamp("updated_at", { mode: "string" }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("shift_detail_templates_key").on(t.showTypeId, sql`lower(${t.sport})`)],
+);

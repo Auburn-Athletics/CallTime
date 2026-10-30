@@ -486,7 +486,7 @@ export type HoursRow = {
 };
 
 /** Confirmed hours per person for shifts starting in [fromDay, toDay). */
-export async function hoursReport(fromDay: string, toDay: string) {
+export async function hoursReport(fromDay: string, toDay: string, showTypeId?: number | null) {
   const db = await getDb();
   const rows = await db
     .select({
@@ -503,7 +503,15 @@ export async function hoursReport(fromDay: string, toDay: string) {
     .innerJoin(people, eq(people.id, shifts.personId))
     .innerJoin(events, eq(events.id, shifts.eventId))
     .innerJoin(positions, eq(positions.id, shifts.positionId))
-    .where(and(eq(shifts.status, "confirmed"), gte(shifts.startsAt, `${fromDay} 00:00:00`), lt(shifts.startsAt, `${toDay} 00:00:00`)))
+    .where(
+      and(
+        eq(shifts.status, "confirmed"),
+        gte(shifts.startsAt, `${fromDay} 00:00:00`),
+        lt(shifts.startsAt, `${toDay} 00:00:00`),
+        // One show type only, for Shifts by Graduation (Jake, 2026-10-30).
+        showTypeId ? eq(events.showTypeId, showTypeId) : undefined,
+      ),
+    )
     .orderBy(asc(people.name), asc(shifts.startsAt));
 
   const totals = new Map<number, HoursRow>();

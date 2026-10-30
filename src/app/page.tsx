@@ -14,6 +14,8 @@ import { SwapRequests, SwapShift } from "@/components/swap-shift";
 import { swapItemsFor } from "@/lib/swaps";
 import { CrewList } from "@/components/crew-list";
 import { MatchupPreview } from "@/components/matchup-preview";
+import { ShiftDetails } from "@/components/shift-details";
+import { listShiftDetailTemplates, shiftDetailsFor } from "@/lib/shift-details";
 import { sportOf } from "@/lib/matchup-sports";
 import { EventCard } from "@/components/event-card";
 import { BirthdayBanner, BirthdayCalendar, daysInMonth } from "@/components/birthdays";
@@ -498,7 +500,7 @@ async function EmployeeHome({
   polls: React.ReactNode;
 }) {
   const weatherOn = await weatherEnabled();
-  const [all, slack, forecast, weather, birthdays, files, swaps] = await Promise.all([
+  const [all, slack, forecast, weather, birthdays, files, swaps, detailTemplates] = await Promise.all([
     upcomingShiftsFor(me.id, day, { publishedOnly: true }),
     features().slack ? slackFeeds() : null,
     weatherOn ? loadForecast() : null,
@@ -506,8 +508,10 @@ async function EmployeeHome({
     Birthdays(day, month, false),
     SharedFiles(false),
     swapItemsFor(me.id),
+    listShiftDetailTemplates(),
   ]);
   const shifts = all.slice(0, 5);
+  const detailsOf = (s: (typeof shifts)[number]) => shiftDetailsFor(detailTemplates, s);
   const now = nowLocal();
   const panel = (id: string, title: string, body: React.ReactNode) =>
     body !== null && (
@@ -550,6 +554,7 @@ async function EmployeeHome({
                       {!s.releasedAt && <SwapShift shiftId={s.id} label={`${s.title} · ${s.positionName} · ${formatShortDay(s.startsAt)}`} />}
                       <CrewList shiftId={s.id} label={s.title} />
                       {features().matchup && sportOf(s) && <MatchupPreview shiftId={s.id} label={s.title} />}
+                      {detailsOf(s) && <ShiftDetails details={detailsOf(s)!} label={s.title} />}
                     </>
                   }
                 />
@@ -557,6 +562,7 @@ async function EmployeeHome({
                 <div className="mt-3 flex flex-wrap gap-2">
                   <CrewList shiftId={s.id} label={s.title} />
                   {features().matchup && sportOf(s) && <MatchupPreview shiftId={s.id} label={s.title} />}
+                  {detailsOf(s) && <ShiftDetails details={detailsOf(s)!} label={s.title} />}
                 </div>
               )}
             </li>

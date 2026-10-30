@@ -54,6 +54,7 @@ import { dueMonths } from "@/lib/due-months";
 import { PermissionsList } from "./permissions";
 import { SlackForm } from "./social";
 import { AchievementTracker } from "./achievement-tracker";
+import { ShiftDetailsSection } from "./shift-details";
 import { ClearStaffForm } from "./clear-staff";
 import { slackStatus } from "@/lib/slack";
 import { notifyTemplates } from "@/lib/notify";
@@ -68,6 +69,7 @@ const SECTIONS = [
   { id: "time", label: "Time and Language" },
   { id: "notifications", label: "Notifications" },
   { id: "integration", label: "Integration" },
+  { id: "shift-details", label: "Shift Details" },
   { id: "achievements", label: "Achievements" },
   { id: "activity", label: "Activity" },
   { id: "data", label: "Your Data" },
@@ -95,6 +97,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
       {section === "time" && <TimeSection />}
       {section === "notifications" && <NotificationsSection />}
       {section === "integration" && <IntegrationSection />}
+      {section === "shift-details" && <ShiftDetailsSection />}
       {section === "achievements" && <AchievementTracker only={a} sort={sort} />}
       {section === "activity" && <ActivitySection />}
       {section === "data" && <DataSection meId={me.id} />}

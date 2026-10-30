@@ -8,6 +8,10 @@ export type ChangeAudience = "all" | "admin" | "scheduler" | "employee";
 export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
+  // October 30, 2026
+  { date: "2026-10-30", for: "employee", text: "New Shift Details button beside Matchup Preview on your upcoming shifts: it shows where to start, whether the event needs a pass, and the dress code." },
+  { date: "2026-10-30", for: "admin", text: "New Admin settings › Shift Details: set where to start, whether a pass is required (with pass details), and the dress code for each show type, and for each sport within a show type. Employees see them in the Shift Details box on their upcoming shifts. A sport's template wins for that sport's games, and anything it leaves blank comes from the show type's." },
+  { date: "2026-10-30", for: "admin", text: "Reports › Shifts by Graduation has a Show Type pick, so you can run the report for one show type at a time (or All Show Types)." },
   // October 29, 2026
   { date: "2026-10-29", for: "scheduler", text: "Fixed: imported videoboard games got every Videoboard position. Import Schedule now uses the Sport column's positions for a show type with sports, and a row with no sport (or one the show type doesn't have) is listed to fix instead of imported with every position. One-row-per-shift files can have a Sport column too." },
   { date: "2026-10-29", for: "admin", text: "Student Leadership Team now pays like Office Hours: one hourly rate on every show type, $9 an hour for students (no TES rate). Change it in Payroll › Time Card." },
