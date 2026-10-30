@@ -127,4 +127,22 @@ describe("shift details", () => {
     await deleteShiftDetails(form({ id: before.find((x) => x.sport === "Baseball")!.id }));
     expect((await listShiftDetailTemplates()).map((x) => x.sport)).toEqual([""]);
   });
+
+  it("copies one show type's templates to another", async () => {
+    const { copyShiftDetails, saveShiftDetails } = await import("@/app/admin/shift-details-actions");
+    const { listShiftDetailTemplates } = await import("@/lib/shift-details");
+    await signInAs(d.sched.id);
+    await expect(copyShiftDetails(null, form({ fromId: boardId, toId: d.show.id }))).rejects.toThrow();
+    await signInAs(d.admin.id);
+    await saveShiftDetails(null, form({ showTypeId: d.show.id, startAt: "Old spot" }));
+    await saveShiftDetails(null, form({ showTypeId: d.show.id, sport: "Gymnastics", startAt: "Arena floor" }));
+    expect((await copyShiftDetails(null, form({ fromId: boardId, toId: boardId }))).error).toMatch(/different/);
+    expect((await copyShiftDetails(null, form({ fromId: boardId, toId: d.show.id }))).ok).toMatch(/Copied 1 template/);
+    const mine = (await listShiftDetailTemplates()).filter((x) => x.showTypeId === d.show.id);
+    expect(mine.map((x) => [x.sport, x.startAt])).toEqual([
+      ["", "Board control room"],
+      ["Gymnastics", "Arena floor"],
+    ]);
+    expect(mine[0]).toMatchObject({ pass: "yes", passNote: "Media gate", dressCode: "Black polo" });
+  });
 });

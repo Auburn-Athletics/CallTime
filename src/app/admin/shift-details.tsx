@@ -4,6 +4,7 @@ import { SPORTS } from "@/lib/matchup-sports";
 import { listShiftDetailTemplates, type ShiftDetailTemplate } from "@/lib/shift-details";
 import { deleteShiftDetails } from "./shift-details-actions";
 import { ShiftDetailsForm } from "./shift-details-form";
+import { CopyShiftDetails } from "./shift-details-copy";
 
 // Sports without a Matchup Preview, offered as Sport choices too (Gymnastics: Jake, 2026-10-30). Any sport can be typed in.
 const MORE_SPORTS = ["Gymnastics", "Equestrian", "Track & Field", "Swimming & Diving", "Golf", "Tennis", "Cross Country"];
@@ -60,6 +61,13 @@ export async function ShiftDetailsSection() {
                       </li>
                     ))}
                   </ul>
+                )}
+                {mine.length > 0 && types.length > 1 && (
+                  <CopyShiftDetails
+                    fromId={t.id}
+                    fromName={t.name}
+                    others={types.filter((o) => o.id !== t.id).map((o) => ({ id: o.id, name: o.name }))}
+                  />
                 )}
                 <details className="mt-2">
                   <summary className="cursor-pointer text-sm font-medium text-brand">

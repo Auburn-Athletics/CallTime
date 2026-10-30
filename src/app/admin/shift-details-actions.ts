@@ -72,3 +72,42 @@ export async function deleteShiftDetails(form: FormData) {
   if (gone) await audit("shift_details", `Deleted the Shift Details for ${gone.sport ? `a show type's ${gone.sport} games` : "a show type"}.`);
   revalidatePath("/", "layout");
 }
+
+/**
+ * Copies every template of one show type to another (Jake, 2026-10-30: digital and linear broadcasts share
+ * their Shift Details). A template the other show type already has for the same sport is replaced; its
+ * templates for other sports stay.
+ */
+export async function copyShiftDetails(_prev: Result, form: FormData): Promise<NonNullable<Result>> {
+  await requireRole("admin");
+  const fromId = Number(form.get("fromId"));
+  const toId = Number(form.get("toId"));
+  if (!toId) return { error: "Pick a show type to copy to." };
+  if (toId === fromId) return { error: "Pick a different show type." };
+  const db = await getDb();
+  const types = await db.select({ id: showTypes.id, name: showTypes.name }).from(showTypes);
+  const from = types.find((t) => t.id === fromId);
+  const to = types.find((t) => t.id === toId);
+  if (!from || !to) return { error: "That show type no longer exists." };
+  const rows = await db.select().from(shiftDetailTemplates).where(eq(shiftDetailTemplates.showTypeId, fromId));
+  if (!rows.length) return { error: `${from.name} has no Shift Details to copy.` };
+  await db.transaction(async (tx) => {
+    for (const r of rows) {
+      await tx
+        .delete(shiftDetailTemplates)
+        .where(and(eq(shiftDetailTemplates.showTypeId, toId), sql`lower(${shiftDetailTemplates.sport}) = ${r.sport.toLowerCase()}`));
+      await tx.insert(shiftDetailTemplates).values({
+        showTypeId: toId,
+        sport: r.sport,
+        startAt: r.startAt,
+        pass: r.pass,
+        passNote: r.passNote,
+        dressCode: r.dressCode,
+      });
+    }
+  });
+  const n = `${rows.length} ${rows.length === 1 ? "template" : "templates"}`;
+  await audit("shift_details", `Copied ${n} of Shift Details from ${from.name} to ${to.name}.`);
+  revalidatePath("/", "layout");
+  return { ok: `Copied ${n} to ${to.name}.` };
+}

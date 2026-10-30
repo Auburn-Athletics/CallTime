@@ -11,6 +11,7 @@ export const CHANGES: Change[] = [
   // October 30, 2026
   { date: "2026-10-30", for: "employee", text: "New Shift Details button beside Matchup Preview on your upcoming shifts: it shows where to start, whether the event needs a pass, and the dress code." },
   { date: "2026-10-30", for: "admin", text: "New Admin settings › Shift Details: set where to start, whether a pass is required (with pass details), and the dress code for each show type, and for each sport within a show type. Employees see them in the Shift Details box on their upcoming shifts (pass details only when a pass is required). A sport's template wins for that sport's games, and anything it leaves blank comes from the show type's." },
+  { date: "2026-10-30", for: "admin", text: "Shift Details has a Copy To button under each show type: it copies that show type's templates to another one, like Digital broadcast to Linear broadcast. A template the other show type already has for the same sport is replaced." },
   { date: "2026-10-30", for: "admin", text: "Shift Details: Gymnastics (and Equestrian, Track & Field, Swimming & Diving, Golf, Tennis and Cross Country) are now Sport choices, and pass details only show employees when a pass is required." },
   { date: "2026-10-30", for: "admin", text: "Reports › Shifts by Graduation has a Show Type pick, so you can run the report for one show type at a time (or All Show Types)." },
   // October 29, 2026
