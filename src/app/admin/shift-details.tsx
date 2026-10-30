@@ -5,6 +5,9 @@ import { listShiftDetailTemplates, type ShiftDetailTemplate } from "@/lib/shift-
 import { deleteShiftDetails } from "./shift-details-actions";
 import { ShiftDetailsForm } from "./shift-details-form";
 
+// Sports without a Matchup Preview, offered as Sport choices too (Gymnastics: Jake, 2026-10-30). Any sport can be typed in.
+const MORE_SPORTS = ["Gymnastics", "Equestrian", "Track & Field", "Swimming & Diving", "Golf", "Tennis", "Cross Country"];
+
 /**
  * Admin settings › Shift Details (Jake, 2026-10-30): where to start, whether the event needs a pass, and the
  * dress code, per show type and per sport. Employees see them in the Shift Details box on their upcoming shifts.
@@ -26,7 +29,7 @@ export async function ShiftDetailsSection() {
             const mine = templates
               .filter((x) => x.showTypeId === t.id)
               .sort((a, b) => (a.sport ? 1 : 0) - (b.sport ? 1 : 0) || a.sport.localeCompare(b.sport));
-            const sports = [...new Set([...t.sports.map((s) => s.name), ...SPORTS.map((s) => s.label)])].filter(
+            const sports = [...new Set([...t.sports.map((s) => s.name), ...SPORTS.map((s) => s.label), ...MORE_SPORTS])].filter(
               (s) => !mine.some((x) => x.sport.toLowerCase() === s.toLowerCase()),
             );
             return (

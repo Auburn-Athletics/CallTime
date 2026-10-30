@@ -105,6 +105,18 @@ describe("shift details", () => {
       sport: "",
     });
     expect(shiftDetailsFor(t, { showTypeId: d.show.id, title: "Digital Game" })).toBeNull();
+    // Gymnastics on Digital broadcast: games have no Sport field, so the title decides.
+    const { saveShiftDetails } = await import("@/app/admin/shift-details-actions");
+    await saveShiftDetails(null, form({ showTypeId: d.show.id, sport: "Gymnastics", startAt: "Neville Arena floor" }));
+    let now = await listShiftDetailTemplates();
+    expect(shiftDetailsFor(now, { showTypeId: d.show.id, sport: null, title: "Gymnastics vs. Georgia" })?.startAt).toBe("Neville Arena floor");
+    expect(shiftDetailsFor(now, { showTypeId: d.show.id, sport: null, title: "Soccer vs. Georgia" })).toBeNull();
+    await d.db.delete(d.s.shiftDetailTemplates).where((await import("drizzle-orm")).eq(d.s.shiftDetailTemplates.sport, "Gymnastics"));
+    // No pass needed: pass details never show, even when typed in.
+    await saveShiftDetails(null, form({ showTypeId: boardId, sport: "Soccer", pass: "no", passNote: "Media gate", startAt: "Field level" }));
+    now = await listShiftDetailTemplates();
+    expect(shiftDetailsFor(now, { showTypeId: boardId, sport: "Soccer", title: "Soccer vs. UGA" })).toMatchObject({ pass: "no", passNote: "" });
+    await d.db.delete(d.s.shiftDetailTemplates).where((await import("drizzle-orm")).eq(d.s.shiftDetailTemplates.sport, "Soccer"));
     expect(shiftDetailsFor(t, { showTypeId: null, title: "Office Hours" })).toBeNull();
   });
 

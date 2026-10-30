@@ -33,6 +33,9 @@ export function ShiftDetailsForm({
             placeholder={`Blank for every ${showTypeName} game`}
             className="input"
           />
+          <span className="mt-1 block text-xs text-slate-500">
+            Pick from the list or type any sport. It matches the game&apos;s Sport, or its title.
+          </span>
           <datalist id={list}>
             {sports.map((s) => (
               <option key={s} value={s} />
@@ -65,7 +68,7 @@ export function ShiftDetailsForm({
           name="passNote"
           maxLength={300}
           defaultValue={template?.passNote ?? ""}
-          placeholder="e.g. Pick up your credential at the media gate"
+          placeholder="Shown only when a pass is required. e.g. Pick up your credential at the media gate"
           className="input"
         />
       </label>

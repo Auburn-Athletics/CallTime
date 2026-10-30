@@ -34,11 +34,13 @@ export function shiftDetailsFor(
   const forSport = mine.find((t) => t.sport.trim() && isSport(t.sport, game));
   const base = mine.find((t) => !t.sport.trim());
   const pick = (k: "startAt" | "pass" | "passNote" | "dressCode") => (forSport?.[k].trim() || base?.[k].trim()) ?? "";
+  const pass = pick("pass") === "yes" ? "yes" : pick("pass") === "no" ? "no" : "";
   const out: ShiftDetails = {
     startAt: pick("startAt"),
-    pass: pick("pass") === "yes" ? "yes" : pick("pass") === "no" ? "no" : "",
-    // A sport that sets its own pass answer keeps its own note too.
-    passNote: forSport?.pass ? forSport.passNote.trim() : pick("passNote"),
+    pass,
+    // Pass details only show when a pass is required (Jake, 2026-10-30). A sport that sets its own
+    // pass answer keeps its own note too.
+    passNote: pass !== "yes" ? "" : forSport?.pass ? forSport.passNote.trim() : pick("passNote"),
     dressCode: pick("dressCode"),
     sport: forSport?.sport ?? "",
   };
