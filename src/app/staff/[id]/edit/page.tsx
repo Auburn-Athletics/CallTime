@@ -11,7 +11,7 @@ export const metadata = { title: "Edit details" };
 export default async function EditPersonPage({ params }: { params: Promise<{ id: string }> }) {
   await requirePage("admin");
   const { id } = await params;
-  const person = await getPerson(Number(id));
+  const person = await getPerson(Number(id), { here: true });
   if (!person) notFound();
   return (
     <>

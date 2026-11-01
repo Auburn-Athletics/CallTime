@@ -1,10 +1,11 @@
 "use server";
 
-import { and, eq, isNull, ne } from "drizzle-orm";
+import { currentDepartmentId, tagTransaction } from "@/lib/department";
+import { and, eq, inArray, isNull, ne } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { customRoles, notifyEvent, people, personRole, schedulerPositions, schedulerShowTypes } from "@/db/schema";
+import { customRoles, notifyEvent, people, personRole, positions, schedulerPositions, schedulerShowTypes, showTypes } from "@/db/schema";
 import { isPower, powersLabel } from "@/lib/role-powers";
 import { audit } from "@/lib/audit";
 import { MAX_ADMINS } from "@/lib/plan";
@@ -212,10 +213,32 @@ export async function savePermissions(_prev: Result, form: FormData): Promise<Re
       return { error: `You already have ${MAX_ADMINS} administrators, the most a plan includes. Make one of them a scheduler first.` };
   }
 
+  const departmentId = await currentDepartmentId();
   await db.transaction(async (tx) => {
+    await tagTransaction(tx, departmentId); // the role is the one they have in this department
     await tx.update(people).set({ role, customRoleId, active }).where(eq(people.id, personId));
-    await tx.delete(schedulerShowTypes).where(eq(schedulerShowTypes.personId, personId));
-    await tx.delete(schedulerPositions).where(eq(schedulerPositions.personId, personId));
+    // Their scheduler scope in other departments stays.
+    const here = departmentId;
+    await tx
+      .delete(schedulerShowTypes)
+      .where(
+        and(
+          eq(schedulerShowTypes.personId, personId),
+          here == null
+            ? undefined
+            : inArray(schedulerShowTypes.showTypeId, tx.select({ id: showTypes.id }).from(showTypes).where(eq(showTypes.departmentId, here))),
+        ),
+      );
+    await tx
+      .delete(schedulerPositions)
+      .where(
+        and(
+          eq(schedulerPositions.personId, personId),
+          here == null
+            ? undefined
+            : inArray(schedulerPositions.positionId, tx.select({ id: positions.id }).from(positions).where(eq(positions.departmentId, here))),
+        ),
+      );
     if (role === "scheduler") {
       if (showTypeIds.length) await tx.insert(schedulerShowTypes).values(showTypeIds.map((showTypeId) => ({ personId, showTypeId })));
       if (positionIds.length) await tx.insert(schedulerPositions).values(positionIds.map((positionId) => ({ personId, positionId })));

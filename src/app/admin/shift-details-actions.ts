@@ -1,10 +1,11 @@
 "use server";
 
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/db";
 import { eventShiftDetails, events, shiftDetailTemplates, showTypes } from "@/db/schema";
 import { audit } from "@/lib/audit";
+import { inDepartment } from "@/lib/department";
 import { requireRole } from "@/lib/permissions";
 
 // Admin settings › Shift Details (Jake, 2026-10-30): a template per show type, and per show type and sport.
@@ -35,7 +36,10 @@ export async function saveShiftDetails(_prev: Result, form: FormData): Promise<N
   };
   if (!values.startAt && !values.pass && !values.passNote && !values.dressCode) return { error: "Fill in at least one detail." };
   const db = await getDb();
-  const [type] = await db.select({ name: showTypes.name }).from(showTypes).where(eq(showTypes.id, showTypeId));
+  const [type] = await db
+    .select({ name: showTypes.name })
+    .from(showTypes)
+    .where(and(eq(showTypes.id, showTypeId), await inDepartment(showTypes.departmentId)));
   if (!type) return { error: "That show type no longer exists." };
   const [taken] = await db
     .select({ id: shiftDetailTemplates.id })
@@ -67,7 +71,18 @@ export async function deleteShiftDetails(form: FormData) {
   const db = await getDb();
   const [gone] = await db
     .delete(shiftDetailTemplates)
-    .where(eq(shiftDetailTemplates.id, Number(form.get("id"))))
+    .where(
+      and(
+        eq(shiftDetailTemplates.id, Number(form.get("id"))),
+        inArray(
+          shiftDetailTemplates.showTypeId,
+          db
+            .select({ id: showTypes.id })
+            .from(showTypes)
+            .where(await inDepartment(showTypes.departmentId)),
+        ),
+      ),
+    )
     .returning();
   if (gone) await audit("shift_details", `Deleted the Shift Details for ${gone.sport ? `a show type's ${gone.sport} games` : "a show type"}.`);
   revalidatePath("/", "layout");
@@ -85,7 +100,10 @@ export async function copyShiftDetails(_prev: Result, form: FormData): Promise<N
   if (!toId) return { error: "Pick a show type to copy to." };
   if (toId === fromId) return { error: "Pick a different show type." };
   const db = await getDb();
-  const types = await db.select({ id: showTypes.id, name: showTypes.name }).from(showTypes);
+  const types = await db
+    .select({ id: showTypes.id, name: showTypes.name })
+    .from(showTypes)
+    .where(await inDepartment(showTypes.departmentId));
   const from = types.find((t) => t.id === fromId);
   const to = types.find((t) => t.id === toId);
   if (!from || !to) return { error: "That show type no longer exists." };
@@ -120,7 +138,10 @@ export async function saveGameShiftDetails(_prev: Result, form: FormData): Promi
   await requireRole("admin");
   const eventId = Number(form.get("eventId"));
   const db = await getDb();
-  const [event] = await db.select({ id: events.id, title: events.title }).from(events).where(eq(events.id, eventId));
+  const [event] = await db
+    .select({ id: events.id, title: events.title })
+    .from(events)
+    .where(and(eq(events.id, eventId), await inDepartment(events.departmentId)));
   if (!event) return { error: "That game no longer exists." };
   const passAsked = String(form.get("pass") ?? "");
   const values = {

@@ -24,7 +24,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   const me = await requirePage("scheduler");
   const admin = isAdmin(me);
   const { id } = await params;
-  const person = await getPerson(Number(id));
+  const person = await getPerson(Number(id), { here: true });
   if (!person) notFound();
   const scope = admin ? await schedulerScope(person.id) : null;
   const roles = admin ? await listCustomRoles() : [];

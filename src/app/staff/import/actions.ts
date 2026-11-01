@@ -1,5 +1,6 @@
 "use server";
 
+import { currentDepartmentId, inDepartment, tagTransaction } from "@/lib/department";
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/db";
@@ -86,8 +87,14 @@ async function checkOrImport(_prev: ImportResult, form: FormData): Promise<Impor
   const db = await getDb();
   const [existing, allPositions, allShowTypes, approvals] = await Promise.all([
     db.select({ id: people.id, email: people.email, type: people.type, graduationDate: people.graduationDate }).from(people),
-    db.select().from(positions),
-    db.select().from(showTypes),
+    db
+      .select()
+      .from(positions)
+      .where(await inDepartment(positions.departmentId)),
+    db
+      .select()
+      .from(showTypes)
+      .where(await inDepartment(showTypes.departmentId)),
     db.select({ personId: personPositions.personId }).from(personPositions),
   ]);
   const hasPosition = new Set(approvals.map((a) => a.personId));
@@ -233,7 +240,9 @@ async function checkOrImport(_prev: ImportResult, form: FormData): Promise<Impor
 
   const day = today();
   // The whole file goes in together: if one row fails, nothing is half imported.
+  const departmentId = await currentDepartmentId();
   await db.transaction(async (tx) => {
+    await tagTransaction(tx, departmentId); // new people join the department doing the import
     for (const p of plan) {
       let personId = p.existingId;
       if (personId) {

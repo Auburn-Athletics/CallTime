@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { getDb } from "@/db";
 import { positions, showTypeSportPositions, showTypeSports, showTypes } from "@/db/schema";
 import { audit } from "@/lib/audit";
+import { inDepartment } from "@/lib/department";
 import { requireRole } from "@/lib/permissions";
 
 // Sports on a show type (Jake, 2026-10-29): videoboard positions vary by sport, so each sport keeps
@@ -23,7 +24,10 @@ export async function saveSport(_prev: Result, form: FormData): Promise<NonNulla
   if (!name) return { error: "Give the sport a name." };
   if (name.length > 40) return { error: "Keep the name to 40 characters or fewer." };
   const db = await getDb();
-  const [type] = await db.select({ name: showTypes.name }).from(showTypes).where(eq(showTypes.id, showTypeId));
+  const [type] = await db
+    .select({ name: showTypes.name })
+    .from(showTypes)
+    .where(and(eq(showTypes.id, showTypeId), await inDepartment(showTypes.departmentId)));
   if (!type) return { error: "That show type no longer exists." };
   const [taken] = await db
     .select({ id: showTypeSports.id })
@@ -36,7 +40,14 @@ export async function saveSport(_prev: Result, form: FormData): Promise<NonNulla
       ),
     );
   if (taken) return { error: `${type.name} already has ${name}.` };
-  const known = new Set((await db.select({ id: positions.id }).from(positions)).map((p) => p.id));
+  const known = new Set(
+    (
+      await db
+        .select({ id: positions.id })
+        .from(positions)
+        .where(await inDepartment(positions.departmentId))
+    ).map((p) => p.id),
+  );
   const picked = [...known]
     .filter((pid) => form.get(`pos-${pid}`) === "on")
     .map((pid) => ({ positionId: pid, count: Math.min(30, Math.max(1, Math.round(Number(form.get(`count-${pid}`)) || 1))) }));

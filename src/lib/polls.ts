@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, eq, gt, inArray, isNull, lte } from "drizzle-orm";
 import { getDb } from "@/db";
+import { currentDepartmentId, myDepartmentIds } from "@/lib/department";
 import { people, personPositions, pollChoices, polls, pollVotes, positions } from "@/db/schema";
 import { notify, notifyAdmins } from "@/lib/notify";
 import { addDays, formatDay, formatTime, nowLocal } from "@/lib/time";
@@ -46,16 +47,19 @@ async function positionsOf(personId: number) {
  */
 export async function pollsFor(personId: number, role: "admin" | "scheduler" | "employee", now = nowLocal()): Promise<Poll[]> {
   const db = await getDb();
+  // Polls in any of their departments to vote in; the ones they run are this department's.
+  const [here, depts] = await Promise.all([currentDepartmentId(), myDepartmentIds(personId)]);
   const [all, mine, names] = await Promise.all([
     db
       .select()
       .from(polls)
-      .where(gt(polls.closesAt, `${addDays(now.slice(0, 10), -CLOSED_DAYS)} 00:00:00`))
+      .where(and(gt(polls.closesAt, `${addDays(now.slice(0, 10), -CLOSED_DAYS)} 00:00:00`), inArray(polls.departmentId, depts.length ? depts : [0])))
       .orderBy(asc(polls.closesAt), asc(polls.id)),
     positionsOf(personId),
     db.select({ id: positions.id, name: positions.name }).from(positions),
   ]);
-  const manages = (p: (typeof all)[number]) => role === "admin" || (role === "scheduler" && p.createdById === personId);
+  const manages = (p: (typeof all)[number]) =>
+    (here == null || p.departmentId === here) && (role === "admin" || (role === "scheduler" && p.createdById === personId));
   const isOpen = (p: (typeof all)[number]) => p.opensAt <= now && p.closesAt > now;
   const rows = all.filter((p) => manages(p) || (isOpen(p) && asks(p.positionIds, mine)));
   if (!rows.length) return [];

@@ -3,6 +3,7 @@ import "server-only";
 import { and, asc, eq, gte, inArray, isNotNull, lt, lte, ne, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
+import { inDepartment } from "@/lib/department";
 import { events, people, personPhotos, positions, shifts, shiftSwaps, unavailability } from "@/db/schema";
 import { blocks } from "@/lib/availability";
 import { listPeople, slotsBetween } from "@/lib/data";
@@ -185,7 +186,16 @@ export async function openSwaps(opts: { personId?: number; status?: "asked" | "a
     .where(
       and(
         opts.status ? eq(shiftSwaps.status, opts.status) : inArray(shiftSwaps.status, ["asked", "accepted"]),
-        opts.personId ? or(eq(shiftSwaps.requesterId, opts.personId), eq(shiftSwaps.partnerId, opts.personId)) : undefined,
+        // Someone's own swaps in any department; the administrators' list is this department's.
+        opts.personId
+          ? or(eq(shiftSwaps.requesterId, opts.personId), eq(shiftSwaps.partnerId, opts.personId))
+          : inArray(
+              shiftSwaps.fromShiftId,
+              db
+                .select({ id: shifts.id })
+                .from(shifts)
+                .where(await inDepartment(shifts.departmentId)),
+            ),
       ),
     )
     .orderBy(asc(shiftSwaps.createdAt));

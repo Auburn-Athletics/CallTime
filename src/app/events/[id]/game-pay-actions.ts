@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { getDb } from "@/db";
 import { eventPayRates, events, positions } from "@/db/schema";
 import { audit } from "@/lib/audit";
+import { inDepartment } from "@/lib/department";
 import { money, parseRate } from "@/lib/money";
 import { requirePower } from "@/lib/permissions";
 
@@ -17,7 +18,10 @@ export async function saveGamePay(_prev: Result, form: FormData): Promise<NonNul
   await requirePower("payroll");
   const eventId = Number(form.get("eventId"));
   const db = await getDb();
-  const [game] = await db.select({ id: events.id, title: events.title }).from(events).where(eq(events.id, eventId));
+  const [game] = await db
+    .select({ id: events.id, title: events.title })
+    .from(events)
+    .where(and(eq(events.id, eventId), await inDepartment(events.departmentId)));
   if (!game) return { error: "That game no longer exists." };
   const names = new Map((await db.select({ id: positions.id, name: positions.name }).from(positions)).map((p) => [p.id, p.name]));
   const changes: { positionId: number; cents: number | null }[] = [];

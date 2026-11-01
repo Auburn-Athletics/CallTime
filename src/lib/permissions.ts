@@ -6,6 +6,7 @@ import { getDb } from "@/db";
 import { customRoles, schedulerPositions, schedulerShowTypes, type Role } from "@/db/schema";
 import { isPower, type CustomRole, type Power } from "@/lib/role-powers";
 import { currentPerson } from "@/lib/session";
+import { currentDepartmentId, membership } from "@/lib/department";
 import { listPositions, listShowTypes } from "@/lib/data";
 import { schedulerPublish } from "@/lib/settings";
 
@@ -44,8 +45,12 @@ export async function schedulerScope(personId: number) {
 
 /** The signed-in person with their scheduler scope, or null. */
 export async function viewer(): Promise<Viewer | null> {
-  const me = await currentPerson();
-  if (!me) return null;
+  const person = await currentPerson();
+  if (!person) return null;
+  // Their role is the one they have in the department they're working in (departments, phase 2).
+  const departmentId = (await currentDepartmentId()) ?? 1;
+  const member = await membership(person.id, departmentId);
+  const me = { ...person, role: member?.role ?? person.role, customRoleId: member ? member.customRoleId : person.customRoleId, departmentId };
   const role = me.customRoleId != null && me.role !== "admin" ? await customRoleOf(me.customRoleId) : null;
   // An added role counts only while it's built on the role they have.
   const added = role && role.base === me.role ? role : null;

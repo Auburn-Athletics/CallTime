@@ -6,6 +6,7 @@ import { z } from "zod";
 import { forgetTimePrefs, getDb } from "@/db";
 import { personPositions, positions, rateTypes, showTypes } from "@/db/schema";
 import { audit } from "@/lib/audit";
+import { inDepartment } from "@/lib/department";
 import { builtInRateName, isBuiltInRate } from "@/lib/pay";
 import { requirePower } from "@/lib/permissions";
 
@@ -100,7 +101,13 @@ export async function deleteRateType(_prev: Result, form: FormData): Promise<Res
 export async function saveShowTypeRates(_prev: Result, form: FormData): Promise<Result> {
   await requirePower("payroll");
   const db = await getDb();
-  const [types, shows] = await Promise.all([db.select().from(rateTypes), db.select().from(showTypes)]);
+  const [types, shows] = await Promise.all([
+    db.select().from(rateTypes),
+    db
+      .select()
+      .from(showTypes)
+      .where(await inDepartment(showTypes.departmentId)),
+  ]);
   const keys = new Set(types.map((t) => t.key));
   let changed = 0;
   for (const s of shows) {

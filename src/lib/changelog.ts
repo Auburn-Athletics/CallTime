@@ -9,6 +9,7 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
   // November 1, 2026
+  { date: "2026-11-01", for: "admin", text: "Behind the scenes: Schedule, Staff, Payroll, Reports, Time Clock, Leave, polls, certifications and achievements now each belong to a department, and every change checks it is made in the right one. You still have one department, so nothing looks different; this is the groundwork for adding a second." },
   { date: "2026-11-01", for: "admin", text: "Admin settings has a search box: type a word like \"hour limit\", \"logo\" or \"vacation\" and tap the setting to go straight to it. It also finds settings on the Staff and Payroll tabs." },
   { date: "2026-11-01", for: "admin", text: "New Admin settings › Setup: a checklist for getting a department going (name, time zone, show types, positions and rates, staff, first game, publishing, email, and the reminder timer). Each step ticks itself off from what's really saved, and a line at the top of Admin settings shows what's left." },
   { date: "2026-11-01", for: "admin", text: "Behind the scenes: the database now has departments, with everything in yours, as the first step toward more than one department on a site. Nothing looks different yet. A brand-new school's database now also sets itself up in one go." },

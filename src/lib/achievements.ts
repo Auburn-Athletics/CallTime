@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/db";
+import { inDepartment } from "@/lib/department";
 import { type AchievementRule, achievements, appSettings, birthdayWishes, people, personAchievements, positions, showTypes } from "@/db/schema";
 import { lateAvailability, punchesBetween, scheduledHours } from "@/lib/data";
 import { features } from "@/lib/features";
@@ -18,7 +19,11 @@ export type Achievement = typeof achievements.$inferSelect & { holders: number; 
 export async function listAchievements(): Promise<Achievement[]> {
   const db = await getDb();
   const [rows, counts, types, posList] = await Promise.all([
-    db.select().from(achievements).orderBy(desc(achievements.active), asc(achievements.name)),
+    db
+      .select()
+      .from(achievements)
+      .where(await inDepartment(achievements.departmentId))
+      .orderBy(desc(achievements.active), asc(achievements.name)),
     db
       .select({ id: personAchievements.achievementId, n: sql<number>`count(distinct ${personAchievements.personId})::int` })
       .from(personAchievements)

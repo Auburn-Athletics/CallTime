@@ -6,6 +6,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db";
+import { requireHere } from "@/lib/department";
 import { shifts, shiftSwaps } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import { personByScheduleToken } from "@/lib/data";
@@ -172,6 +173,7 @@ export async function approveSwap(_prev: Result, form: FormData): Promise<Result
   const admin = await requirePower("requests");
   const swap = await loadSwap(id.safeParse(form.get("id")).data ?? 0);
   if (!swap || swap.status !== "accepted") return { error: "That swap was already handled." };
+  await requireHere(shifts, swap.fromShiftId);
   return tradeAccepted(swap, admin);
 }
 
@@ -248,6 +250,7 @@ export async function declineSwap(_prev: Result, form: FormData): Promise<Result
   const admin = await requirePower("requests");
   const swap = await loadSwap(id.safeParse(form.get("id")).data ?? 0);
   if (!swap || swap.status !== "accepted") return { error: "That swap was already handled." };
+  await requireHere(shifts, swap.fromShiftId);
   const db = await getDb();
   await db.update(shiftSwaps).set({ status: "declined", decidedAt: nowLocal() }).where(eq(shiftSwaps.id, swap.id));
   const [from, to] = await Promise.all([swapShift(swap.fromShiftId), swapShift(swap.toShiftId)]);

@@ -393,6 +393,13 @@
       "when": 1792940100000,
       "tag": "0055_departments",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1792940200000,
+      "tag": "0056_department_roles",
+      "breakpoints": true
     }
   ]
 }

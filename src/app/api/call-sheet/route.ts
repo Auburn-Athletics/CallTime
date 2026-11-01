@@ -19,7 +19,7 @@ export async function GET(req: Request) {
   const mine = (await upcomingShiftsFor(person.id, day, { publishedOnly: true })).filter(
     (s) => s.startsAt < until && s.status !== "declined" && !s.releasedAt,
   );
-  const games = new Map((await getEvents([...new Set(mine.map((s) => s.eventId))])).map((e) => [e.id, e]));
+  const games = new Map((await getEvents([...new Set(mine.map((s) => s.eventId))], { anyDepartment: true })).map((e) => [e.id, e]));
   const shifts = mine.map((s) => {
     const game = games.get(s.eventId);
     return {

@@ -2,6 +2,7 @@ import "server-only";
 import { and, desc, eq, ilike, lt, or, type SQL } from "drizzle-orm";
 import { getDb } from "@/db";
 import { auditLog } from "@/db/schema";
+import { departmentForNew, inDepartment } from "@/lib/department";
 import { currentPerson } from "@/lib/session";
 import { nowLocal } from "@/lib/time";
 
@@ -17,6 +18,7 @@ export async function audit(action: string, summary: string, refs: { eventId?: n
     const who = actor === undefined ? await currentPerson() : actor;
     const db = await getDb();
     await db.insert(auditLog).values({
+      departmentId: await departmentForNew(), // an entry about a game takes the game's (migration 0056)
       at: nowLocal(),
       actorId: who?.id ?? null,
       actorName: who ? `${who.firstName} ${who.lastName}` : null,
@@ -43,6 +45,7 @@ export async function listAudit(opts: { eventIds?: number[]; personId?: number; 
     where.push(or(ilike(auditLog.summary, like), ilike(auditLog.actorName, like), ilike(auditLog.action, like)));
   }
   if (opts.before) where.push(lt(auditLog.id, opts.before));
+  where.push(await inDepartment(auditLog.departmentId));
   return db
     .select()
     .from(auditLog)

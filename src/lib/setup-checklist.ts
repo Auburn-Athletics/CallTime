@@ -1,6 +1,7 @@
 import "server-only";
 import { and, count, eq, isNotNull, isNull, or } from "drizzle-orm";
 import { getDb } from "@/db";
+import { inDepartment, peopleInDepartment } from "@/lib/department";
 import { appSettings, events, people, positions, shiftDetailTemplates, shifts, showTypes } from "@/db/schema";
 import { getBranding } from "@/lib/settings";
 import { DEFAULT_NAV_COLOR } from "@/lib/colors";
@@ -20,8 +21,18 @@ export async function setupChecklist(): Promise<SetupStep[]> {
   const [branding, zone, typeCount, positionCount, unpriced, staffCount, gameCount, published, detailCount, status] = await Promise.all([
     getBranding(),
     db.select().from(appSettings).where(eq(appSettings.key, "timeZone")),
-    n(db.select({ n: count() }).from(showTypes)),
-    n(db.select({ n: count() }).from(positions)),
+    n(
+      db
+        .select({ n: count() })
+        .from(showTypes)
+        .where(await inDepartment(showTypes.departmentId)),
+    ),
+    n(
+      db
+        .select({ n: count() })
+        .from(positions)
+        .where(await inDepartment(positions.departmentId)),
+    ),
     n(
       db
         .select({ n: count() })
@@ -34,6 +45,7 @@ export async function setupChecklist(): Promise<SetupStep[]> {
             isNull(positions.footballRateCents),
             isNull(positions.wepAvRateCents),
             isNull(positions.tesRateCents),
+            await inDepartment(positions.departmentId),
           ),
         ),
     ),
@@ -41,10 +53,20 @@ export async function setupChecklist(): Promise<SetupStep[]> {
       db
         .select({ n: count() })
         .from(people)
-        .where(and(isNull(people.removedAt), or(eq(people.role, "employee"), eq(people.role, "scheduler")))),
+        .where(and(isNull(people.removedAt), or(eq(people.role, "employee"), eq(people.role, "scheduler")), await peopleInDepartment(people.id))),
     ),
-    n(db.select({ n: count() }).from(events)),
-    n(db.select({ n: count() }).from(shifts).where(isNotNull(shifts.publishedAt))),
+    n(
+      db
+        .select({ n: count() })
+        .from(events)
+        .where(await inDepartment(events.departmentId)),
+    ),
+    n(
+      db
+        .select({ n: count() })
+        .from(shifts)
+        .where(and(isNotNull(shifts.publishedAt), await inDepartment(shifts.departmentId))),
+    ),
     n(db.select({ n: count() }).from(shiftDetailTemplates)),
     systemStatus(),
   ]);

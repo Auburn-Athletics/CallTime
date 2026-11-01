@@ -1,5 +1,14 @@
 "use server";
 
+import {
+  currentDepartmentId,
+  departmentForNew,
+  homeDepartment,
+  inDepartment,
+  requireHere,
+  requirePeopleHere,
+  tagTransaction,
+} from "@/lib/department";
 import { rules } from "@/lib/rules";
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lt, ne, notInArray, or, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -93,6 +102,7 @@ async function needSchedule(showTypeId: number | null, positionId: number | null
 }
 
 async function needShift(shiftId: number) {
+  await requireHere(shifts, shiftId);
   const db = await getDb();
   const [row] = await db
     .select({ showTypeId: events.showTypeId, positionId: shifts.positionId })
@@ -226,6 +236,7 @@ function repeatDaysFrom(form: FormData, firstDay: string): number[] | { error: s
  */
 export async function createEvent(form: FormData) {
   const { game, showTypeId2, times2 } = newGameInput.parse(fields(form));
+  await requireHere(showTypes, game.showTypeId, showTypeId2);
   await needGames(game.showTypeId);
   if (showTypeId2) await needGames(showTypeId2);
   const db = await getDb();
@@ -233,6 +244,7 @@ export async function createEvent(form: FormData) {
     { showTypeId: game.showTypeId, picked: pickedPositions(form), times: { callTime: game.callTime, startsAt: game.startsAt, endsAt: game.endsAt } },
   ];
   if (showTypeId2) crews.push({ showTypeId: showTypeId2, picked: pickedPositions(form, "2"), times: times2 });
+  await requireHere(positions, ...crews.flatMap((c) => c.picked.map((p) => p.positionId)));
   // The sport picked for a show type with sports (Jake, 2026-10-29), saved on the game; a crew with none takes the other's.
   const sportOf = (key: string) =>
     String(form.get(key) ?? "")
@@ -248,6 +260,8 @@ export async function createEvent(form: FormData) {
     startsAt: shift(t.startsAt, n),
     endsAt: shift(t.endsAt, n),
   });
+  // New games go in this department (the show type's, when it has one: migration 0056).
+  const departmentId = await departmentForNew();
   // All games, crews and shifts are saved together, or none are.
   const ids = await db.transaction(async (tx) => {
     const ids: number[] = [];
@@ -258,7 +272,7 @@ export async function createEvent(form: FormData) {
         const sport = sports[i] ?? sports[1 - i] ?? null;
         const [{ id: eventId }]: { id: number }[] = await tx
           .insert(events)
-          .values({ ...game, ...times, showTypeId: crew.showTypeId, groupId, ...(sport ? { sport } : {}) })
+          .values({ ...game, ...times, showTypeId: crew.showTypeId, groupId, departmentId, ...(sport ? { sport } : {}) })
           .returning({ id: events.id });
         if (crews.length > 1 && groupId == null) {
           groupId = eventId;
@@ -288,7 +302,9 @@ export async function createEvent(form: FormData) {
 
 export async function updateEvent(form: FormData) {
   const eventId = id.parse(form.get("id"));
+  await requireHere(events, eventId);
   const data = eventInput.parse(fields(form));
+  await requireHere(showTypes, data.showTypeId);
   const db = await getDb();
   const [before] = await db.select().from(events).where(eq(events.id, eventId));
   await needGames(before?.showTypeId ?? null);
@@ -342,6 +358,7 @@ export async function updateEvent(form: FormData) {
 
 export async function deleteEvent(form: FormData) {
   const eventId = id.parse(form.get("id"));
+  await requireHere(events, eventId);
   const db = await getDb();
   const [event] = await db
     .select({ showTypeId: events.showTypeId, groupId: events.groupId, title: events.title, callTime: events.callTime })
@@ -362,6 +379,8 @@ export async function deleteEvent(form: FormData) {
 export async function addShift(form: FormData) {
   const eventId = id.parse(form.get("eventId"));
   const positionId = id.parse(form.get("positionId"));
+  await requireHere(events, eventId);
+  await requireHere(positions, positionId);
   const db = await getDb();
   const [event] = await db.select().from(events).where(eq(events.id, eventId));
   if (!event) return;
@@ -421,6 +440,7 @@ export async function deletePositionShifts(eventId: number, positionId: number) 
 
 export async function removeShift(form: FormData) {
   const shiftId = id.parse(form.get("shiftId"));
+  await requireHere(shifts, shiftId);
   await needShift(shiftId);
   const db = await getDb();
   const [shift] = await db.delete(shifts).where(eq(shifts.id, shiftId)).returning();
@@ -464,6 +484,8 @@ export async function saveCrew(_prev: { ok?: string; error?: string } | null, fo
 async function applyCrew(form: FormData) {
   const eventId = id.parse(form.get("eventId"));
   const positionId = id.parse(form.get("positionId"));
+  await requireHere(events, eventId);
+  await requireHere(positions, positionId);
   const selected = [...new Set(form.getAll("personIds").map((v) => id.parse(v)))];
 
   const event = await getEvent(eventId);
@@ -630,6 +652,8 @@ async function positionName(positionId: number) {
 export async function postOpenShifts(form: FormData) {
   const eventId = id.parse(form.get("eventId"));
   const positionId = id.parse(form.get("positionId"));
+  await requireHere(events, eventId);
+  await requireHere(positions, positionId);
   const event = await getEvent(eventId);
   if (!event) return;
   await needSchedule(event.showTypeId, positionId);
@@ -660,6 +684,7 @@ const MAX_OPEN_SHIFTS = 100;
 
 export async function updateShiftTimes(form: FormData) {
   const shiftId = id.parse(form.get("shiftId"));
+  await requireHere(shifts, shiftId);
   await needShift(shiftId);
   const startsAt = fromInputValue(z.string().min(1).parse(form.get("startsAt")));
   const endsAt = fromInputValue(z.string().min(1).parse(form.get("endsAt")));
@@ -753,8 +778,14 @@ async function savePhoto(personId: number, form: FormData) {
  * each: "levels" values like "12:3" from Position assignments, or, from Add
  * person, every picked position on every picked show type.
  */
-async function saveQualifications(personId: number, form: FormData, db: Queryable) {
+async function saveQualifications(personId: number, form: FormData, db: Queryable, departmentId: number | null) {
   const positionIds = [...new Set(form.getAll("positionIds").map((v) => id.parse(v)))];
+  // Only this department's positions are on the form: the ones they have in another department stay.
+  const here =
+    departmentId == null
+      ? null
+      : new Set((await db.select({ id: positions.id }).from(positions).where(eq(positions.departmentId, departmentId))).map((p) => p.id));
+  if (here && positionIds.some((p) => !here.has(p))) throw new Error("That position belongs to another department.");
   const levels = form.has("levelsSent")
     ? form
         .getAll("levels")
@@ -763,7 +794,7 @@ async function saveQualifications(personId: number, form: FormData, db: Queryabl
     : positionIds.flatMap((p) => form.getAll("showTypeIds").map((t) => [p, id.parse(t)]));
   // Positions they keep keep their pay rate; new ones start at the position's rate.
   const had = await db.select().from(personPositions).where(eq(personPositions.personId, personId));
-  const dropped = had.filter((h) => !positionIds.includes(h.positionId)).map((h) => h.positionId);
+  const dropped = had.filter((h) => !positionIds.includes(h.positionId) && (!here || here.has(h.positionId))).map((h) => h.positionId);
   if (dropped.length) {
     await db.delete(personPositions).where(and(eq(personPositions.personId, personId), inArray(personPositions.positionId, dropped)));
   }
@@ -812,12 +843,14 @@ export async function createPerson(form: FormData) {
   const data = await personFields(form);
   if (!form.getAll("positionIds").length) throw new Error("Pick at least one position.");
   const db = await getDb();
+  const departmentId = await currentDepartmentId();
   const person = await db.transaction(async (tx) => {
+    await tagTransaction(tx, departmentId); // they join the department this administrator is in
     const [person] = await tx
       .insert(people)
       .values({ ...data, joinedOn: data.joinedOn ?? today() })
       .returning();
-    await saveQualifications(person.id, form, tx);
+    await saveQualifications(person.id, form, tx, departmentId);
     return person;
   });
   await savePhoto(person.id, form);
@@ -829,11 +862,13 @@ export async function createPerson(form: FormData) {
 export async function updatePerson(form: FormData) {
   await requireRole("admin");
   const personId = id.parse(form.get("id"));
+  await requirePeopleHere(personId);
   const data = await personFields(form);
   const db = await getDb();
+  const departmentId = await currentDepartmentId();
   await db.transaction(async (tx) => {
     await tx.update(people).set(data).where(eq(people.id, personId));
-    if (form.has("qualifications")) await saveQualifications(personId, form, tx);
+    if (form.has("qualifications")) await saveQualifications(personId, form, tx, departmentId);
   });
   await savePhoto(personId, form);
   await audit("person.edited", `Edited ${data.firstName} ${data.lastName}'s details.`, { personId });
@@ -857,8 +892,10 @@ export async function savePositionAssignments(_prev: { error?: string; ok?: stri
     rates.set(pid, r);
   }
   const db = await getDb();
+  await requirePeopleHere(personId);
+  const departmentId = await currentDepartmentId();
   await db.transaction(async (tx) => {
-    await saveQualifications(personId, form, tx);
+    await saveQualifications(personId, form, tx, departmentId);
     for (const [positionId, r] of rates) {
       await tx
         .update(personPositions)
@@ -983,6 +1020,7 @@ export async function submitProfile(form: FormData) {
 export async function approvePerson(form: FormData) {
   await requireRole("admin");
   const personId = id.parse(form.get("id"));
+  await requirePeopleHere(personId);
   const db = await getDb();
   await db.update(people).set({ approved: true }).where(eq(people.id, personId));
   await audit("person.approved", `Approved ${await personName(personId)}'s sign-up.`, { personId });
@@ -1026,6 +1064,9 @@ export async function bulkAssign(_prev: { error?: string; ok?: string } | null, 
     .map((v) => String(v).split(":").map(Number))
     .filter(([p, t]) => positionIds.includes(p) && Number.isInteger(t) && t > 0);
   const showTypeIds = [...new Set(picks.map(([, t]) => t))];
+  await requirePeopleHere(...personIds);
+  await requireHere(positions, ...positionIds);
+  await requireHere(showTypes, ...showTypeIds);
   const db = await getDb();
   const [picked, who, uses] = await Promise.all([
     db.select().from(positions).where(inArray(positions.id, positionIds)),
@@ -1101,6 +1142,7 @@ export async function bulkAssign(_prev: { error?: string; ok?: string } | null, 
 export async function rejectPerson(form: FormData) {
   await requireRole("admin");
   const personId = id.parse(form.get("id"));
+  await requirePeopleHere(personId);
   const db = await getDb();
   const [gone] = await db
     .delete(people)
@@ -1119,6 +1161,7 @@ export async function rejectPerson(form: FormData) {
 export async function deletePerson(form: FormData) {
   const me = await requireRole("admin");
   const personId = id.parse(form.get("id"));
+  await requirePeopleHere(personId);
   if (personId === me.id) return;
   const db = await getDb();
   const [person] = await db
@@ -1217,6 +1260,7 @@ export async function clearStaff(_prev: { error?: string; ok?: string } | null, 
 export async function setPersonActive(form: FormData) {
   const me = await requireRole("admin");
   const personId = id.parse(form.get("id"));
+  await requirePeopleHere(personId);
   const active = form.get("active") === "true";
   // Administrators can't lock themselves out.
   if (!active && personId === me.id) return;
@@ -1238,6 +1282,7 @@ export async function setPersonActive(form: FormData) {
 export async function resetScheduleLink(form: FormData) {
   await requireRole("admin");
   const personId = id.parse(form.get("id"));
+  await requirePeopleHere(personId);
   const db = await getDb();
   const [person] = await db
     .update(people)
@@ -1275,7 +1320,7 @@ export async function createPosition(form: FormData) {
   const db = await getDb();
   await db
     .insert(positions)
-    .values({ name, sortOrder: 100, someGames: /observ/i.test(name) })
+    .values({ name, sortOrder: 100, someGames: /observ/i.test(name), departmentId: await departmentForNew() })
     .onConflictDoNothing();
   revalidatePath("/setup");
 }
@@ -1284,6 +1329,7 @@ export async function createPosition(form: FormData) {
 export async function setShowTypePositions(form: FormData) {
   await requireRole("admin");
   const showTypeId = id.parse(form.get("showTypeId"));
+  await requireHere(showTypes, showTypeId);
   const rows = [...form.entries()]
     .filter(([k]) => k.startsWith("count-"))
     .map(([k, v]) => ({ positionId: id.parse(k.slice(6)), count: z.coerce.number().int().min(0).max(30).catch(0).parse(v) }))
@@ -1301,10 +1347,11 @@ export async function createShowType(form: FormData) {
   const name = z.string().trim().min(1).parse(form.get("name"));
   const color = parseShowColor(form.get("color"));
   const db = await getDb();
-  const existing = await db.select().from(showTypes);
+  const departmentId = await departmentForNew();
+  const existing = await db.select().from(showTypes).where(eq(showTypes.departmentId, departmentId));
   await db
     .insert(showTypes)
-    .values({ name, color, sortOrder: existing.length, isTraining: /train/i.test(name) })
+    .values({ name, color, sortOrder: existing.length, isTraining: /train/i.test(name), departmentId })
     .onConflictDoNothing();
   revalidatePath("/", "layout");
 }
@@ -1316,6 +1363,7 @@ export async function createShowType(form: FormData) {
 export async function addShowTypePosition(form: FormData) {
   await requireRole("admin");
   const showTypeId = id.parse(form.get("showTypeId"));
+  await requireHere(showTypes, showTypeId);
   const name = z.string().trim().min(1).max(60).parse(form.get("name"));
   const count = z.coerce
     .number()
@@ -1326,12 +1374,13 @@ export async function addShowTypePosition(form: FormData) {
     .catch(undefined)
     .parse(form.get("count") || undefined);
   const db = await getDb();
-  const all = await db.select().from(positions);
+  const departmentId = await departmentForNew();
+  const all = await db.select().from(positions).where(eq(positions.departmentId, departmentId));
   let position = all.find((p) => p.name.toLowerCase() === name.toLowerCase());
   if (!position)
     [position] = await db
       .insert(positions)
-      .values({ name, sortOrder: 100, someGames: /observ/i.test(name) })
+      .values({ name, sortOrder: 100, someGames: /observ/i.test(name), departmentId })
       .returning();
   await db
     .insert(showTypePositions)
@@ -1345,6 +1394,8 @@ export async function setShowTypePositionCount(form: FormData) {
   await requireRole("admin");
   const showTypeId = id.parse(form.get("showTypeId"));
   const positionId = id.parse(form.get("positionId"));
+  await requireHere(showTypes, showTypeId);
+  await requireHere(positions, positionId);
   const count = z.coerce.number().int().min(1).max(30).catch(1).parse(form.get("count"));
   const db = await getDb();
   await db
@@ -1363,6 +1414,8 @@ export async function removeShowTypePosition(form: FormData) {
   await requireRole("admin");
   const showTypeId = id.parse(form.get("showTypeId"));
   const positionId = id.parse(form.get("positionId"));
+  await requireHere(showTypes, showTypeId);
+  await requireHere(positions, positionId);
   const db = await getDb();
   await db.transaction(async (tx) => {
     await tx.delete(showTypePositions).where(and(eq(showTypePositions.showTypeId, showTypeId), eq(showTypePositions.positionId, positionId)));
@@ -1399,21 +1452,22 @@ export async function addShowType(_prev: { error?: string; ok?: string } | null,
   ];
 
   const db = await getDb();
-  const existing = await db.select().from(showTypes);
+  const departmentId = await departmentForNew();
+  const existing = await db.select().from(showTypes).where(eq(showTypes.departmentId, departmentId));
   if (existing.some((t) => t.name.toLowerCase() === name.toLowerCase())) return { error: `There's already a show type called ${name}.` };
   await db.transaction(async (tx) => {
     // A name with "train" in it starts as a training; the Training checkbox changes it (Jake, 2026-11-01).
     const [type] = await tx
       .insert(showTypes)
-      .values({ name, color, sortOrder: existing.length, isTraining: /train/i.test(name) })
+      .values({ name, color, sortOrder: existing.length, isTraining: /train/i.test(name), departmentId })
       .returning();
-    const all = await tx.select().from(positions);
+    const all = await tx.select().from(positions).where(eq(positions.departmentId, departmentId));
     for (const n of newNames) {
       let position = all.find((p) => p.name.toLowerCase() === n.toLowerCase());
       if (!position)
         [position] = await tx
           .insert(positions)
-          .values({ name: n, sortOrder: 100, someGames: /observ/i.test(n) })
+          .values({ name: n, sortOrder: 100, someGames: /observ/i.test(n), departmentId })
           .returning();
       if (!picked.some((p) => p.positionId === position.id)) picked.push({ positionId: position.id, count: defaultCount(position) });
     }
@@ -1448,8 +1502,11 @@ export async function addPosition(_prev: { error?: string; ok?: string } | null,
     .filter((r) => r.name || rateKinds().some((k) => String(form.getAll(rateField(k))[r.i] ?? "").trim()));
   if (!rows.length) return { error: "Give the position a name." };
   const db = await getDb();
-  const taken = new Set((await db.select({ name: positions.name }).from(positions)).map((p) => p.name.toLowerCase()));
-  const values: ({ name: string; sortOrder: number; someGames: boolean } & RateColumns)[] = [];
+  const departmentId = await departmentForNew();
+  const taken = new Set(
+    (await db.select({ name: positions.name }).from(positions).where(eq(positions.departmentId, departmentId))).map((p) => p.name.toLowerCase()),
+  );
+  const values: ({ name: string; sortOrder: number; someGames: boolean; departmentId: number } & RateColumns)[] = [];
   for (const [n, r] of rows.entries()) {
     const which = rows.length > 1 ? ` (row ${n + 1})` : "";
     if (!r.name) return { error: `Give every position a name${which}.` };
@@ -1458,7 +1515,7 @@ export async function addPosition(_prev: { error?: string; ok?: string } | null,
     if (!rates) return { error: `Enter the rates for ${r.name} as dollar amounts, like 12.50, or leave them blank.` };
     if (taken.has(r.name.toLowerCase())) return { error: `There's already a position called ${r.name}.` };
     taken.add(r.name.toLowerCase());
-    values.push({ name: r.name, sortOrder: 100, someGames: /observ/i.test(r.name), ...rates });
+    values.push({ name: r.name, sortOrder: 100, someGames: /observ/i.test(r.name), departmentId, ...rates });
   }
   const picked = pickedShowTypes(form);
 
@@ -1483,6 +1540,7 @@ export async function addPosition(_prev: { error?: string; ok?: string } | null,
 export async function editPosition(_prev: { error?: string; ok?: string } | null, form: FormData) {
   await requireRole("admin");
   const positionId = id.parse(form.get("id"));
+  await requireHere(positions, positionId);
   const name = String(form.get("name") ?? "").trim();
   if (!name) return { error: "Give the position a name." };
   if (name.length > 60) return { error: "Keep the name under 60 characters." };
@@ -1493,7 +1551,10 @@ export async function editPosition(_prev: { error?: string; ok?: string } | null
   const defaultCrew = sizeRaw ? Number(sizeRaw) : 1;
   if (!Number.isInteger(defaultCrew) || defaultCrew < 1 || defaultCrew > 30) return { error: "Default crew size is a whole number from 1 to 30." };
   const db = await getDb();
-  const all = await db.select().from(positions);
+  const all = await db
+    .select()
+    .from(positions)
+    .where(await inDepartment(positions.departmentId));
   if (all.some((p) => p.id !== positionId && p.name.toLowerCase() === name.toLowerCase()))
     return { error: `There's already a position called ${name}.` };
   await db.transaction(async (tx) => {
@@ -1528,6 +1589,7 @@ export async function editPosition(_prev: { error?: string; ok?: string } | null
 export async function deletePosition(form: FormData) {
   await requireRole("admin");
   const positionId = id.parse(form.get("id"));
+  await requireHere(positions, positionId);
   const db = await getDb();
   const [used] = await db.select({ id: shifts.id }).from(shifts).where(eq(shifts.positionId, positionId)).limit(1);
   if (used) return;
@@ -1539,11 +1601,15 @@ export async function deletePosition(form: FormData) {
 export async function renameShowType(_prev: { error?: string; ok?: string } | null, form: FormData): Promise<{ error?: string; ok?: string }> {
   await requireRole("admin");
   const showTypeId = id.parse(form.get("id"));
+  await requireHere(showTypes, showTypeId);
   const name = String(form.get("name") ?? "").trim();
   if (!name) return { error: "Give it a name." };
   if (name.length > 60) return { error: "Keep it under 60 characters." };
   const db = await getDb();
-  const all = await db.select({ id: showTypes.id, name: showTypes.name }).from(showTypes);
+  const all = await db
+    .select({ id: showTypes.id, name: showTypes.name })
+    .from(showTypes)
+    .where(await inDepartment(showTypes.departmentId));
   if (all.some((t) => t.id !== showTypeId && t.name.toLowerCase() === name.toLowerCase()))
     return { error: `There's already a show type called ${name}.` };
   await db.update(showTypes).set({ name }).where(eq(showTypes.id, showTypeId));
@@ -1555,6 +1621,7 @@ export async function renameShowType(_prev: { error?: string; ok?: string } | nu
 export async function setShowTypeColor(form: FormData) {
   await requireRole("admin");
   const showTypeId = id.parse(form.get("id"));
+  await requireHere(showTypes, showTypeId);
   const color = parseShowColor(form.get("color"));
   const db = await getDb();
   await db.update(showTypes).set({ color }).where(eq(showTypes.id, showTypeId));
@@ -1569,6 +1636,7 @@ export async function setShowTypeColor(form: FormData) {
 export async function setShowTypeOwnUnits(form: FormData) {
   await requireRole("admin");
   const showTypeId = id.parse(form.get("id"));
+  await requireHere(showTypes, showTypeId);
   const ownUnits = form.get("ownUnits") === "1";
   const db = await getDb();
   const [t] = await db.update(showTypes).set({ ownUnits }).where(eq(showTypes.id, showTypeId)).returning({ name: showTypes.name });
@@ -1580,6 +1648,7 @@ export async function setShowTypeOwnUnits(form: FormData) {
 export async function setShowTypeTraining(form: FormData) {
   await requireRole("admin");
   const showTypeId = id.parse(form.get("id"));
+  await requireHere(showTypes, showTypeId);
   const isTraining = form.get("isTraining") === "1";
   const db = await getDb();
   const [t] = await db.update(showTypes).set({ isTraining }).where(eq(showTypes.id, showTypeId)).returning({ name: showTypes.name });
@@ -1591,6 +1660,7 @@ export async function setShowTypeTraining(form: FormData) {
 export async function deleteShowType(form: FormData) {
   await requireRole("admin");
   const showTypeId = id.parse(form.get("id"));
+  await requireHere(showTypes, showTypeId);
   const db = await getDb();
   await db.delete(showTypes).where(eq(showTypes.id, showTypeId));
   revalidatePath("/", "layout");
@@ -1651,6 +1721,7 @@ export async function uploadDocument(form: FormData) {
     size: file.size,
     data: new Uint8Array(await file.arrayBuffer()),
     uploadedAt: nowLocal(),
+    departmentId: await departmentForNew(),
   });
   revalidatePath("/");
 }
@@ -1658,6 +1729,7 @@ export async function uploadDocument(form: FormData) {
 export async function deleteDocument(form: FormData) {
   await requireRole("admin");
   const docId = id.parse(form.get("id"));
+  await requireHere(documents, docId);
   const db = await getDb();
   await db.delete(documents).where(eq(documents.id, docId));
   revalidatePath("/");
@@ -1677,7 +1749,9 @@ async function togglePunch(personId: number, source: "self" | "scheduler") {
       .where(eq(timePunches.id, open.id));
   } else {
     try {
-      await db.insert(timePunches).values({ personId, shiftId: await shiftToClockInto(personId, at), clockIn: at, source });
+      // Clocked time with a shift takes the shift's department (migration 0056); without one, the person's.
+      const shiftId = await shiftToClockInto(personId, at);
+      await db.insert(timePunches).values({ personId, shiftId, clockIn: at, source, departmentId: await homeDepartment(personId) });
     } catch (error) {
       // Someone else clocked them in a moment ago; they stay clocked in once.
       if (!isUniqueViolation(error)) throw error;
@@ -1752,7 +1826,8 @@ export async function clockIn(_prev: ClockResult, form: FormData): Promise<Clock
 async function insertPunch(values: typeof timePunches.$inferInsert) {
   const db = await getDb();
   try {
-    await db.insert(timePunches).values(values);
+    // With a shift, show type or position the database uses theirs instead (migration 0056).
+    await db.insert(timePunches).values({ departmentId: await homeDepartment(values.personId), ...values });
     return true;
   } catch (error) {
     if (isUniqueViolation(error)) return false;
@@ -1994,6 +2069,7 @@ async function declineRequests(reqs: PickupRequest[], why: string) {
 export async function approvePickup(_prev: ClockResult, form: FormData): Promise<ClockResult> {
   await requirePower("requests");
   const db = await getDb();
+  await requireRequestHere(form);
   // Claimed first, so two approvals at once (a double tap, or two admins) can't both fill a spot.
   // It goes back to pending if it can't be approved after all.
   const [req] = await db
@@ -2064,7 +2140,8 @@ async function approveClaimedPickup(req: PickupRequest, auto = false): Promise<N
       .from(pickupRequests)
       .where(and(eq(pickupRequests.shiftId, shift.id), eq(pickupRequests.status, "pending"), ne(pickupRequests.id, req.id)));
   } else {
-    const event = await getEvent(req.eventId);
+    // A pickup can be approved automatically for an employee working in another department.
+    const event = await getEvent(req.eventId, { anyDepartment: true });
     const open = event?.shifts.filter((s) => s.positionId === req.positionId && s.pickup && !s.personId && s.publishedAt && s.startsAt > now) ?? [];
     if (!event || !open.length) return { error: "That open shift is already filled." };
     if (!(await pickupCandidates({ ...open[0], showTypeId: event.showTypeId })).some((c) => c.id === person.id)) return { error: cantWork };
@@ -2103,10 +2180,21 @@ async function approveClaimedPickup(req: PickupRequest, auto = false): Promise<N
   return { ok: `Approved. ${person.firstName} ${person.lastName} is on ${line}.` };
 }
 
+/** Pickup requests are handled by an administrator of the game's department. */
+async function requireRequestHere(form: FormData) {
+  const db = await getDb();
+  const [asked] = await db
+    .select({ eventId: pickupRequests.eventId })
+    .from(pickupRequests)
+    .where(eq(pickupRequests.id, id.safeParse(form.get("id")).data ?? 0));
+  if (asked) await requireHere(events, asked.eventId);
+}
+
 /** An administrator turning down a pickup request. */
 export async function declinePickup(_prev: ClockResult, form: FormData): Promise<ClockResult> {
   await requirePower("requests");
   const db = await getDb();
+  await requireRequestHere(form);
   const [req] = await db
     .select()
     .from(pickupRequests)
@@ -2187,7 +2275,7 @@ export async function crewList(shiftId: number, token?: string): Promise<CrewLis
     .from(shifts)
     .where(eq(shifts.id, z.number().int().parse(shiftId)));
   if (!mine || mine.personId !== person.id) return { error: "That shift isn't on your schedule anymore." };
-  const event = await getEvent(mine.eventId);
+  const event = await getEvent(mine.eventId, { anyDepartment: true }); // their own shift, in any of their departments
   if (!event) return { error: "That game isn't on the schedule anymore." };
   const group = await getEventGroup(event);
   const on = group.flatMap((e) => e.shifts).filter((s) => s.personId && s.publishedAt);
@@ -2373,6 +2461,7 @@ export async function clockForPerson(form: FormData) {
 /** A scheduler correcting a punch's times. */
 export async function updatePunch(form: FormData) {
   const punchId = id.parse(form.get("punchId"));
+  await requireHere(timePunches, punchId);
   await needPunches();
   const clockIn = fromInputValue(z.string().min(1).parse(form.get("clockIn")));
   const out = z.string().parse(form.get("clockOut") ?? "");
@@ -2410,6 +2499,7 @@ export async function updatePunch(form: FormData) {
 
 export async function deletePunch(form: FormData) {
   const punchId = id.parse(form.get("punchId"));
+  await requireHere(timePunches, punchId);
   await needPunches();
   const db = await getDb();
   const [gone] = await db.delete(timePunches).where(eq(timePunches.id, punchId)).returning();
@@ -2446,6 +2536,8 @@ export async function addClockTime(_prev: { error?: string; ok?: string } | null
   if (!parsed.success) return { error: "Pick the employee, show type, position, and times." };
   const { personId, showTypeId, positionId, notes, onlyClockIn } = parsed.data;
   await requirePower("timeClock");
+  await requirePeopleHere(personId);
+  await requireHere(showTypes, showTypeId);
   const clockIn = fromInputValue(parsed.data.clockIn);
   const clockOut = onlyClockIn || !parsed.data.clockOut ? null : fromInputValue(parsed.data.clockOut);
   if (!onlyClockIn && !clockOut) return { error: "Pick the clock-out time, or check Only clock in." };
@@ -2521,6 +2613,7 @@ export async function approvePunches(form: FormData) {
 
 export async function unapprovePunch(form: FormData) {
   const punchId = id.parse(form.get("punchId"));
+  await requireHere(timePunches, punchId);
   await needPunches();
   const db = await getDb();
   const [undone] = await db.update(timePunches).set({ approvedAt: null }).where(eq(timePunches.id, punchId)).returning();
@@ -2598,6 +2691,7 @@ export async function approveLeave(form: FormData) {
   const db = await getDb();
   const [leave] = await db.select().from(leaveRequests).where(eq(leaveRequests.id, leaveId));
   if (!leave) return;
+  await requirePeopleHere(leave.personId); // an administrator of any of their departments (Jake, 2026-11-01)
   await markLeaveApproved(leave);
   await audit("leave.approved", `Approved ${await personName(leave.personId)}'s leave, ${leave.startDay} to ${leave.endDay}.`, {
     personId: leave.personId,
@@ -2626,6 +2720,8 @@ export async function denyLeave(form: FormData) {
   await requirePower("leave");
   const leaveId = id.parse(form.get("id"));
   const db = await getDb();
+  const [asked] = await db.select({ personId: leaveRequests.personId }).from(leaveRequests).where(eq(leaveRequests.id, leaveId));
+  if (asked) await requirePeopleHere(asked.personId);
   const leave = await db.transaction(async (tx) => {
     const [leave] = await tx.update(leaveRequests).set({ status: "denied", decidedAt: nowLocal() }).where(eq(leaveRequests.id, leaveId)).returning();
     await tx.delete(unavailability).where(eq(unavailability.leaveRequestId, leaveId));
@@ -2646,6 +2742,7 @@ export async function denyLeave(form: FormData) {
 export async function setPositionRate(_prev: { error?: string; ok?: string } | null, form: FormData) {
   await requirePower("payroll");
   const positionId = id.parse(form.get("positionId"));
+  await requireHere(positions, positionId);
   const db = await getDb();
   const [position] = await db.select().from(positions).where(eq(positions.id, positionId));
   if (!position) return { error: "That position was deleted." };

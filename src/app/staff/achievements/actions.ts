@@ -1,6 +1,7 @@
 "use server";
 
 import { eq, inArray } from "drizzle-orm";
+import { departmentForNew, requireHere } from "@/lib/department";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db";
@@ -21,6 +22,7 @@ const refresh = () => revalidatePath("/", "layout");
 export async function saveAchievement(_prev: Result | null, form: FormData): Promise<Result> {
   await requireRole("admin");
   const achievementId = optionalId(form.get("id"));
+  await requireHere(achievements, achievementId);
   const name = String(form.get("name") ?? "").trim();
   if (!name) return { error: "Give the achievement a name." };
   if (name.length > 60) return { error: "Keep the name under 60 characters." };
@@ -56,7 +58,7 @@ export async function saveAchievement(_prev: Result | null, form: FormData): Pro
   else
     [{ id: saved }] = await db
       .insert(achievements)
-      .values({ ...values, createdAt: nowLocal() })
+      .values({ ...values, createdAt: nowLocal(), departmentId: await departmentForNew() })
       .returning({ id: achievements.id });
   await audit(
     achievementId ? "achievement.changed" : "achievement.added",
@@ -73,6 +75,7 @@ export async function saveAchievement(_prev: Result | null, form: FormData): Pro
 export async function deleteAchievement(form: FormData) {
   await requireRole("admin");
   const achievementId = id.parse(form.get("id"));
+  await requireHere(achievements, achievementId);
   const db = await getDb();
   const [gone] = await db.delete(achievements).where(eq(achievements.id, achievementId)).returning();
   if (gone) await audit("achievement.deleted", `Deleted the achievement ${gone.badge} ${gone.name} (and everyone's record of it).`);

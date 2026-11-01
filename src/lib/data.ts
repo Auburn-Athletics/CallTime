@@ -1,5 +1,6 @@
 import "server-only";
 import { features } from "@/lib/features";
+import { inDepartment, myDepartmentIds, peopleInDepartment } from "@/lib/department";
 import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, notInArray, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
@@ -82,6 +83,7 @@ export async function listPositions(): Promise<Position[]> {
   return db
     .select()
     .from(positions)
+    .where(await inDepartment(positions.departmentId))
     .orderBy(...positionOrder);
 }
 
@@ -91,6 +93,7 @@ export async function listShowTypes(): Promise<ShowType[]> {
   return db
     .select()
     .from(showTypes)
+    .where(await inDepartment(showTypes.departmentId))
     .orderBy(sql`lower(${showTypes.name})`);
 }
 
@@ -100,7 +103,13 @@ export async function listPeople(opts: { includeInactive?: boolean; pendingOnly?
   const rows = await db
     .select()
     .from(people)
-    .where(opts.pendingOnly ? eq(people.approved, false) : and(eq(people.approved, true), opts.includeInactive ? undefined : eq(people.active, true)))
+    .where(
+      and(
+        // Staff of the department this request works in (departments, phase 2).
+        await peopleInDepartment(people.id),
+        opts.pendingOnly ? eq(people.approved, false) : and(eq(people.approved, true), opts.includeInactive ? undefined : eq(people.active, true)),
+      ),
+    )
     .orderBy(asc(people.lastName), asc(people.firstName));
   const links = await db.select().from(personPositions);
   const levels = await db.select().from(personPositionShowTypes);
@@ -160,9 +169,13 @@ function levelsOf(rows: { positionId: number; showTypeId: number }[]) {
   return { levelKeys: rows.map((l) => `${l.positionId}:${l.showTypeId}`), showTypeIds: [...new Set(rows.map((l) => l.showTypeId))] };
 }
 
-export async function getPerson(id: number) {
+/** One person. `here` (the Staff pages) only finds them when they're in this request's department. */
+export async function getPerson(id: number, opts: { here?: boolean } = {}) {
   const db = await getDb();
-  const [person] = await db.select().from(people).where(eq(people.id, id));
+  const [person] = await db
+    .select()
+    .from(people)
+    .where(and(eq(people.id, id), opts.here ? await peopleInDepartment(people.id) : undefined));
   if (!person) return null;
   const links = await db.select().from(personPositions).where(eq(personPositions.personId, id));
   const levels = await db.select().from(personPositionShowTypes).where(eq(personPositionShowTypes.personId, id));
@@ -209,6 +222,7 @@ export async function listShowTypesWithPositions(): Promise<ShowTypeWithPosition
     })
     .from(showTypePositions)
     .innerJoin(positions, eq(positions.id, showTypePositions.positionId))
+    .where(await inDepartment(positions.departmentId))
     .orderBy(...positionOrder);
   const [sports, sportRows] = await Promise.all([
     db.select().from(showTypeSports).orderBy(asc(showTypeSports.name)),
@@ -281,6 +295,7 @@ export async function listEvents(fromDay: string, toDay: string, showTypeId?: nu
     .from(events)
     .where(
       and(
+        await inDepartment(events.departmentId),
         gte(events.callTime, `${fromDay} 00:00:00`),
         lt(events.callTime, `${toDay} 00:00:00`),
         showTypeId ? eq(events.showTypeId, showTypeId) : undefined,
@@ -291,18 +306,29 @@ export async function listEvents(fromDay: string, toDay: string, showTypeId?: nu
   return rows.map((e) => ({ ...e, shifts: all.filter((s) => s.eventId === e.id) }));
 }
 
-export async function getEvent(id: number): Promise<EventWithShifts | null> {
+/**
+ * One event with its shifts, only when it's in this request's department. `anyDepartment` is for
+ * someone's own shifts (personal pages cover all of their departments).
+ */
+export async function getEvent(id: number, opts: { anyDepartment?: boolean } = {}): Promise<EventWithShifts | null> {
   const db = await getDb();
-  const [event] = await db.select().from(events).where(eq(events.id, id));
+  const [event] = await db
+    .select()
+    .from(events)
+    .where(and(eq(events.id, id), opts.anyDepartment ? undefined : await inDepartment(events.departmentId)));
   if (!event) return null;
   return { ...event, shifts: await shiftsFor([id]) };
 }
 
 /** Several events by id, with their shifts, in date order (Event Coverage's download). */
-export async function getEvents(ids: number[]): Promise<EventWithShifts[]> {
+export async function getEvents(ids: number[], opts: { anyDepartment?: boolean } = {}): Promise<EventWithShifts[]> {
   if (!ids.length) return [];
   const db = await getDb();
-  const rows = await db.select().from(events).where(inArray(events.id, ids)).orderBy(asc(events.callTime), asc(events.id));
+  const rows = await db
+    .select()
+    .from(events)
+    .where(and(inArray(events.id, ids), opts.anyDepartment ? undefined : await inDepartment(events.departmentId)))
+    .orderBy(asc(events.callTime), asc(events.id));
   const all = await shiftsFor(rows.map((e) => e.id));
   return rows.map((e) => ({ ...e, shifts: all.filter((s) => s.eventId === e.id) }));
 }
@@ -311,7 +337,12 @@ export async function getEvents(ids: number[]): Promise<EventWithShifts[]> {
 export async function getEventGroup(event: EventWithShifts): Promise<EventWithShifts[]> {
   if (!event.groupId) return [event];
   const db = await getDb();
-  const rows = await db.select().from(events).where(eq(events.groupId, event.groupId)).orderBy(asc(events.id));
+  // A game's crews are always in one department.
+  const rows = await db
+    .select()
+    .from(events)
+    .where(and(eq(events.groupId, event.groupId), eq(events.departmentId, event.departmentId)))
+    .orderBy(asc(events.id));
   const all = await shiftsFor(rows.map((e) => e.id));
   return rows.map((e) => ({ ...e, shifts: all.filter((s) => s.eventId === e.id) }));
 }
@@ -516,6 +547,7 @@ export async function hoursReport(fromDay: string, toDay: string, showTypeId?: n
         lt(shifts.startsAt, `${toDay} 00:00:00`),
         // One show type only, for Shifts by Graduation (Jake, 2026-10-30).
         showTypeId ? eq(events.showTypeId, showTypeId) : undefined,
+        await inDepartment(events.departmentId),
       ),
     )
     .orderBy(asc(people.name), asc(shifts.startsAt));
@@ -596,6 +628,7 @@ export async function workingOn(day: string) {
           gte(shifts.startsAt, `${day} 00:00:00`),
           lt(shifts.startsAt, `${addDays(day, 1)} 00:00:00`),
           inArray(shifts.status, ["offered", "confirmed"]),
+          await inDepartment(events.departmentId),
         ),
       )
       // By position in the Schedule's order, then by start time (Jake, 2026-10-15).
@@ -674,12 +707,16 @@ export async function listDocuments() {
       uploadedAt: documents.uploadedAt,
     })
     .from(documents)
+    .where(await inDepartment(documents.departmentId))
     .orderBy(desc(documents.uploadedAt));
 }
 
 export async function getDocument(id: number) {
   const db = await getDb();
-  const [doc] = await db.select().from(documents).where(eq(documents.id, id));
+  const [doc] = await db
+    .select()
+    .from(documents)
+    .where(and(eq(documents.id, id), await inDepartment(documents.departmentId)));
   return doc ?? null;
 }
 
@@ -826,6 +863,7 @@ export async function punchesBetween(
         opts.personId ? eq(timePunches.personId, opts.personId) : undefined,
         opts.finishedOnly ? isNotNull(timePunches.clockOut) : undefined,
         opts.approved === undefined ? undefined : opts.approved ? isNotNull(timePunches.approvedAt) : isNull(timePunches.approvedAt),
+        await inDepartment(timePunches.departmentId),
       ),
     )
     .orderBy(desc(timePunches.clockIn));
@@ -918,7 +956,12 @@ export async function listLeave(opts: { personId?: number; status?: LeaveRow["st
     .from(leaveRequests)
     .innerJoin(people, eq(people.id, leaveRequests.personId))
     .where(
-      and(opts.personId ? eq(leaveRequests.personId, opts.personId) : undefined, opts.status ? eq(leaveRequests.status, opts.status) : undefined),
+      and(
+        // Someone's own leave is all of it; the Leave page lists the department's people, so a person in two
+        // departments shows in both and either administrator can approve (Jake, 2026-11-01).
+        opts.personId ? eq(leaveRequests.personId, opts.personId) : await peopleInDepartment(leaveRequests.personId),
+        opts.status ? eq(leaveRequests.status, opts.status) : undefined,
+      ),
     )
     .orderBy(desc(leaveRequests.createdAt));
   const photos = await db.select({ personId: personPhotos.personId, updatedAt: personPhotos.updatedAt }).from(personPhotos);
@@ -999,6 +1042,7 @@ export async function scheduledHours(fromDay: string, toDay: string): Promise<Sc
         or(eq(shifts.status, "confirmed"), eq(shifts.status, "offered")),
         gte(shifts.startsAt, `${fromDay} 00:00:00`),
         lt(shifts.startsAt, `${toDay} 00:00:00`),
+        await inDepartment(events.departmentId),
       ),
     )
     .orderBy(asc(shifts.startsAt), asc(people.lastName));
@@ -1229,7 +1273,7 @@ export async function clockOutsWaiting() {
     .from(timePunches)
     .leftJoin(shifts, eq(shifts.id, timePunches.shiftId))
     .leftJoin(events, eq(events.id, shifts.eventId))
-    .where(and(isNotNull(timePunches.clockOut), isNull(timePunches.approvedAt)));
+    .where(and(isNotNull(timePunches.clockOut), isNull(timePunches.approvedAt), await inDepartment(timePunches.departmentId)));
 }
 
 export type OpenShiftOffer = {
@@ -1352,13 +1396,23 @@ export async function pickupCandidates(shift: PickupShift): Promise<PickupCandid
 export async function openShiftsFor(personId: number, now: string): Promise<OpenShiftOffer[]> {
   if (!features().pickups) return [];
   const db = await getDb();
+  // Open shifts in any of their departments.
+  const mine = await myDepartmentIds(personId);
   const [spots, releasedRows, asked] = await Promise.all([
     db
       .select({ id: shifts.id, eventId: shifts.eventId, positionId: shifts.positionId })
       .from(shifts)
-      .where(and(eq(shifts.pickup, true), isNull(shifts.personId), isNotNull(shifts.publishedAt), gt(shifts.startsAt, now)))
+      .where(
+        and(
+          eq(shifts.pickup, true),
+          isNull(shifts.personId),
+          isNotNull(shifts.publishedAt),
+          gt(shifts.startsAt, now),
+          inArray(shifts.departmentId, mine.length ? mine : [0]),
+        ),
+      )
       .orderBy(asc(shifts.startsAt), asc(shifts.id)),
-    releasedShifts(now),
+    releasedShifts(now, { departmentIds: mine }),
     db
       .select({ eventId: pickupRequests.eventId, positionId: pickupRequests.positionId, shiftId: pickupRequests.shiftId })
       .from(pickupRequests)
@@ -1372,7 +1426,7 @@ export async function openShiftsFor(personId: number, now: string): Promise<Open
     const key = `${spot.eventId}-${spot.positionId}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    const event = await getEvent(spot.eventId);
+    const event = await getEvent(spot.eventId, { anyDepartment: true });
     if (!event) continue;
     const open = event.shifts.filter((s) => s.positionId === spot.positionId && s.pickup && !s.personId && s.publishedAt);
     if (!open.length) continue;
@@ -1420,8 +1474,14 @@ export async function openShiftsFor(personId: number, now: string): Promise<Open
 export const sentTo = (shift: { releasedTo: number[] | null }, personId: number) => !shift.releasedTo || shift.releasedTo.includes(personId);
 
 /** Published shifts that haven't started, released by the person on them and not picked up yet. */
-export async function releasedShifts(now: string, opts: { eventId?: number; shiftId?: number } = {}) {
+export async function releasedShifts(now: string, opts: { eventId?: number; shiftId?: number; departmentIds?: number[] } = {}) {
   const db = await getDb();
+  // This request's department, or the ones asked for (someone's own departments); one game or shift is looked up anywhere.
+  const where = opts.departmentIds
+    ? inArray(shifts.departmentId, opts.departmentIds.length ? opts.departmentIds : [0])
+    : opts.eventId || opts.shiftId
+      ? undefined
+      : await inDepartment(shifts.departmentId);
   return db
     .select({
       id: shifts.id,
@@ -1453,6 +1513,7 @@ export async function releasedShifts(now: string, opts: { eventId?: number; shif
         gt(shifts.startsAt, now),
         opts.eventId ? eq(shifts.eventId, opts.eventId) : undefined,
         opts.shiftId ? eq(shifts.id, opts.shiftId) : undefined,
+        where,
       ),
     )
     .orderBy(asc(shifts.startsAt), asc(shifts.id));
@@ -1514,7 +1575,8 @@ export async function adminRequests(now: string): Promise<AdminRequests> {
       })
       .from(pickupRequests)
       .innerJoin(people, eq(people.id, pickupRequests.personId))
-      .where(eq(pickupRequests.status, "pending"))
+      .innerJoin(events, eq(events.id, pickupRequests.eventId))
+      .where(and(eq(pickupRequests.status, "pending"), await inDepartment(events.departmentId)))
       .orderBy(asc(pickupRequests.createdAt)),
     listLeave({ status: "pending" }),
     db.select({ personId: personPhotos.personId, updatedAt: personPhotos.updatedAt }).from(personPhotos),
@@ -1530,7 +1592,15 @@ export async function adminRequests(now: string): Promise<AdminRequests> {
       .from(shifts)
       .innerJoin(events, eq(events.id, shifts.eventId))
       .innerJoin(positions, eq(positions.id, shifts.positionId))
-      .where(and(eq(shifts.pickup, true), isNull(shifts.personId), isNotNull(shifts.publishedAt), gt(shifts.startsAt, now)))
+      .where(
+        and(
+          eq(shifts.pickup, true),
+          isNull(shifts.personId),
+          isNotNull(shifts.publishedAt),
+          gt(shifts.startsAt, now),
+          await inDepartment(events.departmentId),
+        ),
+      )
       .orderBy(asc(shifts.startsAt), asc(shifts.id)),
     openSwaps({ status: "accepted" }),
   ]);
@@ -1643,6 +1713,7 @@ export async function lateAvailability(due: string, month?: string): Promise<Lat
       and(
         or(gte(availabilitySlots.createdAt, after), gte(availabilitySlots.updatedAt, after)),
         or(isNotNull(availabilitySlots.updatedAt), isNull(availabilitySlots.notes), sql`${availabilitySlots.notes} not like 'Released shift:%'`),
+        await peopleInDepartment(availabilitySlots.personId),
       ),
     );
   const byPerson = new Map<number, LateAvailabilityRow>();
@@ -1722,6 +1793,7 @@ export async function releaseHistory(fromDay?: string, toDay?: string): Promise<
       and(
         fromDay ? gte(shiftReleases.releasedAt, `${fromDay} 00:00:00`) : undefined,
         toDay ? lt(shiftReleases.releasedAt, `${addDays(toDay, 1)} 00:00:00`) : undefined,
+        await peopleInDepartment(shiftReleases.personId),
       ),
     )
     .orderBy(desc(shiftReleases.releasedAt));

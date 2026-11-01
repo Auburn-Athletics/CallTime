@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, eq, gte, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
+import { inDepartment } from "@/lib/department";
 import { certifications, people, personCertifications, personPositions, positionCertifications, positions } from "@/db/schema";
 import { certDate, certStatus, warnDays, type CertStatus } from "@/lib/cert-rules";
 import { notify, notifyAdmins } from "@/lib/notify";
@@ -22,6 +23,7 @@ export async function listCertifications() {
     db
       .select()
       .from(certifications)
+      .where(await inDepartment(certifications.departmentId))
       .orderBy(sql`lower(${certifications.name})`),
     db.select().from(positionCertifications),
     db.select({ certificationId: personCertifications.certificationId }).from(personCertifications),
@@ -105,7 +107,7 @@ export async function certTracker(day: string, withinDays = 60): Promise<Tracker
       .from(personCertifications)
       .innerJoin(people, eq(people.id, personCertifications.personId))
       .innerJoin(certifications, eq(certifications.id, personCertifications.certificationId))
-      .where(and(active, lte(personCertifications.expiresOn, addDays(day, withinDays)))),
+      .where(and(active, lte(personCertifications.expiresOn, addDays(day, withinDays)), await inDepartment(certifications.departmentId))),
     db
       .select({
         personId: people.id,
@@ -119,7 +121,7 @@ export async function certTracker(day: string, withinDays = 60): Promise<Tracker
       .innerJoin(positions, eq(positions.id, personPositions.positionId))
       .innerJoin(positionCertifications, eq(positionCertifications.positionId, personPositions.positionId))
       .innerJoin(certifications, eq(certifications.id, positionCertifications.certificationId))
-      .where(active),
+      .where(and(active, await inDepartment(certifications.departmentId))),
   ]);
   const key = (r: { personId: number; certificationId: number }) => `${r.personId}:${r.certificationId}`;
   const positionsFor = new Map<string, string[]>();

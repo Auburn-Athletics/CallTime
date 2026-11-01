@@ -1,6 +1,7 @@
 "use server";
 
 import { and, asc, eq, gt, gte, inArray, isNull, lt } from "drizzle-orm";
+import { inDepartment, requireHere } from "@/lib/department";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db";
@@ -381,7 +382,14 @@ async function unpublished(from: string, to: string, v: Viewer) {
     .innerJoin(events, eq(events.id, shifts.eventId))
     .innerJoin(positions, eq(positions.id, shifts.positionId))
     .leftJoin(people, eq(people.id, shifts.personId))
-    .where(and(isNull(shifts.publishedAt), gte(shifts.startsAt, `${from} 00:00:00`), lt(shifts.startsAt, `${to} 00:00:00`)))
+    .where(
+      and(
+        isNull(shifts.publishedAt),
+        gte(shifts.startsAt, `${from} 00:00:00`),
+        lt(shifts.startsAt, `${to} 00:00:00`),
+        await inDepartment(events.departmentId),
+      ),
+    )
     .orderBy(asc(shifts.startsAt));
   const may = await publishCheck(v);
   return rows.filter((r) => may(r.showTypeId, r.positionId));
@@ -389,6 +397,7 @@ async function unpublished(from: string, to: string, v: Viewer) {
 
 async function needGames(eventIds: number[]) {
   const v = await requireRole("scheduler");
+  await requireHere(events, ...eventIds);
   const db = await getDb();
   const rows = await db.select({ showTypeId: events.showTypeId }).from(events).where(inArray(events.id, eventIds));
   if (!rows.every((r) => canManageGames(v, r.showTypeId))) throw new Error("Those games aren't all in your scheduler permissions.");

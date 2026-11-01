@@ -1,6 +1,7 @@
 "use server";
 
 import { and, eq, gte, inArray, isNull, lt } from "drizzle-orm";
+import { inDepartment, peopleInDepartment } from "@/lib/department";
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/db";
 import { events, people, positions, shifts, showTypePositions, showTypeSportPositions, showTypeSports } from "@/db/schema";
@@ -58,7 +59,7 @@ export async function importGames(_prev: GameImportResult, form: FormData): Prom
       ? db
           .select({ title: events.title, callTime: events.callTime })
           .from(events)
-          .where(inArray(events.callTime, [...new Set(plan.games.map((g) => g.callTime))]))
+          .where(and(inArray(events.callTime, [...new Set(plan.games.map((g) => g.callTime))]), await inDepartment(events.departmentId)))
       : [],
     db
       .select({
@@ -177,11 +178,14 @@ async function importSchedule(viewer: Viewer, grid: Cell[][], fileName: string, 
   const db = await getDb();
   const [showTypes, positionRows, crew, needs, sportNeeds] = await Promise.all([
     listShowTypes(),
-    db.select({ id: positions.id, name: positions.name }).from(positions),
+    db
+      .select({ id: positions.id, name: positions.name })
+      .from(positions)
+      .where(await inDepartment(positions.departmentId)),
     db
       .select({ id: people.id, firstName: people.firstName, lastName: people.lastName, email: people.email })
       .from(people)
-      .where(and(eq(people.approved, true), eq(people.active, true), isNull(people.removedAt))),
+      .where(and(eq(people.approved, true), eq(people.active, true), isNull(people.removedAt), await peopleInDepartment(people.id))),
     db
       .select({
         showTypeId: showTypePositions.showTypeId,
@@ -219,7 +223,13 @@ async function importSchedule(viewer: Viewer, grid: Cell[][], fileName: string, 
   const existing = await db
     .select({ id: events.id, title: events.title, callTime: events.callTime, showTypeId: events.showTypeId })
     .from(events)
-    .where(and(gte(events.callTime, `${days[0]} 00:00:00`), lt(events.callTime, `${addDays(days.at(-1)!, 1)} 00:00:00`)));
+    .where(
+      and(
+        gte(events.callTime, `${days[0]} 00:00:00`),
+        lt(events.callTime, `${addDays(days.at(-1)!, 1)} 00:00:00`),
+        await inDepartment(events.departmentId),
+      ),
+    );
   const gameFor = new Map(
     existing
       .filter((e) => e.showTypeId != null)

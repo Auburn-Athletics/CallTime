@@ -1,6 +1,7 @@
 "use server";
 
 import { and, eq, ne, sql } from "drizzle-orm";
+import { departmentForNew, requireHere, requirePeopleHere } from "@/lib/department";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db";
@@ -32,6 +33,7 @@ const refresh = () => revalidatePath("/", "layout");
 export async function saveCertification(_prev: Result | null, form: FormData): Promise<Result> {
   await requireRole("admin");
   const certId = id.safeParse(form.get("id")).data;
+  await requireHere(certifications, certId);
   const name = String(form.get("name") ?? "").trim();
   if (!name) return { error: "Give the certification a name." };
   if (name.length > 80) return { error: "Keep the name under 80 characters." };
@@ -55,12 +57,16 @@ export async function saveCertification(_prev: Result | null, form: FormData): P
     .from(certifications)
     .where(and(sql`lower(${certifications.name}) = ${name.toLowerCase()}`, certId ? ne(certifications.id, certId) : undefined));
   if (taken) return { error: `There's already a certification called ${name}.` };
+  const departmentId = await departmentForNew();
   try {
     await db.transaction(async (tx) => {
       let saved = certId;
       if (saved) await tx.update(certifications).set({ name, validMonths }).where(eq(certifications.id, saved));
       else
-        [{ id: saved }] = await tx.insert(certifications).values({ name, validMonths, createdAt: nowLocal() }).returning({ id: certifications.id });
+        [{ id: saved }] = await tx
+          .insert(certifications)
+          .values({ name, validMonths, createdAt: nowLocal(), departmentId })
+          .returning({ id: certifications.id });
       await tx.delete(positionCertifications).where(eq(positionCertifications.certificationId, saved!));
       if (positionIds.length)
         await tx.insert(positionCertifications).values(positionIds.map((positionId) => ({ positionId, certificationId: saved! })));
@@ -80,6 +86,7 @@ export async function saveCertification(_prev: Result | null, form: FormData): P
 export async function deleteCertification(form: FormData) {
   await requireRole("admin");
   const certId = id.parse(form.get("id"));
+  await requireHere(certifications, certId);
   const db = await getDb();
   const [gone] = await db.delete(certifications).where(eq(certifications.id, certId)).returning();
   if (gone) await audit("certification.deleted", `Deleted the certification ${gone.name} and everyone's records of it.`);
@@ -96,6 +103,8 @@ export async function savePersonCert(_prev: Result | null, form: FormData): Prom
   const personId = id.parse(form.get("personId"));
   const certificationId = id.safeParse(form.get("certificationId")).data;
   if (!certificationId) return { error: "Pick the certification." };
+  await requireHere(certifications, certificationId);
+  await requirePeopleHere(personId);
   const db = await getDb();
   const [[cert], [person]] = await Promise.all([
     db.select().from(certifications).where(eq(certifications.id, certificationId)),
@@ -141,6 +150,11 @@ export async function removePersonCert(form: FormData) {
   await requireRole("admin");
   const rowId = id.parse(form.get("id"));
   const db = await getDb();
+  const [row] = await db
+    .select({ certificationId: personCertifications.certificationId })
+    .from(personCertifications)
+    .where(eq(personCertifications.id, rowId));
+  if (row) await requireHere(certifications, row.certificationId);
   const [gone] = await db.delete(personCertifications).where(eq(personCertifications.id, rowId)).returning({
     personId: personCertifications.personId,
     certificationId: personCertifications.certificationId,

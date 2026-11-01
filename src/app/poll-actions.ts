@@ -1,6 +1,7 @@
 "use server";
 
 import { and, eq, gt, inArray, lte } from "drizzle-orm";
+import { departmentForNew, inDepartment } from "@/lib/department";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db";
@@ -47,6 +48,7 @@ export async function createPoll(input: unknown): Promise<Result> {
     ? await db.select({ id: positions.id, name: positions.name }).from(positions).where(inArray(positions.id, p.positionIds))
     : [];
   if (p.positionIds.length && !picked.length) return { error: "Pick at least one position, or send it to everyone." };
+  const departmentId = await departmentForNew();
   await db.transaction(async (tx) => {
     const [poll] = await tx
       .insert(polls)
@@ -58,6 +60,7 @@ export async function createPoll(input: unknown): Promise<Result> {
         closesAt,
         createdById: me.id,
         createdAt: now,
+        departmentId,
       })
       .returning();
     await tx.insert(pollChoices).values(p.choices.map((label, i) => ({ pollId: poll.id, label, sortOrder: i })));
@@ -92,7 +95,8 @@ export async function votePoll(input: { pollId: number; choiceId: number; token?
 /** Administrators run every poll; a scheduler runs the ones they started. */
 async function runs(pollId: number) {
   const me = await requireRole("scheduler");
-  return isAdmin(me) ? eq(polls.id, pollId) : and(eq(polls.id, pollId), eq(polls.createdById, me.id))!;
+  const here = await inDepartment(polls.departmentId);
+  return isAdmin(me) ? and(eq(polls.id, pollId), here)! : and(eq(polls.id, pollId), eq(polls.createdById, me.id), here)!;
 }
 
 /** Ends a poll now and emails the results to the administrators (and the scheduler who started it). */
