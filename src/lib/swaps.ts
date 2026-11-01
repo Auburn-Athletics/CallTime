@@ -1,3 +1,4 @@
+import { rules } from "@/lib/rules";
 import "server-only";
 import { and, asc, eq, gte, inArray, isNotNull, lt, lte, ne, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -10,7 +11,8 @@ import { personLimit, weeklyLimits } from "@/lib/settings";
 import { addDays, formatShortDay, formatTime, hoursBetween, weekStart } from "@/lib/time";
 
 /** How far ahead someone can look for a shift to swap with. */
-export const SWAP_DAYS = 60;
+/** How many days ahead a swap can reach: Admin settings › Scheduling, 60 by default (Jake, 2026-11-01). */
+export const swapDays = () => rules().swapDays;
 
 export type SwapShift = {
   id: number;
@@ -125,12 +127,12 @@ export async function swapShift(id: number) {
 
 export type SwapOption = SwapShift & { personName: string; firstName: string; lastName: string; photoVersion: string | null };
 
-/** Coworkers' shifts in the next SWAP_DAYS days that the person could trade `mineId` for, both ways allowed. */
+/** Coworkers' shifts in the next swapDays() days that the person could trade `mineId` for, both ways allowed. */
 export async function swapOptions(personId: number, mineId: number, now: string): Promise<SwapOption[] | null> {
   const mine = await swapShift(mineId);
   if (!mine || !tradable(mine, now, personId)) return null;
   const today = now.slice(0, 10);
-  const end = addDays(today, SWAP_DAYS);
+  const end = addDays(today, swapDays());
   const ctx = await swapContext(today, end);
   const db = await getDb();
   const photos = new Map(

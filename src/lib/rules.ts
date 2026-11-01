@@ -23,7 +23,41 @@ export type Rules = {
   /** The Week Ahead goes out on this weekday (0 = Sunday) from this hour on, department time. */
   weekAheadDay: number;
   weekAheadHour: number;
+  // Round 3 (Jake, 2026-11-01).
+  /** Graduation terms' months: Spring, Summer and Fall (1 = January). */
+  gradSpring: number;
+  gradSummer: number;
+  gradFall: number;
+  /** Minutes after a shift ends before someone still clocked in is flagged. */
+  clockOutGrace: number;
+  /** Hours a clock-in with no shift (Office Hours, trainings) runs before it's stopped. */
+  noShiftLimit: number;
+  /** How far past call time the crew picker looks for people who can come late; 0 = off. */
+  comeLate: number;
+  /** The crew picker warns when someone is within this many hours of their weekly limit; 0 = off. */
+  nearLimit: number;
+  /** Days before a certification expires that the warning starts. */
+  certWarnDays: number;
+  /** Birthday greetings go out from this hour, department time. */
+  birthdayHour: number;
+  /** How many days ahead a shift swap can reach. */
+  swapDays: number;
+  /** The longest one leave request can be, in days. */
+  leaveMaxDays: number;
+  /** Whether pickups, swaps and leave wait for an administrator ("admin") or go through on their own ("auto"). */
+  pickupApproval: Approval;
+  swapApproval: Approval;
+  leaveApproval: Approval;
+  /** Sign-in rules (Admin settings › Sign-In): days a sign-in lasts (for administrators too), wrong passwords before the account waits, how long it waits, how long an emailed code works, and the shortest password. */
+  sessionDays: number;
+  adminSessionDays: number;
+  lockAttempts: number;
+  lockMinutes: number;
+  codeMinutes: number;
+  passwordMin: number;
 };
+
+export type Approval = "admin" | "auto";
 
 export const DEFAULT_RULES: Rules = {
   unitDollars: 25,
@@ -36,6 +70,26 @@ export const DEFAULT_RULES: Rules = {
   reminderSecond: 60,
   weekAheadDay: 1,
   weekAheadHour: 7,
+  gradSpring: 5,
+  gradSummer: 8,
+  gradFall: 12,
+  clockOutGrace: 30,
+  noShiftLimit: 12,
+  comeLate: 60,
+  nearLimit: 3,
+  certWarnDays: 30,
+  birthdayHour: 8,
+  swapDays: 60,
+  leaveMaxDays: 120,
+  pickupApproval: "admin",
+  swapApproval: "admin",
+  leaveApproval: "admin",
+  sessionDays: 30,
+  adminSessionDays: 30,
+  lockAttempts: 5,
+  lockMinutes: 15,
+  codeMinutes: 10,
+  passwordMin: 8,
 };
 
 /** The app_settings key for each. */
@@ -50,6 +104,26 @@ export const RULE_KEYS: Record<keyof Rules, string> = {
   reminderSecond: "reminderSecondMinutes",
   weekAheadDay: "weekAheadDay",
   weekAheadHour: "weekAheadHour",
+  gradSpring: "gradSpringMonth",
+  gradSummer: "gradSummerMonth",
+  gradFall: "gradFallMonth",
+  clockOutGrace: "clockOutGraceMinutes",
+  noShiftLimit: "noShiftLimitHours",
+  comeLate: "comeLateMinutes",
+  nearLimit: "nearLimitHours",
+  certWarnDays: "certWarnDays",
+  birthdayHour: "birthdayHour",
+  swapDays: "swapDays",
+  leaveMaxDays: "leaveMaxDays",
+  pickupApproval: "pickupApproval",
+  swapApproval: "swapApproval",
+  leaveApproval: "leaveApproval",
+  sessionDays: "sessionDays",
+  adminSessionDays: "adminSessionDays",
+  lockAttempts: "lockAttempts",
+  lockMinutes: "lockMinutes",
+  codeMinutes: "codeMinutes",
+  passwordMin: "passwordMin",
 };
 
 export const PERIOD_LENGTHS: { id: PeriodLength; label: string }[] = [
@@ -63,6 +137,18 @@ export const CLOCK_IN_EARLY_CHOICES = [5, 10, 15, 20, 30] as const;
 export const LATE_CHOICES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20, 30, 45, 60] as const;
 export const FIRST_REMINDER_CHOICES = [2 * 60, 3 * 60, 4 * 60, 6 * 60, 8 * 60, 12 * 60, 24 * 60, 36 * 60, 48 * 60, 72 * 60] as const;
 export const SECOND_REMINDER_CHOICES = [15, 30, 45, 60, 90, 120] as const;
+export const CLOCK_OUT_GRACE_CHOICES = [10, 15, 30, 45, 60, 90, 120] as const;
+export const NO_SHIFT_LIMIT_CHOICES = [2, 4, 6, 8, 10, 12, 16, 24] as const;
+export const COME_LATE_CHOICES = [0, 15, 30, 45, 60, 90, 120] as const;
+export const NEAR_LIMIT_CHOICES = [0, 1, 2, 3, 4, 5, 8] as const;
+export const CERT_WARN_CHOICES = [7, 14, 21, 30, 45, 60, 90] as const;
+export const SWAP_DAYS_CHOICES = [7, 14, 30, 60, 90, 120, 180] as const;
+export const LEAVE_MAX_CHOICES = [7, 14, 30, 60, 90, 120, 180, 365] as const;
+export const SESSION_DAY_CHOICES = [1, 3, 7, 14, 30, 60, 90] as const;
+export const LOCK_ATTEMPT_CHOICES = [3, 5, 7, 10] as const;
+export const LOCK_MINUTE_CHOICES = [5, 10, 15, 30, 60] as const;
+export const CODE_MINUTE_CHOICES = [5, 10, 15, 30] as const;
+export const PASSWORD_MIN_CHOICES = [8, 10, 12, 14, 16] as const;
 
 /** "60 minutes", "2 hours", "24 hours". */
 export function duration(minutes: number) {
@@ -77,6 +163,7 @@ const num = (v: string | undefined, ok: (n: number) => boolean) => {
   return Number.isFinite(n) && ok(n) ? n : undefined;
 };
 const among = (choices: readonly number[]) => (n: number) => choices.includes(n);
+const month = (n: number) => Number.isInteger(n) && n >= 1 && n <= 12;
 
 /** Rules from the app_settings values (by key), anything missing or bad left at its default. */
 export function parseRules(v: Record<string, string | undefined>): Rules {
@@ -94,6 +181,26 @@ export function parseRules(v: Record<string, string | undefined>): Rules {
     reminderSecond: offOr(v[RULE_KEYS.reminderSecond], among(SECOND_REMINDER_CHOICES), d.reminderSecond),
     weekAheadDay: num(v[RULE_KEYS.weekAheadDay], (n) => Number.isInteger(n) && n >= 0 && n <= 6) ?? d.weekAheadDay,
     weekAheadHour: num(v[RULE_KEYS.weekAheadHour], (n) => Number.isInteger(n) && n >= 0 && n <= 23) ?? d.weekAheadHour,
+    gradSpring: num(v[RULE_KEYS.gradSpring], month) ?? d.gradSpring,
+    gradSummer: num(v[RULE_KEYS.gradSummer], month) ?? d.gradSummer,
+    gradFall: num(v[RULE_KEYS.gradFall], month) ?? d.gradFall,
+    clockOutGrace: num(v[RULE_KEYS.clockOutGrace], among(CLOCK_OUT_GRACE_CHOICES)) ?? d.clockOutGrace,
+    noShiftLimit: num(v[RULE_KEYS.noShiftLimit], among(NO_SHIFT_LIMIT_CHOICES)) ?? d.noShiftLimit,
+    comeLate: num(v[RULE_KEYS.comeLate], among(COME_LATE_CHOICES)) ?? d.comeLate,
+    nearLimit: num(v[RULE_KEYS.nearLimit], among(NEAR_LIMIT_CHOICES)) ?? d.nearLimit,
+    certWarnDays: num(v[RULE_KEYS.certWarnDays], among(CERT_WARN_CHOICES)) ?? d.certWarnDays,
+    birthdayHour: num(v[RULE_KEYS.birthdayHour], (n) => Number.isInteger(n) && n >= 0 && n <= 23) ?? d.birthdayHour,
+    swapDays: num(v[RULE_KEYS.swapDays], among(SWAP_DAYS_CHOICES)) ?? d.swapDays,
+    leaveMaxDays: num(v[RULE_KEYS.leaveMaxDays], among(LEAVE_MAX_CHOICES)) ?? d.leaveMaxDays,
+    pickupApproval: v[RULE_KEYS.pickupApproval] === "auto" ? "auto" : "admin",
+    swapApproval: v[RULE_KEYS.swapApproval] === "auto" ? "auto" : "admin",
+    leaveApproval: v[RULE_KEYS.leaveApproval] === "auto" ? "auto" : "admin",
+    sessionDays: num(v[RULE_KEYS.sessionDays], among(SESSION_DAY_CHOICES)) ?? d.sessionDays,
+    adminSessionDays: num(v[RULE_KEYS.adminSessionDays], among(SESSION_DAY_CHOICES)) ?? d.adminSessionDays,
+    lockAttempts: num(v[RULE_KEYS.lockAttempts], among(LOCK_ATTEMPT_CHOICES)) ?? d.lockAttempts,
+    lockMinutes: num(v[RULE_KEYS.lockMinutes], among(LOCK_MINUTE_CHOICES)) ?? d.lockMinutes,
+    codeMinutes: num(v[RULE_KEYS.codeMinutes], among(CODE_MINUTE_CHOICES)) ?? d.codeMinutes,
+    passwordMin: num(v[RULE_KEYS.passwordMin], among(PASSWORD_MIN_CHOICES)) ?? d.passwordMin,
   };
 }
 

@@ -140,7 +140,9 @@ async function refreshTimePrefs(db: Db) {
         db.select({ name: schema.showTypes.name, rateKey: schema.showTypes.rateKey, color: schema.showTypes.color }).from(schema.showTypes),
       ]);
       setCustomShowColors(shows.map((s) => s.color));
-      setEmployeeTypes(types.map((t) => ({ id: t.id, name: t.name, worksLike: t.worksLike })));
+      setEmployeeTypes(
+        types.map((t) => ({ id: t.id, name: t.name, worksLike: t.worksLike, paid: t.paid, hourLimit: t.hourLimit, kronosId: t.kronosId })),
+      );
       setPayConfig({
         types: rateTypes.map((t) => ({ key: t.key, name: t.name, perHour: t.perHour })),
         showTypes: Object.fromEntries(shows.filter((s) => s.rateKey).map((s) => [s.name.trim().toLowerCase(), s.rateKey!])),
@@ -161,6 +163,9 @@ async function refreshTimePrefs(db: Db) {
         autoClockOut: v[FEATURE_KEYS.autoClockOut] !== "off",
         leave: v[FEATURE_KEYS.leave] !== "off",
         availability: v[FEATURE_KEYS.availability] !== "off",
+        pickups: v[FEATURE_KEYS.pickups] !== "off",
+        swaps: v[FEATURE_KEYS.swaps] !== "off",
+        birthdays: v[FEATURE_KEYS.birthdays] !== "off",
         matchup: v[FEATURE_KEYS.matchup] !== "off",
       });
       setRules(parseRules(v));

@@ -15,6 +15,10 @@ export type Features = {
   leave: boolean;
   availability: boolean;
   matchup: boolean;
+  /** Round 3 (Jake, 2026-11-01): Release Shift and picking up released or open shifts; Swap Shift; birthdays. */
+  pickups: boolean;
+  swaps: boolean;
+  birthdays: boolean;
 };
 export const DEFAULT_FEATURES: Features = {
   clockIn: true,
@@ -25,6 +29,9 @@ export const DEFAULT_FEATURES: Features = {
   leave: true,
   availability: true,
   matchup: true,
+  pickups: true,
+  swaps: true,
+  birthdays: true,
 };
 
 /** The app_settings key for each; the value is "off" when turned off and missing when on. */
@@ -37,6 +44,9 @@ export const FEATURE_KEYS: Record<keyof Features, string> = {
   leave: "leaveOn",
   availability: "availabilityOn",
   matchup: "matchupOn",
+  pickups: "pickupsOn",
+  swaps: "swapsOn",
+  birthdays: "birthdaysOn",
 };
 
 const holder = globalThis as unknown as { __FEATURES?: Features };

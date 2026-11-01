@@ -17,6 +17,7 @@ export function EditPosition({
   showTypes = [],
   uses = [],
   defaultCount = 1,
+  someGames = false,
 }: {
   id: number;
   name: string;
@@ -30,6 +31,8 @@ export function EditPosition({
   uses?: { showTypeId: number; count: number }[];
   /** How many a show type starts with when this position is added to it. */
   defaultCount?: number;
+  /** Only on some games, like Observe (Jake, 2026-11-01). */
+  someGames?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const [single, setSingle] = useState(hourlyOnly);
@@ -72,6 +75,10 @@ export function EditPosition({
         <span className="label">Default crew size</span>
         <input name="defaultCount" type="number" min={1} max={30} defaultValue={defaultCount} className="input w-24 py-1" />
         <span className="mt-0.5 block text-xs text-slate-500">How many a show type starts with when this position is added to it.</span>
+      </label>
+      <label className="flex items-center gap-2 text-xs text-slate-600">
+        <input type="checkbox" name="someGames" defaultChecked={someGames} className="h-4 w-4 accent-brand" />
+        Only Some Games: new games start with it unchecked, and imports leave it off (like Observe)
       </label>
       <label className="flex items-center gap-2 text-xs text-slate-600">
         <input type="checkbox" name="hourlyOnly" checked={single} onChange={(e) => setSingle(e.target.checked)} className="h-4 w-4 accent-brand" />

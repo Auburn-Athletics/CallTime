@@ -1,4 +1,5 @@
 import "server-only";
+import { features } from "@/lib/features";
 import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, notInArray, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
@@ -187,10 +188,11 @@ export async function getPerson(id: number) {
   };
 }
 
+type UsualPosition = { positionId: number; positionName: string; count: number; someGames: boolean };
 export type ShowTypeWithPositions = ShowType & {
-  positions: { positionId: number; positionName: string; count: number }[];
+  positions: UsualPosition[];
   /** Sports with their own positions (Jake, 2026-10-29), e.g. videoboard for volleyball vs. baseball. */
-  sports: { id: number; name: string; positions: { positionId: number; positionName: string; count: number }[] }[];
+  sports: { id: number; name: string; positions: UsualPosition[] }[];
 };
 
 /** Show types with the positions each one normally needs, in position order. */
@@ -203,6 +205,7 @@ export async function listShowTypesWithPositions(): Promise<ShowTypeWithPosition
       positionId: showTypePositions.positionId,
       positionName: positions.name,
       count: showTypePositions.count,
+      someGames: positions.someGames,
     })
     .from(showTypePositions)
     .innerJoin(positions, eq(positions.id, showTypePositions.positionId))
@@ -215,6 +218,7 @@ export async function listShowTypesWithPositions(): Promise<ShowTypeWithPosition
         positionId: showTypeSportPositions.positionId,
         positionName: positions.name,
         count: showTypeSportPositions.count,
+        someGames: positions.someGames,
       })
       .from(showTypeSportPositions)
       .innerJoin(positions, eq(positions.id, showTypeSportPositions.positionId))
@@ -222,7 +226,9 @@ export async function listShowTypesWithPositions(): Promise<ShowTypeWithPosition
   ]);
   return types.map((t) => ({
     ...t,
-    positions: rows.filter((r) => r.showTypeId === t.id).map((r) => ({ positionId: r.positionId, positionName: r.positionName, count: r.count })),
+    positions: rows
+      .filter((r) => r.showTypeId === t.id)
+      .map((r) => ({ positionId: r.positionId, positionName: r.positionName, count: r.count, someGames: r.someGames })),
     sports: sports
       .filter((x) => x.showTypeId === t.id)
       .map((x) => ({
@@ -230,7 +236,7 @@ export async function listShowTypesWithPositions(): Promise<ShowTypeWithPosition
         name: x.name,
         positions: sportRows
           .filter((r) => r.sportId === x.id)
-          .map((r) => ({ positionId: r.positionId, positionName: r.positionName, count: r.count })),
+          .map((r) => ({ positionId: r.positionId, positionName: r.positionName, count: r.count, someGames: r.someGames })),
       })),
   }));
 }
@@ -352,8 +358,8 @@ export async function eligibleByPosition(event: EventWithShifts): Promise<Record
 
 export type LateEligible = Eligible & { freeAt: string };
 
-/** How long after call time the picker looks for people who can come late (Jake, 2026-10-14). */
-export const LATE_MINUTES = 60;
+// How long after call time the picker looks for people who can come late (Jake, 2026-10-14):
+// rules().comeLate, 60 minutes unless Admin settings › Scheduling says otherwise (2026-11-01).
 const LATE_STEP = 15;
 
 /**
@@ -383,7 +389,7 @@ export async function lateByPosition(event: EventWithShifts): Promise<Record<num
 
   // The first quarter hour after call time from which each of them is free to the end.
   const freeAt = new Map<number, string>();
-  for (let m = LATE_STEP; m <= LATE_MINUTES; m += LATE_STEP) {
+  for (let m = LATE_STEP; m <= rules().comeLate; m += LATE_STEP) {
     const at = addMinutes(windowStart, m);
     if (at >= windowEnd) break;
     const blocked = await blockedDuring(at, windowEnd);
@@ -1046,7 +1052,7 @@ export async function payRateLookup() {
   const [own, list, staff, games] = await Promise.all([
     db.select().from(personPositions),
     listPositions(),
-    db.select({ id: people.id, type: people.type, pscRateCents: people.pscRateCents }).from(people),
+    db.select({ id: people.id, type: people.type, employeeTypeId: people.employeeTypeId, pscRateCents: people.pscRateCents }).from(people),
     db.select().from(eventPayRates),
   ]);
   const mine = new Map(own.map((r) => [`${r.personId}:${r.positionId}`, r]));
@@ -1060,8 +1066,8 @@ export async function payRateLookup() {
     const person = personId == null ? undefined : who.get(personId);
     // Pay for This Game wins over everyone's usual rate for that position on that game.
     const special = eventId == null ? undefined : forGame.get(`${eventId}:${positionId}`);
-    if (special != null) return gameRate(person?.type, showTypeName, b, special);
-    return personRate(person?.type, showTypeName, m, b, person?.pscRateCents);
+    if (special != null) return gameRate(person, showTypeName, b, special);
+    return personRate(person, showTypeName, m, b, person?.pscRateCents);
   };
 }
 
@@ -1330,8 +1336,8 @@ export async function pickupCandidates(shift: PickupShift): Promise<PickupCandid
   );
   const length = hoursBetween(shift.startsAt, shift.endsAt);
   return qualified
-    .map(({ id, name, firstName, lastName, type, photoVersion, weeklyHourLimit }) => {
-      const limit = personLimit({ type, weeklyHourLimit }, limits);
+    .map(({ id, name, firstName, lastName, type, photoVersion, weeklyHourLimit, employeeTypeId }) => {
+      const limit = personLimit({ type, weeklyHourLimit, employeeTypeId }, limits);
       const worked = hours.get(id) ?? 0;
       return { id, name, firstName, lastName, type, photoVersion, weekHours: worked, limit, hoursLeft: limit == null ? null : limit - worked };
     })
@@ -1344,6 +1350,7 @@ export async function pickupCandidates(shift: PickupShift): Promise<PickupCandid
  * pickupCandidates for them (open shifts use the same rules).
  */
 export async function openShiftsFor(personId: number, now: string): Promise<OpenShiftOffer[]> {
+  if (!features().pickups) return [];
   const db = await getDb();
   const [spots, releasedRows, asked] = await Promise.all([
     db

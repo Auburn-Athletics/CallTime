@@ -9,7 +9,7 @@ import { OfflineSaver } from "@/components/offline-saver";
 import { SubmitGuard } from "@/components/submit-guard";
 import { LocationWatcher } from "@/components/location-watcher";
 import { can, isAdmin, viewer } from "@/lib/permissions";
-import { autoClockOutOn, getBranding } from "@/lib/settings";
+import { autoClockOutOn, getBranding, tabNames } from "@/lib/settings";
 import { BackgroundImage } from "@/components/background-image";
 import { readableOnWhite } from "@/lib/colors";
 import { getDb } from "@/db";
@@ -42,7 +42,7 @@ export async function generateViewport(): Promise<Viewport> {
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   await ensureDemoData(); // the demo site starts over with fresh sample data each day
   await getDb(); // loads the Time and Language settings
-  const [me, branding] = await Promise.all([viewer(), getBranding()]);
+  const [me, branding, tabs] = await Promise.all([viewer(), getBranding(), tabNames()]);
   // Clock-outs waiting for approval show as a count on the Time Clock tab (administrators only).
   const admin = isAdmin(me);
   // Releases, open shift requests and leave for the buttons in the header bar of an administrator's dashboard.
@@ -110,6 +110,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             me={me && { role: me.role, scheduleToken: me.scheduleToken, powers: [...me.powers] }}
             branding={branding}
             badges={{ "/time-clock": waiting }}
+            names={tabs}
             hidden={[
               ...(clockIn ? [] : ["/time-clock"]),
               ...(features().leave ? [] : ["/leave"]),

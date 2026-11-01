@@ -1,9 +1,11 @@
+import { rules } from "@/lib/rules";
 import "server-only";
 import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { appSettings, achievements, birthdayWishes } from "@/db/schema";
 import { checkAchievements } from "@/lib/achievements";
 import { birthdaysWithin } from "@/lib/data";
+import { features } from "@/lib/features";
 import { notify } from "@/lib/notify";
 import { nowLocal, today } from "@/lib/time";
 
@@ -11,7 +13,6 @@ import { nowLocal, today } from "@/lib/time";
 // button on the Dashboard's birthday banner that counts toward birthday-wish achievements.
 
 /** Birthday greetings go out from this hour, department time. */
-const GREET_FROM_HOUR = 8;
 
 /** Today's wishes for the Dashboard banner: whose birthdays this person already wished, and how many wished them. */
 export async function wishesToday(personId: number, day = today()) {
@@ -38,6 +39,7 @@ export async function wishHappyBirthday(
   from: { id: number; firstName: string; name: string },
   toId: number,
 ): Promise<{ error?: string; ok?: string }> {
+  if (!features().birthdays) return { error: "Birthdays are turned off." };
   if (toId === from.id) return { error: "You can't wish yourself a happy birthday here, but happy birthday!" };
   const day = today();
   const person = (await birthdaysWithin(day, 1)).find((b) => b.id === toId);
@@ -70,7 +72,8 @@ export async function wishHappyBirthday(
  * from 8 AM to everyone whose birthday it is. Each person turns it off in Profile › Notifications.
  */
 export async function sendBirthdayGreetings(now = nowLocal()) {
-  if (Number(now.slice(11, 13)) < GREET_FROM_HOUR) return 0;
+  // Admin settings › Notifications can turn birthdays off (Jake, 2026-11-01).
+  if (!features().birthdays || Number(now.slice(11, 13)) < rules().birthdayHour) return 0;
   const day = now.slice(0, 10);
   const db = await getDb();
   // Claimed first, so two runs at once don't both send.

@@ -7,7 +7,15 @@ import { PERSON_TYPE_LABEL } from "@/lib/people";
 // the list with the time settings (src/db/index.ts) and the root layout hands the
 // same list to the browser, so labels read the same on both sides.
 
-export type EmployeeType = { id: number; name: string; worksLike: PersonType };
+export type EmployeeType = {
+  id: number;
+  name: string;
+  worksLike: PersonType;
+  /** Its own rules (Jake, 2026-11-01): null or "" follows what it works like. */
+  paid?: boolean | null;
+  hourLimit?: string;
+  kronosId?: string;
+};
 
 /** What each built-in kind means, for the Works Like picker. */
 export const WORKS_LIKE: { type: PersonType; label: string; detail: string }[] = [
@@ -37,6 +45,30 @@ export function typeLabel(type: PersonType | null | undefined, employeeTypeId?: 
   if (!type) return "";
   return employeeTypeFor(type)?.name ?? PERSON_TYPE_LABEL[type];
 }
+
+/** Someone's own employee type, when they have one picked. */
+export const ownEmployeeType = (employeeTypeId: number | null | undefined) =>
+  employeeTypeId == null ? undefined : employeeTypeList().find((t) => t.id === employeeTypeId);
+
+/** Whether someone is paid for their shifts: their employee type's Paid setting, else not when they work like Full-time. */
+export const isPaid = (type: PersonType | string | null | undefined, employeeTypeId?: number | null) => {
+  const own = ownEmployeeType(employeeTypeId);
+  return own?.paid != null ? own.paid : type !== "full_time";
+};
+
+/** Which ID goes to Kronos: the employee type's pick, else the Banner ID for students and the Employee ID for everyone else. */
+export const kronosIdKind = (type: PersonType | string | null | undefined, employeeTypeId?: number | null): "banner" | "employee" => {
+  const own = ownEmployeeType(employeeTypeId)?.kronosId;
+  return own === "banner" || own === "employee" ? own : type === "student" ? "banner" : "employee";
+};
+
+/** The employee type's own weekly hour limit: undefined to use its works-like limit, null for no limit. */
+export const typeHourLimit = (employeeTypeId: number | null | undefined): number | null | undefined => {
+  const v = ownEmployeeType(employeeTypeId)?.hourLimit ?? "";
+  if (v === "none") return null;
+  const n = Number(v);
+  return v !== "" && Number.isFinite(n) && n > 0 ? n : undefined;
+};
 
 /** Display label of a person row: `typeLabel` for anything with type and employeeTypeId. */
 export const personTypeLabel = (p: { type: PersonType | null; employeeTypeId?: number | null }) => typeLabel(p.type, p.employeeTypeId);

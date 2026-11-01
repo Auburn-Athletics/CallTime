@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, eq, gte, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { certifications, people, personCertifications, personPositions, positionCertifications, positions } from "@/db/schema";
-import { certDate, certStatus, WARN_DAYS, type CertStatus } from "@/lib/cert-rules";
+import { certDate, certStatus, warnDays, type CertStatus } from "@/lib/cert-rules";
 import { notify, notifyAdmins } from "@/lib/notify";
 import { addDays, nowLocal } from "@/lib/time";
 
@@ -10,7 +10,7 @@ import { addDays, nowLocal } from "@/lib/time";
  * Certifications (Jake, 2026-10-21): licenses and trainings that expire, like an FAA
  * drone license. Administrators set which positions need which (Staff › Certifications);
  * people without a current one aren't offered those positions (worksAt), and they and the
- * administrators are warned WARN_DAYS before one expires and again when it does.
+ * administrators are warned warnDays() days before one expires and again when it does.
  */
 
 const long = certDate;
@@ -157,7 +157,7 @@ const SEND_FROM_HOUR = 8;
 const STALE_DAYS = 7;
 
 /**
- * Warns people WARN_DAYS before a certification expires and again on the day after it does,
+ * Warns people warnDays() days before a certification expires and again on the day after it does,
  * once each; administrators get one email listing them all. Runs with the reminders.
  */
 export async function sendCertReminders(now = nowLocal()) {
@@ -186,7 +186,7 @@ export async function sendCertReminders(now = nowLocal()) {
           and(
             isNull(personCertifications.warnedAt),
             gte(personCertifications.expiresOn, day),
-            lte(personCertifications.expiresOn, addDays(day, WARN_DAYS)),
+            lte(personCertifications.expiresOn, addDays(day, warnDays())),
           ),
           and(isNull(personCertifications.expiredNoticeAt), lt(personCertifications.expiresOn, day)),
         ),

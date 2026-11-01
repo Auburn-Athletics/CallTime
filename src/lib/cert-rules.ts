@@ -1,8 +1,9 @@
 // Certifications (Jake, 2026-10-21), shared by pages and the server, so nothing here may be server-only.
 import { dateLocale } from "@/lib/time";
+import { rules } from "@/lib/rules";
 
-/** Days before it expires that a certification counts as "expires soon" and the warning goes out. */
-export const WARN_DAYS = 30;
+/** Days before it expires that a certification counts as "expires soon" and the warning goes out (Admin settings, default 30). */
+export const warnDays = () => rules().certWarnDays;
 
 /** How long one can last, for the Lasts pick list. Empty means it never expires. */
 export const VALID_MONTHS = [3, 6, 12, 24, 36, 48, 60];
@@ -28,11 +29,11 @@ export function expiresFrom(earnedOn: string, months: number) {
 
 export type CertStatus = "current" | "soon" | "expired" | "missing";
 
-/** Where a certification stands on `day`: good, within WARN_DAYS of expiring, or past it. */
+/** Where a certification stands on `day`: good, within warnDays() of expiring, or past it. */
 export function certStatus(expiresOn: string | null, day: string): Exclude<CertStatus, "missing"> {
   if (!expiresOn) return "current";
   if (expiresOn < day) return "expired";
-  return daysUntil(day, expiresOn) <= WARN_DAYS ? "soon" : "current";
+  return daysUntil(day, expiresOn) <= warnDays() ? "soon" : "current";
 }
 
 export const STATUS_STYLE: Record<CertStatus, string> = {

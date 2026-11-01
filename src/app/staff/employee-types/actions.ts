@@ -23,6 +23,19 @@ const input = z.object({
 });
 const id = z.coerce.number().int().positive();
 
+/** Its own Paid, Weekly Hour Limit and Kronos ID (Jake, 2026-11-01); blank follows what it works like. */
+function ownRules(form: FormData) {
+  const paid = String(form.get("paid") ?? "");
+  const limit = String(form.get("hourLimit") ?? "");
+  const kronos = String(form.get("kronosId") ?? "");
+  const n = Number(limit);
+  return {
+    paid: paid === "yes" ? true : paid === "no" ? false : null,
+    hourLimit: limit === "none" ? "none" : Number.isInteger(n) && n > 0 && n <= 80 ? String(n) : "",
+    kronosId: kronos === "banner" || kronos === "employee" ? kronos : "",
+  };
+}
+
 const done = () => {
   forgetTimePrefs();
   revalidatePath("/", "layout");
@@ -44,7 +57,7 @@ export async function addEmployeeType(_prev: Result, form: FormData): Promise<Re
   const db = await getDb();
   const rows = await db.select({ sortOrder: employeeTypes.sortOrder }).from(employeeTypes);
   try {
-    await db.insert(employeeTypes).values({ name, worksLike, sortOrder: Math.max(0, ...rows.map((r) => r.sortOrder)) + 1 });
+    await db.insert(employeeTypes).values({ name, worksLike, sortOrder: Math.max(0, ...rows.map((r) => r.sortOrder)) + 1, ...ownRules(form) });
   } catch (e) {
     if (isUniqueViolation(e)) return { error: `There's already an employee type called ${name}.` };
     throw e;
@@ -67,12 +80,15 @@ export async function saveEmployeeType(_prev: Result, form: FormData): Promise<R
   const [before] = await db.select().from(employeeTypes).where(eq(employeeTypes.id, typeId.data));
   if (!before) return { error: "That employee type no longer exists." };
   await db.transaction(async (tx) => {
-    await tx.update(employeeTypes).set({ name, worksLike }).where(eq(employeeTypes.id, typeId.data));
+    await tx
+      .update(employeeTypes)
+      .set({ name, worksLike, ...ownRules(form) })
+      .where(eq(employeeTypes.id, typeId.data));
     if (worksLike !== before.worksLike) await tx.update(people).set({ type: worksLike }).where(eq(people.employeeTypeId, typeId.data));
   });
   await audit(
     "staff.employee_type",
-    before.name === name ? `Changed what ${name} works like.` : `Renamed the ${before.name} employee type to ${name}.`,
+    before.name === name ? `Saved the ${name} employee type.` : `Renamed the ${before.name} employee type to ${name}.`,
   );
   done();
   return { ok: `Saved ${name}.` };

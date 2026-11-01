@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Empty, PageHeader, SegmentTabs, ShowTypeChip } from "@/components/ui";
 import { coverage, hoursReport, listEvents, listPeople, listShowTypes } from "@/lib/data";
 import { graduationTerm } from "@/lib/people";
+import { isTrainingType } from "@/lib/positions";
 import { showColor } from "@/lib/show-colors";
 import { addDays, dateLocale, formatDay, formatShortDay, hoursBetween, toDate, today, weekStart } from "@/lib/time";
 import { requirePagePower } from "@/lib/permissions";
@@ -169,7 +170,7 @@ export default async function ReportsPage({
   }
   // Terms in date order, then TES, Full-time and Blank ("~" sorts after digits).
   // Trainings (Jake, 2026-10-14): shifts on training show types only, by training position.
-  const trainingTypes = new Set(showTypes.filter((t) => /train/i.test(t.name)).map((t) => t.id));
+  const trainingTypes = new Set(showTypes.filter(isTrainingType).map((t) => t.id));
   const trainingRows = new Map<
     number,
     { name: string; sessions: Set<number>; filled: number; open: number; hours: number; people: Map<string, number> }

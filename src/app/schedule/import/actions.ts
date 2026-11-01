@@ -66,6 +66,7 @@ export async function importGames(_prev: GameImportResult, form: FormData): Prom
         positionId: showTypePositions.positionId,
         count: showTypePositions.count,
         name: positions.name,
+        someGames: positions.someGames,
       })
       .from(showTypePositions)
       .innerJoin(positions, eq(positions.id, showTypePositions.positionId)),
@@ -114,7 +115,7 @@ export async function importGames(_prev: GameImportResult, form: FormData): Prom
   // Observe and the like are added on select games, so imports leave them off (Jake, 2026-10-14).
   const spotsFor = (showTypeId: number, sport: string | null) => {
     const bySport = sportNeeds.filter((n) => n.showTypeId === showTypeId && n.sport.toLowerCase() === (sport ?? "").toLowerCase());
-    return (sportsOf(showTypeId).length ? bySport : needs.filter((n) => n.showTypeId === showTypeId)).filter((n) => !addedOnSelectGames(n.name));
+    return (sportsOf(showTypeId).length ? bySport : needs.filter((n) => n.showTypeId === showTypeId)).filter((n) => !addedOnSelectGames(n));
   };
   const spotsOf = (g: (typeof games)[number]) =>
     [g.showTypeId, g.showTypeId2].reduce<number>((n, t) => n + (t ? spotsFor(t, g.sport).reduce((m, p) => m + p.count, 0) : 0), 0);
@@ -187,6 +188,7 @@ async function importSchedule(viewer: Viewer, grid: Cell[][], fileName: string, 
         positionId: showTypePositions.positionId,
         count: showTypePositions.count,
         name: positions.name,
+        someGames: positions.someGames,
       })
       .from(showTypePositions)
       .innerJoin(positions, eq(positions.id, showTypePositions.positionId)),
@@ -222,7 +224,7 @@ async function importSchedule(viewer: Viewer, grid: Cell[][], fileName: string, 
     existing
       .filter((e) => e.showTypeId != null)
       .map((e) => {
-        const training = isTrainingType(showTypes.find((t) => t.id === e.showTypeId)?.name ?? "");
+        const training = isTrainingType(showTypes.find((t) => t.id === e.showTypeId));
         return [gameKey({ title: e.title, day: e.callTime.slice(0, 10), showTypeId: e.showTypeId!, sessionAt: training ? e.callTime : null }), e.id];
       }),
   );
@@ -284,10 +286,10 @@ async function importSchedule(viewer: Viewer, grid: Cell[][], fileName: string, 
   // leaves out are added as empty spots. Not trainings, which are one group at a time, and not
   // positions like Observe that are only added on select games.
   const extra = (g: Game) =>
-    g.eventId != null || isTrainingType(g.rows[0].showTypeName)
+    g.eventId != null || isTrainingType(showTypes.find((t) => t.id === g.rows[0].showTypeId))
       ? []
       : usualFor(g.rows[0].showTypeId, g.rows.find((r) => r.sport)?.sport ?? null)
-          .filter((n) => !addedOnSelectGames(n.name))
+          .filter((n) => !addedOnSelectGames(n))
           .flatMap((n) =>
             Array.from({ length: Math.max(0, n.count - g.rows.filter((r) => r.positionId === n.positionId).length) }, () => n.positionId),
           );

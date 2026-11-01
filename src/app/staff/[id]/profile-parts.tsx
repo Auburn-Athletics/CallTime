@@ -44,14 +44,14 @@ export async function profileData(person: Person, day: string) {
     const typeName = showTypes.find((t) => t.id === showTypeId)?.name;
     const position = positions.find((p) => p.id === positionId);
     const forGame = eventId == null ? undefined : special.get(eventId)?.get(positionId);
-    if (forGame != null) return gameRate(person.type, typeName, position, forGame);
-    return personRate(person.type, typeName, ownRate.get(positionId), position, person.pscRateCents);
+    if (forGame != null) return gameRate(person, typeName, position, forGame);
+    return personRate(person, typeName, ownRate.get(positionId), position, person.pscRateCents);
   };
 
   // A position's starting rates for this person; an hourly-only one starts at the student or TES rate.
   const assignmentRates = (x: (typeof positions)[number] | undefined) =>
     x?.hourlyOnly
-      ? { hourlyOnly: true, rates: { hourly: startingHourly(x, person.type), vb: null, linear: null, football: null, wepav: null } }
+      ? { hourlyOnly: true, rates: { hourly: startingHourly(x, person), vb: null, linear: null, football: null, wepav: null } }
       : { rates: ratesOf(x) };
 
   // Every position with the show types that use it, and every show type as a show level with the rate it pays.
@@ -222,7 +222,7 @@ export function AssignmentsSection({ person, data, editable }: { person: Person;
       <h2 className="border-b border-slate-100 p-4 font-semibold">
         Position assignments <span className="font-normal text-slate-500">({person.positionRates.length})</span>
       </h2>
-      {paysNothing(person.type) && (
+      {paysNothing(person) && (
         <p className="border-b border-slate-100 bg-slate-50 px-4 py-2 text-xs text-slate-600">
           Full-time staff are paid $0 for shifts, whatever the rates below.
         </p>

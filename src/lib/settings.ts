@@ -1,9 +1,12 @@
 import "server-only";
+import { cleanTabNames, type TabNames } from "@/lib/tab-names";
+import { parsePrefs, WIDGETS, type DashboardPrefs, type WidgetId } from "@/lib/dashboard-prefs";
 import { inArray } from "drizzle-orm";
 import { getDb } from "@/db";
 import { appSettings, type PersonType } from "@/db/schema";
 import { DEFAULT_NAV_COLOR, normalizeHex, textOn } from "@/lib/colors";
 import { features } from "@/lib/features";
+import { typeHourLimit } from "@/lib/employee-types";
 import type { Place } from "@/lib/geo";
 
 export { NAV_COLOR_CHOICES } from "@/lib/colors";
@@ -129,8 +132,13 @@ export async function weeklyLimits(): Promise<WeeklyLimits> {
 }
 
 /** A person's weekly hour limit: their own, else their kind's; none at all when hour limits are turned off. */
-export const personLimit = (p: { type: PersonType; weeklyHourLimit: number | null }, limits: WeeklyLimits) =>
-  features().hourLimits ? (p.weeklyHourLimit ?? limits[p.type]) : null;
+export const personLimit = (p: { type: PersonType; weeklyHourLimit: number | null; employeeTypeId?: number | null }, limits: WeeklyLimits) => {
+  if (!features().hourLimits) return null;
+  if (p.weeklyHourLimit != null) return p.weeklyHourLimit;
+  // Their employee type's own limit (Staff › Employee Types, Jake 2026-11-01), else its works-like kind's.
+  const own = typeHourLimit(p.employeeTypeId);
+  return own !== undefined ? own : limits[p.type];
+};
 
 /** Whether the Dashboard shows Game Day Weather (Admin settings › Integration, Jake 2026-10-15). On unless turned off. */
 /** Where Game Day Weather is for (Admin settings › Integration, Jake 2026-10-21). */
@@ -356,4 +364,56 @@ export async function matchupSchool(): Promise<string> {
     .from(appSettings)
     .where(inArray(appSettings.key, ["matchupSchool"]));
   return row?.value.trim() || DEFAULT_MATCHUP_SCHOOL;
+}
+
+const DASHBOARD_START = "dashboardStart";
+const DASHBOARD_OFF = "dashboardOff";
+
+/**
+ * The Dashboard for the whole department (Jake, 2026-11-01): the starting layout
+ * for anyone who hasn't customized theirs, and panels hidden for everyone.
+ */
+export async function dashboardDepartment(): Promise<{ start: DashboardPrefs | null; off: WidgetId[] }> {
+  const db = await getDb();
+  const rows = await db
+    .select()
+    .from(appSettings)
+    .where(inArray(appSettings.key, [DASHBOARD_START, DASHBOARD_OFF]));
+  const v = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+  const start = v[DASHBOARD_START] ? parsePrefs(v[DASHBOARD_START]) : null;
+  let off: WidgetId[] = [];
+  try {
+    const list = JSON.parse(v[DASHBOARD_OFF] ?? "[]");
+    off = WIDGETS.map((w) => w.id).filter((id) => Array.isArray(list) && list.includes(id));
+  } catch {}
+  return { start, off };
+}
+
+export async function saveDashboardStart(prefs: DashboardPrefs | null) {
+  await setSettings({ [DASHBOARD_START]: prefs ? JSON.stringify(prefs) : null });
+}
+
+export async function saveDashboardOff(off: WidgetId[]) {
+  await setSettings({ [DASHBOARD_OFF]: off.length ? JSON.stringify(off) : null });
+}
+
+const TAB_NAMES = "tabNames";
+
+/** Tab names the department changed (Admin settings › Customization, Jake 2026-11-01). */
+export async function tabNames(): Promise<TabNames> {
+  const db = await getDb();
+  const [row] = await db
+    .select()
+    .from(appSettings)
+    .where(inArray(appSettings.key, [TAB_NAMES]));
+  try {
+    return cleanTabNames(JSON.parse(row?.value ?? "{}"));
+  } catch {
+    return {};
+  }
+}
+
+export async function saveTabNames(names: TabNames) {
+  const clean = cleanTabNames(names);
+  await setSettings({ [TAB_NAMES]: Object.keys(clean).length ? JSON.stringify(clean) : null });
 }

@@ -3,6 +3,7 @@
 import { useActionState, useRef, useState, useTransition } from "react";
 import { releaseCandidates, releaseShift, takeBackShift, type ReleaseCandidate } from "@/app/actions";
 import { Avatar } from "@/components/ui";
+import { features } from "@/lib/features";
 
 /**
  * Under one of the person's upcoming shifts: release it to the coworkers they
@@ -64,6 +65,9 @@ export function ReleaseShift({
         {message}
       </div>
     );
+
+  // With releases and pickups turned off (Admin settings › Scheduling, Jake 2026-11-01), only the other buttons show.
+  if (!features().pickups) return extra ? <div className="mt-3 flex flex-wrap gap-2">{extra}</div> : null;
 
   const open = () => {
     setPeople(null);

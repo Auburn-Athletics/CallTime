@@ -1,4 +1,5 @@
 import { addDays } from "@/lib/time";
+import { isTrainingType } from "@/lib/positions";
 import { parseDay, type Cell } from "@/lib/staff-import";
 
 // Reading a season's games from a spreadsheet for Schedule › Tools › Import
@@ -75,7 +76,7 @@ export type GameProblem = { line: number; name: string; message: string };
  * an end equal to the call is the next day. Rows that can't be read come back
  * as problems instead.
  */
-export function planGames(grid: Cell[][], showTypes: { id: number; name: string }[]) {
+export function planGames(grid: Cell[][], showTypes: { id: number; name: string; isTraining?: boolean | null }[]) {
   const headerAt = grid.findIndex((r) => r.filter((c) => typeof c === "string" && HEADER.has(squash(c))).length >= 3);
   if (headerAt === -1) return { error: "No header row found. The first row should name the columns, like Date, Game, Show type, Call time, End." };
   const keys = grid[headerAt].map((c) => (typeof c === "string" ? HEADER.get(squash(c)) : undefined));
@@ -97,7 +98,7 @@ export function planGames(grid: Cell[][], showTypes: { id: number; name: string 
     const text = (k: Key) => (typeof cells[k] === "string" ? (cells[k] as string) : cells[k] instanceof Date ? "" : null) || null;
     // A training needs no game name (Jake, 2026-10-16): it's named after its show type, like New Game does.
     const trainingType = typeByName.get(squash(text("showType") ?? ""));
-    const title = text("title") ?? (trainingType && /train/i.test(trainingType.name) ? trainingType.name : null);
+    const title = text("title") ?? (isTrainingType(trainingType) ? trainingType!.name : null);
     const fail = (message: string) => problems.push({ line, name: title ?? "(no name)", message });
     if (!title) {
       fail("Needs the game's name.");

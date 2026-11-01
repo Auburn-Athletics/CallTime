@@ -3,7 +3,7 @@
 import { and, eq, ne, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/db";
-import { shiftDetailTemplates, showTypes } from "@/db/schema";
+import { eventShiftDetails, events, shiftDetailTemplates, showTypes } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/permissions";
 
@@ -110,4 +110,36 @@ export async function copyShiftDetails(_prev: Result, form: FormData): Promise<N
   await audit("shift_details", `Copied ${n} of Shift Details from ${from.name} to ${to.name}.`);
   revalidatePath("/", "layout");
   return { ok: `Copied ${n} to ${to.name}.` };
+}
+
+/**
+ * Shift Details for one game (Jake, 2026-11-01), from the game page: a filled-in field wins over the
+ * templates for that game only. Clearing every field (or Use the Templates) goes back to the templates.
+ */
+export async function saveGameShiftDetails(_prev: Result, form: FormData): Promise<NonNullable<Result>> {
+  await requireRole("admin");
+  const eventId = Number(form.get("eventId"));
+  const db = await getDb();
+  const [event] = await db.select({ id: events.id, title: events.title }).from(events).where(eq(events.id, eventId));
+  if (!event) return { error: "That game no longer exists." };
+  const passAsked = String(form.get("pass") ?? "");
+  const values = {
+    startAt: text(form, "startAt", 300),
+    pass: passAsked === "yes" || passAsked === "no" ? passAsked : "",
+    passNote: text(form, "passNote", 300),
+    dressCode: text(form, "dressCode", 300),
+  };
+  const clear = form.get("clear") === "1" || (!values.startAt && !values.pass && !values.passNote && !values.dressCode);
+  if (clear) {
+    await db.delete(eventShiftDetails).where(eq(eventShiftDetails.eventId, eventId));
+    await audit("shift_details", `Shift Details for ${event.title} went back to the templates.`, { eventId });
+  } else {
+    await db
+      .insert(eventShiftDetails)
+      .values({ eventId, ...values })
+      .onConflictDoUpdate({ target: eventShiftDetails.eventId, set: values });
+    await audit("shift_details", `Saved Shift Details for ${event.title} only.`, { eventId });
+  }
+  revalidatePath("/", "layout");
+  return { ok: clear ? "Back to the templates." : "Saved for this game." };
 }

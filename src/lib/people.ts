@@ -1,5 +1,6 @@
 import type { PersonType } from "@/db/schema";
-import { dateLocale } from "@/lib/time";
+import { dateLocale, today } from "@/lib/time";
+import { rules } from "@/lib/rules";
 
 export const PERSON_TYPE_LABEL: Record<PersonType, string> = {
   full_time: "Full-time",
@@ -12,20 +13,30 @@ export const PERSON_TYPES = Object.keys(PERSON_TYPE_LABEL) as PersonType[];
 
 // Expected graduation is picked by term (Jake, 2026-10-13) and stored as the
 // first of its month: Spring = May, Summer = August, Fall = December.
-const TERM_MONTH = { Spring: 5, Summer: 8, Fall: 12 } as const;
+// Graduation terms (Jake, 2026-11-01): each term's month is set in Admin settings › Scheduling
+// (Spring May, Summer August, Fall December unless changed), and the list rolls forward with the years.
+const termMonths = () => {
+  const r = rules();
+  return { Spring: r.gradSpring, Summer: r.gradSummer, Fall: r.gradFall } as const;
+};
 
-/** The graduation terms to pick from, Fall 2026 through Spring 2031, as { value: "YYYY-MM", label }. */
-export const GRADUATION_TERMS = Array.from({ length: 10 }, (_, i) => {
-  const year = 2026 + Math.ceil(i / 2);
-  const term = i % 2 === 0 ? "Fall" : "Spring";
-  return { value: `${year}-${String(TERM_MONTH[term]).padStart(2, "0")}`, label: `${term} ${year}` };
-});
+/** The graduation terms to pick from, last year through six years ahead, as { value: "YYYY-MM", label }. */
+export function graduationTerms(day: string = today()) {
+  const year = Number(day.slice(0, 4));
+  const months = termMonths();
+  const out: { value: string; label: string }[] = [];
+  for (let y = year - 1; y <= year + 6; y++)
+    for (const term of Object.keys(months) as (keyof typeof months)[])
+      out.push({ value: `${y}-${String(months[term]).padStart(2, "0")}`, label: `${term} ${y}` });
+  return out.sort((a, b) => a.value.localeCompare(b.value));
+}
 
 /** "Fall 2027" for a stored graduation date ("2027-12-01" or "2027-12"); other months as "Jun 2027". */
 export function graduationTerm(d: string | null | undefined) {
   if (!d) return "";
   const [year, month] = d.split("-").map(Number);
-  const term = (Object.keys(TERM_MONTH) as (keyof typeof TERM_MONTH)[]).find((t) => TERM_MONTH[t] === month);
+  const months = termMonths();
+  const term = (Object.keys(months) as (keyof typeof months)[]).find((t) => months[t] === month);
   if (term) return `${term} ${year}`;
   return new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString(dateLocale(), { month: "short", year: "numeric", timeZone: "UTC" });
 }

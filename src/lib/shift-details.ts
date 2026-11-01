@@ -1,6 +1,6 @@
-import { asc } from "drizzle-orm";
+import { asc, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
-import { shiftDetailTemplates } from "@/db/schema";
+import { eventShiftDetails, shiftDetailTemplates } from "@/db/schema";
 import { sportOf } from "@/lib/matchup-sports";
 
 // Shift Details (Jake, 2026-10-30): the box beside Matchup Preview on an employee's upcoming shifts says
@@ -9,6 +9,20 @@ import { sportOf } from "@/lib/matchup-sports";
 
 export type ShiftDetailTemplate = typeof shiftDetailTemplates.$inferSelect;
 export type ShiftDetails = { startAt: string; pass: "yes" | "no" | ""; passNote: string; dressCode: string; sport: string };
+
+/** Shift Details typed on one game (Jake, 2026-11-01): a filled-in field wins over the templates. */
+export type GameShiftDetails = typeof eventShiftDetails.$inferSelect;
+
+/** The one-game Shift Details for these games, by event id. */
+export async function gameShiftDetails(eventIds: number[]): Promise<Map<number, GameShiftDetails>> {
+  if (!eventIds.length) return new Map();
+  const db = await getDb();
+  const rows = await db
+    .select()
+    .from(eventShiftDetails)
+    .where(inArray(eventShiftDetails.eventId, [...new Set(eventIds)]));
+  return new Map(rows.map((r) => [r.eventId, r]));
+}
 
 export async function listShiftDetailTemplates(): Promise<ShiftDetailTemplate[]> {
   const db = await getDb();
@@ -26,6 +40,26 @@ function isSport(sport: string, game: { sport?: string | null; title: string; sh
 
 /** The details for one shift's game, or null when its show type has none set. */
 export function shiftDetailsFor(
+  templates: ShiftDetailTemplate[],
+  game: { showTypeId: number | null; sport?: string | null; title: string; showTypeName?: string | null },
+  only?: GameShiftDetails | null,
+): ShiftDetails | null {
+  const t = templateDetails(templates, game);
+  if (!only) return t;
+  // This game's own details win, field by field (Jake, 2026-11-01).
+  const pass = only.pass === "yes" || only.pass === "no" ? only.pass : (t?.pass ?? "");
+  const out: ShiftDetails = {
+    startAt: only.startAt.trim() || t?.startAt || "",
+    pass,
+    // A template's pass note only exists when its pass is required, so a game that turns a pass on with no note of its own shows none.
+    passNote: pass !== "yes" ? "" : only.passNote.trim() || t?.passNote || "",
+    dressCode: only.dressCode.trim() || t?.dressCode || "",
+    sport: t?.sport ?? "",
+  };
+  return out.startAt || out.pass || out.passNote || out.dressCode ? out : null;
+}
+
+function templateDetails(
   templates: ShiftDetailTemplate[],
   game: { showTypeId: number | null; sport?: string | null; title: string; showTypeName?: string | null },
 ): ShiftDetails | null {

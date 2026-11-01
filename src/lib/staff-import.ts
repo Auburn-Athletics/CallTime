@@ -1,4 +1,5 @@
 import "server-only";
+import { rules } from "@/lib/rules";
 import ExcelJS from "exceljs";
 import type { PersonType } from "@/db/schema";
 
@@ -172,7 +173,15 @@ export function parseMonth(v: Cell | undefined): string | null | undefined {
     m = s.match(/^([a-z]+)\.?,? (\d{4})$/i);
     if (m) {
       const word = m[1].toLowerCase();
-      const month = word === "spring" ? 5 : word === "summer" ? 8 : word === "fall" || word === "autumn" ? 12 : MONTHS.indexOf(word.slice(0, 3)) + 1;
+      const r = rules();
+      const month =
+        word === "spring"
+          ? r.gradSpring
+          : word === "summer"
+            ? r.gradSummer
+            : word === "fall" || word === "autumn"
+              ? r.gradFall
+              : MONTHS.indexOf(word.slice(0, 3)) + 1;
       if (month >= 1) return `${m[2]}-${pad(month)}`;
     }
   }
@@ -182,7 +191,7 @@ export function parseMonth(v: Cell | undefined): string | null | undefined {
 
 /**
  * An expected graduation as YYYY-MM on the term months the profile uses
- * (Spring = May, Summer = Aug, Fall = Dec). Reads Spring 2027, a year alone
+ * (Spring = May, Summer = Aug, Fall = Dec unless Admin settings says otherwise). Reads Spring 2027, a year alone
  * (Spring), May-30 or Dec-26 (Excel's month-year), 5/18/2030 and the forms
  * parseMonth knows. Placeholders like "-", "N/A" or "TES" count as blank.
  */
@@ -191,7 +200,7 @@ export function parseGraduation(v: Cell | undefined): string | null | undefined 
   if (typeof v === "string") {
     const s = v.replace(/^'+/, "").replace(/\s+/g, " ").trim();
     if (!s || /^(-+|—|–|n\/?a|none|tbd|tes|full[- ]?time|staff)$/i.test(s)) return undefined;
-    if (/^\d{4}$/.test(s)) return `${s}-05`;
+    if (/^\d{4}$/.test(s)) return `${s}-${pad(rules().gradSpring)}`;
     const m = s.match(/^([a-z]{3})[a-z]*[-/ ]'?(\d{2})$/i);
     if (m && MONTHS.includes(m[1].toLowerCase())) return toTerm(`${year(m[2])}-${pad(MONTHS.indexOf(m[1].toLowerCase()) + 1)}`);
     const month = parseMonth(s);
@@ -201,10 +210,13 @@ export function parseGraduation(v: Cell | undefined): string | null | undefined 
   return month ? toTerm(month) : month;
 }
 
-/** YYYY-MM onto its term: January–May Spring, June–August Summer, September–December Fall. */
+/** YYYY-MM onto its term: the first term month (Admin settings, May / August / December by default) on or after it. */
 const toTerm = (ym: string) => {
   const [y, m] = ym.split("-").map(Number);
-  return `${y}-${pad(m <= 5 ? 5 : m <= 8 ? 8 : 12)}`;
+  const r = rules();
+  const months = [r.gradSpring, r.gradSummer, r.gradFall].sort((a, b) => a - b);
+  const next = months.find((t) => t >= m);
+  return next ? `${y}-${pad(next)}` : `${y + 1}-${pad(months[0])}`;
 };
 
 /** Student, TES, Full-time or PSC, from however the sheet spells it. */

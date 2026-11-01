@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { Person, PersonType, Position, ShowType } from "@/db/schema";
-import { GRADUATION_TERMS, graduationTerm } from "@/lib/people";
+import { graduationTerms, graduationTerm } from "@/lib/people";
 import { employeeTypeFor, employeeTypeList } from "@/lib/employee-types";
 import { showColor } from "@/lib/show-colors";
 
@@ -125,8 +125,8 @@ export function ProfileFields({ person, photoUrl, joining = false }: { person?: 
               Pick a term
             </option>
             {/* Someone already saved with a term outside the list keeps it. */}
-            {grad && !GRADUATION_TERMS.some((t) => t.value === grad) && <option value={grad}>{graduationTerm(grad)}</option>}
-            {GRADUATION_TERMS.map((t) => (
+            {grad && !graduationTerms().some((t) => t.value === grad) && <option value={grad}>{graduationTerm(grad)}</option>}
+            {graduationTerms().map((t) => (
               <option key={t.value} value={t.value}>
                 {t.label}
               </option>

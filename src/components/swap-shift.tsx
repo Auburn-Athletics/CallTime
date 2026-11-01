@@ -1,5 +1,7 @@
 "use client";
 
+import { features } from "@/lib/features";
+import { rules } from "@/lib/rules";
 import { useActionState, useMemo, useRef, useState, useTransition } from "react";
 import { answerSwap, cancelSwap, requestSwap, swapChoices, type SwapChoice } from "@/app/swap-actions";
 import { Avatar } from "@/components/ui";
@@ -21,7 +23,12 @@ const message = (state: { error?: string; ok?: string } | null) =>
  * to trade this one for. Only trades both people can work are listed. The
  * coworker accepts, then an administrator approves.
  */
-export function SwapShift({ shiftId, label, token }: { shiftId: number; label: string; token?: string }) {
+export function SwapShift(props: { shiftId: number; label: string; token?: string }) {
+  // Admin settings › Scheduling can turn swaps off (Jake, 2026-11-01).
+  return features().swaps ? <SwapShiftButton {...props} /> : null;
+}
+
+function SwapShiftButton({ shiftId, label, token }: { shiftId: number; label: string; token?: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [choices, setChoices] = useState<SwapChoice[] | null>(null);
   const [loadError, setLoadError] = useState<string>();
@@ -77,7 +84,8 @@ export function SwapShift({ shiftId, label, token }: { shiftId: number; label: s
           <h2 className="text-lg font-semibold">Swap Shift</h2>
           <p className="text-slate-500">Yours: {label}</p>
           <p className="mt-3 text-slate-600">
-            Pick a coworker&rsquo;s shift to trade for. Only trades you can both work are listed. They accept, then an administrator approves.
+            Pick a coworker&rsquo;s shift to trade for. Only trades you can both work are listed. They accept
+            {rules().swapApproval === "auto" ? ", and the trade is done" : ", then an administrator approves"}.
           </p>
           {loading || !choices ? (
             <p className="mt-3 rounded-lg bg-slate-50 px-3 py-3 text-slate-500">Finding shifts you could trade for…</p>

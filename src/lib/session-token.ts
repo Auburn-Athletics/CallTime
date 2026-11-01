@@ -27,8 +27,8 @@ function getSecret() {
 
 const sign = (payload: string) => createHmac("sha256", getSecret()).update(payload).digest("base64url");
 
-export function makeSessionToken(personId: number, now = Date.now()) {
-  const payload = `${personId}.${now + SESSION_DAYS * 86_400_000}`;
+export function makeSessionToken(personId: number, now = Date.now(), days = SESSION_DAYS) {
+  const payload = `${personId}.${now + days * 86_400_000}`;
   return `${payload}.${sign(payload)}`;
 }
 

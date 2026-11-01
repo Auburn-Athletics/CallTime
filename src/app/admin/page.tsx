@@ -31,20 +31,57 @@ import {
   weeklyLimits,
   emailSender,
   departmentName,
+  dashboardDepartment,
+  tabNames,
 } from "@/lib/settings";
 import { WeatherPlaceForm } from "./weather-place";
 import { MatchupSchoolForm } from "./matchup-school";
 import { saveAutoClockOutMiles, saveBackgroundLook, saveBackupClockOut, saveFeature, saveWeather } from "./actions";
 import { ClockInWindowForm, EmailSenderForm, FeedbackCopyForm, LateRulesForm, ReminderTimesForm, WeekAheadTimeForm } from "./rule-forms";
-import { rules } from "@/lib/rules";
+import {
+  CERT_WARN_CHOICES,
+  CLOCK_OUT_GRACE_CHOICES,
+  CODE_MINUTE_CHOICES,
+  COME_LATE_CHOICES,
+  LEAVE_MAX_CHOICES,
+  LOCK_ATTEMPT_CHOICES,
+  LOCK_MINUTE_CHOICES,
+  NEAR_LIMIT_CHOICES,
+  NO_SHIFT_LIMIT_CHOICES,
+  PASSWORD_MIN_CHOICES,
+  rules,
+  SESSION_DAY_CHOICES,
+  SWAP_DAYS_CHOICES,
+} from "@/lib/rules";
+import { RuleChoices, TabNamesForm, type Choice } from "./rule-choices";
+import { WIDGETS } from "@/lib/dashboard-prefs";
+import { clearDashboardStart, saveDashboardPanel } from "./actions";
 import { WorkPlaces } from "./work-places";
+import { isTrainingType } from "@/lib/positions";
 import { UnitForm } from "./unit-form";
 
 const MILES_LABEL: Record<number, string> = { 0.25: "¼", 0.5: "½" };
+
+// Dropdown choices for the round 3 rules (Jake, 2026-11-01).
+const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
+const opts = (list: readonly number[], label: (n: number) => string): Choice[] => list.map((n) => ({ value: String(n), label: label(n) }));
+const APPROVAL: Choice[] = [
+  { value: "admin", label: "An Administrator Approves" },
+  { value: "auto", label: "Automatic, No Approval" },
+];
+const MONTHS: Choice[] = Array.from({ length: 12 }, (_, i) => ({
+  value: String(i + 1),
+  label: new Date(2000, i, 1).toLocaleString("en-US", { month: "long" }),
+}));
+const HOURS: Choice[] = Array.from({ length: 24 }, (_, h) => ({
+  value: String(h),
+  label: formatTime(`2000-01-01 ${String(h).padStart(2, "0")}:00:00`),
+}));
+const field = (name: keyof ReturnType<typeof rules>, label: string, choices: Choice[]) => ({ name, label, value: String(rules()[name]), choices });
 import { WeeklyLimitsForm } from "./weekly-limits";
 import { AvailabilityDueForm } from "./availability-due";
 import { TimeLanguageForm } from "./time-language";
-import { timePrefs, weekSpan } from "@/lib/time";
+import { formatTime, timePrefs, weekSpan } from "@/lib/time";
 import { BackgroundForm, ColorForm, DepartmentNameForm, LogoForm } from "./branding";
 import { FeatureHeader, Toggle } from "./toggle";
 import { SchedulerAlerts } from "./scheduler-alerts";
@@ -68,6 +105,7 @@ const SECTIONS = [
   { id: "scheduling", label: "Scheduling" },
   { id: "time", label: "Time and Language" },
   { id: "notifications", label: "Notifications" },
+  { id: "sign-in", label: "Sign-In" },
   { id: "integration", label: "Integration" },
   { id: "shift-details", label: "Shift Details" },
   { id: "achievements", label: "Achievements" },
@@ -96,6 +134,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
       {section === "scheduling" && <Scheduling meId={me.id} />}
       {section === "time" && <TimeSection />}
       {section === "notifications" && <NotificationsSection />}
+      {section === "sign-in" && <SignInSection />}
       {section === "integration" && <IntegrationSection />}
       {section === "shift-details" && <ShiftDetailsSection />}
       {section === "achievements" && <AchievementTracker only={a} sort={sort} />}
@@ -106,9 +145,54 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
 }
 
 async function Customization({ me }: { me: { firstName: string; lastName: string } }) {
-  const branding = await getBranding();
+  const [branding, dashboard, tabs] = await Promise.all([getBranding(), dashboardDepartment(), tabNames()]);
   return (
     <>
+      <section id="tab-names" className="card mb-6 scroll-mt-4 p-5">
+        <h2 className="text-lg font-semibold">Tab Names</h2>
+        <p className="mb-4 text-sm text-slate-500">
+          Call the tabs what your department calls them. Leave a box blank to keep CallTime&apos;s name. On phones, short names fit best.
+        </p>
+        <TabNamesForm names={tabs} />
+      </section>
+
+      <section id="dashboard" className="card mb-6 scroll-mt-4 p-5">
+        <h2 className="text-lg font-semibold">Dashboard</h2>
+        <p className="mb-4 text-sm text-slate-500">
+          Turn a panel off to hide it from everyone&apos;s Dashboard, employees included. To set the layout people start with, arrange your own
+          Dashboard with Customize Dashboard, then tap Make This Everyone&apos;s Starting Layout. People who already customized theirs keep their own.
+        </p>
+        <ul className="divide-y divide-slate-100">
+          {WIDGETS.map((w) => (
+            <li key={w.id} className="flex items-center justify-between gap-3 py-2">
+              <span className="text-sm">{w.label}</span>
+              <Toggle
+                on={!dashboard.off.includes(w.id)}
+                label={`Show ${w.label} for everyone`}
+                action={saveDashboardPanel}
+                fields={{ panel: w.id }}
+              />
+            </li>
+          ))}
+        </ul>
+        <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-slate-100 pt-4 text-sm">
+          <span className="text-slate-500">
+            Starting layout:{" "}
+            {dashboard.start
+              ? dashboard.start.order
+                  .filter((id) => !dashboard.start!.hidden.includes(id))
+                  .map((id) => WIDGETS.find((w) => w.id === id)!.label)
+                  .join(", ")
+              : "CallTime's (every panel, in the usual order)"}
+          </span>
+          {dashboard.start && (
+            <form action={clearDashboardStart}>
+              <button className="btn-secondary text-xs">Use CallTime&apos;s Layout</button>
+            </form>
+          )}
+        </div>
+      </section>
+
       <section id="department-name" className="card mb-6 scroll-mt-4 p-5">
         <h2 className="text-lg font-semibold">Department Name</h2>
         <p className="mb-4 text-sm text-slate-500">
@@ -326,8 +410,115 @@ async function Scheduling({ meId }: { meId: number }) {
                 </form>
               </>
             )}
+
+            <div id="forgotten-clock-outs" className="mt-6 scroll-mt-4 border-t border-slate-100 pt-5">
+              <h3 className="font-semibold">Forgotten Clock-Outs</h3>
+              <p className="mb-3 text-sm text-slate-500">
+                When Time Clock flags someone who&apos;s still clocked in: this long after their shift ends, or, for Office Hours and trainings with
+                no shift, this long after they clocked in.
+              </p>
+              <RuleChoices
+                fields={[
+                  field(
+                    "clockOutGrace",
+                    "After a shift ends",
+                    opts(CLOCK_OUT_GRACE_CHOICES, (m) => (m < 60 ? `${m} minutes` : m === 60 ? "1 hour" : `${m / 60} hours`)),
+                  ),
+                  field(
+                    "noShiftLimit",
+                    "With no shift",
+                    opts(NO_SHIFT_LIMIT_CHOICES, (h) => count(h, "hour")),
+                  ),
+                ]}
+              />
+            </div>
           </>
         )}
+      </section>
+
+      <section id="pickups" className="card mb-6 scroll-mt-4 p-5">
+        <FeatureHeader feature="pickups" on={on.pickups} title="Shift Releases and Pickups">
+          {on.pickups
+            ? "Employees can release shifts they can't work, and pick up released and open shifts."
+            : "Off: no Release Shift button, and no open or released shifts are offered. Shifts already released stay released until you fill them."}
+        </FeatureHeader>
+        {on.pickups && (
+          <div className="mt-4">
+            <RuleChoices fields={[field("pickupApproval", "When someone picks up a shift", APPROVAL)]} />
+            <p className="mt-2 text-xs text-slate-500">
+              Automatic puts the shift on their schedule right away. Hour limits and certifications still apply.
+            </p>
+          </div>
+        )}
+      </section>
+
+      <section id="swaps" className="card mb-6 scroll-mt-4 p-5">
+        <FeatureHeader feature="swaps" on={on.swaps} title="Shift Swaps">
+          {on.swaps
+            ? "Employees can offer to trade a shift with a coworker. The coworker accepts first."
+            : "Off: no Swap Shift button. Swaps already asked for can still be answered."}
+        </FeatureHeader>
+        {on.swaps && (
+          <div className="mt-4">
+            <RuleChoices
+              fields={[
+                field("swapApproval", "After the coworker accepts", APPROVAL),
+                field(
+                  "swapDays",
+                  "Shifts they can swap for, up to",
+                  opts(SWAP_DAYS_CHOICES, (d) => `${d} days ahead`),
+                ),
+              ]}
+            />
+          </div>
+        )}
+      </section>
+
+      <section id="crew-picker" className="card mb-6 scroll-mt-4 p-5">
+        <h2 className="text-lg font-semibold">Crew Picker</h2>
+        <p className="mb-4 text-sm text-slate-500">
+          How far past call time the crew picker looks for people who can come late, and when it warns that someone is close to their weekly hour
+          limit.
+        </p>
+        <RuleChoices
+          fields={[
+            field(
+              "comeLate",
+              "Can come late, up to",
+              opts(COME_LATE_CHOICES, (m) => (m === 0 ? "Off" : m < 60 ? `${m} minutes` : m === 60 ? "1 hour" : `${m / 60} hours`)),
+            ),
+            field(
+              "nearLimit",
+              "Warn within",
+              opts(NEAR_LIMIT_CHOICES, (h) => (h === 0 ? "Off" : `${count(h, "hour")} of the limit`)),
+            ),
+          ]}
+        />
+      </section>
+
+      <section id="graduation" className="card mb-6 scroll-mt-4 p-5">
+        <h2 className="text-lg font-semibold">Graduation Terms</h2>
+        <p className="mb-4 text-sm text-slate-500">
+          The month each term ends. Employee profiles offer Spring, Summer and Fall from last year to six years out, and the Shifts by Graduation
+          report and staff imports use these months.
+        </p>
+        <RuleChoices fields={[field("gradSpring", "Spring", MONTHS), field("gradSummer", "Summer", MONTHS), field("gradFall", "Fall", MONTHS)]} />
+      </section>
+
+      <section id="certification-warnings" className="card mb-6 scroll-mt-4 p-5">
+        <h2 className="text-lg font-semibold">Certification Warnings</h2>
+        <p className="mb-4 text-sm text-slate-500">
+          How long before a certification expires that Staff › Certifications and the alerts start warning.
+        </p>
+        <RuleChoices
+          fields={[
+            field(
+              "certWarnDays",
+              "Warn",
+              opts(CERT_WARN_CHOICES, (d) => `${d} days before`),
+            ),
+          ]}
+        />
       </section>
 
       <section id="leave-tab" className="card mb-6 scroll-mt-4 p-5">
@@ -336,6 +527,20 @@ async function Scheduling({ meId }: { meId: number }) {
             ? "Employees request time off, and approved leave keeps them off the crew picker."
             : "Off: no Leave tab and no leave requests. Leave already saved is kept."}
         </FeatureHeader>
+        {on.leave && (
+          <div className="mt-4">
+            <RuleChoices
+              fields={[
+                field("leaveApproval", "When someone asks for leave", APPROVAL),
+                field(
+                  "leaveMaxDays",
+                  "Longest request",
+                  opts(LEAVE_MAX_CHOICES, (d) => `${d} days`),
+                ),
+              ]}
+            />
+          </div>
+        )}
       </section>
 
       <section id="availability-tab" className="card mb-6 scroll-mt-4 p-5">
@@ -382,7 +587,7 @@ async function Scheduling({ meId }: { meId: number }) {
         </p>
         <SchedulerPublishForm
           showTypes={showTypes.map(({ id, name }) => ({ id, name }))}
-          checked={publishRules.showTypeIds ?? showTypes.filter((t) => /train/i.test(t.name)).map((t) => t.id)}
+          checked={publishRules.showTypeIds ?? showTypes.filter(isTrainingType).map((t) => t.id)}
           hourlyOnly={publishRules.hourlyOnly}
         />
       </section>
@@ -505,6 +710,18 @@ async function NotificationsSection() {
           When employees are reminded before a shift. Each person can still turn either reminder off for themselves in their profile.
         </p>
         <ReminderTimesForm first={rules().reminderFirst} second={rules().reminderSecond} />
+      </section>
+      <section id="birthdays" className="card mb-6 scroll-mt-4 p-5">
+        <FeatureHeader feature="birthdays" on={features().birthdays} title="Birthdays">
+          {features().birthdays
+            ? "A happy birthday push notification on each person's birthday, the Birthdays panel, and Wish Happy Birthday for coworkers."
+            : "Off: no birthday greetings, no Birthdays panel, and no Wish Happy Birthday."}
+        </FeatureHeader>
+        {features().birthdays && (
+          <div className="mt-4">
+            <RuleChoices fields={[field("birthdayHour", "Greetings go out at", HOURS)]} />
+          </div>
+        )}
       </section>
       <section id="email-sender" className="card mb-6 scroll-mt-4 p-5">
         <h2 className="text-lg font-semibold">Email Sender</h2>
@@ -656,5 +873,80 @@ async function ActivitySection() {
         </Link>
       </div>
     </section>
+  );
+}
+
+/**
+ * Admin settings › Sign-In (Jake, 2026-11-01): how long a sign-in lasts, password lockouts, emailed codes and the
+ * shortest password. Face ID can't be required for administrators: see the note on the page.
+ */
+async function SignInSection() {
+  await getDb(); // fresh rules
+  const days = (d: number) => count(d, "day");
+  return (
+    <>
+      <section id="sessions" className="card mb-6 scroll-mt-4 p-5">
+        <h2 className="text-lg font-semibold">Stay Signed In</h2>
+        <p className="mb-4 text-sm text-slate-500">
+          How long someone stays signed in on a device before they have to sign in again. Administrators can have a shorter time, since they can see
+          pay and change everything. A change counts from each person&apos;s next sign-in.
+        </p>
+        <RuleChoices
+          fields={[
+            field("sessionDays", "Everyone", opts(SESSION_DAY_CHOICES, days)),
+            field("adminSessionDays", "Administrators", opts(SESSION_DAY_CHOICES, days)),
+          ]}
+        />
+      </section>
+      <section id="passwords" className="card mb-6 scroll-mt-4 p-5">
+        <h2 className="text-lg font-semibold">Passwords</h2>
+        <p className="mb-4 text-sm text-slate-500">
+          After this many wrong passwords in a row, password sign-in for that account waits. The emailed code still works, so the real person is never
+          locked out. A longer shortest password counts the next time someone sets theirs.
+        </p>
+        <RuleChoices
+          fields={[
+            field(
+              "lockAttempts",
+              "Wrong passwords allowed",
+              opts(LOCK_ATTEMPT_CHOICES, (n) => `${n} in a row`),
+            ),
+            field(
+              "lockMinutes",
+              "Then wait",
+              opts(LOCK_MINUTE_CHOICES, (m) => (m === 60 ? "1 hour" : `${m} minutes`)),
+            ),
+            field(
+              "passwordMin",
+              "Shortest password",
+              opts(PASSWORD_MIN_CHOICES, (n) => `${n} characters`),
+            ),
+          ]}
+        />
+      </section>
+      <section id="codes" className="card mb-6 scroll-mt-4 p-5">
+        <h2 className="text-lg font-semibold">Emailed Sign-In Codes</h2>
+        <p className="mb-4 text-sm text-slate-500">
+          How long a code works after it&apos;s emailed. Shorter is safer; longer helps when email is slow.
+        </p>
+        <RuleChoices
+          fields={[
+            field(
+              "codeMinutes",
+              "Codes work for",
+              opts(CODE_MINUTE_CHOICES, (m) => `${m} minutes`),
+            ),
+          ]}
+        />
+      </section>
+      <section id="face-id" className="card mb-6 scroll-mt-4 p-5">
+        <h2 className="text-lg font-semibold">Face ID for Administrators</h2>
+        <p className="text-sm text-slate-500">
+          CallTime doesn&apos;t make Face ID required. Face ID lives on one phone or computer, so an administrator who loses or replaces that device,
+          or signs in somewhere new on game day, would be locked out with no way back in. Instead, a password plus the emailed code keeps every
+          account reachable, and a shorter administrator sign-in time above limits what a lost device can do.
+        </p>
+      </section>
+    </>
   );
 }

@@ -38,7 +38,7 @@ describe("what's in it", () => {
   it("lists hour limits, open released shifts, leave, trainings and events", async () => {
     await signInAs(d.admin.id);
     const { eq } = await import("drizzle-orm");
-    const [training] = await d.db.insert(d.s.showTypes).values({ name: "Replay Training", color: "teal" }).returning();
+    const [training] = await d.db.insert(d.s.showTypes).values({ name: "Replay Training", color: "teal", isTraining: true }).returning();
     await d.db.insert(d.s.showTypePositions).values({ showTypeId: training.id, positionId: d.camera.id, count: 1 });
     const make = async (title: string, showTypeId: number, day: string, start: string, end: string, n = 2) =>
       Number(

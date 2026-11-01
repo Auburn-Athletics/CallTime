@@ -19,7 +19,9 @@ export type DashboardPrefs = { order: WidgetId[]; hidden: WidgetId[] };
 export const PREFS_COOKIE = "dashboard";
 const ALL = WIDGETS.map((w) => w.id) as WidgetId[];
 
-export function parsePrefs(raw: string | undefined): DashboardPrefs {
+/** Someone's panels from their cookie; with no cookie, the department's starting layout (Admin settings, Jake 2026-11-01). */
+export function parsePrefs(raw: string | undefined, start?: DashboardPrefs | null): DashboardPrefs {
+  if (!raw && start) return { order: [...start.order], hidden: [...start.hidden] };
   try {
     const parsed = JSON.parse(raw ?? "") as Partial<DashboardPrefs>;
     const known = (ids: unknown) => (Array.isArray(ids) ? ids.filter((id): id is WidgetId => ALL.includes(id)) : []);

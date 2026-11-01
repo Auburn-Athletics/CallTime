@@ -8,6 +8,22 @@ export type ChangeAudience = "all" | "admin" | "scheduler" | "employee";
 export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
+  // November 1, 2026
+  { date: "2026-11-01", for: "admin", text: "Staff › Employee Types: each type can now have its own Paid, Weekly Hour Limit and Kronos ID (Banner or Employee ID). Leave one on \"Same as\" to follow the type it works like." },
+  { date: "2026-11-01", for: "admin", text: "Graduation terms are now a rolling list from last year to six years out, with Summer added. Set the month each term ends in Admin settings › Scheduling › Graduation Terms; profiles, staff imports and Shifts by Graduation use them." },
+  { date: "2026-11-01", for: "admin", text: "Admin settings › Scheduling › Forgotten Clock-Outs: choose how long after a shift ends Time Clock flags someone still clocked in, and how long an Office Hours or training clock-in can run." },
+  { date: "2026-11-01", for: "admin", text: "Show types now have a Make It a Training button (Staff › Show Types) and positions an Only Some Games checkbox, instead of going by the words \"train\" and \"observe\" in the name. Existing ones were set from their names." },
+  { date: "2026-11-01", for: "admin", text: "New Admin settings › Scheduling › Shift Releases and Pickups and Shift Swaps: turn each on or off, choose whether pickups and swaps wait for an administrator or go through automatically, and how far ahead swaps can reach." },
+  { date: "2026-11-01", for: "admin", text: "Admin settings › Scheduling › Leave Tab: leave requests can be approved automatically, and you set the longest one request can be." },
+  { date: "2026-11-01", for: "admin", text: "New Admin settings › Scheduling › Crew Picker: how far past call time it looks for people who can come late, and when it warns that someone is near their weekly hour limit." },
+  { date: "2026-11-01", for: "admin", text: "New Shift Details for This Game on each game's page: change where to start, the pass or the dress code for just that game. A blank box keeps the template's, and Use the Templates goes back." },
+  { date: "2026-11-01", for: "admin", text: "Admin settings › Scheduling › Certification Warnings: choose how many days before a certification expires the warnings start." },
+  { date: "2026-11-01", for: "admin", text: "Admin settings › Notifications › Birthdays: turn birthdays off for everyone (greetings, the Birthdays panel and Wish Happy Birthday), and pick the hour greetings go out." },
+  { date: "2026-11-01", for: "admin", text: "Admin settings › Customization › Dashboard: hide any panel from everyone's Dashboard. On your Dashboard, Customize Dashboard has Make This Everyone's Starting Layout, which is what people see until they customize their own." },
+  { date: "2026-11-01", for: "all", text: "Customize Dashboard has a Use the Starting Layout button to go back to the department's layout." },
+  { date: "2026-11-01", for: "admin", text: "New Admin settings › Customization › Tab Names: rename any tab, like Schedule to Crew Calendar." },
+  { date: "2026-11-01", for: "admin", text: "New Admin settings › Sign-In: how long people stay signed in (with a separate time for administrators), how many wrong passwords before password sign-in waits and for how long, how long emailed codes work, and the shortest password." },
+  { date: "2026-11-01", for: "employee", text: "Shift Details can now be changed for one game, so the box always matches that game." },
   // October 30, 2026
   { date: "2026-10-30", for: "employee", text: "New Shift Details button beside Matchup Preview on your upcoming shifts: it shows where to start, whether the event needs a pass, and the dress code." },
   { date: "2026-10-30", for: "admin", text: "New Admin settings › Shift Details: set where to start, whether a pass is required (with pass details), and the dress code for each show type, and for each sport within a show type. Employees see them in the Shift Details box on their upcoming shifts (pass details only when a pass is required). A sport's template wins for that sport's games, and anything it leaves blank comes from the show type's." },

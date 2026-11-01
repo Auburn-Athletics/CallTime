@@ -41,7 +41,7 @@ export async function ScheduledVsActual({ from, end }: { from: string; end: stri
   let unpriced = 0;
   /** Cents for these hours at this person's rate for the position and show type; null when no rate is set. */
   const pay = (personId: number, positionId: number | null, showTypeName: string | null, eventId: number | null, hours: number) => {
-    if (paysNothing(person.get(personId)?.type)) return 0;
+    if (paysNothing(person.get(personId))) return 0;
     const rate = rateOf(personId, positionId, showTypeName, eventId);
     if (!rate) unpriced++;
     return rate ? payFor(rate, hours) : 0;

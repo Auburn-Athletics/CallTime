@@ -1,4 +1,5 @@
 import "server-only";
+import { isTrainingType } from "@/lib/positions";
 import { rules } from "@/lib/rules";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/db";
@@ -62,7 +63,6 @@ export const daysCovered = (choice: WeekAheadChoice, monday: string) => {
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const range = (from: string, days: number) => `${formatShortDay(`${from} 00:00:00`)} – ${formatShortDay(`${addDays(from, days - 1)} 00:00:00`)}`;
 const time = (start: string, end: string) => `${formatTime(start)} – ${formatTime(end)}`;
-const isTraining = (name: string | undefined) => !!name && /train/i.test(name);
 
 type Section = { title: string; empty: string; rows: string[][]; head?: string[] };
 
@@ -106,8 +106,9 @@ export async function buildWeekAhead(from: string, days: number, appUrl = proces
       ? formatShortDay(`${l.startDay} 00:00:00`)
       : `${formatShortDay(`${l.startDay} 00:00:00`)} – ${formatShortDay(`${l.endDay} 00:00:00`)}`;
 
-  const trainings = events.filter((e) => isTraining(typeName.get(e.showTypeId ?? -1)));
-  const games = events.filter((e) => !isTraining(typeName.get(e.showTypeId ?? -1)));
+  const typeOf = new Map(types.map((t) => [t.id, t]));
+  const trainings = events.filter((e) => isTrainingType(typeOf.get(e.showTypeId ?? -1)));
+  const games = events.filter((e) => !isTrainingType(typeOf.get(e.showTypeId ?? -1)));
   const crew = (e: (typeof events)[number]) => {
     const spots = e.shifts.filter((s) => s.status !== "declined");
     const filled = spots.filter((s) => s.personId).length;

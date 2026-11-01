@@ -21,8 +21,6 @@ import {
   clearCodeSignIn,
   deviceName,
   hashPassword,
-  LOCK_MINUTES,
-  MAX_PASSWORD_FAILURES,
   passwordProblem,
   rememberChallenge,
   relyingParty,
@@ -33,6 +31,7 @@ import {
 } from "@/lib/auth";
 import { currentPerson } from "@/lib/session";
 import { nowLocal, toDate, toLocal } from "@/lib/time";
+import { rules } from "@/lib/rules";
 
 type Result = { error?: string; ok?: string };
 
@@ -55,8 +54,9 @@ export async function signInWithPassword(_prev: Result | null, form: FormData): 
   const db = await getDb();
   const [saved] = person ? await db.select().from(passwords).where(eq(passwords.personId, person.id)) : [];
   const now = nowLocal();
+  const { lockAttempts, lockMinutes } = rules();
   if (saved?.lockedUntil && saved.lockedUntil > now)
-    return { error: `Too many wrong passwords. Wait ${LOCK_MINUTES} minutes, or email yourself a code to sign in now.` };
+    return { error: `Too many wrong passwords. Wait ${lockMinutes} minutes, or email yourself a code to sign in now.` };
   if (!person || !saved || !(await checkPassword(password, saved.hash))) {
     if (saved) {
       // Counted in one step, so guesses sent all at once still stop at the limit.
@@ -65,12 +65,12 @@ export async function signInWithPassword(_prev: Result | null, form: FormData): 
         .set({ failures: sql`${passwords.failures} + 1` })
         .where(eq(passwords.personId, saved.personId))
         .returning({ failures: passwords.failures });
-      if (row.failures >= MAX_PASSWORD_FAILURES) {
+      if (row.failures >= lockAttempts) {
         await db
           .update(passwords)
-          .set({ failures: 0, lockedUntil: toLocal(new Date(toDate(now).getTime() + LOCK_MINUTES * 60_000)) })
+          .set({ failures: 0, lockedUntil: toLocal(new Date(toDate(now).getTime() + lockMinutes * 60_000)) })
           .where(eq(passwords.personId, saved.personId));
-        return { error: `Too many wrong passwords. Wait ${LOCK_MINUTES} minutes, or email yourself a code to sign in now.` };
+        return { error: `Too many wrong passwords. Wait ${lockMinutes} minutes, or email yourself a code to sign in now.` };
       }
     }
     return { error: WRONG };
@@ -88,7 +88,7 @@ export async function setPassword(_prev: Result | null, form: FormData): Promise
   const me = await currentPerson();
   if (!me) return { error: "Sign in again, then set your password." };
   const password = String(form.get("password") ?? "");
-  const problem = passwordProblem(password, String(form.get("confirm") ?? ""), me.email);
+  const problem = passwordProblem(password, String(form.get("confirm") ?? ""), me.email, rules().passwordMin);
   if (problem) return { error: problem };
   const db = await getDb();
   const [saved] = await db.select().from(passwords).where(eq(passwords.personId, me.id));

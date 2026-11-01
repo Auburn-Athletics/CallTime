@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { rules } from "@/lib/rules";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db";
 import { passwords } from "@/db/schema";
@@ -21,7 +22,7 @@ export default async function SetPasswordPage({ searchParams }: { searchParams: 
   const [saved] = await db.select({ personId: passwords.personId }).from(passwords).where(eq(passwords.personId, me.id));
   return (
     <div className="pt-4 md:pt-10">
-      <PasswordSetup firstName={me.firstName} hasPassword={!!saved} next={safeNext(next)} />
+      <PasswordSetup firstName={me.firstName} hasPassword={!!saved} next={safeNext(next)} min={rules().passwordMin} />
     </div>
   );
 }

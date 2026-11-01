@@ -35,8 +35,65 @@ function WorksLikeSelect({ value, onChange, label }: { value: PersonType; onChan
 
 const detail = (t: PersonType) => WORKS_LIKE.find((w) => w.type === t)?.detail ?? "";
 
+type Own = { paid: boolean | null; hourLimit: string; kronosId: string };
+
+/** Paid, Weekly Hour Limit and Kronos ID of its own (Jake, 2026-11-01): "Same as Works Like" by default. */
+function OwnRules({ own, like, name }: { own?: Own; like: PersonType; name: string }) {
+  const likeLabel = WORKS_LIKE.find((w) => w.type === like)?.label ?? "";
+  const same = `Same as ${likeLabel}`;
+  const paid = own?.paid == null ? "" : own.paid ? "yes" : "no";
+  return (
+    <div className="mt-2 flex flex-wrap items-end gap-2">
+      <label className="block text-sm">
+        <span className="label">Paid</span>
+        <select key={paid} name="paid" defaultValue={paid} className="input w-auto" aria-label={`Whether ${name} is paid`}>
+          <option value="">
+            {same} ({like === "full_time" ? "not paid" : "paid"})
+          </option>
+          <option value="yes">Paid for shifts</option>
+          <option value="no">Not paid for shifts ($0)</option>
+        </select>
+      </label>
+      <label className="block text-sm">
+        <span className="label">Weekly Hour Limit</span>
+        <select
+          key={own?.hourLimit ?? ""}
+          name="hourLimit"
+          defaultValue={own?.hourLimit ?? ""}
+          className="input w-auto"
+          aria-label={`${name} weekly hour limit`}
+        >
+          <option value="">{same}</option>
+          <option value="none">No limit</option>
+          {Array.from({ length: 60 }, (_, i) => i + 1).map((h) => (
+            <option key={h} value={h}>
+              {h} hours
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="block text-sm">
+        <span className="label">Kronos ID</span>
+        <select
+          key={own?.kronosId ?? ""}
+          name="kronosId"
+          defaultValue={own?.kronosId ?? ""}
+          className="input w-auto"
+          aria-label={`${name} Kronos ID`}
+        >
+          <option value="">
+            {same} ({like === "student" ? "Banner ID" : "Employee ID"})
+          </option>
+          <option value="banner">Banner ID</option>
+          <option value="employee">Employee ID</option>
+        </select>
+      </label>
+    </div>
+  );
+}
+
 /** One employee type: rename it or change what it works like. Delete once nobody has it. */
-export function EmployeeTypeRow({ id, name, worksLike, count }: { id: number; name: string; worksLike: PersonType; count: number }) {
+export function EmployeeTypeRow({ id, name, worksLike, count, own }: { id: number; name: string; worksLike: PersonType; count: number; own: Own }) {
   const [state, action, saving] = useActionState(saveEmployeeType, null);
   const [deleted, remove, deleting] = useActionState(deleteEmployeeType, null);
   const [like, setLike] = useState(worksLike);
@@ -60,6 +117,9 @@ export function EmployeeTypeRow({ id, name, worksLike, count }: { id: number; na
             {deleting ? "Deleting…" : "Delete"}
           </button>
         )}
+        <div className="basis-full">
+          <OwnRules own={own} like={like} name={name} />
+        </div>
       </form>
       <p className="mt-1 text-xs text-slate-500">
         {count === 1 ? "1 person" : `${count} people`}. {detail(like)}
@@ -89,6 +149,9 @@ export function AddEmployeeType() {
         <button className="btn-primary" disabled={saving}>
           {saving ? "Adding…" : "Add Employee Type"}
         </button>
+        <div className="basis-full">
+          <OwnRules like={like} name="the new employee type" />
+        </div>
       </form>
       <p className="text-xs text-slate-500">{detail(like)}</p>
       <Message state={state} />

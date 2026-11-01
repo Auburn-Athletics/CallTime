@@ -15,7 +15,7 @@ import { swapItemsFor } from "@/lib/swaps";
 import { CrewList } from "@/components/crew-list";
 import { MatchupPreview } from "@/components/matchup-preview";
 import { ShiftDetails } from "@/components/shift-details";
-import { listShiftDetailTemplates, shiftDetailsFor } from "@/lib/shift-details";
+import { gameShiftDetails, listShiftDetailTemplates, shiftDetailsFor } from "@/lib/shift-details";
 import { sportOf } from "@/lib/matchup-sports";
 import { EventCard } from "@/components/event-card";
 import { BirthdayBanner, BirthdayCalendar, daysInMonth } from "@/components/birthdays";
@@ -23,7 +23,7 @@ import { wishesToday } from "@/lib/birthday-wishes";
 import { SlackPanel } from "@/components/slack-panel";
 import { slackFeeds } from "@/lib/slack";
 import { loadForecast, weatherAt } from "@/lib/weather";
-import { weatherEnabled } from "@/lib/settings";
+import { dashboardDepartment, weatherEnabled } from "@/lib/settings";
 import { features } from "@/lib/features";
 import { Avatar, Empty, PageHeader } from "@/components/ui";
 import { showColor } from "@/lib/show-colors";
@@ -53,7 +53,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const [clock, offers, birthdaysToday, polls, signIn] = await Promise.all([
     clockState(viewer.id, nowLocal()),
     openShiftsFor(viewer.id, nowLocal()),
-    birthdaysWithin(day, 1),
+    features().birthdays ? birthdaysWithin(day, 1) : [],
     pollsFor(viewer.id, isAdmin(viewer) ? "admin" : viewer.role === "scheduler" ? "scheduler" : "employee"),
     isDemo() ? null : signInMethods(viewer.id),
   ]);
@@ -77,7 +77,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <span className="btn-primary shrink-0">Make a Password</span>
         </Link>
       )}
-      <BirthdayBanner today={birthdaysToday} meId={viewer.id} wishes={birthdaysToday.length ? await wishesToday(viewer.id, day) : undefined} />
+      {features().birthdays && (
+        <BirthdayBanner today={birthdaysToday} meId={viewer.id} wishes={birthdaysToday.length ? await wishesToday(viewer.id, day) : undefined} />
+      )}
     </>
   );
   // The month the birthday calendar shows: this month unless its arrows picked another.
@@ -85,10 +87,16 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const month = bmonth && /^\d{4}-(0[1-9]|1[0-2])$/.test(bmonth) ? bmonth : day.slice(0, 7);
   if (viewer.role === "employee")
     return <EmployeeHome me={viewer} clock={clock} offers={offers} day={day} month={month} banner={banner} polls={pollsPanel} />;
-  const [cookieJar, weatherOn] = await Promise.all([cookies(), weatherEnabled()]);
-  const saved = parsePrefs(cookieJar.get(PREFS_COOKIE)?.value);
+  const [cookieJar, weatherOn, dept] = await Promise.all([cookies(), weatherEnabled(), dashboardDepartment()]);
+  const ownLayout = !!cookieJar.get(PREFS_COOKIE)?.value;
+  const saved = parsePrefs(cookieJar.get(PREFS_COOKIE)?.value, dept.start);
   // Weather and Slack can be turned off for everyone in Admin settings › Integration (Jake, 2026-10-15).
-  const off = new Set<WidgetId>([...(weatherOn ? [] : ["weather" as const]), ...(features().slack ? [] : ["slack" as const])]);
+  const off = new Set<WidgetId>([
+    ...(weatherOn ? [] : ["weather" as const]),
+    ...(features().slack ? [] : ["slack" as const]),
+    ...(features().birthdays ? [] : ["birthdays" as const]),
+    ...dept.off,
+  ]);
   const prefs = { ...saved, order: saved.order.filter((id) => !off.has(id)) };
   const visible = prefs.order.filter((id) => !prefs.hidden.includes(id));
 
@@ -173,7 +181,24 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                 );
               })}
             </ul>
+            <div className="flex flex-wrap gap-2 border-t border-slate-100 px-2 pt-2 pb-1">
+              {ownLayout && (
+                <button name="op" value="reset" className="btn-secondary text-xs">
+                  Use the Starting Layout
+                </button>
+              )}
+              {isAdmin(viewer) && (
+                <button name="op" value="everyone" className="btn-secondary text-xs">
+                  Make This Everyone&apos;s Starting Layout
+                </button>
+              )}
+            </div>
           </form>
+          {isAdmin(viewer) && (
+            <p className="px-2 pt-1 pb-1 text-xs text-slate-500">
+              The starting layout is what people see until they customize their own. Hide a panel for everyone in Admin settings › Customization.
+            </p>
+          )}
         </div>
       </details>
 
@@ -499,19 +524,23 @@ async function EmployeeHome({
   banner: React.ReactNode;
   polls: React.ReactNode;
 }) {
-  const weatherOn = await weatherEnabled();
+  const [weatherSetting, { off }] = await Promise.all([weatherEnabled(), dashboardDepartment()]);
+  // Panels an administrator hid for everyone (Admin settings › Customization, Jake 2026-11-01) are left out.
+  const shown = (id: WidgetId) => !off.includes(id);
+  const weatherOn = weatherSetting && shown("weather");
   const [all, slack, forecast, weather, birthdays, files, swaps, detailTemplates] = await Promise.all([
     upcomingShiftsFor(me.id, day, { publishedOnly: true }),
-    features().slack ? slackFeeds() : null,
-    weatherOn ? loadForecast() : null,
+    features().slack && shown("slack") ? slackFeeds() : null,
+    weatherSetting ? loadForecast() : null,
     weatherOn ? GameDayWeather(day) : null,
-    Birthdays(day, month, false),
-    SharedFiles(false),
+    features().birthdays && shown("birthdays") ? Birthdays(day, month, false) : null,
+    shown("files") ? SharedFiles(false) : null,
     swapItemsFor(me.id),
     listShiftDetailTemplates(),
   ]);
   const shifts = all.slice(0, 5);
-  const detailsOf = (s: (typeof shifts)[number]) => shiftDetailsFor(detailTemplates, s);
+  const ownDetails = await gameShiftDetails(shifts.map((s) => s.eventId));
+  const detailsOf = (s: (typeof shifts)[number]) => shiftDetailsFor(detailTemplates, s, ownDetails.get(s.eventId));
   const now = nowLocal();
   const panel = (id: string, title: string, body: React.ReactNode) =>
     body !== null && (

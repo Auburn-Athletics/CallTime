@@ -1,6 +1,7 @@
 import { money } from "@/lib/money";
 import { features } from "@/lib/features";
 import { isDemo } from "@/lib/demo-mode";
+import { isPaid } from "@/lib/employee-types";
 
 /**
  * How a show type pays. Payroll › Show Type Rates (Jake, 2026-10-21) names the
@@ -149,11 +150,18 @@ export const hourlyOnlyLabel = (p: HourlyOnly) =>
 export const positionRatesLabel = (p: HourlyOnly & RateRow) => (p.hourlyOnly ? hourlyOnlyLabel(p) : ratesLabel(ratesOf(p)));
 
 /** The hourly rate a new person in an hourly-only position starts at. */
-export const startingHourly = (p: HourlyOnly, personType: string | null | undefined) =>
-  personType === "tes" ? (p.tesRateCents ?? p.hourlyRateCents ?? null) : (p.hourlyRateCents ?? null);
+export const startingHourly = (p: HourlyOnly, personType: Who) =>
+  kindOf(personType) === "tes" ? (p.tesRateCents ?? p.hourlyRateCents ?? null) : (p.hourlyRateCents ?? null);
+
+/**
+ * Who a rate is for: their kind (people.type), or their kind with their employee type, whose Paid setting
+ * (Staff › Employee Types, Jake 2026-11-01) wins over what it works like.
+ */
+export type Who = string | null | undefined | { type: string | null | undefined; employeeTypeId?: number | null };
+const kindOf = (w: Who) => (w && typeof w === "object" ? w.type : w);
 
 /** Full-time staff aren't paid any of these rates for their shifts (Jake, 2026-10-13), so theirs show as $0. */
-export const paysNothing = (personType: string | null | undefined) => personType === "full_time";
+export const paysNothing = (w: Who) => !isPaid(kindOf(w), w && typeof w === "object" ? w.employeeTypeId : null);
 
 /**
  * The rate a person is paid on a shift: $0 for full-time staff; a PSC's own
@@ -162,13 +170,13 @@ export const paysNothing = (personType: string | null | undefined) => personType
  * rate the show type picks from their own rates or the position's.
  */
 export const personRate = (
-  personType: string | null | undefined,
+  personType: Who,
   showTypeName: string | null | undefined,
   own: RateRow | null | undefined,
   position: (HourlyOnly & RateRow) | null | undefined,
   pscRateCents?: number | null,
 ): Rate | null => {
-  if (personType === "psc" && pscRateCents != null) return { basis: "hourly", cents: pscRateCents, plain: true };
+  if (kindOf(personType) === "psc" && pscRateCents != null) return { basis: "hourly", cents: pscRateCents, plain: true };
   if (position?.hourlyOnly) {
     if (paysNothing(personType)) return { basis: "hourly", cents: 0, plain: true };
     const cents = own?.hourlyRateCents ?? startingHourly(position, personType);
@@ -181,12 +189,7 @@ export const personRate = (
  * A Pay for This Game rate (Jake, 2026-10-29): paid in the game's own rate type (per hour or per game),
  * in place of the person's and the position's rates. Full-time staff still aren't paid.
  */
-export const gameRate = (
-  personType: string | null | undefined,
-  showTypeName: string | null | undefined,
-  position: HourlyOnly | null | undefined,
-  cents: number,
-): Rate =>
+export const gameRate = (personType: Who, showTypeName: string | null | undefined, position: HourlyOnly | null | undefined, cents: number): Rate =>
   position?.hourlyOnly
     ? { basis: "hourly", cents: paysNothing(personType) ? 0 : cents, plain: true }
     : { basis: payBasis(showTypeName), cents: paysNothing(personType) ? 0 : cents };

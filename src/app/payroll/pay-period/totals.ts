@@ -1,6 +1,7 @@
 import "server-only";
 import { workedHours } from "@/lib/clock";
 import { listPeople, listShowTypes, payRateLookup, punchesBetween, scheduledHours } from "@/lib/data";
+import { kronosIdKind } from "@/lib/employee-types";
 import { hourlyType, payBasis, payFor, paysNothing, rateName, type Rate, type RateKind } from "@/lib/pay";
 import type { PersonType } from "@/db/schema";
 import { toUnits } from "@/lib/rules";
@@ -21,8 +22,9 @@ const codeFor = (rate: Rate | null, positionName: string | null) =>
   rate ? (rate.plain ? (positionName ?? "Hourly") : payCode(rate.basis)) : "No rate set";
 
 /** Kronos's ID for a person: Banner ID for students, otherwise Employee ID (either one when the other is missing). */
-export const kronosId = (p: { type: PersonType | null; bannerId: string | null; employeeId: string | null }) =>
-  (p.type === "student" ? p.bannerId : p.employeeId) ?? p.employeeId ?? p.bannerId;
+export const kronosId = (p: { type: PersonType | null; employeeTypeId?: number | null; bannerId: string | null; employeeId: string | null }) =>
+  // Which ID an employee type sends is set on Staff › Employee Types (Jake, 2026-11-01).
+  (kronosIdKind(p.type, p.employeeTypeId) === "banner" ? p.bannerId : p.employeeId) ?? p.employeeId ?? p.bannerId;
 
 export { DEFAULT_PERIOD_START, periodAfter, periodBefore, periodStartFor, pickPeriod } from "@/lib/pay-period";
 
@@ -115,7 +117,7 @@ export async function periodTotals(from: string, end: string) {
     const flat = !hourlyType(basis);
     const column = basis === "linear" || basis === "football" ? basis : null;
     // With no clocking in, every published shift pays its flat rate.
-    if ((!flat && clockIn) || !s.published || paysNothing(s.type)) continue;
+    if ((!flat && clockIn) || !s.published || paysNothing(byId.get(s.personId) ?? s.type)) continue;
     const rate = rateOf(s.personId, s.positionId, s.showTypeName, s.eventId);
     lines.push({
       ...who(s.personId, s.firstName, s.lastName),
@@ -131,7 +133,7 @@ export async function periodTotals(from: string, end: string) {
   }
   for (const p of [...punches].reverse()) {
     const basis = payBasis(p.showTypeName);
-    if (!hourlyType(basis) || paysNothing(byId.get(p.personId)?.type)) continue;
+    if (!hourlyType(basis) || paysNothing(byId.get(p.personId))) continue;
     const own = isOwn(p.showTypeName);
     const rate = rateOf(p.personId, p.positionId, p.showTypeName, p.eventId);
     const hours = workedHours(p, p.clockOut!);

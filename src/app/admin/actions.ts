@@ -29,7 +29,13 @@ import {
   setSettings,
   setWeeklyLimits,
   type WeeklyLimits,
+  dashboardDepartment,
+  saveDashboardOff,
+  saveDashboardStart,
+  saveTabNames,
 } from "@/lib/settings";
+import { WIDGETS, type WidgetId } from "@/lib/dashboard-prefs";
+import { MAX_TAB_NAME, TABS } from "@/lib/tab-names";
 import { checkSlack, clearSlackCache, savedSlackToken } from "@/lib/slack";
 import { notifyTemplates, saveNotifyTemplates } from "@/lib/notify";
 import { EVENTS } from "@/lib/notify-options";
@@ -47,6 +53,9 @@ import {
   PERIOD_LENGTHS,
   RULE_KEYS,
   SECOND_REMINDER_CHOICES,
+  parseRules,
+  rules,
+  type Rules,
 } from "@/lib/rules";
 
 type Result = { error?: string; ok?: string } | null;
@@ -457,6 +466,9 @@ const FEATURE_NAMES: Record<keyof Features, string> = {
   leave: "the Leave tab",
   availability: "the Availability tab",
   matchup: "Matchup Preview",
+  pickups: "Shift Releases and Pickups",
+  swaps: "Shift Swaps",
+  birthdays: "Birthdays",
 };
 
 /** Admin settings: turning a part of the app on or off (src/lib/features.ts). */
@@ -782,4 +794,92 @@ export async function saveMatchupSchool(_prev: Result, form: FormData): Promise<
   return {
     ok: found ? `Saved. Previews are for ${found}.` : `Saved. ESPN couldn't be reached to check the name, so it'll be checked on the first preview.`,
   };
+}
+
+/** Rules saved by the round 3 settings forms (Jake, 2026-11-01), each with what the activity log calls it. */
+const CHOICE_RULES: Partial<Record<keyof Rules, string>> = {
+  gradSpring: "Spring graduation month",
+  gradSummer: "Summer graduation month",
+  gradFall: "Fall graduation month",
+  clockOutGrace: "Forgotten clock-out flag",
+  noShiftLimit: "No-shift clock-in limit",
+  comeLate: "Can come late window",
+  nearLimit: "Near hour limit warning",
+  certWarnDays: "Certification warning",
+  birthdayHour: "Birthday greeting hour",
+  swapDays: "Swap reach",
+  leaveMaxDays: "Longest leave",
+  pickupApproval: "Pickup approval",
+  swapApproval: "Swap approval",
+  leaveApproval: "Leave approval",
+  sessionDays: "Sign-in length",
+  adminSessionDays: "Administrator sign-in length",
+  lockAttempts: "Wrong passwords before waiting",
+  lockMinutes: "Wait after wrong passwords",
+  codeMinutes: "Emailed code length",
+  passwordMin: "Shortest password",
+};
+
+/** Admin settings: saves any of the dropdown rules above that the form sends; each value must be one of its choices. */
+export async function saveRuleChoices(_prev: Result, form: FormData): Promise<Result> {
+  await requireRole("admin");
+  const values: Record<string, string> = {};
+  const said: string[] = [];
+  for (const [key, label] of Object.entries(CHOICE_RULES) as [keyof Rules, string][]) {
+    const raw = form.get(key);
+    if (typeof raw !== "string") continue;
+    if (String(parseRules({ [RULE_KEYS[key]]: raw })[key]) !== raw) return { error: `Pick one of the choices for ${label.toLowerCase()}.` };
+    values[RULE_KEYS[key]] = raw;
+    said.push(`${label}: ${raw}`);
+  }
+  if (!said.length) return { error: "Nothing to save." };
+  const next = parseRules({ ...currentRuleValues(), ...values });
+  if (!(next.gradSpring < next.gradSummer && next.gradSummer < next.gradFall))
+    return { error: "Spring has to come before Summer, and Summer before Fall." };
+  await setSettings(values);
+  forgetTimePrefs();
+  await audit("settings.rules", `${said.join(" · ")}.`);
+  revalidatePath("/", "layout");
+  return { ok: "Saved." };
+}
+
+/** The rules as they're saved now, by app_settings key. */
+const currentRuleValues = () =>
+  Object.fromEntries((Object.keys(RULE_KEYS) as (keyof Rules)[]).map((k) => [RULE_KEYS[k], String(rules()[k] ?? "off")]));
+
+/** Admin settings › Customization › Dashboard: hide or show one panel for everyone (Jake, 2026-11-01). */
+export async function saveDashboardPanel(form: FormData) {
+  await requireRole("admin");
+  const panel = String(form.get("panel")) as WidgetId;
+  const widget = WIDGETS.find((w) => w.id === panel);
+  if (!widget) return;
+  const on = form.get("on") === "1";
+  const { off } = await dashboardDepartment();
+  await saveDashboardOff(on ? off.filter((id) => id !== panel) : [...off.filter((id) => id !== panel), panel]);
+  await audit("settings.dashboard", `${on ? "Showed" : "Hid"} ${widget.label} on everyone's Dashboard.`);
+  revalidatePath("/", "layout");
+}
+
+/** Admin settings › Customization › Dashboard: back to CallTime's own starting layout. */
+export async function clearDashboardStart() {
+  await requireRole("admin");
+  await saveDashboardStart(null);
+  await audit("settings.dashboard", "Cleared the Dashboard starting layout.");
+  revalidatePath("/", "layout");
+}
+
+/** Admin settings › Customization › Tab Names (Jake, 2026-11-01). A blank box keeps CallTime's name. */
+export async function saveTabNamesForm(_prev: Result, form: FormData): Promise<Result> {
+  await requireRole("admin");
+  const names = Object.fromEntries(TABS.map((t) => [t.key, String(form.get(t.key) ?? "")]));
+  await saveTabNames(names);
+  const changed = TABS.filter((t) => names[t.key].trim() && names[t.key].trim() !== t.label);
+  await audit(
+    "settings.tabs",
+    changed.length
+      ? `Tab names: ${changed.map((t) => `${t.label} → ${names[t.key].trim().slice(0, MAX_TAB_NAME)}`).join(", ")}.`
+      : "Tab names back to CallTime's.",
+  );
+  revalidatePath("/", "layout");
+  return { ok: "Saved." };
 }

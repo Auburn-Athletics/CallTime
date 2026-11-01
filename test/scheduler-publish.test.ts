@@ -16,7 +16,7 @@ beforeAll(async () => {
 });
 
 it("lets a scheduler publish a training but not a game", async () => {
-  const [training] = await d.db.insert(d.s.showTypes).values({ name: "Camera Training", color: "teal" }).returning();
+  const [training] = await d.db.insert(d.s.showTypes).values({ name: "Camera Training", color: "teal", isTraining: true }).returning();
   await d.db.insert(d.s.showTypePositions).values({ showTypeId: training.id, positionId: d.camera.id, count: 2 });
   await d.db.insert(d.s.personPositionShowTypes).values({ personId: d.ann.id, positionId: d.camera.id, showTypeId: training.id });
   // Sam schedules both the games and the trainings.

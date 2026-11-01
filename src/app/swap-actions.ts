@@ -1,5 +1,7 @@
 "use server";
 
+import { rules } from "@/lib/rules";
+import { features } from "@/lib/features";
 import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -39,6 +41,7 @@ export type SwapChoice = {
 
 /** Coworkers' shifts the person could trade this one for: both of them able to work the other's. */
 export async function swapChoices(shiftId: number, token?: string): Promise<{ error?: string; choices?: SwapChoice[] }> {
+  if (!features().swaps) return { error: "Shift swaps are turned off." };
   const person = await swapPerson(token);
   if (!person) return { error: "Sign in again, then swap the shift." };
   const options = await swapOptions(person.id, id.parse(shiftId), nowLocal());
@@ -57,6 +60,7 @@ export async function swapChoices(shiftId: number, token?: string): Promise<{ er
 
 /** Asks a coworker to trade: the asker's shift for theirs. */
 export async function requestSwap(_prev: Result, form: FormData): Promise<Result> {
+  if (!features().swaps) return { error: "Shift swaps are turned off." };
   const person = await swapPerson(form.get("token") as string | null);
   if (!person) return { error: "Sign in again, then swap the shift." };
   const [mine, theirs] = await Promise.all([swapShift(id.parse(form.get("shiftId"))), swapShift(id.safeParse(form.get("withShiftId")).data ?? 0)]);
@@ -120,6 +124,11 @@ export async function answerSwap(_prev: Result, form: FormData): Promise<Result>
     .where(and(eq(shiftSwaps.id, swap.id), eq(shiftSwaps.status, "asked")))
     .returning({ id: shiftSwaps.id });
   if (!answered) return { error: "That swap was already answered or cancelled." };
+  // Swaps that need no administrator (Admin settings › Scheduling, Jake 2026-11-01) trade as soon as the coworker says yes.
+  if (accept && rules().swapApproval === "auto") {
+    const traded = await tradeAccepted({ ...swap, status: "accepted" }, person);
+    return traded?.ok ? { ok: "Accepted. The two shifts have traded." } : traded;
+  }
   if (from && to) {
     await audit(
       accept ? "shift.swap_accepted" : "shift.swap_declined",
@@ -163,6 +172,11 @@ export async function approveSwap(_prev: Result, form: FormData): Promise<Result
   const admin = await requirePower("requests");
   const swap = await loadSwap(id.safeParse(form.get("id")).data ?? 0);
   if (!swap || swap.status !== "accepted") return { error: "That swap was already handled." };
+  return tradeAccepted(swap, admin);
+}
+
+/** Trades the two shifts of an accepted swap: an administrator's approval, or the coworker's yes when swaps need no approval. */
+async function tradeAccepted(swap: NonNullable<Awaited<ReturnType<typeof loadSwap>>>, actor: Parameters<typeof audit>[3]): Promise<Result> {
   const [from, to] = await Promise.all([swapShift(swap.fromShiftId), swapShift(swap.toShiftId)]);
   const now = nowLocal();
   const db = await getDb();
@@ -215,8 +229,8 @@ export async function approveSwap(_prev: Result, form: FormData): Promise<Result
       : { error: "A shift changed while approving. Nothing was swapped; try again." };
   await cancelSwapsFor([from.id, to.id], swap.id);
   const summary = `${line(from)} and ${line(to)}`;
-  await audit("shift.swapped", `Approved a shift swap: ${summary}.`, { eventId: from.eventId, personId: swap.requesterId }, admin);
-  await audit("shift.swapped", `Approved a shift swap: ${summary}.`, { eventId: to.eventId, personId: swap.partnerId }, admin);
+  await audit("shift.swapped", `Approved a shift swap: ${summary}.`, { eventId: from.eventId, personId: swap.requesterId }, actor);
+  await audit("shift.swapped", `Approved a shift swap: ${summary}.`, { eventId: to.eventId, personId: swap.partnerId }, actor);
   await notify(swap.requesterId, "changed", {
     subject: "Shift swap approved",
     text: `You're now on ${line(to)}.\n${line(from)} is off your schedule.`,

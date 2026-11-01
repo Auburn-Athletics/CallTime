@@ -59,7 +59,7 @@ export type ShiftDraft = {
 };
 export type ScheduleProblem = { line: number; name: string; message: string };
 
-type Named = { id: number; name: string };
+type Named = { id: number; name: string; isTraining?: boolean | null };
 type Person = { id: number; firstName: string; lastName: string; email: string | null };
 
 /**
@@ -115,7 +115,7 @@ export function planSchedule(grid: Cell[][], showTypes: Named[], positions: Name
       continue;
     }
     // A training needs no game (Jake, 2026-10-16): it's named after its show type, like New Game does.
-    title ??= isTrainingType(type.name) ? type.name : null;
+    title ??= isTrainingType(type) ? type.name : null;
     if (!title) {
       fail("Needs the game's name.");
       continue;
@@ -150,7 +150,7 @@ export function planSchedule(grid: Cell[][], showTypes: Named[], positions: Name
     shifts.push({
       line,
       title: title.slice(0, 200),
-      sessionAt: isTrainingType(type.name) ? `${day} ${call}:00` : null,
+      sessionAt: isTrainingType(type) ? `${day} ${call}:00` : null,
       day,
       showTypeId: type.id,
       showTypeName: type.name,
@@ -170,7 +170,8 @@ export function planSchedule(grid: Cell[][], showTypes: Named[], positions: Name
 }
 
 /** A training show type (its name has "train" in it), as on the New Game form. */
-export const isTrainingType = (name: string) => /train/i.test(name);
+export { isTrainingType } from "@/lib/positions";
+import { isTrainingType } from "@/lib/positions";
 
 /** The game a shift row belongs to: same name, date and show type, and for trainings the same start time. */
 export const gameKey = (s: { title: string; day: string; showTypeId: number; sessionAt?: string | null }) =>

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { createEvent } from "@/app/actions";
 import type { ShowTypeWithPositions } from "@/lib/data";
-import { addedOnSelectGames } from "@/lib/positions";
+import { addedOnSelectGames, isTrainingType } from "@/lib/positions";
 import { showColor } from "@/lib/show-colors";
 import { addDays, toDate } from "@/lib/time";
 
@@ -34,7 +34,7 @@ export function NewGameForm({
   const [showTypeId, setShowTypeId] = useState<number | null>(initialShowTypeId ?? null);
   const showType = showTypes.find((t) => t.id === showTypeId);
   // Trainings (Jake, 2026-10-14): no game name, and a start and end time instead of call time and on air.
-  const training = !!showType && isTraining(showType.name);
+  const training = isTrainingType(showType);
   const noun = training ? "training" : "game";
   // A second crew on the same game, e.g. videoboard alongside broadcast. Its crew is listed after the first.
   const [second, setSecond] = useState(false);
@@ -153,7 +153,7 @@ export function NewGameForm({
             )
           )}
           {training ? (
-            <input type="hidden" name="title" value={showType.name} />
+            <input type="hidden" name="title" value={showType?.name ?? ""} />
           ) : (
             <label className="sm:col-span-2">
               <span className="label">Game</span>
@@ -271,7 +271,6 @@ const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "
 const MAX_REPEATS = 60;
 const weekdayOf = (d: string) => toDate(d).getUTCDay();
 /** A show type for trainings, by its name (like pay rules, which go by show type names). */
-const isTraining = (name: string) => /train/i.test(name);
 
 /** How many games: the first day, plus each picked weekday after it through `until`. */
 function repeatCount(day: string, repeat: number[], until: string) {
@@ -467,7 +466,12 @@ function PositionPicker({
   // A training show type starts with nothing checked: usually one training group at a time (Jake, 2026-10-14).
   // Observe and the like start unchecked too: they're added on select games.
   const [off, setOff] = useState<Set<number>>(
-    () => new Set(defaults.filter((p) => isTraining(showType.name) || addedOnSelectGames(p.positionName)).map((p) => p.positionId)),
+    () =>
+      new Set(
+        defaults
+          .filter((p) => isTrainingType(showType) || addedOnSelectGames({ name: p.positionName, someGames: p.someGames }))
+          .map((p) => p.positionId),
+      ),
   );
   const listed = [...defaults.map((p) => ({ id: p.positionId, name: p.positionName, count: p.count })), ...extra.map((p) => ({ ...p, count: 1 }))];
   const others = allPositions.filter((p) => !listed.some((l) => l.id === p.id));
@@ -496,7 +500,7 @@ function PositionPicker({
         {sport
           ? `${showType.name} positions for ${sport.name}. Uncheck any this game doesn't need.`
           : showType.positions.length
-            ? isTraining(showType.name)
+            ? isTrainingType(showType)
               ? `${showType.name} groups. Check the ones you're scheduling.`
               : `${showType.name} positions. Uncheck any this game doesn't need.`
             : `${showType.name} has no positions set up yet. Add them below, or set defaults under Staff › Show Types.`}

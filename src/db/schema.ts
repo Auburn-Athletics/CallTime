@@ -36,6 +36,12 @@ export const employeeTypes = pgTable("employee_types", {
   name: text("name").notNull().unique(),
   worksLike: personType("works_like").notNull(),
   sortOrder: integer("sort_order").notNull().default(0),
+  // Its own rules (Jake, 2026-11-01); null or blank follows what it works like.
+  paid: boolean("paid"),
+  /** "" = same as works like, "none" = no limit, else hours a week. */
+  hourLimit: text("hour_limit").notNull().default(""),
+  /** "" = same as works like, "banner" or "employee". */
+  kronosId: text("kronos_id").notNull().default(""),
 });
 
 // Roles the department adds (Admin settings › Scheduling › Roles, Jake 2026-10-21): a name, the built-in role it
@@ -74,6 +80,8 @@ export const showTypes = pgTable("show_types", {
   ownUnits: boolean("own_units").notNull().default(false),
   // The rate type it pays (Payroll › Show Type Rates). Null picks one by its name (src/lib/pay.ts payBasis).
   rateKey: text("rate_key"),
+  // A training (Jake, 2026-11-01: a checkbox, where it used to go by "train" in the name).
+  isTraining: boolean("is_training").notNull().default(false),
 });
 
 export const people = pgTable(
@@ -158,6 +166,8 @@ export const positions = pgTable("positions", {
   extraRates: jsonb("extra_rates").$type<Record<string, number>>(),
   // How many a show type starts with when this position is added to it (Jake, 2026-10-21); null = 1.
   defaultCount: integer("default_count"),
+  // Only on some games, like Observe (Jake, 2026-11-01): new games start with it unchecked.
+  someGames: boolean("some_games").notNull().default(false),
 });
 
 // Which positions a person is qualified to work.
@@ -959,3 +969,14 @@ export const shiftDetailTemplates = pgTable(
   },
   (t) => [uniqueIndex("shift_detail_templates_key").on(t.showTypeId, sql`lower(${t.sport})`)],
 );
+
+// Shift Details for one game (Jake, 2026-11-01): anything filled in wins over the show type's templates.
+export const eventShiftDetails = pgTable("event_shift_details", {
+  eventId: integer("event_id")
+    .primaryKey()
+    .references(() => events.id, { onDelete: "cascade" }),
+  startAt: text("start_at").notNull().default(""),
+  pass: text("pass").notNull().default(""),
+  passNote: text("pass_note").notNull().default(""),
+  dressCode: text("dress_code").notNull().default(""),
+});

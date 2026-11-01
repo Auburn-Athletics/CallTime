@@ -18,7 +18,7 @@ import { swapItemsFor } from "@/lib/swaps";
 import { CrewList } from "@/components/crew-list";
 import { MatchupPreview } from "@/components/matchup-preview";
 import { ShiftDetails } from "@/components/shift-details";
-import { listShiftDetailTemplates, shiftDetailsFor } from "@/lib/shift-details";
+import { gameShiftDetails, listShiftDetailTemplates, shiftDetailsFor } from "@/lib/shift-details";
 import { sportOf } from "@/lib/matchup-sports";
 import {
   getPhoto,
@@ -53,7 +53,8 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
     notificationsFor(person.id, 1),
     listShiftDetailTemplates(),
   ]);
-  const detailsOf = (s: (typeof shifts)[number]) => shiftDetailsFor(detailTemplates, s);
+  const ownDetails = await gameShiftDetails(shifts.map((s) => s.eventId));
+  const detailsOf = (s: (typeof shifts)[number]) => shiftDetailsFor(detailTemplates, s, ownDetails.get(s.eventId));
   const [clock, leave, offers, swaps, polls] = await Promise.all([
     clockState(person.id, nowLocal()),
     listLeave({ personId: person.id }),

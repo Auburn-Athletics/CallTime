@@ -119,7 +119,18 @@ export function PasswordInput(props: Omit<React.InputHTMLAttributes<HTMLInputEle
 }
 
 /** New password (twice), plus the current one when changing it outside a fresh code sign-in. */
-export function PasswordForm({ needCurrent, submitLabel, onDone }: { needCurrent: boolean; submitLabel: string; onDone: (ok: string) => void }) {
+export function PasswordForm({
+  needCurrent,
+  submitLabel,
+  onDone,
+  min = MIN_PASSWORD,
+}: {
+  needCurrent: boolean;
+  submitLabel: string;
+  onDone: (ok: string) => void;
+  /** The shortest password allowed (Admin settings › Sign-In). */
+  min?: number;
+}) {
   const [state, action, pending] = useActionState(async (prev: { error?: string; ok?: string } | null, form: FormData) => {
     const r = await setPassword(prev, form);
     if (r.ok) onDone(r.ok);
@@ -137,12 +148,12 @@ export function PasswordForm({ needCurrent, submitLabel, onDone }: { needCurrent
       )}
       <label className="block text-sm">
         <span className="label">New password</span>
-        <PasswordInput name="password" required minLength={MIN_PASSWORD} autoComplete="new-password" />
-        <span className="mt-1 block text-xs text-slate-500">At least {MIN_PASSWORD} characters.</span>
+        <PasswordInput name="password" required minLength={min} autoComplete="new-password" />
+        <span className="mt-1 block text-xs text-slate-500">At least {min} characters.</span>
       </label>
       <label className="block text-sm">
         <span className="label">Type it again</span>
-        <PasswordInput name="confirm" required minLength={MIN_PASSWORD} autoComplete="new-password" />
+        <PasswordInput name="confirm" required minLength={min} autoComplete="new-password" />
       </label>
       {state?.error && (
         <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
@@ -201,7 +212,7 @@ export function TurnOnFaceId({
 }
 
 /** Right after the first emailed-code sign-in (or a forgotten password): make a password, then turn on Face ID. */
-export function PasswordSetup({ firstName, hasPassword, next }: { firstName: string; hasPassword: boolean; next: string }) {
+export function PasswordSetup({ firstName, hasPassword, next, min }: { firstName: string; hasPassword: boolean; next: string; min?: number }) {
   const [step, setStep] = useState<"password" | "faceid">("password");
   const [done, setDone] = useState<string | null>(null);
   const name = useBiometricName();
@@ -215,7 +226,7 @@ export function PasswordSetup({ firstName, hasPassword, next }: { firstName: str
               ? "Signed in with your emailed code. Pick a new password, or keep the one you have."
               : "Next time, sign in with your email and this password instead of waiting for a code."}
           </p>
-          <PasswordForm needCurrent={false} submitLabel="Save Password" onDone={() => setStep("faceid")} />
+          <PasswordForm needCurrent={false} submitLabel="Save Password" min={min} onDone={() => setStep("faceid")} />
           {hasPassword && (
             <button
               type="button"
@@ -251,7 +262,7 @@ export function PasswordSetup({ firstName, hasPassword, next }: { firstName: str
 type Key = { id: string; deviceName: string; createdAt: string; lastUsed: string | null };
 
 /** Profile › Sign-In: change the password, and the devices that sign in with Face ID. */
-export function SignInSettings({ hasPassword, keys }: { hasPassword: boolean; keys: Key[] }) {
+export function SignInSettings({ hasPassword, keys, min }: { hasPassword: boolean; keys: Key[]; min?: number }) {
   const [changing, setChanging] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [list, setList] = useState(keys);
@@ -281,6 +292,7 @@ export function SignInSettings({ hasPassword, keys }: { hasPassword: boolean; ke
         {changing && (
           <div className="mt-3 rounded-lg border border-slate-200 p-3">
             <PasswordForm
+              min={min}
               needCurrent={hasPassword}
               submitLabel="Save Password"
               onDone={(ok) => {

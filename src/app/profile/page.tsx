@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { rules } from "@/lib/rules";
 import { typeLabel } from "@/lib/employee-types";
 import { redirect } from "next/navigation";
 import { updateMyProfile } from "@/app/actions";
@@ -83,7 +84,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
 
           <section id="sign-in" className="card scroll-mt-4 p-5">
             <h2 className="mb-3 font-semibold">Sign-In</h2>
-            <SignInSettings hasPassword={signIn.hasPassword} keys={signIn.keys} />
+            <SignInSettings hasPassword={signIn.hasPassword} keys={signIn.keys} min={rules().passwordMin} />
           </section>
 
           <section id="appearance" className="card scroll-mt-4 p-5">

@@ -29,7 +29,9 @@ import {
   weekHours,
 } from "@/lib/data";
 import { dayKey, formatDay, formatTime, nowLocal, toInputValue } from "@/lib/time";
-import { can, canManageGames, canSchedule, publishCheck, requirePage } from "@/lib/permissions";
+import { can, canManageGames, canSchedule, isAdmin, publishCheck, requirePage } from "@/lib/permissions";
+import { gameShiftDetails, listShiftDetailTemplates, shiftDetailsFor } from "@/lib/shift-details";
+import { GameShiftDetailsForm } from "./game-shift-details";
 import { payBasis, perHour, pickRate, rateLabel, ratesOf, type Rate } from "@/lib/pay";
 import { GamePay, type GamePayRow } from "./game-pay";
 
@@ -71,6 +73,10 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   const canGame = crews.every((crew) => canManageGames(viewer, crew.showTypeId));
   // Pay for This Game (Jake, 2026-10-29): administrators (and roles with Payroll and Reports) set a different rate per position.
   const mayPay = can(viewer, "payroll");
+  // Shift Details for This Game (Jake, 2026-11-01): administrators change one game's box.
+  const [detailTemplates, ownDetails] = isAdmin(viewer)
+    ? await Promise.all([listShiftDetailTemplates(), gameShiftDetails(crews.map((c) => c.id))])
+    : [[], new Map()];
   const special = mayPay ? await gamePayRates(crews.map((c) => c.id)) : new Map<number, Map<number, number>>();
   const payRows = (crew: EventWithShifts): GamePayRow[] => {
     const typeName = showTypes.find((t) => t.id === crew.showTypeId)?.name;
@@ -344,6 +350,38 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
                   />
                 );
               })}
+          </div>
+        </details>
+      )}
+
+      {isAdmin(viewer) && (
+        <details className="card mt-8" open={crews.some((c) => ownDetails.has(c.id))}>
+          <summary className="cursor-pointer p-4 font-semibold">
+            Shift Details for This Game
+            {crews.some((c) => ownDetails.has(c.id)) && (
+              <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-amber-200 ring-inset">
+                Changed for this game
+              </span>
+            )}
+          </summary>
+          <div className="space-y-6 px-4 pb-4">
+            <p className="text-sm text-slate-600">
+              What the crew sees when they tap Shift Details. Anything typed here replaces the template from Admin settings › Shift Details for this
+              game only; a blank box keeps the template&apos;s, shown in grey.
+            </p>
+            {crews.map((crew) => {
+              const typeName = showTypes.find((t) => t.id === crew.showTypeId)?.name ?? null;
+              return (
+                <div key={crew.id}>
+                  {twoCrews && <h3 className="mb-2 font-semibold">{typeName ?? "No show type"} crew</h3>}
+                  <GameShiftDetailsForm
+                    eventId={crew.id}
+                    saved={ownDetails.get(crew.id) ?? null}
+                    template={shiftDetailsFor(detailTemplates, { ...crew, showTypeName: typeName })}
+                  />
+                </div>
+              );
+            })}
           </div>
         </details>
       )}

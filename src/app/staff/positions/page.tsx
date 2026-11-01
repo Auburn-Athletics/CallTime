@@ -51,6 +51,7 @@ export default async function PositionsPage() {
                       hourlyOnly={p.hourlyOnly}
                       tesCents={p.tesRateCents}
                       defaultCount={p.defaultCount ?? 1}
+                      someGames={p.someGames}
                       showTypes={showTypes.map((t) => ({ id: t.id, name: t.name }))}
                       uses={usedIn.map((t) => ({ showTypeId: t.id, count: t.positions.find((tp) => tp.positionId === p.id)?.count ?? 1 }))}
                     />

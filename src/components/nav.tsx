@@ -1,5 +1,6 @@
 "use client";
 
+import type { TabKey, TabNames } from "@/lib/tab-names";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -107,20 +108,29 @@ export function Nav({
   branding,
   badges = {},
   hidden = [],
+  names = {},
 }: {
   me: NavViewer;
   branding: Branding;
   badges?: Record<string, number>;
   hidden?: string[];
+  /** Tab names the department changed (Admin settings › Customization). */
+  names?: TabNames;
 }) {
   const pathname = usePathname();
   // Signed-out pages (sign-in, new-hire sign-up, a crew link opened without signing in) have no tabs.
   if (!me || pathname.startsWith("/join") || pathname.startsWith("/sign-in")) return null;
   if (pathname.startsWith("/my/") && !pathname.startsWith(`/my/${me.scheduleToken}`)) return null;
-  const items =
+  const named = (i: Item): Item => {
+    const key = (i.href.startsWith("/my/") ? (i.href.endsWith("/availability") ? "/availability" : "/my") : i.href) as TabKey;
+    const name = names[key];
+    return name ? { ...i, label: name, short: name } : i;
+  };
+  const items = (
     me.role === "employee"
       ? employeeItems(me.scheduleToken).filter((i) => !hidden.some((h) => h !== "/" && i.href.endsWith(h)))
-      : ITEMS.filter((i) => (RANK[me.role] >= RANK[i.min] || (!!i.power && !!me.powers?.includes(i.power))) && !hidden.includes(i.href));
+      : ITEMS.filter((i) => (RANK[me.role] >= RANK[i.min] || (!!i.power && !!me.powers?.includes(i.power))) && !hidden.includes(i.href))
+  ).map(named);
   const active = (href: string) =>
     href === "/" || href === `/my/${me.scheduleToken}`
       ? pathname === href

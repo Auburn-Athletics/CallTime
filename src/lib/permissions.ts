@@ -1,4 +1,5 @@
 import "server-only";
+import { isTrainingType } from "@/lib/positions";
 import { asc, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db";
@@ -139,7 +140,7 @@ export async function publishCheck(v: Viewer | null): Promise<(showTypeId: numbe
   // An added role with Publish Schedules publishes everything they schedule.
   if (v.powers.has("publish")) return (showTypeId, positionId) => canSchedule(v, showTypeId, positionId);
   const [types, positions, rules] = await Promise.all([listShowTypes(), listPositions(), schedulerPublish()]);
-  const allowedTypes = new Set(rules.showTypeIds ?? types.filter((t) => /train/i.test(t.name)).map((t) => t.id));
+  const allowedTypes = new Set(rules.showTypeIds ?? types.filter(isTrainingType).map((t) => t.id));
   const hourly = new Set(rules.hourlyOnly ? positions.filter((p) => p.hourlyOnly).map((p) => p.id) : []);
   return (showTypeId, positionId) =>
     canSchedule(v, showTypeId, positionId) && ((showTypeId != null && allowedTypes.has(showTypeId)) || hourly.has(positionId));

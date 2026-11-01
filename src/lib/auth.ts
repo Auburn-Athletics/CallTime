@@ -5,7 +5,8 @@ import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { passkeys, passwords, people } from "@/db/schema";
 import { formatDay } from "@/lib/time";
-import { makeSessionToken, makeSignedToken, readSignedToken, SESSION_COOKIE, SESSION_DAYS } from "@/lib/session-token";
+import { makeSessionToken, makeSignedToken, readSignedToken, SESSION_COOKIE } from "@/lib/session-token";
+import { rules } from "@/lib/rules";
 
 /**
  * Passwords and Face ID (Jake, 2026-10-21): the emailed code signs someone in
@@ -14,9 +15,6 @@ import { makeSessionToken, makeSignedToken, readSignedToken, SESSION_COOKIE, SES
  */
 
 export { MAX_PASSWORD, MIN_PASSWORD, passwordProblem } from "@/lib/auth-rules";
-/** Wrong passwords in a row before password sign-in waits LOCK_MINUTES (the emailed code still works). */
-export const MAX_PASSWORD_FAILURES = 5;
-export const LOCK_MINUTES = 15;
 
 const secure = () => process.env.NODE_ENV === "production" && !!process.env.APP_URL?.startsWith("https");
 
@@ -52,12 +50,16 @@ export async function activeStaffByEmail(email: string) {
 
 /** Signs this person in on this device. */
 export async function startSession(personId: number) {
-  (await cookies()).set(SESSION_COOKIE, makeSessionToken(personId), {
+  // How long a sign-in lasts is set in Admin settings › Sign-In, with its own length for administrators (Jake, 2026-11-01).
+  const db = await getDb();
+  const [who] = await db.select({ role: people.role }).from(people).where(eq(people.id, personId));
+  const days = who?.role === "admin" ? rules().adminSessionDays : rules().sessionDays;
+  (await cookies()).set(SESSION_COOKIE, makeSessionToken(personId, Date.now(), days), {
     path: "/",
     httpOnly: true,
     sameSite: "lax",
     secure: secure(),
-    maxAge: SESSION_DAYS * 86_400,
+    maxAge: days * 86_400,
   });
 }
 

@@ -33,11 +33,19 @@ export default async function EmployeeTypesPage() {
         <h2 className="text-lg font-semibold">Employee Types</h2>
         <p className="mb-4 text-sm text-slate-500">
           The kinds of employee your department has. Rename them to match your school&apos;s words, or add your own. &ldquo;Works Like&rdquo; decides
-          how each is paid, which weekly hour limit applies (Admin settings › Scheduling), and whether a Banner ID and graduation are asked for.
+          how each is paid and whether a Banner ID and graduation are asked for. Paid, Weekly Hour Limit and Kronos ID follow it unless you pick
+          something else for that type.
         </p>
         <ul className="divide-y divide-slate-100">
           {types.map((t) => (
-            <EmployeeTypeRow key={t.id} id={t.id} name={t.name} worksLike={t.worksLike} count={countOf(t)} />
+            <EmployeeTypeRow
+              key={t.id}
+              id={t.id}
+              name={t.name}
+              worksLike={t.worksLike}
+              count={countOf(t)}
+              own={{ paid: t.paid, hourLimit: t.hourLimit, kronosId: t.kronosId }}
+            />
           ))}
         </ul>
         <div className="mt-4 border-t border-slate-100 pt-4">

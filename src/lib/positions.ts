@@ -7,8 +7,14 @@ export const defaultCount = (position?: { defaultCount: number | null } | null):
 
 /**
  * Positions only some games use, like Observe (Jake, 2026-10-14): a new game
- * starts with them unchecked, and imported games leave them off.
+ * starts with them unchecked, and imported games leave them off. The Only Some
+ * Games checkbox on Staff › Positions decides (Jake, 2026-11-01); without one,
+ * "observ" in the name still counts.
  */
-export function addedOnSelectGames(positionName: string): boolean {
-  return /observ/i.test(positionName);
+export function addedOnSelectGames(p: { name: string; someGames?: boolean | null }): boolean {
+  return p.someGames ?? /observ/i.test(p.name);
 }
+
+/** Whether a show type is a training: its Training checkbox (Jake, 2026-11-01), else "train" in its name. */
+export const isTrainingType = (t: { name: string; isTraining?: boolean | null } | null | undefined): boolean =>
+  !!t && (t.isTraining ?? /train/i.test(t.name));
