@@ -13,6 +13,7 @@ import {
   serial,
   text,
   timestamp,
+  unique,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 
@@ -69,20 +70,40 @@ export const rateTypes = pgTable("rate_types", {
 export const shiftStatus = pgEnum("shift_status", ["open", "offered", "confirmed", "declined"]);
 
 // How an event is produced, e.g. "Linear broadcast" or "Football videoboard".
-// Each department manages its own list.
-export const showTypes = pgTable("show_types", {
+// Departments (plan: /mnt/project-files/plans/departments-plan.md). Phase 1, 2026-11-01: the tables
+// exist and every row is department 1; nothing reads them yet. Phase 2 makes every query use them.
+export const departments = pgTable("departments", {
   id: serial("id").primaryKey(),
-  name: text("name").notNull().unique(),
-  color: text("color").notNull().default("slate"),
-  sortOrder: integer("sort_order").notNull().default(0),
-  // Its pay gets its own Units and Adjusted Unit columns in Payroll › Pay Period instead of
-  // counting with the rest (Jake, 2026-10-19: Auburn's WEP-AV; Special events on the demo).
-  ownUnits: boolean("own_units").notNull().default(false),
-  // The rate type it pays (Payroll › Show Type Rates). Null picks one by its name (src/lib/pay.ts payBasis).
-  rateKey: text("rate_key"),
-  // A training (Jake, 2026-11-01: a checkbox, where it used to go by "train" in the name).
-  isTraining: boolean("is_training").notNull().default(false),
+  name: text("name").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+const departmentId = () =>
+  integer("department_id")
+    .notNull()
+    .default(1)
+    .references(() => departments.id);
+
+// Each department manages its own list.
+export const showTypes = pgTable(
+  "show_types",
+  {
+    id: serial("id").primaryKey(),
+    // Which department it belongs to (departments plan, phase 1, 2026-11-01); everything is department 1 for now.
+    departmentId: departmentId(),
+    // Unique within a department (two departments can both have a Camera Training).
+    name: text("name").notNull(),
+    color: text("color").notNull().default("slate"),
+    sortOrder: integer("sort_order").notNull().default(0),
+    // Its pay gets its own Units and Adjusted Unit columns in Payroll › Pay Period instead of
+    // counting with the rest (Jake, 2026-10-19: Auburn's WEP-AV; Special events on the demo).
+    ownUnits: boolean("own_units").notNull().default(false),
+    // The rate type it pays (Payroll › Show Type Rates). Null picks one by its name (src/lib/pay.ts payBasis).
+    rateKey: text("rate_key"),
+    // A training (Jake, 2026-11-01: a checkbox, where it used to go by "train" in the name).
+    isTraining: boolean("is_training").notNull().default(false),
+  },
+  (t) => [unique("show_types_department_name_unique").on(t.departmentId, t.name)],
+);
 
 export const people = pgTable(
   "people",
@@ -143,32 +164,38 @@ export const personPhotos = pgTable("person_photos", {
   updatedAt: timestamp("updated_at", { mode: "string" }).notNull().defaultNow(),
 });
 
-export const positions = pgTable("positions", {
-  id: serial("id").primaryKey(),
-  name: text("name").notNull().unique(),
-  sortOrder: integer("sort_order").notNull().default(0),
-  // The department's hourly pay for the position, in cents. A person approved
-  // for the position gets this rate copied onto their own record.
-  hourlyRateCents: integer("hourly_rate_cents"),
-  // The department's hourly pay for videoboard show types, in cents.
-  vbRateCents: integer("vb_rate_cents"),
-  // The department's flat pay per game for the position, in cents: one for
-  // linear show types and one for football (see src/lib/pay.ts).
-  linearRateCents: integer("linear_rate_cents"),
-  footballRateCents: integer("football_rate_cents"),
-  // WEP-AV shows (Special events on the demo) pay their own rate per hour (Jake, 2026-10-19).
-  wepAvRateCents: integer("wep_av_rate_cents"),
-  // Positions like Office Hours and Training pay one hourly rate whatever the
-  // show type: hourly_rate_cents for students and tes_rate_cents for TES.
-  hourlyOnly: boolean("hourly_only").notNull().default(false),
-  tesRateCents: integer("tes_rate_cents"),
-  // Amounts for the department's own rate types, in cents, by rate type key.
-  extraRates: jsonb("extra_rates").$type<Record<string, number>>(),
-  // How many a show type starts with when this position is added to it (Jake, 2026-10-21); null = 1.
-  defaultCount: integer("default_count"),
-  // Only on some games, like Observe (Jake, 2026-11-01): new games start with it unchecked.
-  someGames: boolean("some_games").notNull().default(false),
-});
+export const positions = pgTable(
+  "positions",
+  {
+    id: serial("id").primaryKey(),
+    // Which department it belongs to (departments plan, phase 1, 2026-11-01); everything is department 1 for now.
+    departmentId: departmentId(),
+    name: text("name").notNull(),
+    sortOrder: integer("sort_order").notNull().default(0),
+    // The department's hourly pay for the position, in cents. A person approved
+    // for the position gets this rate copied onto their own record.
+    hourlyRateCents: integer("hourly_rate_cents"),
+    // The department's hourly pay for videoboard show types, in cents.
+    vbRateCents: integer("vb_rate_cents"),
+    // The department's flat pay per game for the position, in cents: one for
+    // linear show types and one for football (see src/lib/pay.ts).
+    linearRateCents: integer("linear_rate_cents"),
+    footballRateCents: integer("football_rate_cents"),
+    // WEP-AV shows (Special events on the demo) pay their own rate per hour (Jake, 2026-10-19).
+    wepAvRateCents: integer("wep_av_rate_cents"),
+    // Positions like Office Hours and Training pay one hourly rate whatever the
+    // show type: hourly_rate_cents for students and tes_rate_cents for TES.
+    hourlyOnly: boolean("hourly_only").notNull().default(false),
+    tesRateCents: integer("tes_rate_cents"),
+    // Amounts for the department's own rate types, in cents, by rate type key.
+    extraRates: jsonb("extra_rates").$type<Record<string, number>>(),
+    // How many a show type starts with when this position is added to it (Jake, 2026-10-21); null = 1.
+    defaultCount: integer("default_count"),
+    // Only on some games, like Observe (Jake, 2026-11-01): new games start with it unchecked.
+    someGames: boolean("some_games").notNull().default(false),
+  },
+  (t) => [unique("positions_department_name_unique").on(t.departmentId, t.name)],
+);
 
 // Which positions a person is qualified to work.
 export const personPositions = pgTable(
@@ -307,6 +334,8 @@ export const events = pgTable(
   "events",
   {
     id: serial("id").primaryKey(),
+    // Which department it belongs to (departments plan, phase 1, 2026-11-01); everything is department 1 for now.
+    departmentId: departmentId(),
     title: text("title").notNull(),
     showTypeId: integer("show_type_id").references(() => showTypes.id, { onDelete: "set null" }),
     sport: text("sport"),
@@ -329,6 +358,8 @@ export const shifts = pgTable(
   "shifts",
   {
     id: serial("id").primaryKey(),
+    // Which department it belongs to (departments plan, phase 1, 2026-11-01); everything is department 1 for now.
+    departmentId: departmentId(),
     eventId: integer("event_id")
       .notNull()
       .references(() => events.id, { onDelete: "cascade" }),
@@ -480,6 +511,8 @@ export const timePunches = pgTable(
   "time_punches",
   {
     id: serial("id").primaryKey(),
+    // Which department it belongs to (departments plan, phase 1, 2026-11-01); everything is department 1 for now.
+    departmentId: departmentId(),
     personId: integer("person_id")
       .notNull()
       .references(() => people.id, { onDelete: "cascade" }),
@@ -533,6 +566,8 @@ export const notifications = pgTable(
 // sheets, parking maps), shown on the dashboard.
 export const documents = pgTable("documents", {
   id: serial("id").primaryKey(),
+  // Which department it belongs to (departments plan, phase 1, 2026-11-01); everything is department 1 for now.
+  departmentId: departmentId(),
   title: text("title").notNull(),
   fileName: text("file_name").notNull(),
   contentType: text("content_type").notNull(),
@@ -701,6 +736,8 @@ export const auditLog = pgTable(
   "audit_log",
   {
     id: serial("id").primaryKey(),
+    // Which department it belongs to (departments plan, phase 1, 2026-11-01); everything is department 1 for now.
+    departmentId: departmentId(),
     at: localTime("at").notNull(),
     // Who did it; kept as a name too so the entry still reads after they're deleted.
     actorId: integer("actor_id").references(() => people.id, { onDelete: "set null" }),
@@ -719,6 +756,8 @@ export const auditLog = pgTable(
 // closes the results are emailed to the administrators, once.
 export const polls = pgTable("polls", {
   id: serial("id").primaryKey(),
+  // Which department it belongs to (departments plan, phase 1, 2026-11-01); everything is department 1 for now.
+  departmentId: departmentId(),
   question: text("question").notNull(),
   // Hides who picked what from administrators: only the counts show.
   anonymous: boolean("anonymous").notNull().default(false),
@@ -762,6 +801,8 @@ export const pollVotes = pgTable(
 // offered that position, and they and the administrators are warned before one expires.
 export const certifications = pgTable("certifications", {
   id: serial("id").primaryKey(),
+  // Which department it belongs to (departments plan, phase 1, 2026-11-01); everything is department 1 for now.
+  departmentId: departmentId(),
   name: text("name").notNull().unique(),
   // How long one lasts from the day it's earned; empty means it never expires.
   validMonths: integer("valid_months"),
@@ -850,6 +891,8 @@ export const achievementRule = ["manual", "shifts", "availability", "first_posit
 export type AchievementRule = (typeof achievementRule)[number];
 export const achievements = pgTable("achievements", {
   id: serial("id").primaryKey(),
+  // Which department it belongs to (departments plan, phase 1, 2026-11-01); everything is department 1 for now.
+  departmentId: departmentId(),
   name: text("name").notNull(),
   description: text("description"),
   // An emoji shown as the badge.
@@ -980,3 +1023,21 @@ export const eventShiftDetails = pgTable("event_shift_details", {
   passNote: text("pass_note").notNull().default(""),
   dressCode: text("dress_code").notNull().default(""),
 });
+
+// Who belongs to which department, with their role there (departments plan, phase 1, 2026-11-01).
+// Filled from people.role for department 1; people.role still decides everything until phase 2,
+// which refreshes this table from it before switching over.
+export const departmentMembers = pgTable(
+  "department_members",
+  {
+    departmentId: integer("department_id")
+      .notNull()
+      .references(() => departments.id, { onDelete: "cascade" }),
+    personId: integer("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    role: personRole("role").notNull().default("employee"),
+    customRoleId: integer("custom_role_id").references(() => customRoles.id, { onDelete: "set null" }),
+  },
+  (t) => [primaryKey({ columns: [t.departmentId, t.personId] })],
+);

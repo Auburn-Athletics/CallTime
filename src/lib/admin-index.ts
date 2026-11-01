@@ -1,0 +1,183 @@
+// Every administrator setting, for the search box on Admin settings (Jake, 2026-11-01).
+// `words` are other ways someone might ask for it. Keep this list in step with the page's sections.
+
+export type SettingEntry = { title: string; where: string; href: string; words: string };
+
+const A = (section: string | null, id: string) => (section ? `/admin?section=${section}#${id}` : `/admin#${id}`);
+
+export const SETTINGS_INDEX: SettingEntry[] = [
+  // Setup
+  {
+    title: "Setup Checklist",
+    where: "Admin settings › Setup",
+    href: "/admin?section=setup",
+    words: "getting started new department onboarding first steps",
+  },
+  // Customization
+  { title: "Tab Names", where: "Admin settings › Customization", href: A(null, "tab-names"), words: "rename tabs labels menu navigation" },
+  {
+    title: "Dashboard for Everyone",
+    where: "Admin settings › Customization",
+    href: A(null, "dashboard"),
+    words: "panels hide starting layout home page widgets",
+  },
+  { title: "Department Name", where: "Admin settings › Customization", href: A(null, "department-name"), words: "school name title sender" },
+  { title: "Header Color", where: "Admin settings › Customization", href: A(null, "header-color"), words: "colour sidebar theme brand tabs bar" },
+  { title: "Secondary Color", where: "Admin settings › Customization", href: A(null, "secondary-color"), words: "colour top bar theme brand" },
+  { title: "Logo", where: "Admin settings › Customization", href: A(null, "logo"), words: "image brand picture svg png" },
+  { title: "Background Image", where: "Admin settings › Customization", href: A(null, "background"), words: "picture wallpaper photo fade" },
+  // Scheduling
+  {
+    title: "Employees Clock In",
+    where: "Admin settings › Scheduling",
+    href: A("scheduling", "clock-in"),
+    words: "time clock punch hourly flat rate clock-in window",
+  },
+  { title: "Late Clock-Ins", where: "Admin settings › Scheduling", href: A("scheduling", "late"), words: "tardy late minutes report" },
+  {
+    title: "Auto Clock-Out",
+    where: "Admin settings › Scheduling",
+    href: A("scheduling", "auto-clock-out"),
+    words: "distance location backup clock out venue office miles",
+  },
+  {
+    title: "Forgotten Clock-Outs",
+    where: "Admin settings › Scheduling",
+    href: A("scheduling", "forgotten-clock-outs"),
+    words: "still clocked in flag grace no shift office hours limit",
+  },
+  {
+    title: "Shift Releases and Pickups",
+    where: "Admin settings › Scheduling",
+    href: A("scheduling", "pickups"),
+    words: "release pick up open shifts approval automatic",
+  },
+  { title: "Shift Swaps", where: "Admin settings › Scheduling", href: A("scheduling", "swaps"), words: "trade swap coworker approval days ahead" },
+  { title: "Crew Picker", where: "Admin settings › Scheduling", href: A("scheduling", "crew-picker"), words: "come late near limit warning" },
+  {
+    title: "Graduation Terms",
+    where: "Admin settings › Scheduling",
+    href: A("scheduling", "graduation"),
+    words: "spring summer fall semester month graduate",
+  },
+  {
+    title: "Certification Warnings",
+    where: "Admin settings › Scheduling",
+    href: A("scheduling", "certification-warnings"),
+    words: "expire expiring license days",
+  },
+  {
+    title: "Leave",
+    where: "Admin settings › Scheduling",
+    href: A("scheduling", "leave-tab"),
+    words: "time off vacation approval automatic longest request",
+  },
+  { title: "Availability", where: "Admin settings › Scheduling", href: A("scheduling", "availability-tab"), words: "unavailable times can't work" },
+  {
+    title: "Availability Due Dates",
+    where: "Admin settings › Scheduling",
+    href: A("scheduling", "availability-due"),
+    words: "deadline late availability month",
+  },
+  { title: "Weekly Hour Limits", where: "Admin settings › Scheduling", href: A("scheduling", "hours"), words: "max hours cap student tes 20 29" },
+  {
+    title: "Scheduler Publishing",
+    where: "Admin settings › Scheduling",
+    href: A("scheduling", "scheduler-publishing"),
+    words: "publish schedulers trainings office hours",
+  },
+  {
+    title: "Scheduler Alerts",
+    where: "Admin settings › Scheduling",
+    href: A("scheduling", "scheduler-alerts"),
+    words: "email schedulers releases pickups notify",
+  },
+  { title: "Roles", where: "Admin settings › Scheduling", href: A("scheduling", "roles"), words: "custom role powers jobs permissions" },
+  { title: "Kronos Unit", where: "Admin settings › Scheduling", href: A("scheduling", "kronos-unit"), words: "units payroll dollars 25" },
+  {
+    title: "Permissions",
+    where: "Admin settings › Scheduling",
+    href: A("scheduling", "permissions"),
+    words: "administrator scheduler employee role change admins",
+  },
+  // Time and Language
+  {
+    title: "Time and Language",
+    where: "Admin settings › Time and Language",
+    href: "/admin?section=time",
+    words: "time zone date format 24 hour country week starts",
+  },
+  // Notifications
+  { title: "The Week Ahead", where: "Admin settings › Notifications", href: A("notifications", "week-ahead"), words: "monday email summary weekly" },
+  {
+    title: "Shift Reminders",
+    where: "Admin settings › Notifications",
+    href: A("notifications", "reminders"),
+    words: "remind before shift push email hours",
+  },
+  { title: "Birthdays", where: "Admin settings › Notifications", href: A("notifications", "birthdays"), words: "birthday greeting wish happy" },
+  { title: "Email Sender", where: "Admin settings › Notifications", href: A("notifications", "email-sender"), words: "from name reply to email" },
+  {
+    title: "Feedback and Feature Requests",
+    where: "Admin settings › Notifications",
+    href: A("notifications", "feedback-copy"),
+    words: "feedback copy email",
+  },
+  {
+    title: "Message Templates",
+    where: "Admin settings › Notifications",
+    href: A("notifications", "templates"),
+    words: "wording alerts text push email messages",
+  },
+  // Sign-In
+  { title: "Stay Signed In", where: "Admin settings › Sign-In", href: A("sign-in", "sessions"), words: "session length days logged in log out" },
+  {
+    title: "Passwords",
+    where: "Admin settings › Sign-In",
+    href: A("sign-in", "passwords"),
+    words: "lockout wrong password length shortest security",
+  },
+  { title: "Emailed Sign-In Codes", where: "Admin settings › Sign-In", href: A("sign-in", "codes"), words: "code minutes email login" },
+  {
+    title: "Face ID for Administrators",
+    where: "Admin settings › Sign-In",
+    href: A("sign-in", "face-id"),
+    words: "passkey touch id biometric two factor mfa",
+  },
+  // Integration
+  { title: "Weather", where: "Admin settings › Integration", href: A("integration", "weather"), words: "game day forecast city" },
+  { title: "Matchup Preview", where: "Admin settings › Integration", href: A("integration", "matchup"), words: "espn school opponent record" },
+  { title: "Slack", where: "Admin settings › Integration", href: A("integration", "slack"), words: "channels dashboard messages" },
+  // Others
+  {
+    title: "Shift Details Templates",
+    where: "Admin settings › Shift Details",
+    href: "/admin?section=shift-details",
+    words: "where to start pass dress code",
+  },
+  { title: "Achievements Tracker", where: "Admin settings › Achievements", href: "/admin?section=achievements", words: "badges earned" },
+  { title: "Activity", where: "Admin settings › Activity", href: "/admin?section=activity", words: "log history audit who changed" },
+  { title: "Your Data", where: "Admin settings › Your Data", href: "/admin?section=data", words: "export download backup clear staff" },
+  // Elsewhere
+  {
+    title: "Employee Types",
+    where: "Staff › Employee Types",
+    href: "/staff/employee-types",
+    words: "student tes psc full-time paid kronos id hour limit",
+  },
+  { title: "Show Types", where: "Staff › Show Types", href: "/staff/show-types", words: "linear digital videoboard training sports" },
+  { title: "Positions and Pay Rates", where: "Staff › Positions", href: "/staff/positions", words: "camera director rates pay only some games" },
+  { title: "Certifications", where: "Staff › Certifications", href: "/staff/certifications", words: "license required training expire" },
+  { title: "Achievements", where: "Staff › Achievements", href: "/staff/achievements", words: "badges awards" },
+  { title: "Show Type Rates", where: "Payroll › Show Type Rates", href: "/payroll/show-type-rates", words: "pay per game hourly rate types" },
+  { title: "Pay Period", where: "Payroll › Pay Period", href: "/payroll/pay-period", words: "units kronos payroll length" },
+];
+
+/** Entries matching every word typed, best title matches first. */
+export function searchSettings(query: string, list = SETTINGS_INDEX): SettingEntry[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  return list
+    .filter((e) => words.every((w) => `${e.title} ${e.where} ${e.words}`.toLowerCase().includes(w)))
+    .sort((a, b) => Number(!a.title.toLowerCase().includes(words[0])) - Number(!b.title.toLowerCase().includes(words[0])));
+}

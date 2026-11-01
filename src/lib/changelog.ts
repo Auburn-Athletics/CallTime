@@ -9,6 +9,9 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
   // November 1, 2026
+  { date: "2026-11-01", for: "admin", text: "Admin settings has a search box: type a word like \"hour limit\", \"logo\" or \"vacation\" and tap the setting to go straight to it. It also finds settings on the Staff and Payroll tabs." },
+  { date: "2026-11-01", for: "admin", text: "New Admin settings › Setup: a checklist for getting a department going (name, time zone, show types, positions and rates, staff, first game, publishing, email, and the reminder timer). Each step ticks itself off from what's really saved, and a line at the top of Admin settings shows what's left." },
+  { date: "2026-11-01", for: "admin", text: "Behind the scenes: the database now has departments, with everything in yours, as the first step toward more than one department on a site. Nothing looks different yet. A brand-new school's database now also sets itself up in one go." },
   { date: "2026-11-01", for: "admin", text: "Staff › Employee Types: each type can now have its own Paid, Weekly Hour Limit and Kronos ID (Banner or Employee ID). Leave one on \"Same as\" to follow the type it works like." },
   { date: "2026-11-01", for: "admin", text: "Graduation terms are now a rolling list from last year to six years out, with Summer added. Set the month each term ends in Admin settings › Scheduling › Graduation Terms; profiles, staff imports and Shifts by Graduation use them." },
   { date: "2026-11-01", for: "admin", text: "Admin settings › Scheduling › Forgotten Clock-Outs: choose how long after a shift ends Time Clock flags someone still clocked in, and how long an Office Hours or training clock-in can run." },

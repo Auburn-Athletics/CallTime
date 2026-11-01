@@ -3,7 +3,7 @@ import { eq, getTableName, is, sql } from "drizzle-orm";
 import { PgTable } from "drizzle-orm/pg-core";
 import * as schema from "@/db/schema";
 import { forgetTimePrefs, getDb, type Db } from "@/db";
-import { appSettings, people } from "@/db/schema";
+import { appSettings, departments, people } from "@/db/schema";
 import { seedSampleDepartment } from "@/lib/sample-data";
 import { isDemo } from "@/lib/demo-mode";
 import { today } from "@/lib/time";
@@ -38,7 +38,12 @@ async function reset(db: Db, day: string, force: boolean) {
     // Only CallTime's own tables: anything else someone keeps in this database is left alone.
     const names = (Object.values(schema) as unknown[]).flatMap((t) => (is(t, PgTable) ? [`"${getTableName(t)}"`] : []));
     if (names.length) await tx.execute(sql.raw(`TRUNCATE ${names.join(", ")} RESTART IDENTITY CASCADE`));
+    // The wipe empties departments too; the sample data is department 1 (departments plan, phase 1).
+    await tx.insert(departments).values({ name: "Sports Production" }); // id 1, after RESTART IDENTITY
     await seedSampleDepartment(tx as unknown as Db);
+    await tx.execute(
+      sql`insert into department_members (department_id, person_id, role, custom_role_id) select 1, id, role, custom_role_id from people on conflict do nothing`,
+    );
     await tx.insert(appSettings).values({ key: RESET_KEY, value: day });
   });
   forgetTimePrefs();

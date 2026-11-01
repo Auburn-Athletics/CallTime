@@ -55,6 +55,9 @@ import {
 } from "@/lib/rules";
 import { RuleChoices, TabNamesForm, type Choice } from "./rule-choices";
 import { WIDGETS } from "@/lib/dashboard-prefs";
+import { SettingsSearch } from "./settings-search";
+import { setupChecklist, setupProgress } from "@/lib/setup-checklist";
+import { CheckIcon } from "@/components/ui";
 import { clearDashboardStart, saveDashboardPanel } from "./actions";
 import { WorkPlaces } from "./work-places";
 import { isTrainingType } from "@/lib/positions";
@@ -111,6 +114,7 @@ const SECTIONS = [
   { id: "achievements", label: "Achievements" },
   { id: "activity", label: "Activity" },
   { id: "data", label: "Your Data" },
+  { id: "setup", label: "Setup" },
 ] as const;
 type Section = (typeof SECTIONS)[number]["id"];
 
@@ -126,6 +130,8 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
   return (
     <>
       <PageHeader title="Admin settings" subtitle="Your department's look, scheduling rules, time and language, notifications, and integrations." />
+      <SettingsSearch />
+      {section !== "setup" && <SetupBanner />}
       <SegmentTabs
         label="Admin settings sections"
         items={SECTIONS.map((s) => ({ href: s.id === "customization" ? "/admin" : `/admin?section=${s.id}`, label: s.label, on: s.id === section }))}
@@ -140,6 +146,7 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
       {section === "achievements" && <AchievementTracker only={a} sort={sort} />}
       {section === "activity" && <ActivitySection />}
       {section === "data" && <DataSection meId={me.id} />}
+      {section === "setup" && <SetupSection />}
     </>
   );
 }
@@ -202,7 +209,7 @@ async function Customization({ me }: { me: { firstName: string; lastName: string
         <DepartmentNameForm current={branding.departmentName} />
       </section>
 
-      <section className="card mb-6 p-5">
+      <section id="header-color" className="card mb-6 scroll-mt-4 p-5">
         <h2 className="text-lg font-semibold">Header color</h2>
         <p className="mb-4 text-sm text-slate-500">
           The color of the bars that hold the tabs: the sidebar on computers and the bottom bar on phones.
@@ -210,7 +217,7 @@ async function Customization({ me }: { me: { firstName: string; lastName: string
         <ColorForm current={branding.navColor} choices={NAV_COLOR_CHOICES} logoUrl={branding.logoUrl} />
       </section>
 
-      <section className="card mb-6 p-5">
+      <section id="secondary-color" className="card mb-6 scroll-mt-4 p-5">
         <h2 className="text-lg font-semibold">Secondary color</h2>
         <p className="mb-4 text-sm text-slate-500">
           Optional. Colors the bar across the top of every page, where the profile picture sits. Leave it off for a plain top.
@@ -224,7 +231,7 @@ async function Customization({ me }: { me: { firstName: string; lastName: string
         />
       </section>
 
-      <section className="card mb-6 p-5">
+      <section id="logo" className="card mb-6 scroll-mt-4 p-5">
         <h2 className="text-lg font-semibold">Logo</h2>
         <p className="mb-4 text-sm text-slate-500">
           Shown in the top left of every page. A wide SVG or PNG with a see-through background looks best. EPS files need saving as SVG or PNG first.
@@ -948,5 +955,70 @@ async function SignInSection() {
         </p>
       </section>
     </>
+  );
+}
+
+/** A line above every section while required setup steps are left (Jake, 2026-11-01). */
+async function SetupBanner() {
+  const steps = await setupChecklist();
+  const { done, of } = setupProgress(steps);
+  if (done === of) return null;
+  const next = steps.find((s) => !s.optional && !s.done)!;
+  return (
+    <Link
+      href="/admin?section=setup"
+      className="card mb-4 flex flex-wrap items-center justify-between gap-2 border-l-4 border-l-amber-500 px-4 py-3 text-sm hover:bg-slate-50"
+    >
+      <span>
+        <span className="font-semibold">
+          Setup: {done} of {of} done.
+        </span>{" "}
+        <span className="text-slate-600">Next: {next.title}.</span>
+      </span>
+      <span className="font-medium text-brand">See What&apos;s Left ›</span>
+    </Link>
+  );
+}
+
+/** Admin settings › Setup: the checklist a new department follows (Jake, 2026-11-01). */
+async function SetupSection() {
+  const steps = await setupChecklist();
+  const { done, of } = setupProgress(steps);
+  return (
+    <section id="setup" className="card mb-6 scroll-mt-4 p-5">
+      <h2 className="text-lg font-semibold">Setup Checklist</h2>
+      <p className="mb-4 text-sm text-slate-500">
+        {done === of
+          ? "Everything needed is done. This page keeps checking, so come back if something stops working."
+          : `${done} of ${of} needed steps done. Each step checks what's really saved, and ticks itself off.`}
+      </p>
+      <ol className="divide-y divide-slate-100">
+        {steps.map((s, i) => (
+          <li key={s.id} className="flex items-start gap-3 py-3">
+            <span
+              className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
+                s.done ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600 ring-1 ring-slate-300 ring-inset"
+              }`}
+              aria-label={s.done ? "Done" : "Not done"}
+            >
+              {s.done ? <CheckIcon className="h-3.5 w-3.5" /> : i + 1}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className={`text-sm font-medium ${s.done ? "text-slate-500" : ""}`}>
+                {s.title}
+                {s.optional && <span className="ml-2 text-xs font-normal text-slate-500">Optional</span>}
+              </p>
+              <p className="text-sm text-slate-500">{s.detail}</p>
+            </div>
+            {!s.done && (
+              // A plain link: Next's Link doesn't follow an address that changes ?section= and has a #section.
+              <a href={s.href} className="btn-secondary btn-sm shrink-0">
+                {s.outside ? "Check" : "Go"}
+              </a>
+            )}
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }

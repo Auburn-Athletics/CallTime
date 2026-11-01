@@ -146,3 +146,22 @@ describe("Dashboard for everyone (11) and tab names (12)", () => {
     expect(await tabNames()).toEqual({ "/schedule": "Crew Calendar" });
   });
 });
+
+describe("Admin settings search and Setup Checklist", () => {
+  it("finds settings by other words", async () => {
+    const { searchSettings, SETTINGS_INDEX } = await import("@/lib/admin-index");
+    expect(searchSettings("hour limit").map((e) => e.title)).toContain("Weekly Hour Limits");
+    expect(searchSettings("vacation")[0].title).toBe("Leave");
+    expect(searchSettings("")).toEqual([]);
+    expect(new Set(SETTINGS_INDEX.map((e) => e.href)).size).toBe(SETTINGS_INDEX.length);
+  });
+
+  it("ticks off what's really saved", async () => {
+    const { setupChecklist } = await import("@/lib/setup-checklist");
+    const steps = Object.fromEntries((await setupChecklist()).map((s) => [s.id, s.done]));
+    expect(steps["show-types"]).toBe(true);
+    expect(steps.staff).toBe(true);
+    expect(steps.game).toBe(true);
+    expect(steps.name).toBe(false);
+  });
+});

@@ -9,6 +9,7 @@ import { FEATURE_KEYS, setFeatures } from "@/lib/features";
 import { parseRules, RULE_KEYS, setRules } from "@/lib/rules";
 import { setCustomShowColors } from "@/lib/show-colors";
 import * as schema from "./schema";
+import { migrateInSteps } from "./migrate-steps";
 
 export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
 /** The database or an open transaction: anything that can run queries. */
@@ -50,7 +51,8 @@ async function connect(): Promise<Db> {
     try {
       // Updates normally run once, while a new version is built (scripts/migrate.ts), so server copies
       // starting together don't race to run them (2026-10-22). Here only as a backstop.
-      if (process.env.SKIP_MIGRATIONS !== "1" && (await migrationsBehind(pool, migrationsFolder))) await migrate(db, { migrationsFolder });
+      if (process.env.SKIP_MIGRATIONS !== "1" && (await migrationsBehind(pool, migrationsFolder)))
+        await migrateInSteps((folder) => migrate(db, { migrationsFolder: folder }), migrationsFolder);
     } catch (error) {
       await pool.end().catch(() => {});
       // The query wrapper hides the reason (wrong password, unknown host…) in error.cause; put it up front for the logs.
