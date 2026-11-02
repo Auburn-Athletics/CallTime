@@ -46,14 +46,16 @@ export async function LateAvailability({ dates, month }: { dates: Record<string,
             <button className="btn-secondary">Show</button>
           </form>
         )}
-        <Link href="/admin?section=scheduling#availability-due" className="pb-2.5 text-sm font-medium text-brand hover:underline">
+        <Link href="/admin?section=scheduling&group=availability#availability-due" className="pb-2.5 text-sm font-medium text-brand hover:underline">
           {months.length ? "Change the due dates in Admin settings" : "Set the due dates in Admin settings"}
         </Link>
       </div>
       {month && due ? (
         <Report due={due} month={month} />
       ) : (
-        <Empty action={{ href: "/admin?section=scheduling", label: "Set due dates" }}>No availability due dates are set yet. Set one for each month in Admin settings › Scheduling.</Empty>
+        <Empty action={{ href: "/admin?section=scheduling&group=availability#availability-due", label: "Set due dates" }}>
+          No availability due dates are set yet. Set one for each month in Admin settings › Scheduling.
+        </Empty>
       )}
     </>
   );

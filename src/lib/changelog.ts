@@ -9,6 +9,7 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
   // November 1, 2026
+  { date: "2026-11-02", for: "admin", text: "Admin settings › Scheduling and Notifications now have buttons that group related settings: Clock-In/Clock Out, Shift Release & Pickups, Availability and Permissions in Scheduling, and Email Notifications and Push Notifications in Notifications. Everything else stays on the main page, and the search box takes you straight to the right button." },
   { date: "2026-11-01", for: "admin", text: "Behind the scenes: Schedule, Staff, Payroll, Reports, Time Clock, Leave, polls, certifications and achievements now each belong to a department, and every change checks it is made in the right one. You still have one department, so nothing looks different; this is the groundwork for adding a second." },
   { date: "2026-11-01", for: "admin", text: "Admin settings has a search box: type a word like \"hour limit\", \"logo\" or \"vacation\" and tap the setting to go straight to it. It also finds settings on the Staff and Payroll tabs." },
   { date: "2026-11-01", for: "admin", text: "New Admin settings › Setup: a checklist for getting a department going (name, time zone, show types, positions and rates, staff, first game, publishing, email, and the reminder timer). Each step ticks itself off from what's really saved, and a line at the top of Admin settings shows what's left." },

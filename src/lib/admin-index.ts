@@ -1,11 +1,11 @@
+import { ADMIN_GROUPS, adminHref as A } from "@/lib/admin-groups";
+
 // Every administrator setting, for the search box on Admin settings (Jake, 2026-11-01).
 // `words` are other ways someone might ask for it. Keep this list in step with the page's sections.
 
 export type SettingEntry = { title: string; where: string; href: string; words: string };
 
-const A = (section: string | null, id: string) => (section ? `/admin?section=${section}#${id}` : `/admin#${id}`);
-
-export const SETTINGS_INDEX: SettingEntry[] = [
+const ENTRIES: SettingEntry[] = [
   // Setup
   {
     title: "Setup Checklist",
@@ -172,6 +172,13 @@ export const SETTINGS_INDEX: SettingEntry[] = [
   { title: "Show Type Rates", where: "Payroll › Show Type Rates", href: "/payroll/show-type-rates", words: "pay per game hourly rate types" },
   { title: "Pay Period", where: "Payroll › Pay Period", href: "/payroll/pay-period", words: "units kronos payroll length" },
 ];
+
+/** Settings behind a button inside their section say so (Admin settings › Scheduling › Permissions). */
+export const SETTINGS_INDEX: SettingEntry[] = ENTRIES.map((e) => {
+  const [, section, group] = e.href.match(/section=([\w-]+)&group=([\w-]+)/) ?? [];
+  const label = group && ADMIN_GROUPS[section]?.find((g) => g.id === group)?.label;
+  return label ? { ...e, where: `${e.where} › ${label}` } : e;
+});
 
 /** Entries matching every word typed, best title matches first. */
 export function searchSettings(query: string, list = SETTINGS_INDEX): SettingEntry[] {

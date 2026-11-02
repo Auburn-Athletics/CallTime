@@ -1,0 +1,68 @@
+// Buttons inside Admin settings sections (Jake, 2026-11-02): related cards sit behind one button so each
+// section stays short. Cards in no group stay on the section's main page. A card's id is its anchor (#id).
+
+export type AdminGroup = { id: string; label: string; about: string; cards: string[] };
+
+export const ADMIN_GROUPS: Record<string, AdminGroup[]> = {
+  scheduling: [
+    {
+      id: "clock",
+      label: "Clock-In/Clock Out",
+      about: "Employees Clock In, late clock-ins, Auto Clock-Out, forgotten clock-outs, and the Crew Picker.",
+      cards: ["clock-in", "crew-picker"],
+    },
+    {
+      id: "releases",
+      label: "Shift Release & Pickups",
+      about: "Shift Releases and Pickups, and Shift Swaps.",
+      cards: ["pickups", "swaps"],
+    },
+    {
+      id: "availability",
+      label: "Availability",
+      about: "The Availability Tab, Availability Due Dates, and the Leave Tab.",
+      cards: ["availability-tab", "availability-due", "leave-tab"],
+    },
+    {
+      id: "permissions",
+      label: "Permissions",
+      about: "Scheduler Publishing, Scheduler Alerts, Roles, and who has which role.",
+      cards: ["scheduler-publishing", "scheduler-alerts", "roles", "permissions"],
+    },
+  ],
+  notifications: [
+    {
+      id: "email",
+      label: "Email Notifications",
+      about: "The Week Ahead, Email Sender, and Feedback and Feature Requests.",
+      cards: ["week-ahead", "email-sender", "feedback-copy"],
+    },
+    {
+      id: "push",
+      label: "Push Notifications",
+      about: "Shift Reminders and Birthdays.",
+      cards: ["reminders", "birthdays"],
+    },
+  ],
+};
+
+/** Anchors inside a card, and the card that holds them. */
+const INSIDE: Record<string, string> = { late: "clock-in", "auto-clock-out": "clock-in", "forgotten-clock-outs": "clock-in" };
+
+/** The group a card is in (null: the section's main page). */
+export function groupOf(section: string | null, id: string): string | null {
+  const card = INSIDE[id] ?? id;
+  return ADMIN_GROUPS[section ?? ""]?.find((g) => g.cards.includes(card))?.id ?? null;
+}
+
+/** The group asked for in the address, when it's one of the section's. */
+export function pickGroup(section: string, asked: string | undefined): AdminGroup | null {
+  return ADMIN_GROUPS[section]?.find((g) => g.id === asked) ?? null;
+}
+
+/** Where a setting is: its section, its group's button when it has one, and its card. */
+export function adminHref(section: string | null, id?: string) {
+  const group = id ? groupOf(section, id) : null;
+  const query = [section && `section=${section}`, group && `group=${group}`].filter(Boolean).join("&");
+  return `/admin${query ? `?${query}` : ""}${id ? `#${id}` : ""}`;
+}
