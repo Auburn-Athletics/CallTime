@@ -11,6 +11,34 @@
   --shadow-lg: 0 8px 24px -6px rgb(15 23 42 / 0.12), 0 2px 6px -2px rgb(15 23 42 / 0.06);
   --shadow-xl: 0 16px 40px -12px rgb(15 23 42 / 0.18), 0 4px 10px -4px rgb(15 23 42 / 0.06);
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* Game-day look (Jake, 2026-11-02): a condensed athletic face for titles and big numbers, a scoreboard face for clocks. Self-hosted in public/fonts, as on the website. */
+  --font-display: "Barlow Condensed", "Arial Narrow", ui-sans-serif, system-ui, sans-serif;
+  --font-score: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+
+@font-face {
+  font-family: "Barlow Condensed";
+  font-weight: 600;
+  font-display: swap;
+  src: url(/fonts/barlow-condensed-600.woff2) format("woff2");
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  font-weight: 700;
+  font-display: swap;
+  src: url(/fonts/barlow-condensed-700.woff2) format("woff2");
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  font-weight: 800;
+  font-display: swap;
+  src: url(/fonts/barlow-condensed-800.woff2) format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-weight: 500 700;
+  font-display: swap;
+  src: url(/fonts/ibm-plex-mono.woff2) format("woff2");
 }
 
 body {
@@ -477,5 +505,194 @@ body:has(form[aria-busy="true"])::before {
     animation: none;
     background: var(--color-accent);
     opacity: 0.6;
+  }
+}
+
+/*
+ * Game-day look (Jake, 2026-11-02). These panels are dark in both themes, so they use plain colors rather than
+ * the Tailwind grays that flip in dark mode.
+ */
+@utility section-title {
+  @apply flex items-center gap-2 font-display text-xl font-bold tracking-wide text-slate-700 uppercase;
+}
+/* The Game Day card on the Dashboard and the scoreboard clock: navy into a touch of the accent, with yard lines. */
+.gameday,
+.scoreboard {
+  position: relative;
+  overflow: hidden;
+  color: #fff;
+  background: linear-gradient(
+    135deg,
+    var(--color-brand) 0%,
+    color-mix(in srgb, var(--color-brand) 75%, #000) 55%,
+    color-mix(in srgb, var(--color-accent) 35%, #13294b) 100%
+  );
+}
+.gameday::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(90deg, transparent 0 46px, rgb(255 255 255 / 0.05) 46px 48px);
+}
+.scoreboard {
+  background: #0b1220;
+  border: 1px solid #23314a;
+}
+.gameday > *,
+.scoreboard > * {
+  position: relative;
+  z-index: 1;
+}
+.on-dark-label {
+  font-family: var(--font-score);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #f5b37a;
+}
+.on-dark-muted {
+  color: #c7d3e6;
+}
+.score-digits {
+  font-family: var(--font-score);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.03em;
+  color: #fff;
+  text-shadow: 0 0 18px rgb(255 170 90 / 0.35);
+}
+.live-dot {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 999px;
+  background: #22c55e;
+  animation: live-pulse 1.8s infinite;
+}
+@keyframes live-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgb(34 197 94 / 0.6);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 9px rgb(34 197 94 / 0);
+  }
+}
+.score-bar {
+  height: 8px;
+  border-radius: 99px;
+  overflow: hidden;
+  background: #1d2a40;
+}
+.score-bar > div {
+  height: 100%;
+  background: linear-gradient(90deg, #bb4e00, #f08a3c);
+  transition: width 1s linear;
+}
+/* The employee's next shift as a lanyard credential. */
+.credential-role {
+  background: var(--color-accent);
+  color: #fff;
+}
+.credential-top {
+  background: var(--color-brand);
+  color: #fff;
+}
+/* Big moments (idea 6): the ON AIR stamp after publishing and a check after approving. */
+.celebrate {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.celebrate-stamp {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(3rem, 12vw, 6rem);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #e11d1d;
+  border: 0.08em solid currentColor;
+  border-radius: 0.15em;
+  padding: 0 0.35em;
+  background: rgb(255 255 255 / 0.92);
+  box-shadow: 0 20px 60px -20px rgb(0 0 0 / 0.5);
+  animation: stamp-in 1.8s ease-out forwards;
+}
+.celebrate-check {
+  width: 7rem;
+  height: 7rem;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: #16a34a;
+  color: #fff;
+  box-shadow: 0 0 0 0 rgb(22 163 74 / 0.45);
+  animation: check-in 1.2s ease-out forwards;
+}
+@keyframes stamp-in {
+  0% {
+    opacity: 0;
+    transform: rotate(-8deg) scale(2.2);
+  }
+  14% {
+    opacity: 1;
+    transform: rotate(-8deg) scale(0.95);
+  }
+  22% {
+    transform: rotate(-8deg) scale(1);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(-8deg) scale(1);
+  }
+}
+@keyframes check-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  25% {
+    opacity: 1;
+    transform: scale(1.08);
+    box-shadow: 0 0 0 0 rgb(22 163 74 / 0.45);
+  }
+  45% {
+    transform: scale(1);
+    box-shadow: 0 0 0 28px rgb(22 163 74 / 0);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+/* Achievement badges pop in one after another. */
+.pop-in {
+  animation: pop-in 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-dot,
+  .pop-in {
+    animation: none;
+  }
+  .celebrate {
+    display: none;
   }
 }

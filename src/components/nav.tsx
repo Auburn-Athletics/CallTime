@@ -309,7 +309,7 @@ export function Brand({
   className?: string;
 }) {
   const label = name || "CallTime";
-  if (!logoUrl) return <>{label}</>;
+  if (!logoUrl) return <span className="font-display text-2xl font-extrabold tracking-wide uppercase">{label}</span>;
   // eslint-disable-next-line @next/next/no-img-element
   const img = <img src={logoUrl} alt={label} className={`w-auto max-w-full object-contain ${className}`} />;
   if (!withName || !name) return img;

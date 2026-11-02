@@ -9,6 +9,11 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
   // November 1, 2026
+  { date: "2026-11-02", for: "all", text: "A new game-day look: page titles and Dashboard headings use a bold sports font, everyone's initials have their own color, and the clock turns into a dark scoreboard while you're on the clock. Before clock-in opens, the Clock In button counts down the last hour." },
+  { date: "2026-11-02", for: "all", text: "Schedule and Dashboard games show a sport icon (football, basketball, baseball, softball, volleyball, soccer) and a show type color stripe. On shift cards the icon stands in for the sport's name, so the opponent fits." },
+  { date: "2026-11-02", for: "employee", text: "Your next shift sits at the top of your Dashboard like a credential: your position, the game, Call Time, On air, where, and a countdown to Call Time." },
+  { date: "2026-11-02", for: "scheduler", text: "The Dashboard opens with the next game: the matchup, a countdown to Call Time (then to On air, then Live Now), the crew, how many are confirmed, and your own position if you're on it." },
+  { date: "2026-11-02", for: "admin", text: "Publishing now flashes an ON AIR stamp, approving a pickup, swap or leave request shows a quick green check, and achievement badges pop in. None of it shows for anyone with Reduce Motion turned on." },
   { date: "2026-11-02", for: "admin", text: "Admin settings › Scheduling and Notifications now have buttons that group related settings: Clock-In/Clock Out, Shift Release & Pickups, Availability and Permissions in Scheduling, and Email Notifications and Push Notifications in Notifications. Everything else stays on the main page, and the search box takes you straight to the right button." },
   { date: "2026-11-01", for: "admin", text: "Behind the scenes: Schedule, Staff, Payroll, Reports, Time Clock, Leave, polls, certifications and achievements now each belong to a department, and every change checks it is made in the right one. You still have one department, so nothing looks different; this is the groundwork for adding a second." },
   { date: "2026-11-01", for: "admin", text: "Admin settings has a search box: type a word like \"hour limit\", \"logo\" or \"vacation\" and tap the setting to go straight to it. It also finds settings on the Staff and Payroll tabs." },

@@ -2,6 +2,8 @@ import Link from "next/link";
 import type { ShowType } from "@/db/schema";
 import { coverage, type EventWithShifts } from "@/lib/data";
 import { showColor } from "@/lib/show-colors";
+import { sportOf } from "@/lib/matchup-sports";
+import { SportIcon } from "./sport-icon";
 import { formatDay, formatTime } from "@/lib/time";
 import { CoverageBar, ShowTypeChip } from "./ui";
 
@@ -14,7 +16,10 @@ export function EventCard({ event, showType, showDay = true }: { event: EventWit
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="truncate font-medium">{event.title}</p>
+          <p className="flex min-w-0 items-center gap-1.5 font-medium">
+            <SportIcon sport={sportOf({ ...event, showTypeName: showType?.name })} className="h-4 w-4 text-slate-500" />
+            <span className="truncate">{event.title}</span>
+          </p>
           <p className="mt-0.5 text-sm text-slate-500">
             {showDay && `${formatDay(event.callTime)} · `}Call {formatTime(event.callTime)} · Air {formatTime(event.startsAt)}
           </p>

@@ -4,7 +4,7 @@ import { features } from "@/lib/features";
 import { rules } from "@/lib/rules";
 import { useActionState, useMemo, useRef, useState, useTransition } from "react";
 import { answerSwap, cancelSwap, requestSwap, swapChoices, type SwapChoice } from "@/app/swap-actions";
-import { Avatar } from "@/components/ui";
+import { Avatar, SectionTitle } from "@/components/ui";
 import { formatShortDay, formatTime } from "@/lib/time";
 
 const message = (state: { error?: string; ok?: string } | null) =>
@@ -172,7 +172,9 @@ export function SwapRequests({ items, token }: { items: SwapItem[]; token?: stri
   if (!items.length) return null;
   return (
     <section className="mb-6">
-      <h2 className="mb-3 text-sm font-semibold tracking-wide text-slate-500 uppercase">Shift swaps</h2>
+      <div className="mb-3">
+        <SectionTitle icon="swap">Shift Swaps</SectionTitle>
+      </div>
       <ul className="card divide-y divide-slate-100">
         {items.map((s) => (
           <SwapItemRow key={s.id} item={s} token={token} />

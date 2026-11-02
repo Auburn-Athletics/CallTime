@@ -6,6 +6,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { approveLeave, approvePickup, declinePickup, denyLeave } from "@/app/actions";
 import { approveSwap, declineSwap } from "@/app/swap-actions";
 import { Avatar } from "@/components/ui";
+import { celebrate } from "./celebrate";
 import type { AdminRequests } from "@/lib/data";
 import { formatDay, formatShortDay, formatTime } from "@/lib/time";
 
@@ -213,8 +214,16 @@ function PickupButtons({
   );
 }
 
+/** A green check when an approval goes through (Jake, 2026-11-02). */
+function useCheckOnApprove(state: { ok?: string } | null) {
+  useEffect(() => {
+    if (state?.ok) celebrate("check");
+  }, [state]);
+}
+
 function usePickupActions() {
   const [approved, approve, approving] = useActionState(approvePickup, null);
+  useCheckOnApprove(approved);
   const [declined, decline, declining] = useActionState(declinePickup, null);
   // Whichever was used last decides the message.
   const [last, setLast] = useState<"approve" | "decline" | null>(null);
@@ -321,6 +330,7 @@ function OpenRequests({ requests }: { requests: AdminRequests["open"] }) {
 
 function Swaps({ swaps }: { swaps: AdminRequests["swaps"] }) {
   const [approved, approve, approving] = useActionState(approveSwap, null);
+  useCheckOnApprove(approved);
   const [declined, decline, declining] = useActionState(declineSwap, null);
   const [last, setLast] = useState<"approve" | "decline" | null>(null);
   const side = (p: AdminRequests["swaps"][number]["requester"], s: AdminRequests["swaps"][number]["from"]) => (
@@ -399,7 +409,12 @@ function LeaveRequests({ leave }: { leave: AdminRequests["leave"] }) {
                 <input type="hidden" name="id" value={l.id} />
                 <button className="btn-secondary btn-sm">Decline</button>
               </form>
-              <form action={approveLeave}>
+              <form
+                action={async (f) => {
+                  await approveLeave(f);
+                  celebrate("check");
+                }}
+              >
                 <input type="hidden" name="id" value={l.id} />
                 <button className="btn-primary btn-sm">Approve</button>
               </form>

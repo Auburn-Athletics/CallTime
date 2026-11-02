@@ -18,14 +18,15 @@ import { ShiftDetails } from "@/components/shift-details";
 import { gameShiftDetails, listShiftDetailTemplates, shiftDetailsFor } from "@/lib/shift-details";
 import { sportOf } from "@/lib/matchup-sports";
 import { EventCard } from "@/components/event-card";
+import { Credential, GameDayCard, nextGame } from "@/components/game-day";
 import { BirthdayBanner, BirthdayCalendar, daysInMonth } from "@/components/birthdays";
 import { wishesToday } from "@/lib/birthday-wishes";
 import { SlackPanel } from "@/components/slack-panel";
 import { slackFeeds } from "@/lib/slack";
 import { loadForecast, weatherAt } from "@/lib/weather";
-import { dashboardDepartment, weatherEnabled } from "@/lib/settings";
+import { dashboardDepartment, getBranding, weatherEnabled } from "@/lib/settings";
 import { features } from "@/lib/features";
-import { Avatar, Empty, PageHeader } from "@/components/ui";
+import { Avatar, Empty, PageHeader, SectionTitle } from "@/components/ui";
 import { showColor } from "@/lib/show-colors";
 import { NO_POSITION_COLOR, positionColors } from "@/lib/position-colors";
 import {
@@ -116,6 +117,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     <>
       <PageHeader title="Dashboard" subtitle={formatDay(`${day} 00:00:00`)} />
       {banner}
+      {await NextGameCard(day, viewer.id)}
 
       {features().clockIn && (clock.open || clock.shift || clock.anytime.length > 0) && <ClockCard state={clock} />}
       <OpenShifts offers={offers} />
@@ -209,7 +211,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           (id, i) =>
             rendered[i] !== null && (
               <section key={id} id={id} className="scroll-mt-4">
-                <h2 className="mb-3 text-sm font-semibold tracking-wide text-slate-500 uppercase">{WIDGETS.find((w) => w.id === id)!.label}</h2>
+                <div className="mb-3">
+                  <SectionTitle icon={WIDGET_ICONS[id]}>{WIDGETS.find((w) => w.id === id)!.label}</SectionTitle>
+                </div>
                 {rendered[i]}
               </section>
             ),
@@ -302,6 +306,16 @@ async function WorkingToday(day: string) {
       ))}
     </div>
   );
+}
+
+/** The next game as the Dashboard's Game Day card (Jake, 2026-11-02); nothing when none is in the next two weeks. */
+async function NextGameCard(day: string, meId: number) {
+  const [events, showTypes] = await Promise.all([listEvents(day, addDays(day, 14)), listShowTypes()]);
+  const typeById = new Map(showTypes.map((t) => [t.id, t]));
+  const now = nowLocal();
+  const game = nextGame(events, typeById, now);
+  if (!game) return null;
+  return <GameDayCard event={game} showType={typeById.get(game.showTypeId ?? -1)} meId={meId} now={now} />;
 }
 
 async function UpcomingEvents(day: string) {
@@ -411,6 +425,18 @@ async function Anniversaries(day: string) {
     </ul>
   );
 }
+
+/** Each Dashboard panel's heading icon. */
+const WIDGET_ICONS: Record<WidgetId, Parameters<typeof SectionTitle>[0]["icon"]> = {
+  working: "people",
+  events: "calendar",
+  weather: "weather",
+  birthdays: "cake",
+  anniversaries: "star",
+  open: "open",
+  files: "file",
+  slack: "chat",
+};
 
 /** Customize dashboard's move up / move down buttons: bordered and in brand color so they're easy to spot and tap. */
 const MOVE_BUTTON =
@@ -542,10 +568,15 @@ async function EmployeeHome({
   const ownDetails = await gameShiftDetails(shifts.map((s) => s.eventId));
   const detailsOf = (s: (typeof shifts)[number]) => shiftDetailsFor(detailTemplates, s, ownDetails.get(s.eventId));
   const now = nowLocal();
+  // Their next shift that isn't over, as a credential at the top (Jake, 2026-11-02).
+  const next = all.find((s) => s.endsAt > now);
+  const { departmentName } = await getBranding();
   const panel = (id: string, title: string, body: React.ReactNode) =>
     body !== null && (
       <section id={id} className="mt-8 scroll-mt-4">
-        <h2 className="mb-3 text-sm font-semibold tracking-wide text-slate-500 uppercase">{title}</h2>
+        <div className="mb-3">
+          <SectionTitle icon={WIDGET_ICONS[id as WidgetId]}>{title}</SectionTitle>
+        </div>
         {body}
       </section>
     );
@@ -553,12 +584,13 @@ async function EmployeeHome({
     <div className="mx-auto max-w-5xl">
       <PageHeader title={`Hi, ${me.firstName}`} subtitle={formatDay(`${day} 00:00:00`)} />
       {banner}
+      {next && <Credential shift={next} now={now} department={departmentName || "CallTime"} />}
       {features().clockIn && <ClockCard state={clock} />}
       <OpenShifts offers={offers} />
       <SwapRequests items={swaps} />
       {polls}
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-sm font-semibold tracking-wide text-slate-500 uppercase">Upcoming shifts</h2>
+        <SectionTitle icon="calendar">Upcoming Shifts</SectionTitle>
         <Link href={`/my/${me.scheduleToken}`} className="text-sm font-medium text-brand hover:underline">
           My schedule ›
         </Link>

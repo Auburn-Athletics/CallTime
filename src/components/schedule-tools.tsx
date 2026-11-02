@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { celebrate } from "./celebrate";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { copyGames, deleteGames, gamesInRange, publishPreview, publishSchedule, scheduleCheck, type ToolGame } from "@/app/schedule/tools-actions";
@@ -594,6 +595,7 @@ function PublishDialog({
   const run = () =>
     startTransition(async () => {
       const r = await publishSchedule({ from, to: end });
+      if (r.shifts > 0) celebrate("onair");
       setResult(
         r.shifts === 0
           ? "Nothing new to publish."

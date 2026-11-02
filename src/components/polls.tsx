@@ -4,7 +4,7 @@ import { useRef, useState, useTransition } from "react";
 import { closePollNow, createPoll, deletePoll, votePoll } from "@/app/poll-actions";
 import type { Poll } from "@/lib/polls";
 import { formatDay, formatTime, toInputValue } from "@/lib/time";
-import { XIcon } from "@/components/ui";
+import { SectionTitle, XIcon } from "@/components/ui";
 
 const at = (local: string) => `${formatDay(local)} at ${formatTime(local)}`;
 
@@ -32,9 +32,9 @@ export function Polls({
   return (
     <section className="mb-6" aria-labelledby="polls-title">
       <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 id="polls-title" className="text-sm font-semibold tracking-wide text-slate-500 uppercase">
+        <SectionTitle id="polls-title" icon="poll">
           Polls
-        </h2>
+        </SectionTitle>
         {canStart && (
           <button type="button" className="btn-secondary" onClick={() => setCreating((n) => n + 1)}>
             New Poll

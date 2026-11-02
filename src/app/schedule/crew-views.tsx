@@ -6,6 +6,8 @@ import type { Position, ShowType } from "@/db/schema";
 import type { EventWithShifts, PersonWithPositions, ShiftRow, ShowTypeWithPositions } from "@/lib/data";
 import { money } from "@/lib/money";
 import { showColor } from "@/lib/show-colors";
+import { sportOf, withoutSport } from "@/lib/matchup-sports";
+import { SportIcon } from "@/components/sport-icon";
 import { dateLocale, dayKey, formatNumericDate, formatTime, hoursBetween, toDate, today } from "@/lib/time";
 import { PickBlock } from "./pick-block";
 import { AddShift, type AddShiftGame } from "./add-shift";
@@ -107,12 +109,17 @@ function RowLabel({ children }: { children: React.ReactNode }) {
 /** One shift as a small colored block that opens its game, or with `pick`, that position's crew picker. */
 function ShiftBlock({ p, detail, pick }: { p: Placed; detail: string; pick?: boolean }) {
   const colors = showColor(p.type?.color);
-  const className = `block rounded-md px-2 py-1 text-xs ring-1 ring-inset hover:brightness-95 ${colors.chip}`;
+  // A colored stripe for the show type and the sport's icon in place of its name (Jake, 2026-11-02).
+  const className = `block rounded-md border-l-4 px-2 py-1 text-xs ring-1 ring-inset hover:brightness-95 ${colors.chip} ${colors.edge}`;
   const title = `${p.event.title} · ${p.shift.positionName} · ${timeRange(p.shift)}`;
+  const sport = sportOf({ sport: p.event.sport, title: p.event.title, showTypeName: p.type?.name });
   const body = (
     <>
       <span className="flex items-start justify-between gap-1">
-        <span className="truncate font-medium">{p.event.title}</span>
+        <span className="flex min-w-0 items-center gap-1">
+          <SportIcon sport={sport} className="h-3.5 w-3.5" />
+          <span className="truncate font-medium">{withoutSport(p.event.title, sport)}</span>
+        </span>
         {p.shift.personId && <SeenEye seenAt={p.shift.seenAt} className="mt-0.5" />}
       </span>
       <span className="block truncate">{detail}</span>

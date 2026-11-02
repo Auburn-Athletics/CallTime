@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { sportOf, withoutSport } from "@/lib/matchup-sports";
+import { SportIcon } from "@/components/sport-icon";
 import { MiniCalendar } from "@/components/mini-calendar";
 import { PersonSearch } from "@/components/person-search";
 import { ScheduleTools } from "@/components/schedule-tools";
@@ -293,13 +295,21 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
             ) : (
               <div className="flex flex-wrap items-center gap-2">
                 <div className="flex items-center gap-1">
-                  <Link href={href({ date: shiftDate(view, date, -1, span) })} className="btn-secondary max-sm:min-w-11 max-sm:justify-center" aria-label="Previous">
+                  <Link
+                    href={href({ date: shiftDate(view, date, -1, span) })}
+                    className="btn-secondary max-sm:min-w-11 max-sm:justify-center"
+                    aria-label="Previous"
+                  >
                     ‹
                   </Link>
                   <Link href={href({ date: today() })} className="btn-secondary">
                     Today
                   </Link>
-                  <Link href={href({ date: shiftDate(view, date, 1, span) })} className="btn-secondary max-sm:min-w-11 max-sm:justify-center" aria-label="Next">
+                  <Link
+                    href={href({ date: shiftDate(view, date, 1, span) })}
+                    className="btn-secondary max-sm:min-w-11 max-sm:justify-center"
+                    aria-label="Next"
+                  >
                     ›
                   </Link>
                 </div>
@@ -698,9 +708,12 @@ function Lane({ lane, days, focused }: { lane: { type: ShowType | null; events: 
                   <Link
                     key={e.id}
                     href={`/events/${e.id}`}
-                    className={`block rounded-md px-2 py-1 text-xs ring-1 ring-inset hover:brightness-95 ${colors.chip}`}
+                    className={`block rounded-md border-l-4 px-2 py-1 text-xs ring-1 ring-inset hover:brightness-95 ${colors.chip} ${colors.edge}`}
                   >
-                    <span className="block truncate font-medium">{e.title}</span>
+                    <span className="flex min-w-0 items-center gap-1">
+                      <SportIcon sport={sportOf({ ...e, showTypeName: lane.type?.name })} className="h-3.5 w-3.5" />
+                      <span className="truncate font-medium">{withoutSport(e.title, sportOf({ ...e, showTypeName: lane.type?.name }))}</span>
+                    </span>
                     <span className="block opacity-80">
                       {formatTime(e.callTime)} call · {focused ? focusLine(e) : `${c.confirmed}/${c.total}`}
                     </span>

@@ -44,7 +44,7 @@ export function PageHeader({
       }`}
     >
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+        <h1 className="font-display text-3xl leading-none font-bold tracking-wide uppercase sm:text-4xl">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2 print:hidden">{actions}</div>}
@@ -87,8 +87,8 @@ export function Avatar({
   }
   return (
     <span
-      style={{ ...style, fontSize: size * 0.38 }}
-      className="inline-flex shrink-0 items-center justify-center rounded-full bg-brand-light font-semibold text-brand"
+      style={{ ...style, fontSize: size * 0.38, background: personColor(person.id), color: "#fff" }}
+      className="inline-flex shrink-0 items-center justify-center rounded-full font-semibold"
       aria-hidden
     >
       {person.firstName[0]}
@@ -98,18 +98,32 @@ export function Avatar({
 }
 
 /**
+ * Each person's initials get their own steady color (Jake, 2026-11-02), picked from their id. Every color
+ * holds white text at 4.5:1 or better.
+ */
+const PERSON_COLORS = ["#bb4e00", "#0369a1", "#6d28d9", "#15803d", "#be185d", "#0f766e", "#4338ca", "#a16207", "#9f1239", "#334155"];
+export const personColor = (id: number) => PERSON_COLORS[Math.abs(id) % PERSON_COLORS.length];
+
+/** Initials in a person's color, for lists that have a name but no photo. */
+export function Initials({ id, name, size = 30, className = "" }: { id: number; name: string; size?: number; className?: string }) {
+  const parts = name.trim().split(/\s+/);
+  const letters = `${parts[0]?.[0] ?? ""}${parts.length > 1 ? parts.at(-1)![0] : ""}`.toUpperCase();
+  return (
+    <span
+      style={{ width: size, height: size, fontSize: size * 0.38, background: personColor(id), color: "#fff" }}
+      className={`inline-flex shrink-0 items-center justify-center rounded-full font-semibold ${className}`}
+      title={name}
+    >
+      {letters}
+    </span>
+  );
+}
+
+/**
  * The box shown when a list has nothing in it (2026-10-27): a soft icon, the sentence, and the next
  * step as a button when there is one. Pass icon={null} when the message brings its own picture.
  */
-export function Empty({
-  children,
-  icon,
-  action,
-}: {
-  children: React.ReactNode;
-  icon?: React.ReactNode;
-  action?: { href: string; label: string };
-}) {
+export function Empty({ children, icon, action }: { children: React.ReactNode; icon?: React.ReactNode; action?: { href: string; label: string } }) {
   return (
     <div className="rounded-xl border border-dashed border-slate-300 px-6 py-8 text-center text-sm text-slate-500">
       {icon === undefined ? (
@@ -205,7 +219,16 @@ export function SegmentTabs({
 /** Line icons drawn like the tab icons (2026-10-27), so close and done marks match everywhere instead of typed ✕ and ✓. */
 function LineIcon({ d, className = "h-4 w-4" }: { d: string; className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden
+    >
       <path d={d} />
     </svg>
   );
@@ -217,4 +240,33 @@ export function XIcon({ className }: { className?: string }) {
 
 export function CheckIcon({ className }: { className?: string }) {
   return <LineIcon d="M5 12.5l4.5 4.5L19 7" className={className} />;
+}
+
+const SECTION_ICONS: Record<string, string> = {
+  people: "M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6M21 19v-1a4 4 0 0 0-3-3.9M15 4.1a3 3 0 0 1 0 5.8",
+  calendar: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
+  weather: "M12 3v2M12 19v2M5 12H3M21 12h-2M6.3 6.3 4.9 4.9M19.1 19.1l-1.4-1.4M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8",
+  cake: "M4 21h16M5 21v-7h14v7M5 16c2 1.5 4 1.5 7 0s5-1.5 7 0M12 14v-3M12 8.5c1 0 1.5-.8 1.5-1.6S12 4 12 4s-1.5 2.1-1.5 2.9.5 1.6 1.5 1.6",
+  star: "M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z",
+  open: "M12 8v8M8 12h8M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18",
+  file: "M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h6",
+  chat: "M4 5h16v11H8l-4 4z",
+  poll: "M4 20V10M10 20V4M16 20v-7M22 20H2",
+  swap: "M7 7h13l-3-3M17 17H4l3 3",
+};
+
+/** A Dashboard section heading in the display face, with a small accent icon. */
+export function SectionTitle({ icon, id, children }: { icon?: keyof typeof SECTION_ICONS; id?: string; children: React.ReactNode }) {
+  return (
+    <h2 id={id} className="section-title">
+      {icon && (
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent" aria-hidden>
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+            <path d={SECTION_ICONS[icon]} />
+          </svg>
+        </span>
+      )}
+      {children}
+    </h2>
+  );
 }

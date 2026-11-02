@@ -81,3 +81,16 @@ export function sportOf(game: { sport?: string | null; title: string; showTypeNa
   if (/\btrain/i.test(game.showTypeName ?? "") || /\b(practice|training|office hours)\b/i.test(game.title)) return undefined;
   return find(game.sport) ?? find(game.title) ?? find(game.showTypeName);
 }
+
+/**
+ * A game's title without its sport when an icon shows the sport (Jake, 2026-11-02): "Women's Volleyball vs.
+ * Northport" becomes "vs. Northport" so the opponent fits on a small shift card. Titles that don't read as
+ * "<sport> vs./at <opponent>" stay as they are.
+ */
+export function withoutSport(title: string, sport: SportDef | undefined) {
+  if (!sport) return title;
+  const m = sport.match.exec(title);
+  if (!m) return title;
+  const rest = title.slice(m.index + m[0].length).trim();
+  return /^(vs\.?|v\.?|at|@)\s/i.test(rest) ? rest : title;
+}

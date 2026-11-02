@@ -45,8 +45,9 @@ function Notice({ state }: { state: { error?: string; ok?: string } | null }) {
  * `token` is set on a My schedule link page; otherwise it's the signed-in person.
  */
 export function ClockCard({ state, token }: { state: ClockState; token?: string }) {
+  // On the clock, the card is a dark scoreboard (Jake, 2026-11-02).
   return (
-    <section className="card mb-6 p-5" aria-label="Time clock">
+    <section className={state.open ? "scoreboard mb-6 rounded-xl p-5 shadow-sm" : "card mb-6 p-5"} aria-label="Time clock">
       {state.open ? <OnTheClock key={state.open.clockIn} open={state.open} token={token} /> : <ClockInStep state={state} token={token} />}
     </section>
   );
@@ -58,29 +59,37 @@ function OnTheClock({ open, token }: { open: NonNullable<ClockState["open"]>; to
   const [result, action, pending] = useActionState(clockOut, null);
   const [breakResult, breakAction, breakPending] = useActionState(takeBreak, null);
   const dialog = useRef<HTMLDialogElement>(null);
+  // How far into the shift: time worked against the clock-in to the shift's end.
+  const total = open.shiftEndsAt ? secondsBetween(open.clockIn, open.shiftEndsAt) : 0;
   return (
     <div className="text-center">
       {onBreak ? (
-        <p className="flex items-center justify-center gap-2 text-sm font-semibold text-amber-700">
-          <span className="h-2.5 w-2.5 rounded-full bg-amber-500" aria-hidden />
+        <p className="on-dark-label flex items-center justify-center gap-2 !text-[#fcd34d]">
+          <span className="h-2.5 w-2.5 rounded-full bg-[#f59e0b]" aria-hidden />
           On a Break
         </p>
       ) : (
-        <p className="flex items-center justify-center gap-2 text-sm font-semibold text-emerald-700">
-          <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-emerald-500" aria-hidden />
+        <p className="on-dark-label flex items-center justify-center gap-2 !text-[#86efac]">
+          <span className="live-dot" aria-hidden />
           You&rsquo;re On the Clock
         </p>
       )}
-      <p className={`my-2 text-5xl font-semibold tabular-nums ${onBreak ? "text-slate-500" : ""}`} aria-label="Time worked" role="timer">
+      <p className={`score-digits my-2 text-5xl sm:text-6xl ${onBreak ? "opacity-60" : ""}`} aria-label="Time worked" role="timer">
         {clock(elapsed)}
       </p>
-      <p className="mb-4 text-sm text-slate-500">
+      {total > 0 && (
+        <div className="score-bar mx-auto mt-3 mb-2 max-w-xs" aria-hidden>
+          <div style={{ width: `${Math.min(100, Math.round((elapsed / total) * 100))}%` }} />
+        </div>
+      )}
+      <p className="on-dark-muted mb-4 text-sm">
         {onBreak ? (
           <>Paused since {formatTime(open.onBreakSince!)}. Your time picks up again when you clock back in.</>
         ) : (
           <>
             Since {formatTime(open.clockIn)}
             {open.positionName && ` · ${open.positionName}`}
+            {open.shiftEndsAt && ` · Shift ends ${formatTime(open.shiftEndsAt)}`}
             {open.breakSeconds >= 60 && ` · ${Math.round(open.breakSeconds / 60)} min on break`}
           </>
         )}
@@ -89,17 +98,13 @@ function OnTheClock({ open, token }: { open: NonNullable<ClockState["open"]>; to
         {token && <input type="hidden" name="token" value={token} />}
         {onBreak && <input type="hidden" name="back" value="1" />}
         <button
-          className={`btn btn-lg w-full ${onBreak ? "bg-emerald-600 text-white hover:bg-emerald-700" : "border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"}`}
+          className={`btn btn-lg w-full ${onBreak ? "bg-emerald-600 text-white hover:bg-emerald-700" : "border border-[#3a4a66] bg-[#1d2a40] !text-[#fcd34d] hover:bg-[#25344f]"}`}
           disabled={breakPending}
         >
           {breakPending ? "One moment…" : onBreak ? "Clock Back In" : "Take a Break"}
         </button>
       </form>
-      <button
-        type="button"
-        className="btn btn-lg w-full max-w-xs bg-red-600 text-white hover:bg-red-700"
-        onClick={() => dialog.current?.showModal()}
-      >
+      <button type="button" className="btn btn-lg w-full max-w-xs bg-red-600 text-white hover:bg-red-700" onClick={() => dialog.current?.showModal()}>
         Clock out
       </button>
       <Notice state={breakResult?.error ? breakResult : null} />
@@ -185,7 +190,7 @@ function ClockInStep({ state, token }: { state: ClockState; token?: string }) {
       {shift && !shift.canClockIn && !picking && (
         <>
           <button type="button" className="btn-primary btn-lg w-full" disabled>
-            Clock in
+            <OpensIn now={state.now} opensAt={shift.opensAt} />
           </button>
           <p className="mt-2 text-center text-sm text-slate-500">
             {shift.earlyMinutes === null
@@ -280,5 +285,24 @@ function AnytimeClockIn({ positions, token }: { positions: ClockState["anytime"]
       </button>
       <Notice state={result} />
     </form>
+  );
+}
+
+/** The waiting Clock In button counts down the last hour before clock-in opens (Jake, 2026-11-02). */
+function OpensIn({ now, opensAt }: { now: string; opensAt: string }) {
+  const left = secondsBetween(now, opensAt);
+  const [start] = useState(() => Date.now());
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (left > 3600) return;
+    const id = setInterval(() => setTick(Math.floor((Date.now() - start) / 1000)), 1000);
+    return () => clearInterval(id);
+  }, [left, start]);
+  const remaining = Math.max(0, Math.round(left - tick));
+  if (left > 3600) return <>Clock in</>;
+  return (
+    <span className="tabular-nums">
+      Clock In opens in {Math.floor(remaining / 60)}:{pad(remaining % 60)}
+    </span>
   );
 }

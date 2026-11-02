@@ -1161,6 +1161,8 @@ export type ClockState = {
     /** When the break they're on now started (Jake, 2026-10-15); the timer stays still until they clock back in. */
     onBreakSince: string | null;
     breakSeconds: number;
+    /** When the shift they clocked in for ends, for the scoreboard's progress bar (null with no shift). */
+    shiftEndsAt: string | null;
   } | null;
   /** Their current or next shift today or later that they haven't clocked in for yet. */
   shift: {
@@ -1234,7 +1236,11 @@ export async function clockState(personId: number, now: string): Promise<ClockSt
     .limit(1);
   const openPosition = open?.positionId ? (positionsRows.find((p) => p.id === open.positionId)?.name ?? null) : null;
   const [openEvent] = open?.shiftId
-    ? await db.select({ title: events.title }).from(shifts).innerJoin(events, eq(events.id, shifts.eventId)).where(eq(shifts.id, open.shiftId))
+    ? await db
+        .select({ title: events.title, endsAt: shifts.endsAt })
+        .from(shifts)
+        .innerJoin(events, eq(events.id, shifts.eventId))
+        .where(eq(shifts.id, open.shiftId))
     : [];
   // Clock in opens a set number of minutes before the shift, or with "Any Time", at the start of its day.
   const earlyMinutes = rules().clockInEarly;
@@ -1249,6 +1255,7 @@ export async function clockState(personId: number, now: string): Promise<ClockSt
           elapsedSeconds: Math.round(workedHours(open, now) * 3600),
           onBreakSince: open.breakStartedAt,
           breakSeconds: breakSecondsOf(open, now),
+          shiftEndsAt: openEvent?.endsAt ?? null,
         }
       : null,
     shift: next && opensAt ? { ...next, opensAt, earlyMinutes, canClockIn: opensAt <= now } : null,

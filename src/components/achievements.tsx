@@ -276,9 +276,14 @@ function GiveForm({ achievements, people, personId, close }: { achievements: Pic
 export function Badges({ rows, removable = false }: { rows: Earned[]; removable?: boolean }) {
   return (
     <ul className="grid gap-2 sm:grid-cols-2">
-      {rows.map((r) => (
+      {rows.map((r, i) => (
         <li key={r.id} className="flex items-start gap-3 rounded-xl border border-slate-200 p-3">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-amber-50 text-2xl ring-1 ring-amber-200" aria-hidden>
+          {/* Badges pop in one after another (Jake, 2026-11-02). */}
+          <span
+            className="pop-in grid h-11 w-11 shrink-0 place-items-center rounded-full bg-amber-50 text-2xl ring-1 ring-amber-200"
+            style={{ animationDelay: `${Math.min(i, 8) * 70}ms` }}
+            aria-hidden
+          >
             {r.badge}
           </span>
           <div className="min-w-0 flex-1 text-sm">

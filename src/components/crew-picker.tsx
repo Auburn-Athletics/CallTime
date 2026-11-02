@@ -1,6 +1,7 @@
 "use client";
 
 import { rules } from "@/lib/rules";
+import { celebrate } from "./celebrate";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { deletePositionShifts, saveCrew } from "@/app/actions";
 import type { Eligible, LateEligible, OnShowEligible } from "@/lib/data";
@@ -93,8 +94,10 @@ export function CrewPicker({
   // The message from Update or Publish shows until the picker is closed and opened again.
   const [sentRound, setSentRound] = useState(-1);
   // Update and Publish close the picker once they save (Jake, 2026-10-13).
+  const publishing = useRef(false);
   useEffect(() => {
     if (state?.ok) dialog.current?.close();
+    if (state?.ok && publishing.current) celebrate("onair");
   }, [state]);
   const openNumber = Math.min(MAX_OPEN, Math.max(0, Math.floor(Number(openShifts) || 0)));
   const match = (p: Eligible) => p.name.toLowerCase().includes(query.toLowerCase());
@@ -361,11 +364,11 @@ export function CrewPicker({
               <button type="button" onClick={() => dialog.current?.close()} className="btn-secondary mr-auto">
                 ‹ Go back
               </button>
-              <button name="intent" value="update" className="btn-secondary" disabled={pending}>
+              <button name="intent" value="update" className="btn-secondary" disabled={pending} onClick={() => (publishing.current = false)}>
                 {pending ? "Saving…" : "Update"}
               </button>
               {canPublish && (
-                <button name="intent" value="publish" className="btn-primary" disabled={pending}>
+                <button name="intent" value="publish" className="btn-primary" disabled={pending} onClick={() => (publishing.current = true)}>
                   Publish
                 </button>
               )}
