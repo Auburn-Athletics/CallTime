@@ -31,7 +31,6 @@ jobs:
       SESSION_SECRET: ci-screen-tests-only-not-a-real-secret-0000
       DEMO_MODE: "1"
       REMINDERS_TIMER: "off"
-      PGLITE_DIR: ${{ runner.temp }}/pglite
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
