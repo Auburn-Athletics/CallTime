@@ -40,7 +40,8 @@ const VIEW_LABELS: Record<View, string> = {
 /** The view buttons in two groups: crew views, and calendar views. */
 const VIEW_GROUPS: { label: string; views: View[]; on: string; border: string }[] = [
   { label: "Crew", views: ["positions", "employees", "list"], on: "bg-accent text-white", border: "border-orange-200" },
-  { label: "Calendar", views: ["day", "week", "month", "timeline"], on: "bg-brand text-white", border: "border-slate-300" },
+  // Month left the Calendar buttons (Jake, 2026-11-03): the "November at a Glance" link under the small calendar opens it.
+  { label: "Calendar", views: ["day", "week", "timeline"], on: "bg-brand text-white", border: "border-slate-300" },
 ];
 /** Views that always cover one Sunday-to-Saturday week. */
 const WEEK_VIEWS: View[] = ["week"];

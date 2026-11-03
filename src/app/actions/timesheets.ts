@@ -5,7 +5,7 @@ import { and, eq, gt, inArray, isNotNull, isNull, lt } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { personPositionShowTypes, shifts, showTypes, timePunches } from "@/db/schema";
+import { positions, shifts, showTypes, timePunches } from "@/db/schema";
 import { openPunch } from "@/lib/data";
 import { audit } from "@/lib/audit";
 import { isUniqueViolation } from "@/lib/db-errors";
@@ -100,24 +100,16 @@ export async function addClockTime(_prev: { error?: string; ok?: string } | null
   const { personId, showTypeId, positionId, notes, onlyClockIn } = parsed.data;
   await requirePower("timeClock");
   await requirePeopleHere(personId);
+  // Any show type and position can be picked (Jake, 2026-11-03: Linear and Football Videoboard crews clock in to
+  // track hours even when they aren't set up for that show type), as long as they're this department's.
   await requireHere(showTypes, showTypeId);
+  await requireHere(positions, positionId);
   const clockIn = fromInputValue(parsed.data.clockIn);
   const clockOut = onlyClockIn || !parsed.data.clockOut ? null : fromInputValue(parsed.data.clockOut);
   if (!onlyClockIn && !clockOut) return { error: "Pick the clock-out time, or check Only clock in." };
   if (clockOut && clockOut <= clockIn) return { error: "Clock out has to be after clock in." };
 
   const db = await getDb();
-  const [approved] = await db
-    .select()
-    .from(personPositionShowTypes)
-    .where(
-      and(
-        eq(personPositionShowTypes.personId, personId),
-        eq(personPositionShowTypes.positionId, positionId),
-        eq(personPositionShowTypes.showTypeId, showTypeId),
-      ),
-    );
-  if (!approved) return { error: "That person isn't set up for that show type and position." };
   if (!clockOut && (await openPunch(personId))) return { error: "They're already on the clock. Clock them out first." };
 
   // Link the scheduled shift this time covers, when there is one for that position.

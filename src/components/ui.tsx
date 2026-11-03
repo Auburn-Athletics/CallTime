@@ -30,11 +30,14 @@ export function PageHeader({
   title,
   subtitle,
   actions,
+  beside,
   sticky = false,
 }: {
   title: string;
   subtitle?: string;
   actions?: React.ReactNode;
+  /** Sits right beside the title, like the Dashboard's Customize button (Jake, 2026-11-03). */
+  beside?: React.ReactNode;
   sticky?: boolean;
 }) {
   return (
@@ -44,7 +47,14 @@ export function PageHeader({
       }`}
     >
       <div>
-        <h1 className="font-display text-3xl leading-none font-bold tracking-wide uppercase sm:text-4xl">{title}</h1>
+        {beside ? (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <h1 className="font-display text-3xl leading-none font-bold tracking-wide uppercase sm:text-4xl">{title}</h1>
+            {beside}
+          </div>
+        ) : (
+          <h1 className="font-display text-3xl leading-none font-bold tracking-wide uppercase sm:text-4xl">{title}</h1>
+        )}
         {subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2 print:hidden">{actions}</div>}

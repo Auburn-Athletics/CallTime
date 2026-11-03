@@ -17,7 +17,7 @@ const STAFF_TIPS: Record<string, Tip> = {
     lines: [
       "The top card is the next game, counting down to Call Time.",
       "Clock in and out here, and answer polls and requests.",
-      "Customize Dashboard (further down) picks which panels you see.",
+      "Customize, beside the Dashboard title, picks which panels you see.",
     ],
   },
   "/schedule": {

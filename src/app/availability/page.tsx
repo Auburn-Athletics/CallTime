@@ -26,12 +26,13 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
   const today = todayFn();
   const people = (await listPeople()).map((p) => ({ id: p.id, name: p.name }));
   const admin = isAdmin(v);
-  // All employees: administrators only.
-  const all = admin && search.person === "all";
   const known = new Set(people.map((p) => p.id));
   const many = [...new Set((search.people ?? "").split(",").map(Number))].filter((id) => known.has(id));
   const personId = many.length === 1 ? many[0] : people.find((p) => p.id === Number(search.person))?.id;
   const group = many.length > 1 ? many : null;
+  // All employees (administrators only) is what the tab opens to (Jake, 2026-11-03). Nobody is checked in the
+  // search box then, so typing a name and picking it switches to that person.
+  const all = admin && !personId && !group;
   const [week, team] = await Promise.all([
     personId && !group ? availabilityWeek(personId, search.date, today) : null,
     all || group ? teamAvailabilityWeek(search.date, today, group ?? undefined) : null,
@@ -42,7 +43,7 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
     <>
       <PageHeader title="Availability" subtitle="Times people can't work. The schedule won't offer them shifts then." />
       <div className="mb-5">
-        <PersonPicker people={people} selected={group ?? (personId ? [personId] : [])} all={all} date={date} allowAll={admin} />
+        <PersonPicker people={people} selected={group ?? (personId ? [personId] : [])} date={date} />
       </div>
       {team ? (
         <TeamAvailability team={team} today={today} query={group ? `people=${group.join(",")}` : undefined} picked={!!group} />
@@ -56,11 +57,7 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
           week={week}
         />
       ) : (
-        <Empty>
-          {admin
-            ? "Search for an employee to see and set their availability. Pick two or more, or All employees, to see when the most of them are free."
-            : "Search for an employee to see and set their availability. Pick two or more to see when the most of them are free."}
-        </Empty>
+        <Empty>Search for an employee to see and set their availability. Pick two or more to see when the most of them are free.</Empty>
       )}
     </>
   );

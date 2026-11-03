@@ -178,7 +178,7 @@ export function Pager({
       type="button"
       onClick={onClick}
       disabled={!onClick}
-      aria-label={dir === "prev" ? "Previous 20" : "Next 20"}
+      aria-label={dir === "prev" ? "Previous page" : "Next page"}
       className="btn-secondary px-2.5 disabled:opacity-40"
     >
       <svg

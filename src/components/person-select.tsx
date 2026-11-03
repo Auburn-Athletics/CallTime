@@ -2,7 +2,8 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
-export type PersonOption = { value: string; label: string };
+/** `group` starts a heading in the list when it changes; `hint` is a gray line under the name (Add Clock Time, 2026-11-03). */
+export type PersonOption = { value: string; label: string; group?: string; hint?: string };
 
 const squash = (s: string) =>
   s
@@ -145,7 +146,16 @@ export function PersonSelect({
           {shown.length === 0 ? (
             <li className="px-3 py-2 text-slate-500">No one matches &ldquo;{text}&rdquo;</li>
           ) : (
-            shown.map((o, i) => (
+            shown.flatMap((o, i) => [
+              o.group && o.group !== shown[i - 1]?.group && (
+                <li
+                  key={`group-${o.group}`}
+                  role="presentation"
+                  className="px-3 pt-2 pb-1 text-[11px] font-semibold tracking-wide text-slate-500 uppercase"
+                >
+                  {o.group}
+                </li>
+              ),
               <li
                 key={o.value}
                 id={`${id}-${i}`}
@@ -161,8 +171,9 @@ export function PersonSelect({
                 className={`cursor-pointer px-3 py-2 ${i === active ? "bg-brand-light" : ""} ${o.value === picked ? "font-semibold" : ""}`}
               >
                 {o.label}
-              </li>
-            ))
+                {o.hint && <span className="block text-xs font-normal text-slate-500">{o.hint}</span>}
+              </li>,
+            ])
           )}
         </ul>
       )}

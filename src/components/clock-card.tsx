@@ -45,9 +45,9 @@ function Notice({ state }: { state: { error?: string; ok?: string } | null }) {
  * `token` is set on a My schedule link page; otherwise it's the signed-in person.
  */
 export function ClockCard({ state, token }: { state: ClockState; token?: string }) {
-  // On the clock, the card is a dark scoreboard (Jake, 2026-11-02).
+  // On the clock, the card matches the Game Day countdown card (Jake, 2026-11-03; a dark scoreboard before that).
   return (
-    <section className={state.open ? "scoreboard mb-6 rounded-xl p-5 shadow-sm" : "card mb-6 p-5"} aria-label="Time clock">
+    <section className={state.open ? "gameday mb-6 rounded-xl p-5 shadow-sm" : "card mb-6 p-5"} aria-label="Time clock">
       {state.open ? <OnTheClock key={state.open.clockIn} open={state.open} token={token} /> : <ClockInStep state={state} token={token} />}
     </section>
   );
@@ -62,51 +62,68 @@ function OnTheClock({ open, token }: { open: NonNullable<ClockState["open"]>; to
   // How far into the shift: time worked against the clock-in to the shift's end.
   const total = open.shiftEndsAt ? secondsBetween(open.clockIn, open.shiftEndsAt) : 0;
   return (
-    <div className="text-center">
-      {onBreak ? (
-        <p className="on-dark-label flex items-center justify-center gap-2 !text-[#fcd34d]">
-          <span className="h-2.5 w-2.5 rounded-full bg-[#f59e0b]" aria-hidden />
-          On a Break
-        </p>
-      ) : (
-        <p className="on-dark-label flex items-center justify-center gap-2 !text-[#86efac]">
-          <span className="live-dot" aria-hidden />
-          You&rsquo;re On the Clock
-        </p>
-      )}
-      <p className={`score-digits my-2 text-5xl sm:text-6xl ${onBreak ? "opacity-60" : ""}`} aria-label="Time worked" role="timer">
-        {clock(elapsed)}
-      </p>
+    <div>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          {onBreak ? (
+            <p className="on-dark-label flex items-center gap-2 !text-[#fcd34d]">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#f59e0b]" aria-hidden />
+              On a Break
+            </p>
+          ) : (
+            <p className="on-dark-label flex items-center gap-2">
+              <span className="live-dot" aria-hidden />
+              You&rsquo;re On the Clock
+            </p>
+          )}
+          <p className="mt-2 font-display text-3xl leading-none font-extrabold tracking-wide uppercase sm:text-4xl">
+            {open.positionName ?? "Clocked In"}
+          </p>
+          <p className="on-dark-muted mt-1.5 text-sm">
+            {onBreak ? (
+              <>Paused since {formatTime(open.onBreakSince!)}. Your time picks up again when you clock back in.</>
+            ) : (
+              [
+                `Since ${formatTime(open.clockIn)}`,
+                open.shiftEndsAt && `Shift ends ${formatTime(open.shiftEndsAt)}`,
+                open.breakSeconds >= 60 && `${Math.round(open.breakSeconds / 60)} min on break`,
+              ]
+                .filter(Boolean)
+                .join(" · ")
+            )}
+          </p>
+        </div>
+        <div className="text-right">
+          <span className={`score-digits block text-3xl sm:text-4xl ${onBreak ? "opacity-60" : ""}`} aria-label="Time worked" role="timer">
+            {clock(elapsed)}
+          </span>
+          <span className="on-dark-muted text-xs font-semibold">{onBreak ? "worked before the break" : "worked so far"}</span>
+        </div>
+      </div>
       {total > 0 && (
-        <div className="score-bar mx-auto mt-3 mb-2 max-w-xs" aria-hidden>
+        <div className="score-bar mt-4" aria-hidden>
           <div style={{ width: `${Math.min(100, Math.round((elapsed / total) * 100))}%` }} />
         </div>
       )}
-      <p className="on-dark-muted mb-4 text-sm">
-        {onBreak ? (
-          <>Paused since {formatTime(open.onBreakSince!)}. Your time picks up again when you clock back in.</>
-        ) : (
-          <>
-            Since {formatTime(open.clockIn)}
-            {open.positionName && ` · ${open.positionName}`}
-            {open.shiftEndsAt && ` · Shift ends ${formatTime(open.shiftEndsAt)}`}
-            {open.breakSeconds >= 60 && ` · ${Math.round(open.breakSeconds / 60)} min on break`}
-          </>
-        )}
-      </p>
-      <form action={breakAction} className="mx-auto mb-2 max-w-xs">
-        {token && <input type="hidden" name="token" value={token} />}
-        {onBreak && <input type="hidden" name="back" value="1" />}
+      <div className="mt-5 flex flex-wrap gap-2">
+        <form action={breakAction} className="min-w-40 flex-1 sm:flex-none">
+          {token && <input type="hidden" name="token" value={token} />}
+          {onBreak && <input type="hidden" name="back" value="1" />}
+          <button
+            className={`btn w-full ${onBreak ? "bg-emerald-600 text-white hover:bg-emerald-700" : "border border-[rgb(255_255_255/0.25)] bg-[rgb(255_255_255/0.12)] !text-[#fcd34d] hover:bg-[rgb(255_255_255/0.2)]"}`}
+            disabled={breakPending}
+          >
+            {breakPending ? "One moment…" : onBreak ? "Clock Back In" : "Take a Break"}
+          </button>
+        </form>
         <button
-          className={`btn btn-lg w-full ${onBreak ? "bg-emerald-600 text-white hover:bg-emerald-700" : "border border-[#3a4a66] bg-[#1d2a40] !text-[#fcd34d] hover:bg-[#25344f]"}`}
-          disabled={breakPending}
+          type="button"
+          className="btn min-w-40 flex-1 bg-red-600 text-white hover:bg-red-700 sm:flex-none"
+          onClick={() => dialog.current?.showModal()}
         >
-          {breakPending ? "One moment…" : onBreak ? "Clock Back In" : "Take a Break"}
+          Clock out
         </button>
-      </form>
-      <button type="button" className="btn btn-lg w-full max-w-xs bg-red-600 text-white hover:bg-red-700" onClick={() => dialog.current?.showModal()}>
-        Clock out
-      </button>
+      </div>
       <Notice state={breakResult?.error ? breakResult : null} />
       <Notice state={result} />
       <dialog

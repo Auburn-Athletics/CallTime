@@ -163,7 +163,8 @@ async function Customization({ me }: { me: { firstName: string; lastName: string
       <section id="tab-names" className="card mb-6 scroll-mt-4 p-5">
         <h2 className="text-lg font-semibold">Tab Names</h2>
         <p className="mb-4 text-sm text-slate-500">
-          Call the tabs what your department calls them. Leave a box blank to keep CallTime&apos;s name. On phones, short names fit best.
+          Call the tabs what your department calls them: pick a tab, then type its new name. Leave the box blank to keep CallTime&apos;s name. Short
+          names fit best on phones.
         </p>
         <TabNamesForm names={tabs} />
       </section>
@@ -172,7 +173,8 @@ async function Customization({ me }: { me: { firstName: string; lastName: string
         <h2 className="text-lg font-semibold">Dashboard</h2>
         <p className="mb-4 text-sm text-slate-500">
           Turn a panel off to hide it from everyone&apos;s Dashboard, employees included. To set the layout people start with, arrange your own
-          Dashboard with Customize Dashboard, then tap Make This Everyone&apos;s Starting Layout. People who already customized theirs keep their own.
+          Dashboard with Customize (beside the Dashboard title), then tap Make This Everyone&apos;s Starting Layout. People who already customized
+          theirs keep their own.
         </p>
         <ul className="divide-y divide-slate-100">
           {WIDGETS.map((w) => (
@@ -790,9 +792,13 @@ async function NotificationsSection({ group }: { group: AdminGroup | null }) {
           <FeedbackCopyForm to={sender.feedbackCopy} />
         </section>
       )}
-      {!group && <NotificationReadiness />}
-      {!group && (
-        <section id="templates" className="card mt-6 mb-6 scroll-mt-4">
+      {show("who-can-get") && (
+        <div id="who-can-get" className="mb-6 scroll-mt-4">
+          <NotificationReadiness />
+        </div>
+      )}
+      {show("templates") && (
+        <section id="templates" className="card mb-6 scroll-mt-4">
           <div className="border-b border-slate-100 p-5 pb-3">
             <h2 className="text-lg font-semibold">Message Templates</h2>
             <p className="text-sm text-slate-500">
@@ -862,7 +868,7 @@ function SlackCard({ slack }: { slack: Awaited<ReturnType<typeof slackStatus>> }
       <FeatureHeader feature="slack" on={on} title="Slack">
         {on
           ? "Shows the newest messages from your department channels on everyone's Dashboard."
-          : "Off: Slack isn't on the Dashboard or in Customize Dashboard."}
+          : "Off: Slack isn't on the Dashboard or in its Customize list."}
       </FeatureHeader>
       {on && (
         <div className="mt-4">
@@ -906,19 +912,20 @@ async function DataSection({ meId }: { meId: number }) {
 }
 
 async function ActivitySection() {
-  const [recent, errors] = await Promise.all([listAudit({ limit: 8 }), errorCount(7)]);
+  // Grouped by day, each day opening and closing (Jake, 2026-11-03), so a longer list stays easy to scan.
+  const [recent, errors] = await Promise.all([listAudit({ limit: 40 }), errorCount(7)]);
   return (
     <section id="activity" className="card mb-6 scroll-mt-4">
       <div className="flex items-baseline justify-between gap-3 border-b border-slate-100 p-5 pb-3">
         <div>
           <h2 className="text-lg font-semibold">Activity</h2>
-          <p className="text-sm text-slate-500">The latest changes, and who made them.</p>
+          <p className="text-sm text-slate-500">The latest changes by day, and who made them. Tap a day to open or close it.</p>
         </div>
         <Link href="/admin/activity" className="text-sm font-medium whitespace-nowrap text-brand hover:underline">
           See all ›
         </Link>
       </div>
-      <ActivityList entries={recent} />
+      <ActivityList entries={recent} byDay />
       <div className="flex items-baseline justify-between gap-3 border-t border-slate-100 px-5 py-3">
         <p className="text-sm text-slate-500">
           {errors === 0 ? "No errors in the last 7 days." : `${errors} ${errors === 1 ? "error" : "errors"} in the last 7 days.`}

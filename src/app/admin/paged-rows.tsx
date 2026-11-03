@@ -3,10 +3,11 @@
 import { useState } from "react";
 import { Pager } from "./permissions";
 
-const PAGE = 20;
-
-/** A table body shown 20 rows at a time, with the arrows from Permissions (Jake, 2026-10-21: Who Can Get Notifications). */
-export function PagedRows({ head, rows }: { head: React.ReactNode; rows: React.ReactNode[] }) {
+/**
+ * A table body shown a page at a time (20 rows unless `size` says otherwise), with the arrows from Permissions
+ * (Jake, 2026-10-21: Who Can Get Notifications; 10 at a time there since 2026-11-03).
+ */
+export function PagedRows({ head, rows, size: PAGE = 20 }: { head: React.ReactNode; rows: React.ReactNode[]; size?: number }) {
   const [page, setPage] = useState(0);
   const pages = Math.max(1, Math.ceil(rows.length / PAGE));
   const at = Math.min(page, pages - 1);

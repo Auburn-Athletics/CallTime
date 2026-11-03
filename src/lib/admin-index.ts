@@ -124,6 +124,12 @@ const ENTRIES: SettingEntry[] = [
     words: "feedback copy email",
   },
   {
+    title: "Who Can Get Notifications",
+    where: "Admin settings › Notifications",
+    href: A("notifications", "who-can-get"),
+    words: "push email turned on devices setup steps employees",
+  },
+  {
     title: "Message Templates",
     where: "Admin settings › Notifications",
     href: A("notifications", "templates"),

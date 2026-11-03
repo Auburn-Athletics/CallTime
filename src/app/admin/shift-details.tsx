@@ -5,6 +5,7 @@ import { listShiftDetailTemplates, type ShiftDetailTemplate } from "@/lib/shift-
 import { deleteShiftDetails } from "./shift-details-actions";
 import { ShiftDetailsForm } from "./shift-details-form";
 import { CopyShiftDetails } from "./shift-details-copy";
+import { ShiftDetailsPicker } from "./shift-details-picker";
 
 // Sports without a Matchup Preview, offered as Sport choices too (Gymnastics: Jake, 2026-10-30). Any sport can be typed in.
 const MORE_SPORTS = ["Gymnastics", "Equestrian", "Track & Field", "Swimming & Diving", "Golf", "Tennis", "Cross Country"];
@@ -37,30 +38,27 @@ export async function ShiftDetailsSection() {
               <li key={t.id} className="p-5">
                 <h3 className="font-semibold">{t.name}</h3>
                 {mine.length > 0 && (
-                  <ul className="mt-2 space-y-2">
-                    {mine.map((x) => (
-                      <li key={x.id}>
-                        <details className="rounded-lg border border-slate-200">
-                          <summary className="cursor-pointer px-3 py-2 text-sm">
-                            <span className="font-medium">{x.sport || `Every ${t.name} game`}</span>
-                            <span className="block text-slate-500">{summary(x)}</span>
-                          </summary>
-                          <div className="border-t border-slate-100 p-3">
-                            <ShiftDetailsForm key={x.updatedAt} showTypeId={t.id} showTypeName={t.name} sports={sports} template={x} />
-                            <form action={deleteShiftDetails} className="mt-3">
-                              <input type="hidden" name="id" value={x.id} />
-                              <ConfirmButton
-                                message={`Delete the Shift Details for ${x.sport || `every ${t.name} game`}?`}
-                                className="text-sm font-medium text-red-700 hover:underline"
-                              >
-                                Delete
-                              </ConfirmButton>
-                            </form>
-                          </div>
-                        </details>
-                      </li>
-                    ))}
-                  </ul>
+                  <ShiftDetailsPicker
+                    showTypeName={t.name}
+                    options={mine.map((x) => ({ key: String(x.id), label: x.sport || `Every ${t.name} game`, summary: summary(x) }))}
+                    panels={Object.fromEntries(
+                      mine.map((x) => [
+                        String(x.id),
+                        <>
+                          <ShiftDetailsForm key={x.updatedAt} showTypeId={t.id} showTypeName={t.name} sports={sports} template={x} />
+                          <form action={deleteShiftDetails} className="mt-3">
+                            <input type="hidden" name="id" value={x.id} />
+                            <ConfirmButton
+                              message={`Delete the Shift Details for ${x.sport || `every ${t.name} game`}?`}
+                              className="text-sm font-medium text-red-700 hover:underline"
+                            >
+                              Delete
+                            </ConfirmButton>
+                          </form>
+                        </>,
+                      ]),
+                    )}
+                  />
                 )}
                 {mine.length > 0 && types.length > 1 && (
                   <CopyShiftDetails

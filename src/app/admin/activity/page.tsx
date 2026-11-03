@@ -31,7 +31,12 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
         <button className="btn-secondary">Search</button>
       </form>
       <section className="card">
-        <ActivityList entries={entries} empty={q ? `Nothing matches "${q}".` : "Nothing yet. Changes show here as people make them."} />
+        <ActivityList
+          byDay
+          allOpen={!!q}
+          entries={entries}
+          empty={q ? `Nothing matches "${q}".` : "Nothing yet. Changes show here as people make them."}
+        />
       </section>
       <div className="mt-4 flex gap-4 text-sm">
         {before && (

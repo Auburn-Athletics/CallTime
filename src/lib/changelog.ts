@@ -8,6 +8,16 @@ export type ChangeAudience = "all" | "admin" | "scheduler" | "employee";
 export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
+  { date: "2026-11-03", for: "all", text: "Dashboard: Customize now sits right beside the Dashboard title at the top." },
+  { date: "2026-11-03", for: "scheduler", text: "Dashboard: Events in the Next 7 Days is laid out like Who's Working Today, with a navy heading for each day and each event's show type color, Call and Air times, and how many are confirmed." },
+  { date: "2026-11-03", for: "all", text: "While you're on the clock, the clock card looks like the Countdown to the next game: your position, the time worked so far, and Take a Break and Clock Out side by side." },
+  { date: "2026-11-03", for: "scheduler", text: "Schedule: the link under the small calendar now says the month's name, like November at a Glance, and Month left the Calendar buttons." },
+  { date: "2026-11-03", for: "admin", text: "Admin settings › Customization › Tab Names is now one dropdown: pick the tab, and its box appears." },
+  { date: "2026-11-03", for: "admin", text: "Admin settings › Notifications: Who Can Get Notifications and Message Templates now open from their own buttons, like Email and Push. Who Can Get Notifications shows 10 people at a time with arrows, and still has Email Setup Steps." },
+  { date: "2026-11-03", for: "admin", text: "Admin settings › Shift Details: each show type has a dropdown to pick the sport, which opens its boxes. Add Shift Details is still under each show type." },
+  { date: "2026-11-03", for: "admin", text: "Activity is grouped by day: each date is a heading you can open or close, with that day's changes under it." },
+  { date: "2026-11-03", for: "admin", text: "Availability opens showing every employee. The search box starts empty, so you can type a name and pick someone right away." },
+  { date: "2026-11-03", for: "admin", text: "Time Clock › Add Clock Time: people scheduled on the clock-in date are at the top of the employee list, and picking one fills in their show type and position. Every show type can be picked now, so Linear and Football Videoboard hours can be added for anyone." },
   { date: "2026-11-03", for: "all", text: "Your profile now has a Season Stats card: games, shifts and hours worked this season, badges, the position you work most, and the sports you've covered. Admins see the same card on each person's Staff page." },
   { date: "2026-11-03", for: "all", text: "The first time you open a tab, a short tip explains what it's for. Press Got It to hide it. Profile › Appearance › Show Tab Tips Again brings them back." },
   { date: "2026-11-03", for: "admin", text: "Totals on Payroll, Reports and Time Clock now count up when the page opens." },

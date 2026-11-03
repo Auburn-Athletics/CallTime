@@ -5,18 +5,30 @@ import { addClockTime } from "@/app/actions";
 import { PickCalendar } from "@/components/schedule-tools";
 import { TimePicker } from "@/components/time-picker";
 import { PersonSelect } from "@/components/person-select";
+import { formatTime } from "@/lib/time";
 
 export type AddPerson = {
   id: number;
   name: string;
-  showTypes: { id: number; name: string; positions: { id: number; name: string }[] }[];
+  showTypes: { id: number; name: string; approved: boolean; positions: { id: number; name: string; qualified: boolean }[] }[];
+};
+
+export type ScheduledShift = {
+  personId: number;
+  day: string;
+  showTypeId: number | null;
+  positionId: number;
+  label: string;
+  startsAt: string;
+  endsAt: string;
 };
 
 /**
- * An admin adding a clock-in (and clock-out) for someone who forgot. Only the
- * show types and positions that person is set up for can be picked.
+ * An admin adding a clock-in (and clock-out) for someone who forgot. People scheduled on the clock-in date are at
+ * the top of the employee list, and picking one fills in their shift's show type and position (Jake, 2026-11-03).
+ * Every show type can be picked, since Linear and Football Videoboard crews clock in to track hours too.
  */
-export function AddClockTimeForm({ people, today }: { people: AddPerson[]; today: string }) {
+export function AddClockTimeForm({ people, scheduled, today }: { people: AddPerson[]; scheduled: ScheduledShift[]; today: string }) {
   const [state, action, pending] = useActionState(addClockTime, null);
   const [personId, setPersonId] = useState<number | "">("");
   const [showTypeId, setShowTypeId] = useState<number | "">("");
@@ -29,6 +41,18 @@ export function AddClockTimeForm({ people, today }: { people: AddPerson[]; today
 
   const person = people.find((p) => p.id === personId);
   const showType = person?.showTypes.find((t) => t.id === showTypeId);
+  const onDay = scheduled.filter((s) => s.day === inDay);
+  const shiftOf = (id: number) => onDay.find((s) => s.personId === id);
+  const working = people.filter((p) => shiftOf(p.id));
+  const options = [
+    ...working.map((p) => {
+      const s = shiftOf(p.id)!;
+      return { value: String(p.id), label: p.name, group: "Scheduled this day", hint: `${s.label} · ${formatTime(s.startsAt)}` };
+    }),
+    ...people.filter((p) => !shiftOf(p.id)).map((p) => ({ value: String(p.id), label: p.name, group: working.length ? "Everyone else" : undefined })),
+  ];
+  // Positions they're qualified for first, then the rest of the show type's.
+  const positionChoices = showType ? [...showType.positions].sort((a, b) => Number(b.qualified) - Number(a.qualified)) : [];
   const outBeforeIn = !onlyIn && `${outDay}T${outTime}` <= `${inDay}T${inTime}`;
 
   return (
@@ -38,15 +62,17 @@ export function AddClockTimeForm({ people, today }: { people: AddPerson[]; today
 
       <label className="block max-w-sm text-sm">
         <span className="label">Employee</span>
+        {onDay.length > 0 && <span className="mb-1 block text-xs text-slate-500">People scheduled on the clock-in date are at the top.</span>}
         <PersonSelect
           name="personId"
           required
           value={String(personId)}
-          options={people.map((p) => ({ value: String(p.id), label: p.name }))}
+          options={options}
           onChange={(v) => {
             setPersonId(v ? Number(v) : "");
-            setShowTypeId("");
-            setPositionId("");
+            const s = v ? shiftOf(Number(v)) : undefined;
+            setShowTypeId(s?.showTypeId ?? "");
+            setPositionId(s?.showTypeId ? s.positionId : "");
           }}
         />
       </label>
@@ -103,10 +129,8 @@ export function AddClockTimeForm({ people, today }: { people: AddPerson[]; today
               </option>
             ))}
           </select>
-          {person && person.showTypes.length === 0 && (
-            <span className="mt-1 block text-xs text-amber-700">
-              They aren&rsquo;t approved for any show types yet. Set that on their staff page.
-            </span>
+          {person && showType && !showType.approved && (
+            <span className="mt-1 block text-xs text-slate-500">They aren&rsquo;t set up for {showType.name}; the time is still added.</span>
           )}
         </label>
         <label className="block text-sm">
@@ -120,15 +144,13 @@ export function AddClockTimeForm({ people, today }: { people: AddPerson[]; today
             onChange={(e) => setPositionId(e.target.value ? Number(e.target.value) : "")}
           >
             <option value="">{showType ? "Pick a position" : "Pick a show type first"}</option>
-            {showType?.positions.map((p) => (
+            {positionChoices.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
+                {p.qualified ? "" : " (not qualified)"}
               </option>
             ))}
           </select>
-          {showType && showType.positions.length === 0 && (
-            <span className="mt-1 block text-xs text-amber-700">They aren&rsquo;t qualified for any {showType.name} positions.</span>
-          )}
         </label>
       </div>
 

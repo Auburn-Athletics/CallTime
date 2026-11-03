@@ -43,6 +43,19 @@ export const ADMIN_GROUPS: Record<string, AdminGroup[]> = {
       about: "Shift Reminders and Birthdays.",
       cards: ["reminders", "birthdays"],
     },
+    // Behind their own buttons too, so the section's main page stays short (Jake, 2026-11-03).
+    {
+      id: "who",
+      label: "Who Can Get Notifications",
+      about: "Who has push and email turned on, 10 people at a time, and Email Setup Steps for the rest.",
+      cards: ["who-can-get"],
+    },
+    {
+      id: "templates",
+      label: "Message Templates",
+      about: "The wording of each email and push notification.",
+      cards: ["templates"],
+    },
   ],
 };
 

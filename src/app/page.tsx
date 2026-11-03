@@ -17,7 +17,7 @@ import { MatchupPreview } from "@/components/matchup-preview";
 import { ShiftDetails } from "@/components/shift-details";
 import { gameShiftDetails, listShiftDetailTemplates, shiftDetailsFor } from "@/lib/shift-details";
 import { sportOf } from "@/lib/matchup-sports";
-import { EventCard } from "@/components/event-card";
+import { SportIcon } from "@/components/sport-icon";
 import { Credential, GameDayCard, nextGame } from "@/components/game-day";
 import { BirthdayBanner, BirthdayCalendar, daysInMonth } from "@/components/birthdays";
 import { wishesToday } from "@/lib/birthday-wishes";
@@ -31,6 +31,7 @@ import { showColor } from "@/lib/show-colors";
 import { NO_POSITION_COLOR, positionColors } from "@/lib/position-colors";
 import {
   anniversariesWithin,
+  coverage,
   birthdaysWithin,
   clockState,
   type ClockState,
@@ -112,10 +113,93 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     slack: async () => <SlackPanel feeds={await slackFeeds()} admin={isAdmin(viewer)} />,
   };
   const rendered = await Promise.all(visible.map((id) => panels[id]()));
+  const customize = (
+    <details className="group relative print:hidden">
+      <summary className="btn-secondary cursor-pointer list-none py-1 font-display text-sm tracking-wider uppercase">Customize</summary>
+      <div className="card absolute left-0 z-30 mt-2 w-[min(28rem,calc(100vw-2rem))] p-2 shadow-lg">
+        <p className="px-2 pt-1 pb-2 text-xs text-slate-500">Choose what you see and the order. Saved on this device.</p>
+        <form action={updateDashboard}>
+          <ul>
+            {prefs.order.map((id, i) => {
+              const label = WIDGETS.find((w) => w.id === id)!.label;
+              const shown = !prefs.hidden.includes(id);
+              return (
+                <li key={id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-slate-50">
+                  <button
+                    name="op"
+                    value={`toggle:${id}`}
+                    role="switch"
+                    aria-checked={shown}
+                    aria-label={`Show ${label}`}
+                    className={`relative h-5 w-9 shrink-0 rounded-full transition ${shown ? "bg-brand" : "bg-slate-300"}`}
+                  >
+                    <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${shown ? "left-4.5" : "left-0.5"}`} />
+                  </button>
+                  <span className={`flex-1 text-sm ${shown ? "" : "text-slate-500"}`}>{label}</span>
+                  <button name="op" value={`up:${id}`} disabled={i === 0} className={MOVE_BUTTON} aria-label={`Move ${label} up`}>
+                    <svg
+                      viewBox="0 0 20 20"
+                      className="h-5 w-5"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={2.5}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden
+                    >
+                      <path d="M5 12.5l5-5 5 5" />
+                    </svg>
+                  </button>
+                  <button
+                    name="op"
+                    value={`down:${id}`}
+                    disabled={i === prefs.order.length - 1}
+                    className={MOVE_BUTTON}
+                    aria-label={`Move ${label} down`}
+                  >
+                    <svg
+                      viewBox="0 0 20 20"
+                      className="h-5 w-5"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={2.5}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden
+                    >
+                      <path d="M5 7.5l5 5 5-5" />
+                    </svg>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="flex flex-wrap gap-2 border-t border-slate-100 px-2 pt-2 pb-1">
+            {ownLayout && (
+              <button name="op" value="reset" className="btn-secondary text-xs">
+                Use the Starting Layout
+              </button>
+            )}
+            {isAdmin(viewer) && (
+              <button name="op" value="everyone" className="btn-secondary text-xs">
+                Make This Everyone&apos;s Starting Layout
+              </button>
+            )}
+          </div>
+        </form>
+        {isAdmin(viewer) && (
+          <p className="px-2 pt-1 pb-1 text-xs text-slate-500">
+            The starting layout is what people see until they customize their own. Hide a panel for everyone in Admin settings › Customization.
+          </p>
+        )}
+      </div>
+    </details>
+  );
 
   return (
     <>
-      <PageHeader title="Dashboard" subtitle={formatDay(`${day} 00:00:00`)} />
+      {/* Customize sits beside the title (Jake, 2026-11-03); its panel drops down over the page. */}
+      <PageHeader title="Dashboard" subtitle={formatDay(`${day} 00:00:00`)} beside={customize} />
       {banner}
       {await NextGameCard(day, viewer.id)}
 
@@ -123,88 +207,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       <OpenShifts offers={offers} />
       {pollsPanel}
 
-      <details className="group mb-6">
-        <summary className="btn-secondary cursor-pointer list-none">Customize Dashboard</summary>
-        <div className="card mt-2 max-w-md p-2">
-          <p className="px-2 pt-1 pb-2 text-xs text-slate-500">Choose what you see and the order. Saved on this device.</p>
-          <form action={updateDashboard}>
-            <ul>
-              {prefs.order.map((id, i) => {
-                const label = WIDGETS.find((w) => w.id === id)!.label;
-                const shown = !prefs.hidden.includes(id);
-                return (
-                  <li key={id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-slate-50">
-                    <button
-                      name="op"
-                      value={`toggle:${id}`}
-                      role="switch"
-                      aria-checked={shown}
-                      aria-label={`Show ${label}`}
-                      className={`relative h-5 w-9 shrink-0 rounded-full transition ${shown ? "bg-brand" : "bg-slate-300"}`}
-                    >
-                      <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${shown ? "left-4.5" : "left-0.5"}`} />
-                    </button>
-                    <span className={`flex-1 text-sm ${shown ? "" : "text-slate-500"}`}>{label}</span>
-                    <button name="op" value={`up:${id}`} disabled={i === 0} className={MOVE_BUTTON} aria-label={`Move ${label} up`}>
-                      <svg
-                        viewBox="0 0 20 20"
-                        className="h-5 w-5"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth={2.5}
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden
-                      >
-                        <path d="M5 12.5l5-5 5 5" />
-                      </svg>
-                    </button>
-                    <button
-                      name="op"
-                      value={`down:${id}`}
-                      disabled={i === prefs.order.length - 1}
-                      className={MOVE_BUTTON}
-                      aria-label={`Move ${label} down`}
-                    >
-                      <svg
-                        viewBox="0 0 20 20"
-                        className="h-5 w-5"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth={2.5}
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden
-                      >
-                        <path d="M5 7.5l5 5 5-5" />
-                      </svg>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-            <div className="flex flex-wrap gap-2 border-t border-slate-100 px-2 pt-2 pb-1">
-              {ownLayout && (
-                <button name="op" value="reset" className="btn-secondary text-xs">
-                  Use the Starting Layout
-                </button>
-              )}
-              {isAdmin(viewer) && (
-                <button name="op" value="everyone" className="btn-secondary text-xs">
-                  Make This Everyone&apos;s Starting Layout
-                </button>
-              )}
-            </div>
-          </form>
-          {isAdmin(viewer) && (
-            <p className="px-2 pt-1 pb-1 text-xs text-slate-500">
-              The starting layout is what people see until they customize their own. Hide a panel for everyone in Admin settings › Customization.
-            </p>
-          )}
-        </div>
-      </details>
-
-      {visible.length === 0 && <Empty>Every panel is hidden. Use Customize Dashboard to turn some back on.</Empty>}
+      {visible.length === 0 && <Empty>Every panel is hidden. Use Customize at the top to turn some back on.</Empty>}
       <div className="space-y-8">
         {/* A panel with nothing to show today (Game Day Weather with no game) is left out. */}
         {visible.map(
@@ -318,14 +321,65 @@ async function NextGameCard(day: string, meId: number) {
   return <GameDayCard event={game} showType={typeById.get(game.showTypeId ?? -1)} meId={meId} now={now} />;
 }
 
+/**
+ * The next 7 days laid out like Who's Working Today (Jake, 2026-11-03): a card per day with a navy heading,
+ * then each event with its show type's color, Call and Air times, and how much of the crew is confirmed.
+ */
 async function UpcomingEvents(day: string) {
   const [events, showTypes] = await Promise.all([listEvents(day, addDays(day, 7)), listShowTypes()]);
   if (!events.length) return <Empty>No events in the next week.</Empty>;
   const typeById = new Map(showTypes.map((t) => [t.id, t]));
+  const days: { on: string; events: typeof events }[] = [];
+  for (const e of [...events].sort((a, b) => a.callTime.localeCompare(b.callTime))) {
+    const on = e.callTime.slice(0, 10);
+    const last = days.at(-1);
+    if (last?.on === on) last.events.push(e);
+    else days.push({ on, events: [e] });
+  }
   return (
-    <div className="grid gap-3 md:grid-cols-2">
-      {events.map((e) => (
-        <EventCard key={e.id} event={e} showType={typeById.get(e.showTypeId ?? -1)} />
+    <div className="space-y-4">
+      {days.map((d) => (
+        <div key={d.on} className="card overflow-hidden">
+          <h3 className="flex items-center gap-2 bg-brand px-4 py-2 text-sm text-white">
+            <span className="font-display text-base font-bold tracking-wide uppercase">{when(d.on, day)}</span>
+            <span className="text-xs text-white/75 tabular-nums">
+              {d.events.length} {d.events.length === 1 ? "event" : "events"}
+            </span>
+          </h3>
+          <ul className="divide-y divide-slate-100">
+            {d.events.map((e) => {
+              const type = typeById.get(e.showTypeId ?? -1);
+              const c = coverage(e);
+              return (
+                <li key={e.id} className={`border-l-4 ${showColor(type?.color).edge}`}>
+                  <Link
+                    href={`/events/${e.id}`}
+                    className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 text-sm hover:bg-slate-50"
+                  >
+                    <span className="min-w-0">
+                      <span className="flex min-w-0 items-center gap-1.5 font-medium">
+                        <SportIcon sport={sportOf({ ...e, showTypeName: type?.name })} className="h-4 w-4 shrink-0 text-slate-500" />
+                        <span className="truncate">{e.title}</span>
+                      </span>
+                      <span className="block truncate text-slate-500">{[type?.name, e.venue, e.outlet].filter(Boolean).join(" · ")}</span>
+                    </span>
+                    <span className="shrink-0 text-right">
+                      <span className="block text-slate-600 tabular-nums">
+                        Call {formatTime(e.callTime)} · Air {formatTime(e.startsAt)}
+                      </span>
+                      {c.total > 0 && (
+                        <span className="block text-xs text-slate-500 tabular-nums">
+                          {c.confirmed}/{c.total} confirmed
+                          {c.open > 0 && <span className="font-medium text-amber-700"> · {c.open} open</span>}
+                        </span>
+                      )}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       ))}
     </div>
   );

@@ -64,6 +64,7 @@ export async function NotificationReadiness() {
           {missing > 0 && <SendSetupSteps count={missing} disabled={!mailOn} />}
         </div>
         <PagedRows
+          size={10}
           head={
             <thead className="bg-slate-50 text-left text-xs text-slate-500">
               <tr>
