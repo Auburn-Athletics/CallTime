@@ -25,7 +25,8 @@ jobs:
   # Screen tests: builds the demo site, opens it in a real browser and walks the main screens
   # (sign in, every tab, clock card, publish box, phone width). See e2e/smoke.mjs.
   screens:
-    runs-on: ubuntu-latest
+    # Pinned: Playwright 1.56 has no browser build for newer Ubuntu runners.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
       SESSION_SECRET: ci-screen-tests-only-not-a-real-secret-0000
