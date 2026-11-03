@@ -8,6 +8,10 @@ export type ChangeAudience = "all" | "admin" | "scheduler" | "employee";
 export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
+  { date: "2026-11-03", for: "all", text: "Your profile now has a Season Stats card: games, shifts and hours worked this season, badges, the position you work most, and the sports you've covered. Admins see the same card on each person's Staff page." },
+  { date: "2026-11-03", for: "all", text: "The first time you open a tab, a short tip explains what it's for. Press Got It to hide it. Profile › Appearance › Show Tab Tips Again brings them back." },
+  { date: "2026-11-03", for: "admin", text: "Totals on Payroll, Reports and Time Clock now count up when the page opens." },
+  { date: "2026-11-03", for: "admin", text: "Behind the scenes: the two largest code files were split by tab, and every change is now checked in a real browser (sign in, every tab, the clock, the publish box, phone size) before it reaches the live site." },
   // November 1, 2026
   { date: "2026-11-02", for: "all", text: "A new game-day look: page titles and Dashboard headings use a bold sports font, everyone's initials have their own color, and the clock turns into a dark scoreboard while you're on the clock. Before clock-in opens, the Clock In button counts down the last hour." },
   { date: "2026-11-02", for: "all", text: "Schedule and Dashboard games show a sport icon (football, basketball, baseball, softball, volleyball, soccer) and a show type color stripe. On shift cards the icon stands in for the sport's name, so the opponent fits." },

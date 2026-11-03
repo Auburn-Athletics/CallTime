@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CountUpText } from "@/components/count-up";
 import { SegmentTabs } from "@/components/ui";
 import { features } from "@/lib/features";
 import { addDays, formatShortDay, today, weekStart } from "@/lib/time";
@@ -49,7 +50,7 @@ export function PayrollHeader({ path, from, to, actions }: { path: string; from?
   const qs = from && to ? `?from=${from}&to=${to}` : "";
   return (
     <>
-      <h1 className="mb-4 text-2xl font-semibold tracking-tight">Payroll</h1>
+      <h1 className="mb-4 font-display text-3xl leading-none font-bold tracking-wide uppercase sm:text-4xl">Payroll</h1>
       <SegmentTabs
         label="Payroll sections"
         className="mb-5"
@@ -100,7 +101,9 @@ export function Tile({ label, value }: { label: string; value: string | number }
   return (
     <div className="card px-4 py-3">
       <p className="text-xs font-medium text-slate-500">{label}</p>
-      <p className="text-2xl font-semibold tabular-nums">{value}</p>
+      <p className="font-display text-3xl font-bold tabular-nums">
+        <CountUpText text={value} />
+      </p>
     </div>
   );
 }

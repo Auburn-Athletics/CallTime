@@ -1,4 +1,5 @@
 import { workedHours } from "@/lib/clock";
+import { CountUpText } from "@/components/count-up";
 import Link from "next/link";
 import { clockForPerson } from "@/app/actions";
 import { LiveRefresh } from "@/components/live-refresh";
@@ -177,7 +178,9 @@ function Tile({ label, value, tone }: { label: string; value: number | string; t
   return (
     <div className="card p-4">
       <p className="text-xs text-slate-500">{label}</p>
-      <p className={`mt-1 text-2xl font-semibold tabular-nums ${color}`}>{value}</p>
+      <p className={`mt-1 font-display text-3xl font-bold tabular-nums ${color}`}>
+        <CountUpText text={value} />
+      </p>
     </div>
   );
 }

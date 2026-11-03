@@ -54,6 +54,11 @@ export default function CookiesPage() {
             <td>Until you clear your browser data</td>
           </tr>
           <tr>
+            <td>calltime-tips-seen (browser storage)</td>
+            <td>Remembers which tabs&rsquo; first-time tips you closed, so they don&rsquo;t show again.</td>
+            <td>Until you clear your browser data</td>
+          </tr>
+          <tr>
             <td>bgTone (browser storage)</td>
             <td>Remembers whether your department&rsquo;s background picture is light or dark, so text shows in a readable color.</td>
             <td>Until you clear your browser data</td>

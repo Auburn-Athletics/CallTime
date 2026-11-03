@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CountUpText } from "@/components/count-up";
 import { typeLabel } from "@/lib/employee-types";
 import { Avatar, Empty } from "@/components/ui";
 import { listPeople, payRateLookup, punchesBetween, scheduledHours } from "@/lib/data";
@@ -275,7 +276,9 @@ function Tile({ label, value }: { label: string; value: string }) {
   return (
     <div className="card p-4">
       <p className="text-xs text-slate-600">{label}</p>
-      <p className="text-xl font-semibold tabular-nums">{value}</p>
+      <p className="font-display text-2xl font-bold tabular-nums">
+        <CountUpText text={value} />
+      </p>
     </div>
   );
 }

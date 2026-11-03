@@ -21,3 +21,36 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+
+  # Screen tests: builds the demo site, opens it in a real browser and walks the main screens
+  # (sign in, every tab, clock card, publish box, phone width). See e2e/smoke.mjs.
+  screens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SESSION_SECRET: ci-screen-tests-only-not-a-real-secret-0000
+      DEMO_MODE: "1"
+      REMINDERS_TIMER: "off"
+      PGLITE_DIR: ${{ runner.temp }}/pglite
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - name: Start the demo site
+        run: |
+          PORT=3000 nohup npm start > next.log 2>&1 &
+          for i in $(seq 60); do curl -sf -o /dev/null http://localhost:3000/sign-in && exit 0; sleep 2; done
+          cat next.log; exit 1
+      - run: npm run test:screens
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screen-test-failures
+          path: |
+            e2e-results/
+            next.log

@@ -1,0 +1,114 @@
+// Screen tests (Jake, 2026-11-03): signs in to a running demo site in a real browser and walks the main
+// screens, so a broken page is caught on every push before it reaches the live site.
+//
+//   DEMO_MODE=1 SESSION_SECRET=... npm start          (any empty database; the demo fills it)
+//   E2E_URL=http://localhost:3000 node e2e/smoke.mjs
+//
+// CHROMIUM_PATH points at a browser already on the machine; otherwise Playwright's own is used.
+// Screenshots of every failure go to e2e-results/.
+import { chromium } from "playwright";
+import { mkdirSync } from "node:fs";
+
+const BASE = process.env.E2E_URL ?? "http://localhost:3000";
+const OUT = "e2e-results";
+mkdirSync(OUT, { recursive: true });
+
+const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+const failures = [];
+let passed = 0;
+
+async function test(name, viewport, fn) {
+  const context = await browser.newContext({ viewport });
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  try {
+    await fn(page);
+    if (errors.length) throw new Error(`Script error on the page: ${errors[0]}`);
+    passed++;
+    console.log(`  ✓ ${name}`);
+  } catch (e) {
+    failures.push(name);
+    console.log(`  ✗ ${name}\n      ${String(e.message ?? e).split("\n")[0]}`);
+    await page.screenshot({ path: `${OUT}/${name.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.png`, fullPage: true }).catch(() => {});
+  }
+  await context.close();
+}
+
+async function signIn(page, role) {
+  await page.goto(`${BASE}/sign-in`);
+  await page.getByRole("button", { name: `Sign in as ${role}` }).click();
+  await page.waitForURL((u) => !u.pathname.startsWith("/sign-in"), { timeout: 30_000 });
+}
+
+/** A page loaded when it shows its title and not the error screen. */
+async function opens(page, path, heading) {
+  const res = await page.goto(`${BASE}${path}`);
+  if (!res || res.status() >= 400) throw new Error(`${path} answered ${res?.status()}`);
+  if (await page.getByText("couldn't load").count()) throw new Error(`${path} showed the error screen`);
+  await page.getByRole("heading", { level: 1, name: heading }).first().waitFor({ timeout: 15_000 });
+}
+
+const desktop = { width: 1280, height: 900 };
+const phone = { width: 390, height: 844 };
+
+console.log(`Screen tests against ${BASE}`);
+
+await test("administrator opens every tab", desktop, async (page) => {
+  await signIn(page, "Administrator");
+  for (const [path, heading] of [
+    ["/", /dashboard/i],
+    ["/schedule", /schedule/i],
+    ["/time-clock", /time clock/i],
+    ["/leave", /leave/i],
+    ["/availability", /availability/i],
+    ["/staff", /staff/i],
+    ["/payroll", /payroll/i],
+    ["/reports", /reports/i],
+    ["/admin", /admin settings/i],
+    ["/profile", /,/],
+  ])
+    await opens(page, path, heading);
+});
+
+await test("dashboard shows the next game and the clock", desktop, async (page) => {
+  await signIn(page, "Administrator");
+  await page.getByRole("link", { name: /^Next game:/ }).waitFor({ timeout: 15_000 });
+  await page.getByRole("region", { name: "Time clock" }).waitFor();
+});
+
+await test("administrator takes a break and clocks back in", desktop, async (page) => {
+  await signIn(page, "Administrator");
+  const clock = page.getByRole("region", { name: "Time clock" });
+  await clock.getByRole("button", { name: "Take a Break" }).click();
+  await clock.getByText("On a Break").waitFor({ timeout: 15_000 });
+  await clock.getByRole("button", { name: "Clock Back In" }).click();
+  await clock.getByText(/On the Clock/).waitFor({ timeout: 15_000 });
+});
+
+await test("schedule opens the crew picker and the publish box", desktop, async (page) => {
+  await signIn(page, "Administrator");
+  await opens(page, "/schedule", /schedule/i);
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  await page.getByRole("dialog", { name: /publish schedule/i }).waitFor();
+  await page.keyboard.press("Escape");
+  await page.locator("button[title*='Select crew']").first().click();
+  await page.getByRole("dialog").getByRole("button", { name: "Update" }).waitFor({ timeout: 15_000 });
+});
+
+await test("employee home on a phone", phone, async (page) => {
+  await signIn(page, "Employee");
+  await page.getByRole("heading", { level: 1, name: /^hi,/i }).waitFor();
+  await page.getByRole("link", { name: /^Your next shift:/ }).waitFor({ timeout: 15_000 });
+  const tabs = page.getByRole("navigation").last();
+  if (!(await tabs.isVisible())) throw new Error("The phone tab bar isn't showing");
+});
+
+await test("scheduler opens the schedule on a phone", phone, async (page) => {
+  await signIn(page, "Scheduler");
+  await opens(page, "/schedule", /schedule/i);
+});
+
+await browser.close();
+console.log(`\n${passed} passed, ${failures.length} failed`);
+process.exit(failures.length ? 1 : 0);

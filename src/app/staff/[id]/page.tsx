@@ -1,4 +1,6 @@
 import { features } from "@/lib/features";
+import { seasonStats } from "@/lib/season-stats";
+import { SeasonStatsCard } from "@/components/season-stats";
 import { typeLabel } from "@/lib/employee-types";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -11,7 +13,7 @@ import { listAudit } from "@/lib/audit";
 import { Avatar, Empty, SegmentTabs } from "@/components/ui";
 import { getPerson, hoursWorked } from "@/lib/data";
 import { graduationLabel } from "@/lib/staff-list";
-import { addDays, formatDay, timeSince, today } from "@/lib/time";
+import { addDays, formatDay, timeSince, today, nowLocal } from "@/lib/time";
 import { AssignmentsSection, HourLimitSection, profileData, PscRateSection, ShiftSections } from "./profile-parts";
 import { isAdmin, listCustomRoles, requirePage, schedulerScope } from "@/lib/permissions";
 import { PermissionForm } from "@/app/admin/permissions";
@@ -29,7 +31,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   const scope = admin ? await schedulerScope(person.id) : null;
   const roles = admin ? await listCustomRoles() : [];
   const day = today();
-  const [data, worked, certs, certTypes, missingCerts, earned, allAchievements] = await Promise.all([
+  const [data, worked, certs, certTypes, missingCerts, earned, allAchievements, season] = await Promise.all([
     profileData(person, day),
     hoursWorked(person.id, addDays(day, 1)),
     certsOfPerson(person.id),
@@ -37,6 +39,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
     missingCertsOf(person.id),
     achievementsOf(person.id),
     admin ? listAchievements() : [],
+    seasonStats(person.id, nowLocal()),
   ]);
   const futureOff = person.unavailable.filter((u) => u.day >= day);
   const history = admin ? await listAudit({ personId: person.id, limit: 25 }) : [];
@@ -98,6 +101,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
           ]}
         />
       </header>
+      <SeasonStatsCard stats={season} name={person.firstName} badges={earned.length} />
 
       {admin && !person.approved && (
         <div className="card mb-6 border-amber-200 bg-amber-50 p-4">

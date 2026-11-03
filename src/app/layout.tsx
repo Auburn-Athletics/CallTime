@@ -14,6 +14,7 @@ import { BackgroundImage } from "@/components/background-image";
 import { readableOnWhite } from "@/lib/colors";
 import { getDb } from "@/db";
 import { DemoBanner } from "@/components/demo-banner";
+import { TabTips } from "@/components/tab-tips";
 import { ensureDemoData, isDemo } from "@/lib/demo";
 import { nowLocal, timePrefs } from "@/lib/time";
 import { features } from "@/lib/features";
@@ -139,6 +140,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
               requestKinds={requestKinds}
             />
             <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl px-4 pb-8 outline-none md:px-8">
+              {me && <TabTips role={me.role} token={me.scheduleToken} />}
               {children}
             </main>
             <LegalFooter />

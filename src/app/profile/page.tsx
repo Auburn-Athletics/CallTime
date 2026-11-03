@@ -14,11 +14,15 @@ import { addDays, today } from "@/lib/time";
 import { profileData, ShiftSections } from "@/app/staff/[id]/profile-parts";
 import { SignInSettings } from "@/components/sign-in-security";
 import { Appearance } from "@/components/appearance";
+import { ShowTipsAgain } from "@/components/tab-tips";
 import { signInMethods } from "@/lib/auth";
 import { PersonCertifications } from "@/components/certifications";
 import { Badges } from "@/components/achievements";
 import { achievementsOf } from "@/lib/achievements";
 import { certsOfPerson, missingCertsOf } from "@/lib/certifications";
+import { seasonStats } from "@/lib/season-stats";
+import { SeasonStatsCard } from "@/components/season-stats";
+import { nowLocal } from "@/lib/time";
 
 export const metadata = { title: "My profile" };
 
@@ -29,7 +33,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const { saved } = await searchParams;
   const day = today();
   const person = (await getPerson(me.id))!;
-  const [prefs, { publicKey }, data, signIn, certs, missingCerts, earned] = await Promise.all([
+  const [prefs, { publicKey }, data, signIn, certs, missingCerts, earned, season] = await Promise.all([
     notifyPrefs(me.id),
     vapidKeys(),
     profileData(person, day),
@@ -37,6 +41,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
     certsOfPerson(me.id),
     missingCertsOf(me.id),
     achievementsOf(me.id),
+    seasonStats(me.id, nowLocal()),
   ]);
 
   return (
@@ -57,6 +62,8 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
           </Link>
         </div>
       </header>
+
+      <SeasonStatsCard stats={season} name={me.firstName} badges={earned.length} />
 
       {saved && (
         <p className="mb-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">
@@ -91,6 +98,10 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             <h2 className="font-semibold">Appearance</h2>
             <p className="mb-3 text-sm text-slate-500">Dark mode for this device.</p>
             <Appearance />
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4">
+              <p className="text-sm text-slate-500">Each tab shows a few tips the first time you open it.</p>
+              <ShowTipsAgain />
+            </div>
           </section>
         </div>
 

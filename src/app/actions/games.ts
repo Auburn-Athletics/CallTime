@@ -1,0 +1,582 @@
+"use server";
+
+import { departmentForNew, requireHere } from "@/lib/department";
+import { and, eq, inArray, isNull, ne, or } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { getDb } from "@/db";
+import { events, positions, shifts, showTypes } from "@/db/schema";
+import { eligibleByPosition, lateByPosition, onShowByPosition, getEvent } from "@/lib/data";
+import { audit } from "@/lib/audit";
+import { isAdmin, publishCheck, viewer } from "@/lib/permissions";
+import { notify } from "@/lib/notify";
+import { publishPosition } from "@/app/schedule/tools-actions";
+import { addDays, dayKey, formatDay, formatTime, fromInputValue, toDate } from "@/lib/time";
+
+import { optional, id, needGames, needSchedule, needShift, fields, positionName, NOT_RELEASED } from "./shared";
+
+const eventInput = z
+  .object({
+    title: z.string().trim().min(1, "Give the event a title"),
+    showTypeId: z
+      .string()
+      .optional()
+      .transform((v) => (v ? Number(v) : null)),
+    sport: optional,
+    venue: optional,
+    outlet: optional,
+    callTime: z.string().min(1).transform(fromInputValue),
+    startsAt: z.string().min(1).transform(fromInputValue),
+    endsAt: z.string().min(1).transform(fromInputValue),
+    notes: optional,
+  })
+  .refine((e) => e.callTime <= e.startsAt && e.startsAt < e.endsAt, {
+    message: "Call time must be before the start, and the start before the end",
+  });
+
+/**
+ * Positions picked on the new-game form: a checked "pos-<id>" box with a
+ * "count-<id>" number beside it.
+ */
+function pickedPositions(form: FormData, prefix = "") {
+  return [...form.keys()]
+    .filter((k) => k.startsWith(`pos${prefix}-`))
+    .map((k) => {
+      const positionId = id.parse(k.slice(`pos${prefix}-`.length));
+      const count = z.coerce
+        .number()
+        .int()
+        .min(1)
+        .max(30)
+        .catch(1)
+        .parse(form.get(`count${prefix}-${positionId}`));
+      return { positionId, count };
+    });
+}
+
+const newGameInput = z
+  .object({
+    title: z.string().trim().min(1, "Give the game a name"),
+    showTypeId: z.coerce.number().int().positive(),
+    // A second crew on the same game, e.g. videoboard alongside broadcast.
+    showTypeId2: z.coerce.number().int().positive().optional().catch(undefined),
+    day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    start: z.string().regex(/^\d{2}:\d{2}$/),
+    // On air (the game's start); empty means it starts at call time.
+    onAir: z
+      .string()
+      .regex(/^(\d{2}:\d{2})?$/)
+      .optional(),
+    end: z.string().regex(/^\d{2}:\d{2}$/),
+    // The second crew's own call time, on air and end (Jake, 2026-10-13); empty means the same as the first crew's.
+    start2: z
+      .string()
+      .regex(/^\d{2}:\d{2}$/)
+      .optional()
+      .catch(undefined),
+    onAir2: z
+      .string()
+      .regex(/^(\d{2}:\d{2})?$/)
+      .optional()
+      .catch(undefined),
+    end2: z
+      .string()
+      .regex(/^\d{2}:\d{2}$/)
+      .optional()
+      .catch(undefined),
+    notes: optional,
+  })
+  .transform((g) => {
+    const times = (start: string, onAir: string | undefined, end: string) => {
+      const callTime = `${g.day} ${start}:00`;
+      // Times earlier than the call time are after midnight.
+      const at = (t: string) => `${t < start ? addDays(g.day, 1) : g.day} ${t}:00`;
+      const endsAt = end === start ? `${addDays(g.day, 1)} ${end}:00` : at(end);
+      const startsAt = onAir ? at(onAir) : callTime;
+      return { callTime, startsAt: startsAt > endsAt ? callTime : startsAt, endsAt };
+    };
+    return {
+      game: { title: g.title, showTypeId: g.showTypeId, notes: g.notes, ...times(g.start, g.onAir, g.end) },
+      showTypeId2: g.showTypeId2 !== g.showTypeId ? g.showTypeId2 : undefined,
+      times2: times(g.start2 ?? g.start, g.start2 ? g.onAir2 : g.onAir, g.end2 ?? g.end),
+    };
+  });
+
+/** At most this many games from one New Game with Repeat. */
+const MAX_REPEATS = 60;
+
+/**
+ * The days a new game happens, as day offsets from its first day: just that
+ * day, or with repeatDays (weekdays 0-6) every one of those weekdays from the
+ * first day through untilDay.
+ */
+function repeatDaysFrom(form: FormData, firstDay: string): number[] | { error: string } {
+  const weekdays = [...new Set(form.getAll("repeatDays").map(Number))].filter((d) => Number.isInteger(d) && d >= 0 && d <= 6);
+  if (!weekdays.length) return [0];
+  const until = String(form.get("untilDay") ?? "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(until) || until < firstDay) return { error: "Pick the last day it repeats." };
+  const offsets = [0];
+  for (let n = 1, d = addDays(firstDay, 1); d <= until; n++, d = addDays(d, 1)) {
+    if (weekdays.includes(toDate(d).getUTCDay())) offsets.push(n);
+    if (offsets.length > MAX_REPEATS) return { error: `That repeats more than ${MAX_REPEATS} times. Pick an earlier last day.` };
+  }
+  return offsets;
+}
+
+/**
+ * Creates a game from the schedule: show type, the positions it needs, times,
+ * and notes for the crew. With a second show type (broadcast and videoboard on
+ * one game) it creates one event per crew, linked by groupId, first crew first.
+ */
+export async function createEvent(form: FormData) {
+  const { game, showTypeId2, times2 } = newGameInput.parse(fields(form));
+  await requireHere(showTypes, game.showTypeId, showTypeId2);
+  await needGames(game.showTypeId);
+  if (showTypeId2) await needGames(showTypeId2);
+  const db = await getDb();
+  const crews = [
+    { showTypeId: game.showTypeId, picked: pickedPositions(form), times: { callTime: game.callTime, startsAt: game.startsAt, endsAt: game.endsAt } },
+  ];
+  if (showTypeId2) crews.push({ showTypeId: showTypeId2, picked: pickedPositions(form, "2"), times: times2 });
+  await requireHere(positions, ...crews.flatMap((c) => c.picked.map((p) => p.positionId)));
+  // The sport picked for a show type with sports (Jake, 2026-10-29), saved on the game; a crew with none takes the other's.
+  const sportOf = (key: string) =>
+    String(form.get(key) ?? "")
+      .trim()
+      .slice(0, 40) || null;
+  const sports = [sportOf("sport"), sportOf("sport2")];
+  // Repeat (Jake, 2026-10-14, for weekly trainings): the same game on the picked weekdays through the last day.
+  const days = repeatDaysFrom(form, dayKey(game.callTime));
+  if ("error" in days) throw new Error(days.error);
+  const shift = (ts: string, n: number) => `${addDays(ts.slice(0, 10), n)}${ts.slice(10)}`;
+  const moved = (t: { callTime: string; startsAt: string; endsAt: string }, n: number) => ({
+    callTime: shift(t.callTime, n),
+    startsAt: shift(t.startsAt, n),
+    endsAt: shift(t.endsAt, n),
+  });
+  // New games go in this department (the show type's, when it has one: migration 0056).
+  const departmentId = await departmentForNew();
+  // All games, crews and shifts are saved together, or none are.
+  const ids = await db.transaction(async (tx) => {
+    const ids: number[] = [];
+    for (const offset of days) {
+      let groupId: number | null = null;
+      for (const [i, crew] of crews.entries()) {
+        const times = moved(crew.times, offset);
+        const sport = sports[i] ?? sports[1 - i] ?? null;
+        const [{ id: eventId }]: { id: number }[] = await tx
+          .insert(events)
+          .values({ ...game, ...times, showTypeId: crew.showTypeId, groupId, departmentId, ...(sport ? { sport } : {}) })
+          .returning({ id: events.id });
+        if (crews.length > 1 && groupId == null) {
+          groupId = eventId;
+          await tx.update(events).set({ groupId }).where(eq(events.id, eventId));
+        }
+        ids.push(eventId);
+        const newShifts = crew.picked.flatMap((p) =>
+          Array.from({ length: p.count }, () => ({ eventId, positionId: p.positionId, startsAt: times.callTime, endsAt: times.endsAt })),
+        );
+        if (newShifts.length) await tx.insert(shifts).values(newShifts);
+      }
+    }
+    return ids;
+  });
+  await audit(
+    "game.created",
+    `Added ${game.title}, ${formatDay(game.callTime)} ${formatTime(game.callTime)}${crews.length > 1 ? " (two crews)" : ""}${
+      days.length > 1 ? `, repeating ${days.length} times through ${formatDay(shift(game.callTime, days[days.length - 1]))}` : ""
+    }.`,
+    { eventId: ids[0] },
+  );
+  revalidatePath("/", "layout");
+  // From the schedule's + (Jake, 2026-10-14) the scheduler stays on the schedule.
+  if (form.get("stay")) return;
+  redirect(`/events/${ids[0]}`);
+}
+
+export async function updateEvent(form: FormData) {
+  const eventId = id.parse(form.get("id"));
+  await requireHere(events, eventId);
+  const data = eventInput.parse(fields(form));
+  await requireHere(showTypes, data.showTypeId);
+  const db = await getDb();
+  const [before] = await db.select().from(events).where(eq(events.id, eventId));
+  await needGames(before?.showTypeId ?? null);
+  if (data.showTypeId !== (before?.showTypeId ?? null)) await needGames(data.showTypeId);
+  // The game's other crews share the name, place and notes. Each crew can have its own
+  // times (Jake, 2026-10-13); a crew that had the same times as this one keeps matching it.
+  const { title, sport, venue, outlet, notes, callTime, startsAt, endsAt } = data;
+  await db.transaction(async (tx) => {
+    await tx.update(events).set(data).where(eq(events.id, eventId));
+    const shared = { title, sport, venue, outlet, notes };
+    const others = before?.groupId
+      ? await tx
+          .select()
+          .from(events)
+          .where(and(eq(events.groupId, before.groupId), ne(events.id, eventId)))
+      : [];
+    const sameTimes = (e: typeof before) =>
+      !!before && e.callTime === before.callTime && e.startsAt === before.startsAt && e.endsAt === before.endsAt;
+    if (others.length)
+      await tx
+        .update(events)
+        .set(shared)
+        .where(
+          inArray(
+            events.id,
+            others.map((e) => e.id),
+          ),
+        );
+    const following = others.filter(sameTimes).map((e) => e.id);
+    if (following.length) await tx.update(events).set({ callTime, startsAt, endsAt }).where(inArray(events.id, following));
+    // Shifts that still had their crew's old times follow the new ones.
+    const crewIds = [eventId, ...following];
+    if (before) {
+      await tx
+        .update(shifts)
+        .set({ startsAt: callTime })
+        .where(and(inArray(shifts.eventId, crewIds), eq(shifts.startsAt, before.callTime)));
+      await tx
+        .update(shifts)
+        .set({ endsAt })
+        .where(and(inArray(shifts.eventId, crewIds), eq(shifts.endsAt, before.endsAt)));
+    }
+  });
+  const moved = before && (before.callTime !== callTime || before.endsAt !== endsAt);
+  await audit("game.updated", `Edited ${title}${moved ? `: now ${formatDay(callTime)} ${formatTime(callTime)} – ${formatTime(endsAt)}` : ""}.`, {
+    eventId,
+  });
+  revalidatePath("/", "layout");
+  redirect(`/events/${eventId}`);
+}
+
+export async function deleteEvent(form: FormData) {
+  const eventId = id.parse(form.get("id"));
+  await requireHere(events, eventId);
+  const db = await getDb();
+  const [event] = await db
+    .select({ showTypeId: events.showTypeId, groupId: events.groupId, title: events.title, callTime: events.callTime })
+    .from(events)
+    .where(eq(events.id, eventId));
+  await needGames(event?.showTypeId ?? null);
+  // Deleting a game deletes all its crews.
+  if (event?.groupId) {
+    const crews = await db.select({ showTypeId: events.showTypeId }).from(events).where(eq(events.groupId, event.groupId));
+    for (const c of crews) await needGames(c.showTypeId);
+    await db.delete(events).where(or(eq(events.groupId, event.groupId), eq(events.id, event.groupId)));
+  } else await db.delete(events).where(eq(events.id, eventId));
+  if (event) await audit("game.deleted", `Deleted ${event.title}, ${formatDay(event.callTime)}.`, { eventId: event.groupId ?? eventId });
+  revalidatePath("/", "layout");
+  redirect("/schedule");
+}
+
+export async function addShift(form: FormData) {
+  const eventId = id.parse(form.get("eventId"));
+  const positionId = id.parse(form.get("positionId"));
+  await requireHere(events, eventId);
+  await requireHere(positions, positionId);
+  const db = await getDb();
+  const [event] = await db.select().from(events).where(eq(events.id, eventId));
+  if (!event) return;
+  await needSchedule(event.showTypeId, positionId);
+  await db.insert(shifts).values({ eventId, positionId, startsAt: event.callTime, endsAt: event.endsAt });
+  await audit("shift.added", `Added a ${await positionName(positionId)} spot to ${event.title}.`, { eventId });
+  revalidatePath(`/events/${eventId}`);
+}
+
+/**
+ * Adds spots for a position on a game from the schedule (Jake, 2026-10-13), for
+ * one that was forgotten. They use the position's times on the game if it has
+ * spots already, else the game's call and end time.
+ */
+export async function addPositionShifts(eventId: number, positionId: number, count: number) {
+  const event = await getEvent(id.parse(eventId));
+  if (!event) return { error: "That game is gone. Refresh the page." };
+  await needSchedule(event.showTypeId, id.parse(positionId));
+  const n = z.coerce.number().int().min(1).max(30).catch(1).parse(count);
+  const base = event.shifts.find((s) => s.positionId === positionId && !s.pickup);
+  const startsAt = base?.startsAt ?? event.callTime;
+  const endsAt = base?.endsAt ?? event.endsAt;
+  const db = await getDb();
+  await db.insert(shifts).values(Array.from({ length: n }, () => ({ eventId, positionId, startsAt, endsAt })));
+  await audit("shift.added", `Added ${n} ${await positionName(positionId)} ${n === 1 ? "spot" : "spots"} to ${event.title}.`, { eventId });
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/**
+ * The crew picker's Delete shift (Jake, 2026-10-13): takes the position off the
+ * game, every spot for it. People who could already see their shift are told.
+ */
+export async function deletePositionShifts(eventId: number, positionId: number) {
+  const event = await getEvent(id.parse(eventId));
+  if (!event) return;
+  await needSchedule(event.showTypeId, id.parse(positionId));
+  const gone = event.shifts.filter((s) => s.positionId === positionId);
+  if (!gone.length) return;
+  const db = await getDb();
+  await db.delete(shifts).where(
+    inArray(
+      shifts.id,
+      gone.map((s) => s.id),
+    ),
+  );
+  for (const s of gone)
+    if (s.personId && s.publishedAt)
+      await notify(s.personId, "changed", {
+        subject: "Your schedule changed",
+        text: `You're no longer on ${event.title}, ${s.positionName}, ${formatDay(s.startsAt)} ${formatTime(s.startsAt)} – ${formatTime(s.endsAt)}. That shift was removed.`,
+      });
+  const names = gone.flatMap((s) => (s.personName ? [s.personName] : []));
+  await audit("position.removed", `Took ${gone[0].positionName} off ${event.title}${names.length ? ` (was ${names.join(", ")})` : ""}.`, { eventId });
+  revalidatePath("/", "layout");
+}
+
+export async function removeShift(form: FormData) {
+  const shiftId = id.parse(form.get("shiftId"));
+  await requireHere(shifts, shiftId);
+  await needShift(shiftId);
+  const db = await getDb();
+  const [shift] = await db.delete(shifts).where(eq(shifts.id, shiftId)).returning();
+  if (shift)
+    await audit("shift.removed", `Removed a ${await positionName(shift.positionId)} spot.`, { eventId: shift.eventId, personId: shift.personId });
+  revalidatePath(`/events/${shift?.eventId ?? ""}`);
+}
+
+/**
+ * Sets who works one position on an event, from the crew picker. People
+ * removed from the list free their shift; people added fill open shifts
+ * first, then get a new shift if the position is already full.
+ */
+export async function setPositionCrew(form: FormData) {
+  await applyCrew(form);
+}
+
+/**
+ * The crew picker's Update and Publish buttons: Update puts the picked people
+ * on the position; Publish does that and then publishes the position, which
+ * notifies them (Jake, 2026-10-13).
+ */
+export async function saveCrew(_prev: { ok?: string; error?: string } | null, form: FormData): Promise<{ ok?: string; error?: string }> {
+  const publish = form.get("intent") === "publish";
+  // Administrators publish; schedulers what Admin settings › Scheduler Publishing allows (Jake, 2026-10-21).
+  const v = await viewer();
+  const event = await getEvent(id.parse(form.get("eventId")));
+  const mayPublish = !!event && (await publishCheck(v))(event.showTypeId, id.parse(form.get("positionId")));
+  if (publish && !mayPublish) return { error: "Only administrators can publish games. Use Update to save the crew." };
+  const saved = await applyCrew(form);
+  if (!saved) return { error: "That game is gone. Go back and refresh." };
+  if (!publish)
+    return { ok: mayPublish ? "Updated. Publish when you're ready to notify them." : "Updated. An administrator will publish it and notify them." };
+  const r = await publishPosition(saved.eventId, saved.positionId);
+  if (!r.shifts) return { ok: "Updated. Everything here was already published." };
+  const told = r.people + r.openNotified;
+  return { ok: `Published. ${told} ${told === 1 ? "person was" : "people were"} notified.` };
+}
+
+// Scheduled people go straight on as confirmed; there's no confirm step (Jake, 2026-10-13).
+async function applyCrew(form: FormData) {
+  const eventId = id.parse(form.get("eventId"));
+  const positionId = id.parse(form.get("positionId"));
+  await requireHere(events, eventId);
+  await requireHere(positions, positionId);
+  const selected = [...new Set(form.getAll("personIds").map((v) => id.parse(v)))];
+
+  const event = await getEvent(eventId);
+  if (!event) return null;
+  await needSchedule(event.showTypeId, positionId);
+  // Only people the picker would have offered can be put on the position.
+  const offered = (await eligibleByPosition(event))[positionId] ?? [];
+  // People free within an hour after call time can be added too, called in when they're free (Jake, 2026-10-14).
+  const late = new Map(((await lateByPosition(event))[positionId] ?? []).map((p) => [p.id, p.freeAt]));
+  // People on another position on this game can be moved here; their other spot opens up (Jake, 2026-10-14).
+  const onShow = new Map(((await onShowByPosition(event))[positionId] ?? []).map((p) => [p.id, p]));
+  const allowed = new Set([...offered.map((p) => p.id), ...late.keys(), ...onShow.keys()]);
+  const wanted = selected.filter((p) => allowed.has(p));
+
+  const db = await getDb();
+  const current = event.shifts.filter((s) => s.positionId === positionId);
+  // Call and end times from the picker (Jake, 2026-10-13): the position's shifts on the game's
+  // times move to them; people given their own times keep those.
+  const base = current.find((s) => !s.pickup) ?? current[0];
+  const was = { startsAt: base?.startsAt ?? event.callTime, endsAt: base?.endsAt ?? event.endsAt };
+  let times = was;
+  const hm = /^\d{2}:\d{2}$/;
+  const callAt = String(form.get("callAt") ?? "");
+  const endAt = String(form.get("endAt") ?? "");
+  if (hm.test(callAt) && hm.test(endAt)) {
+    const day = dayKey(was.startsAt);
+    times = { startsAt: `${day} ${callAt}:00`, endsAt: `${endAt <= callAt ? addDays(day, 1) : day} ${endAt}:00` };
+  }
+  const timesChanged = times.startsAt !== was.startsAt || times.endsAt !== was.endsAt;
+  // People taken off a shift they could already see, to tell once the change is saved.
+  const removed: { personId: number; personName: string | null; positionName: string; startsAt: string; endsAt: string; told: boolean }[] = [];
+  const addedIds: number[] = [];
+  let openChange = 0;
+
+  // Every change to the position is saved together, or none is.
+  await db.transaction(async (tx) => {
+    if (timesChanged) {
+      const moving = current.filter((s) => s.startsAt === was.startsAt && s.endsAt === was.endsAt).map((s) => s.id);
+      if (moving.length)
+        await tx
+          .update(shifts)
+          .set({ ...times, seenAt: null, publishedAt: null })
+          .where(inArray(shifts.id, moving));
+      for (const s of current) if (moving.includes(s.id)) Object.assign(s, times, { publishedAt: null });
+    }
+    for (const s of current) {
+      if (s.personId && !wanted.includes(s.personId)) {
+        await tx
+          .update(shifts)
+          .set({ personId: null, status: "open", seenAt: null, publishedAt: null, ...NOT_RELEASED })
+          .where(eq(shifts.id, s.id));
+        removed.push({
+          personId: s.personId,
+          personName: s.personName,
+          positionName: s.positionName,
+          startsAt: s.startsAt,
+          endsAt: s.endsAt,
+          told: !!s.publishedAt,
+        });
+        s.personId = null;
+      }
+    }
+    // People fill the position's unfilled spots, not its open shifts (those stay posted for pickup).
+    const open = current.filter((s) => !s.personId && !s.pickup);
+    for (const personId of wanted.filter((p) => !current.some((s) => s.personId === p))) {
+      addedIds.push(personId);
+      const moving = onShow.get(personId);
+      if (moving) {
+        await tx
+          .update(shifts)
+          .set({ personId: null, status: "open", seenAt: null, publishedAt: null, ...NOT_RELEASED })
+          .where(eq(shifts.id, moving.shiftId));
+      }
+      const slot = open.shift();
+      // Someone coming late gets their own call time, when they're free.
+      const freeAt = late.get(personId);
+      const lateStart = freeAt && freeAt > (slot?.startsAt ?? times.startsAt) && freeAt < (slot?.endsAt ?? times.endsAt) ? { startsAt: freeAt } : {};
+      if (slot) {
+        await tx
+          .update(shifts)
+          .set({ personId, status: "confirmed", seenAt: null, publishedAt: null, ...NOT_RELEASED, ...lateStart })
+          .where(eq(shifts.id, slot.id));
+      } else {
+        await tx.insert(shifts).values({
+          eventId,
+          positionId,
+          personId,
+          status: "confirmed",
+          startsAt: times.startsAt,
+          endsAt: times.endsAt,
+          ...lateStart,
+        });
+      }
+    }
+
+    // Open shifts: how many spots stay posted for qualified, available crew to pick up.
+    if (form.has("openShifts")) {
+      const wantOpen = Math.min(MAX_OPEN_SHIFTS, Math.max(0, Math.floor(Number(form.get("openShifts")) || 0)));
+      const posted = current.filter((s) => s.pickup && !s.personId);
+      openChange = wantOpen - posted.length;
+      if (posted.length > wantOpen) {
+        await tx.delete(shifts).where(
+          inArray(
+            shifts.id,
+            posted.slice(wantOpen).map((s) => s.id),
+          ),
+        );
+      } else if (posted.length < wantOpen) {
+        await tx.insert(shifts).values(
+          Array.from({ length: wantOpen - posted.length }, () => ({
+            eventId,
+            positionId,
+            pickup: true,
+            startsAt: times.startsAt,
+            endsAt: times.endsAt,
+          })),
+        );
+      }
+    }
+  });
+
+  // Someone taken off a shift they could already see hears about it right away.
+  for (const r of removed.filter((r) => r.told)) {
+    await notify(r.personId, "changed", {
+      subject: "Your schedule changed",
+      text: `You're no longer on ${event.title}, ${r.positionName}, ${formatDay(r.startsAt)} ${formatTime(r.startsAt)} – ${formatTime(r.endsAt)}.`,
+    });
+  }
+
+  const positionLabel = current[0]?.positionName ?? (await positionName(positionId));
+  const nameOf = (pid: number) => offered.find((p) => p.id === pid)?.name ?? `#${pid}`;
+  const changes = [
+    addedIds.length && `added ${addedIds.map(nameOf).join(", ")}`,
+    removed.length && `took off ${removed.map((r) => r.personName ?? `#${r.personId}`).join(", ")}`,
+    timesChanged && `times now ${formatTime(times.startsAt)} – ${formatTime(times.endsAt)}`,
+    openChange > 0 && `posted ${openChange} more open ${openChange === 1 ? "shift" : "shifts"}`,
+    openChange < 0 && `removed ${-openChange} open ${openChange === -1 ? "shift" : "shifts"}`,
+  ].filter(Boolean);
+  if (changes.length) await audit("crew.saved", `${event.title}, ${positionLabel}: ${changes.join("; ")}.`, { eventId });
+
+  revalidatePath("/", "layout");
+  return { eventId, positionId };
+}
+
+/**
+ * Coverage: turns a position's empty spots on a game into open shifts crew can
+ * pick up themselves. An administrator's also go out right away (publishing
+ * the position); a scheduler's wait for an administrator to publish.
+ */
+export async function postOpenShifts(form: FormData) {
+  const eventId = id.parse(form.get("eventId"));
+  const positionId = id.parse(form.get("positionId"));
+  await requireHere(events, eventId);
+  await requireHere(positions, positionId);
+  const event = await getEvent(eventId);
+  if (!event) return;
+  await needSchedule(event.showTypeId, positionId);
+  const db = await getDb();
+  const posted = await db
+    .update(shifts)
+    .set({ pickup: true, publishedAt: null })
+    .where(and(eq(shifts.eventId, eventId), eq(shifts.positionId, positionId), isNull(shifts.personId), eq(shifts.pickup, false)))
+    .returning({ id: shifts.id });
+  if (!posted.length) return;
+  const name = event.shifts.find((s) => s.positionId === positionId)?.positionName ?? (await positionName(positionId));
+  await audit(
+    "coverage.posted",
+    `Posted ${posted.length} empty ${name} ${posted.length === 1 ? "spot" : "spots"} on ${event.title} as open shifts.`,
+    {
+      eventId,
+    },
+  );
+  if (isAdmin(await viewer())) await publishPosition(eventId, positionId);
+  revalidatePath("/", "layout");
+}
+
+/** The most open shifts one position on a game can have. */
+const MAX_OPEN_SHIFTS = 100;
+
+export async function updateShiftTimes(form: FormData) {
+  const shiftId = id.parse(form.get("shiftId"));
+  await requireHere(shifts, shiftId);
+  await needShift(shiftId);
+  const startsAt = fromInputValue(z.string().min(1).parse(form.get("startsAt")));
+  const endsAt = fromInputValue(z.string().min(1).parse(form.get("endsAt")));
+  if (endsAt <= startsAt) return;
+  const db = await getDb();
+  const [shift] = await db.update(shifts).set({ startsAt, endsAt, seenAt: null, publishedAt: null }).where(eq(shifts.id, shiftId)).returning();
+  if (shift)
+    await audit(
+      "shift.times",
+      `Changed a ${await positionName(shift.positionId)} shift to ${formatDay(startsAt)} ${formatTime(startsAt)} – ${formatTime(endsAt)}.`,
+      {
+        eventId: shift.eventId,
+        personId: shift.personId,
+      },
+    );
+  revalidatePath("/", "layout");
+}
