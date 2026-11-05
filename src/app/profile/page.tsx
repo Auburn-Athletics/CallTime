@@ -74,7 +74,11 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
         <div className="min-w-0 space-y-6 lg:col-span-3">
           <form action={updateMyProfile} className="card space-y-6 p-5">
             <h2 className="font-semibold">My information</h2>
-            <ProfileFields person={me} photoUrl={me.photoVersion ? `/people/${me.id}/photo?v=${encodeURIComponent(me.photoVersion)}` : null} />
+            <ProfileFields
+              lockType
+              person={me}
+              photoUrl={me.photoVersion ? `/people/${me.id}/photo?v=${encodeURIComponent(me.photoVersion)}` : null}
+            />
             <button className="btn-primary">Save</button>
           </form>
 

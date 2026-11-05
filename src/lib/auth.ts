@@ -64,9 +64,14 @@ export async function startSession(personId: number) {
 }
 
 /** Where to go after signing in: the page they asked for, if it's one of ours. */
+/**
+ * Where to go after signing in, only ever a path on this site. Browsers treat "/\" like "//" (a different
+ * site), and control characters can be stripped to the same thing, so those are refused too.
+ */
 export const safeNext = (next: unknown) => {
   const to = String(next ?? "");
-  return to.startsWith("/") && !to.startsWith("//") ? to : "/";
+  if (!to.startsWith("/") || to.startsWith("//") || to.includes("\\") || /[\u0000-\u001f\u007f]/.test(to)) return "/";
+  return to;
 };
 
 // Right after an emailed-code sign-in, setting a password doesn't need the old one (that's "Forgot password").

@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { safeNext } from "@/lib/auth";
 import { notifyPrefs } from "@/lib/notify";
 import { vapidKeys } from "@/lib/push";
 import { currentPerson } from "@/lib/session";
@@ -16,6 +17,6 @@ export default async function WelcomePage({ searchParams }: { searchParams: Prom
   if (!me) redirect("/sign-in");
   const { next } = await searchParams;
   const [prefs, { publicKey }] = await Promise.all([notifyPrefs(me.id), vapidKeys()]);
-  const to = next?.startsWith("/") && !next.startsWith("//") ? next : "/";
+  const to = safeNext(next);
   return <SetupGuide firstName={me.firstName} email={me.email} prefs={prefs} vapidKey={publicKey} next={to} admin={me.role === "admin"} />;
 }

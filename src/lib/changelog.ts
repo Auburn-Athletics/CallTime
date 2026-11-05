@@ -8,6 +8,8 @@ export type ChangeAudience = "all" | "admin" | "scheduler" | "employee";
 export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
+  { date: "2026-11-05", for: "all", text: "Security: sign-in links can only send you to pages inside CallTime, and shared documents now need an active, signed-in account." },
+  { date: "2026-11-05", for: "all", text: "Profile: your employee type and Banner ID now show as plain text. An administrator changes them from your Staff page." },
   { date: "2026-11-03", for: "all", text: "Dashboard: Customize now sits right beside the Dashboard title at the top." },
   { date: "2026-11-03", for: "scheduler", text: "Dashboard: Events in the Next 7 Days is laid out like Who's Working Today, with a navy heading for each day and each event's show type color, Call and Air times, and how many are confirmed." },
   { date: "2026-11-03", for: "all", text: "While you're on the clock, the clock card looks like the Countdown to the next game: your position, the time worked so far, and Take a Break and Clock Out side by side." },
