@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { notifyEvent, people, pushSubscriptions } from "@/db/schema";
+import { safeNext } from "@/lib/auth";
 import { notifyPrefs, setChannelPrefs } from "@/lib/notify";
 import { eventsFor } from "@/lib/notify-options";
 import { currentPerson } from "@/lib/session";
@@ -70,8 +71,7 @@ export async function removePushSubscription(endpoint: string) {
 /** Finishes the first-sign-in step and goes on to where they were headed. */
 export async function finishNotificationSetup(form: FormData) {
   await markNotificationsSet();
-  const next = String(form.get("next") ?? "/");
-  redirect(next.startsWith("/") && !next.startsWith("//") ? next : "/");
+  redirect(safeNext(form.get("next")));
 }
 
 /**

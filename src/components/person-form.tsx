@@ -11,7 +11,18 @@ import { showColor } from "@/lib/show-colors";
  * `joining` is the new-hire link (Join): every field is required there, the
  * picture and phone number too (Jake, 2026-10-14).
  */
-export function ProfileFields({ person, photoUrl, joining = false }: { person?: Person; photoUrl?: string | null; joining?: boolean }) {
+export function ProfileFields({
+  person,
+  photoUrl,
+  joining = false,
+  lockType = false,
+}: {
+  person?: Person;
+  photoUrl?: string | null;
+  joining?: boolean;
+  /** My Profile: employee type and Banner ID are shown but only an administrator changes them (OWASP review, 2026-11-05). */
+  lockType?: boolean;
+}) {
   // Staff › Employee Types: the department's own names, each working like a built-in kind.
   const types = employeeTypeList();
   const [typeId, setTypeId] = useState<number | undefined>(
@@ -79,30 +90,44 @@ export function ProfileFields({ person, photoUrl, joining = false }: { person?: 
           className="input"
         />
       </label>
-      <fieldset className="sm:col-span-2">
-        <legend className="label">Employee type</legend>
-        <div className="flex flex-wrap gap-2">
-          <input type="hidden" name="type" value={type} />
-          {types.map((t) => (
-            <label
-              key={t.id}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm has-[:checked]:border-brand has-[:checked]:bg-brand-light has-[:checked]:font-medium"
-            >
-              <input
-                type="radio"
-                name="employeeTypeId"
-                value={t.id}
-                checked={typeId === t.id}
-                onChange={() => setTypeId(t.id)}
-                className="accent-brand"
-              />
-              {t.name}
-            </label>
-          ))}
+      {lockType ? (
+        <div className="sm:col-span-2">
+          <span className="label">Employee type</span>
+          <p className="text-sm">{types.find((t) => t.id === typeId)?.name ?? "—"}</p>
+          <p className="mt-1 text-xs text-slate-500">Only an administrator can change your employee type or Banner ID.</p>
         </div>
-      </fieldset>
+      ) : (
+        <fieldset className="sm:col-span-2">
+          <legend className="label">Employee type</legend>
+          <div className="flex flex-wrap gap-2">
+            <input type="hidden" name="type" value={type} />
+            {types.map((t) => (
+              <label
+                key={t.id}
+                className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm has-[:checked]:border-brand has-[:checked]:bg-brand-light has-[:checked]:font-medium"
+              >
+                <input
+                  type="radio"
+                  name="employeeTypeId"
+                  value={t.id}
+                  checked={typeId === t.id}
+                  onChange={() => setTypeId(t.id)}
+                  className="accent-brand"
+                />
+                {t.name}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
       {/* Banner ID is for students only (Jake, 2026-10-14). */}
-      {type === "student" && (
+      {type === "student" && lockType && (
+        <div>
+          <span className="label">Banner ID</span>
+          <p className="text-sm">{person?.bannerId ?? "—"}</p>
+        </div>
+      )}
+      {type === "student" && !lockType && (
         <label>
           <span className="label">Banner ID</span>
           <input

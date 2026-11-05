@@ -212,12 +212,19 @@ export async function signOut() {
 
 /**
  * The signed-in person updating what they gave at sign-up, and their photo.
- * Scheduler-only fields (notes, join date, positions) are left alone.
+ * Scheduler-only fields (notes, join date, positions) are left alone, and so are employee type and
+ * Banner ID: they decide pay rules, hour limits and the Kronos ID, so only an administrator changes them.
  */
 export async function updateMyProfile(form: FormData) {
   const me = await currentPerson();
   if (!me) redirect("/sign-in?next=/profile");
-  const { notes, joinedOn, ...data } = await personFields(form);
+  // Their saved employee type and Banner ID are used whatever the form sent.
+  const own = new FormData();
+  for (const [k, v] of form.entries()) if (typeof v === "string" && !["type", "employeeTypeId", "bannerId"].includes(k)) own.set(k, v);
+  own.set("type", me.type);
+  if (me.employeeTypeId != null) own.set("employeeTypeId", String(me.employeeTypeId));
+  if (me.bannerId) own.set("bannerId", me.bannerId);
+  const { notes, joinedOn, ...data } = await personFields(own);
   void notes;
   void joinedOn;
   const db = await getDb();
