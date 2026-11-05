@@ -650,7 +650,107 @@ body:has(form[aria-busy="true"])::before {
   background: linear-gradient(90deg, #bb4e00, #f08a3c);
   transition: width 1s linear;
 }
-/* The employee's next shift as a lanyard credential. */
+/*
+ * The employee's next shift as an event pass (Jake, 2026-11-05, modeled on his 2026-27 credential). A physical
+ * object, so it keeps the same colors in both themes: the department's navy and accent.
+ */
+.pass {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  background: var(--color-brand);
+  color: #fff;
+  box-shadow: 0 14px 30px -14px rgb(15 23 42 / 0.45);
+}
+.pass-stripes {
+  display: block;
+  margin: 0 auto;
+  width: 46px;
+  height: 22px;
+  background: linear-gradient(90deg, #fff 0 8px, transparent 8px 12px, var(--color-accent) 12px 34px, transparent 34px 38px, #fff 38px);
+}
+.pass-stripes-bottom {
+  height: 18px;
+  margin-top: 6px;
+}
+.pass-date {
+  background: #fff;
+  color: var(--color-brand);
+  border-radius: 3px;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+.pass-panel {
+  background: #fbfaf7;
+  color: #0f1b33;
+  border-radius: 3px;
+}
+.pass-first {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 2rem;
+  line-height: 0.95;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: #0f1b33;
+}
+.pass-last {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.1rem;
+  line-height: 1.1;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #0f1b33;
+}
+.pass-season {
+  display: inline-block;
+  background: var(--color-accent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 2px 14px;
+}
+.pass-seal {
+  position: absolute;
+  top: -12px;
+  right: -10px;
+  display: flex;
+  width: 46px;
+  height: 46px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  color: #fff;
+  background: radial-gradient(circle at 35% 30%, #f3d98b, #c9a23f 60%, #a9832a);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.25);
+}
+.pass-band {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.6rem;
+  line-height: 1.15;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  padding: 8px 16px;
+  overflow-wrap: anywhere;
+}
+.pass-band-light {
+  background: #fbfaf7;
+  color: #0f1b33;
+}
+.pass-band-accent {
+  background: var(--color-accent);
+  color: #fff;
+}
+.pass-band-dark {
+  background: color-mix(in srgb, var(--color-brand) 80%, #000);
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.25);
+}
+/* The credential header color, still used by the Season Stats card. */
 .credential-role {
   background: var(--color-accent);
   color: #fff;

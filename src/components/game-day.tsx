@@ -5,7 +5,7 @@ import { sportOf } from "@/lib/matchup-sports";
 import { formatDay, formatShortDay, formatTime } from "@/lib/time";
 import { Countdown } from "./countdown";
 import { SportIcon } from "./sport-icon";
-import { Initials } from "./ui";
+import { Initials, personColor } from "./ui";
 
 // Game day look (Jake, 2026-11-02): the next game as a hero card on the Dashboard, and an employee's
 // next shift as a lanyard credential.
@@ -106,57 +106,125 @@ export function GameDayCard({
   );
 }
 
-/** An employee's next shift as the credential they wear on the lanyard. */
+/** The season a date falls in, the way passes print it: August on starts the next one ("2026-27"). */
+function season(day: string) {
+  const y = Number(day.slice(0, 4));
+  const start = Number(day.slice(5, 7)) >= 7 ? y : y - 1;
+  return `${start}-${String(start + 1).slice(2)}`;
+}
+
+/**
+ * An employee's next shift as an event pass (Jake, 2026-11-05, from his own 2026-27 credential): navy card with
+ * the lanyard stripes, the department's logo or name, a white panel with their photo, name and season, then
+ * access bands for the game (white), their position (accent) and where (navy), and Call Time at the bottom.
+ */
 export function Credential({
   shift,
   now,
   department,
+  logoUrl = null,
+  person,
 }: {
-  shift: { eventId: number; title: string; positionName: string; startsAt: string; endsAt: string; gameStartsAt: string; venue: string | null };
+  shift: {
+    eventId: number;
+    title: string;
+    positionName: string;
+    startsAt: string;
+    endsAt: string;
+    gameStartsAt: string;
+    venue: string | null;
+    sport?: string | null;
+    showTypeName?: string | null;
+  };
   now: string;
   department: string;
+  logoUrl?: string | null;
+  person: { id: number; firstName: string; lastName: string; photoVersion?: string | null };
 }) {
   const sameDay = shift.startsAt.slice(0, 10) === now.slice(0, 10);
+  const sport = sportOf({ sport: shift.sport ?? null, title: shift.title, showTypeName: shift.showTypeName ?? undefined });
   return (
     <Link
       href={`/events/${shift.eventId}`}
-      className="card mx-auto mb-6 block max-w-sm overflow-hidden !rounded-2xl shadow-lg transition hover:shadow-xl md:mx-0"
+      className="pass mx-auto mb-6 block max-w-sm transition hover:-translate-y-0.5 hover:shadow-xl md:mx-0"
       aria-label={`Your next shift: ${shift.positionName}, ${shift.title}`}
     >
-      <div className="credential-top flex items-center justify-between px-4 py-2.5">
-        <span className="min-w-0 truncate font-display text-lg font-bold tracking-wider uppercase">{department}</span>
-        <span className="shrink-0 text-sm font-semibold">{sameDay ? "Today" : formatShortDay(shift.startsAt)}</span>
+      <span className="pass-stripes pass-stripes-top" aria-hidden />
+      <div className="flex items-center justify-between gap-3 px-5 pt-3">
+        <span className="min-w-0">
+          {logoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={logoUrl} alt={department} className="max-h-14 w-auto max-w-[10rem] object-contain" />
+          ) : (
+            <span className="block truncate font-display text-2xl leading-none font-extrabold tracking-wide uppercase">{department}</span>
+          )}
+        </span>
+        <span className="pass-date time shrink-0">{sameDay ? "TODAY" : formatShortDay(shift.startsAt).toUpperCase()}</span>
       </div>
-      <div className="flex justify-center pt-2 pb-1">
-        <span className="h-2 w-12 rounded-full bg-slate-200" aria-hidden />
+
+      <div className="pass-panel relative mx-4 mt-4 flex gap-3 p-3">
+        <PassPhoto person={person} />
+        <div className="min-w-0 flex-1 self-center">
+          <p className="pass-first truncate">{person.firstName}</p>
+          <p className="pass-last truncate">{person.lastName}</p>
+          <p className="mt-1 truncate text-xs font-semibold text-[#334155]">{department}</p>
+          <p className="pass-season time mt-2">{season(shift.startsAt.slice(0, 10))}</p>
+        </div>
+        <span className="pass-seal" aria-hidden>
+          <SportIcon sport={sport} className="h-6 w-6" />
+        </span>
       </div>
-      <p className="credential-role px-3 py-1.5 text-center font-display text-3xl font-extrabold tracking-wide uppercase">{shift.positionName}</p>
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 px-4 py-4">
-        <div className="col-span-2">
-          <dt className="font-score text-[10px] tracking-widest text-slate-500 uppercase">Game</dt>
-          <dd className="font-semibold">{shift.title}</dd>
+
+      <div className="mx-3 mt-4 overflow-hidden rounded-[3px]">
+        <p className="pass-band pass-band-light">{shift.title}</p>
+        <p className="pass-band pass-band-accent">{shift.positionName}</p>
+        <p className="pass-band pass-band-dark">{shift.venue || shift.showTypeName || "Call Time"}</p>
+      </div>
+
+      <dl className="grid grid-cols-3 gap-2 px-5 pt-4 pb-2 text-center">
+        <div>
+          <dt className="on-dark-label">Call</dt>
+          <dd className="time text-lg font-semibold">{formatTime(shift.startsAt)}</dd>
         </div>
         <div>
-          <dt className="font-score text-[10px] tracking-widest text-slate-500 uppercase">Call Time</dt>
-          <dd className="time font-semibold">{formatTime(shift.startsAt)}</dd>
+          <dt className="on-dark-label">On air</dt>
+          <dd className="time text-lg font-semibold">{formatTime(shift.gameStartsAt)}</dd>
         </div>
         <div>
-          <dt className="font-score text-[10px] tracking-widest text-slate-500 uppercase">On air</dt>
-          <dd className="time font-semibold">{formatTime(shift.gameStartsAt)}</dd>
+          <dt className="on-dark-label">{now < shift.startsAt ? "Call in" : "Off"}</dt>
+          <dd className="text-lg font-semibold">
+            {now < shift.startsAt ? (
+              <Countdown now={now} to={shift.startsAt} className="time" />
+            ) : (
+              <span className="time">{formatTime(shift.endsAt)}</span>
+            )}
+          </dd>
         </div>
-        {shift.venue && (
-          <div className="col-span-2">
-            <dt className="font-score text-[10px] tracking-widest text-slate-500 uppercase">Where</dt>
-            <dd className="font-semibold">{shift.venue}</dd>
-          </div>
-        )}
-        {now < shift.startsAt && (
-          <div className="col-span-2 flex items-baseline justify-between border-t border-slate-100 pt-3">
-            <span className="text-sm text-slate-500">Call Time in</span>
-            <Countdown now={now} to={shift.startsAt} className="font-score text-lg font-bold text-accent" />
-          </div>
-        )}
       </dl>
+      <span className="pass-stripes pass-stripes-bottom" aria-hidden />
     </Link>
+  );
+}
+
+/** A square photo like a badge's, or big initials in the person's color. */
+function PassPhoto({ person }: { person: { id: number; firstName: string; lastName: string; photoVersion?: string | null } }) {
+  if (person.photoVersion)
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={`/people/${person.id}/photo?v=${encodeURIComponent(person.photoVersion)}`}
+        alt=""
+        className="h-28 w-24 shrink-0 rounded-[2px] object-cover"
+      />
+    );
+  return (
+    <span
+      className="flex h-28 w-24 shrink-0 items-center justify-center rounded-[2px] font-display text-4xl font-bold text-white"
+      style={{ background: personColor(person.id) }}
+      aria-hidden
+    >
+      {person.firstName[0]}
+      {person.lastName[0]}
+    </span>
   );
 }

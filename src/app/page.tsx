@@ -639,7 +639,7 @@ async function EmployeeHome({
   const now = nowLocal();
   // Their next shift that isn't over, as a credential at the top (Jake, 2026-11-02).
   const next = all.find((s) => s.endsAt > now);
-  const { departmentName } = await getBranding();
+  const { departmentName, logoUrl } = await getBranding();
   const panel = (id: string, title: string, body: React.ReactNode) =>
     body !== null && (
       <section id={id} className="mt-8 scroll-mt-4">
@@ -653,7 +653,7 @@ async function EmployeeHome({
     <div className="mx-auto max-w-5xl">
       <PageHeader title={`Hi, ${me.firstName}`} subtitle={formatDay(`${day} 00:00:00`)} />
       {/* Next shift first, then the clock; birthdays and notices after (look upgrade, Jake 2026-11-05). */}
-      {next && <Credential shift={next} now={now} department={departmentName || "CallTime"} />}
+      {next && <Credential shift={next} now={now} department={departmentName || "CallTime"} logoUrl={logoUrl} person={me} />}
       {features().clockIn && <ClockCard state={clock} />}
       {banner}
       <OpenShifts offers={offers} />
