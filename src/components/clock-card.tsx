@@ -44,10 +44,11 @@ function Notice({ state }: { state: { error?: string; ok?: string } | null }) {
  * before the shift, per Admin settings), watch the timer, then clock out with a confirmation.
  * `token` is set on a My schedule link page; otherwise it's the signed-in person.
  */
-export function ClockCard({ state, token }: { state: ClockState; token?: string }) {
+export function ClockCard({ state, token, bare = false }: { state: ClockState; token?: string; bare?: boolean }) {
   // On the clock, the card matches the Game Day countdown card (Jake, 2026-11-03; a dark scoreboard before that).
+  // `bare`: it shares the Dashboard's control strip with the next game (look upgrade, Jake 2026-11-05).
   return (
-    <section className={state.open ? "gameday mb-6 rounded-xl p-5 shadow-sm" : "card mb-6 p-5"} aria-label="Time clock">
+    <section className={bare ? "p-5" : state.open ? "gameday mb-6 rounded-xl p-5 shadow-sm" : "card mb-6 p-5"} aria-label="Time clock">
       {state.open ? <OnTheClock key={state.open.clockIn} open={state.open} token={token} /> : <ClockInStep state={state} token={token} />}
     </section>
   );
@@ -66,15 +67,9 @@ function OnTheClock({ open, token }: { open: NonNullable<ClockState["open"]>; to
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           {onBreak ? (
-            <p className="on-dark-label flex items-center gap-2 !text-[#fcd34d]">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#f59e0b]" aria-hidden />
-              On a Break
-            </p>
+            <p className="tally tally-wait on-dark-label !text-[#fcd34d]">On a Break</p>
           ) : (
-            <p className="on-dark-label flex items-center gap-2">
-              <span className="live-dot" aria-hidden />
-              You&rsquo;re On the Clock
-            </p>
+            <p className="tally tally-live on-dark-label">You&rsquo;re On the Clock</p>
           )}
           <p className="mt-2 font-display text-3xl leading-none font-extrabold tracking-wide uppercase sm:text-4xl">
             {open.positionName ?? "Clocked In"}
@@ -118,10 +113,10 @@ function OnTheClock({ open, token }: { open: NonNullable<ClockState["open"]>; to
         </form>
         <button
           type="button"
-          className="btn min-w-40 flex-1 bg-red-600 text-white hover:bg-red-700 sm:flex-none"
+          className="btn min-w-40 flex-1 border border-[#fca5a5] bg-transparent text-white hover:bg-[rgb(220_38_38/0.35)] sm:flex-none"
           onClick={() => dialog.current?.showModal()}
         >
-          Clock out
+          Clock Out
         </button>
       </div>
       <Notice state={breakResult?.error ? breakResult : null} />
@@ -154,7 +149,7 @@ function OnTheClock({ open, token }: { open: NonNullable<ClockState["open"]>; to
             />
           </label>
           <button className="btn btn-lg w-full bg-red-600 text-white hover:bg-red-700" disabled={pending}>
-            {pending ? "Clocking out…" : "Confirm clock out"}
+            {pending ? "Clocking out…" : "Confirm Clock Out"}
           </button>
           <button type="button" className="btn-secondary mt-2 w-full" onClick={() => dialog.current?.close()}>
             Cancel
@@ -318,7 +313,7 @@ function OpensIn({ now, opensAt }: { now: string; opensAt: string }) {
   const remaining = Math.max(0, Math.round(left - tick));
   if (left > 3600) return <>Clock in</>;
   return (
-    <span className="tabular-nums">
+    <span className="time">
       Clock In opens in {Math.floor(remaining / 60)}:{pad(remaining % 60)}
     </span>
   );

@@ -106,12 +106,12 @@ export default async function ScheduledHoursPage({ searchParams }: { searchParam
                       <td className="px-2 py-2 text-xs text-slate-600">
                         {[...parts].map(([k, v]) => (
                           <span key={k} className="block">
-                            {k} <span className="tabular-nums text-slate-500">{h(v)}h</span>
+                            {k} <span className="time text-slate-500">{h(v)}h</span>
                           </span>
                         ))}
                       </td>
-                      <td className="px-2 py-2 text-right tabular-nums">{shifts}</td>
-                      <td className="px-4 py-2 text-right font-semibold tabular-nums">{h(hours)}</td>
+                      <td className="px-2 py-2 text-right time">{shifts}</td>
+                      <td className="px-4 py-2 text-right font-semibold time">{h(hours)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -120,8 +120,8 @@ export default async function ScheduledHoursPage({ searchParams }: { searchParam
                     <td className="px-4 py-2" colSpan={3}>
                       Total
                     </td>
-                    <td className="px-2 py-2 text-right tabular-nums">{rows.length}</td>
-                    <td className="px-4 py-2 text-right tabular-nums">{h(total)}</td>
+                    <td className="px-2 py-2 text-right time">{rows.length}</td>
+                    <td className="px-4 py-2 text-right time">{h(total)}</td>
                   </tr>
                 </tfoot>
               </table>
@@ -149,15 +149,15 @@ export default async function ScheduledHoursPage({ searchParams }: { searchParam
                       </span>
                     </td>
                     <td />
-                    <td className="px-2 py-2 text-right tabular-nums">{s.shifts}</td>
-                    <td className="px-4 py-2 text-right tabular-nums">{h(s.hours)}</td>
+                    <td className="px-2 py-2 text-right time">{s.shifts}</td>
+                    <td className="px-4 py-2 text-right time">{h(s.hours)}</td>
                   </tr>
                   {[...s.positions].map(([name, pos]) => (
                     <tr key={name}>
                       <td className="py-1.5 pr-2 pl-9 text-slate-700">{name}</td>
-                      <td className="px-2 py-1.5 text-right tabular-nums text-slate-600">{pos.people.size}</td>
-                      <td className="px-2 py-1.5 text-right tabular-nums text-slate-600">{pos.shifts}</td>
-                      <td className="px-4 py-1.5 text-right tabular-nums">{h(pos.hours)}</td>
+                      <td className="px-2 py-1.5 text-right time text-slate-600">{pos.people.size}</td>
+                      <td className="px-2 py-1.5 text-right time text-slate-600">{pos.shifts}</td>
+                      <td className="px-4 py-1.5 text-right time">{h(pos.hours)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -200,10 +200,10 @@ export default async function ScheduledHoursPage({ searchParams }: { searchParam
                           </td>
                           <td className="px-2 py-1.5">{r.showTypeName ?? "—"}</td>
                           <td className="px-2 py-1.5">{r.positionName}</td>
-                          <td className="px-2 py-1.5 whitespace-nowrap tabular-nums">
+                          <td className="px-2 py-1.5 whitespace-nowrap time">
                             {formatTime(r.startsAt)}–{formatTime(r.endsAt)}
                           </td>
-                          <td className="px-4 py-1.5 text-right tabular-nums">{h(r.hours)}</td>
+                          <td className="px-4 py-1.5 text-right time">{h(r.hours)}</td>
                         </tr>
                       ))}
                   </tbody>

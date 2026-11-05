@@ -55,7 +55,7 @@ export default async function PositionsPage() {
                       showTypes={showTypes.map((t) => ({ id: t.id, name: t.name }))}
                       uses={usedIn.map((t) => ({ showTypeId: t.id, count: t.positions.find((tp) => tp.positionId === p.id)?.count ?? 1 }))}
                     />
-                    <p className="mt-0.5 text-xs text-slate-600 tabular-nums">{positionRatesLabel(p)}</p>
+                    <p className="mt-0.5 text-xs text-slate-600 time">{positionRatesLabel(p)}</p>
                     <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
                       {usedIn.length ? (
                         usedIn.map((t) => (

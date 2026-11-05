@@ -152,7 +152,7 @@ export function PositionAssignments({
           value={rateText[key] ?? ""}
           onChange={(e) => change(() => setRateText({ ...rateText, [key]: e.target.value }))}
           placeholder="0.00"
-          className={`rounded-lg border border-slate-300 py-1 pl-5 text-right text-sm tabular-nums ${flat ? "w-28 pr-12" : "w-24 pr-8"}`}
+          className={`rounded-lg border border-slate-300 py-1 pl-5 text-right text-sm time ${flat ? "w-28 pr-12" : "w-24 pr-8"}`}
           aria-label={label}
         />
         <span className="pointer-events-none absolute right-2.5 text-xs text-slate-500">{flat ? "/game" : "/hr"}</span>

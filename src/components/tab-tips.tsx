@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { Role } from "@/db/schema";
 
 // First-run tips (Jake, 2026-11-03): the first time someone opens a tab, a short card says what the tab is
@@ -87,42 +87,104 @@ function seen(): string[] {
   }
 }
 
-export function TabTips({ role, token }: { role: Role; token: string }) {
+// Look upgrade (Jake, 2026-11-05): once Got It is clicked, the card is gone and a small ? beside the page
+// title opens the same tips in a pop-over, so the page title is the first thing on every tab.
+
+type TipsState = { found: [string, Tip] | null; key: string | null; dismissed: boolean | null; dismiss: () => void };
+const TipsContext = createContext<TipsState>({ found: null, key: null, dismissed: null, dismiss: () => {} });
+
+export function TipsProvider({ role, token, children }: { role: Role; token: string; children: React.ReactNode }) {
   const path = usePathname();
   const found = tipFor(path, role, token);
   const key = found && `${role === "employee" ? "e" : "s"}:${found[0]}`;
-  const [show, setShow] = useState(false);
-  useEffect(() => setShow(!!key && !seen().includes(key)), [key]);
-  if (!found || !show) return null;
-  const [, tip] = found;
-  const done = () => {
+  // null until the browser has read what was seen, so neither the card nor the ? flashes.
+  const [dismissed, setDismissed] = useState<boolean | null>(null);
+  useEffect(() => setDismissed(!key || seen().includes(key)), [key]);
+  const dismiss = () => {
     try {
-      localStorage.setItem(TIPS_KEY, JSON.stringify([...seen(), key]));
+      if (key) localStorage.setItem(TIPS_KEY, JSON.stringify([...seen(), key]));
     } catch {}
-    setShow(false);
+    setDismissed(true);
   };
+  return <TipsContext.Provider value={{ found, key, dismissed, dismiss }}>{children}</TipsContext.Provider>;
+}
+
+const BULB = (
+  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+    <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3" />
+  </svg>
+);
+
+/** The first-time card, above the page. */
+export function TabTips() {
+  const { found, dismissed, dismiss } = useContext(TipsContext);
+  if (!found || dismissed !== false) return null;
+  const [, tip] = found;
   return (
     <aside
       aria-label="Tips for this tab"
       className="pop-in mb-6 flex items-start gap-3 rounded-xl border border-accent/30 bg-accent/5 p-4 print:hidden"
     >
       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent text-white" aria-hidden>
-        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-          <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3" />
-        </svg>
+        {BULB}
       </span>
       <div className="min-w-0 flex-1 text-sm">
-        <p className="font-display text-lg font-bold tracking-wide uppercase">{tip.title}</p>
+        <p className="font-display text-lg font-bold tracking-wide">{tip.title}</p>
         <ul className="mt-1 list-disc space-y-0.5 pl-5 text-slate-700">
           {tip.lines.map((l) => (
             <li key={l}>{l}</li>
           ))}
         </ul>
       </div>
-      <button type="button" className="btn-primary btn-sm shrink-0" onClick={done}>
+      <button type="button" className="btn-primary btn-sm shrink-0" onClick={dismiss}>
         Got It
       </button>
     </aside>
+  );
+}
+
+/** The ? beside the page title, once the card has been put away. */
+export function TipButton() {
+  const { found, dismissed } = useContext(TipsContext);
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [open]);
+  if (!found || dismissed !== true) return null;
+  const [, tip] = found;
+  return (
+    <div ref={ref} className="relative print:hidden">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-label={`Tips: ${tip.title}`}
+        title="Tips for this tab"
+        onClick={() => setOpen((o) => !o)}
+        className="flex h-7 w-7 items-center justify-center rounded-full border border-slate-300 text-sm font-semibold text-slate-500 hover:border-accent hover:text-accent"
+      >
+        ?
+      </button>
+      {open && (
+        <div className="pop-in absolute top-9 left-0 z-30 w-72 rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-lg">
+          <p className="font-display text-lg font-bold tracking-wide">{tip.title}</p>
+          <ul className="mt-1 list-disc space-y-1 pl-5 text-slate-700">
+            {tip.lines.map((l) => (
+              <li key={l}>{l}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 }
 

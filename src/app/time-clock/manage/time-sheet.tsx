@@ -108,18 +108,18 @@ export function TimeSheet({ punches }: { punches: Punch[] }) {
                       {p.lastName}, {p.firstName}
                       {p.source === "scheduler" && <span className="block text-xs font-normal text-slate-500">added by admin</span>}
                     </td>
-                    <td className="px-2 py-2 whitespace-nowrap tabular-nums">
+                    <td className="px-2 py-2 whitespace-nowrap time">
                       {clock(p.clockIn)}
                       {p.shiftStart && <span className="block text-xs text-slate-500">{clock(p.shiftStart)} sched.</span>}
                     </td>
-                    <td className="px-2 py-2 whitespace-nowrap tabular-nums">
+                    <td className="px-2 py-2 whitespace-nowrap time">
                       {p.clockOut && clock(p.clockOut)}
                       {p.clockOut && p.clockOut.slice(0, 10) !== day && (
                         <span className="block text-xs text-slate-500">{dayLabel(p.clockOut.slice(0, 10))}</span>
                       )}
                       {p.shiftEnd && <span className="block text-xs text-slate-500">{clock(p.shiftEnd)} sched.</span>}
                     </td>
-                    <td className="px-2 py-2 whitespace-nowrap tabular-nums">
+                    <td className="px-2 py-2 whitespace-nowrap time">
                       {p.clockOut && worked(p)}
                       {p.breakSeconds >= 60 && <span className="block text-xs text-slate-500">{Math.round(p.breakSeconds / 60)} min break</span>}
                     </td>

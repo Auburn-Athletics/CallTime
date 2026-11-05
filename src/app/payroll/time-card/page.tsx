@@ -78,7 +78,7 @@ export default async function TimeCardPage() {
                           <Link href={`/staff/${s.personId}`} className="truncate hover:underline">
                             {s.lastName}, {s.firstName}
                           </Link>
-                          <span className={`tabular-nums ${!same(s, p) ? "font-medium text-amber-700" : "text-slate-500"}`}>{personLabel(s, p)}</span>
+                          <span className={`time ${!same(s, p) ? "font-medium text-amber-700" : "text-slate-500"}`}>{personLabel(s, p)}</span>
                         </li>
                       ))}
                     </ul>

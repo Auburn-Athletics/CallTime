@@ -138,7 +138,7 @@ function PollCard({ poll, token }: { poll: Poll; token?: string }) {
                 <li key={c.id} className="text-sm">
                   <div className="flex justify-between gap-2">
                     <span>{c.label}</span>
-                    <span className="text-slate-600 tabular-nums">
+                    <span className="text-slate-600 time">
                       {c.votes} · {share}%
                     </span>
                   </div>

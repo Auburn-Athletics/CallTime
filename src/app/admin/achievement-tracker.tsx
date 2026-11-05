@@ -87,7 +87,7 @@ export async function AchievementTracker({ only, sort }: { only?: string; sort?:
                     {p.lastName}, {p.firstName}
                   </Link>
                 </td>
-                <td className="text-right text-slate-600 tabular-nums md:px-3 md:py-2.5">{p.earned.length}</td>
+                <td className="text-right text-slate-600 time md:px-3 md:py-2.5">{p.earned.length}</td>
                 <td className="col-span-2 md:px-5 md:py-2.5">
                   {p.earned.length ? (
                     <ul className="flex flex-wrap gap-1.5">

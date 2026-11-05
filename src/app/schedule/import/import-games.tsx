@@ -144,8 +144,8 @@ export function ImportGames() {
                       </td>
                       <td className="px-3 py-1.5 whitespace-nowrap">{g.when}</td>
                       <td className="px-3 py-1.5">{g.showType}</td>
-                      <td className="px-3 py-1.5 text-right tabular-nums">{g.spots}</td>
-                      {state.kind === "schedule" && <td className="px-3 py-1.5 text-right tabular-nums">{g.people}</td>}
+                      <td className="px-3 py-1.5 text-right time">{g.spots}</td>
+                      {state.kind === "schedule" && <td className="px-3 py-1.5 text-right time">{g.people}</td>}
                     </tr>
                   ))}
                 </tbody>

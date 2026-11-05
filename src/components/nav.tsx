@@ -89,12 +89,15 @@ function Icon({ d, className = "h-5 w-5" }: { d: string; className?: string }) {
   );
 }
 
-/** The icon on a rounded tile in the tab's color, so each tab stands out. */
+/**
+ * The tab's icon in its own color. Only the open tab gets the filled tile, so the sidebar's colors don't compete
+ * with the show type colors on the schedule (look upgrade, Jake 2026-11-05; every tile was filled before).
+ */
 function IconTile({ item, on }: { item: Item; on: boolean }) {
   return (
     <span
-      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-900 shadow-sm transition-opacity ${on ? "" : "opacity-85"}`}
-      style={{ background: item.color }}
+      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors ${on ? "text-slate-900 shadow-sm" : ""}`}
+      style={on ? { background: item.color } : { color: item.color, boxShadow: `inset 0 0 0 1.5px ${item.color}66` }}
     >
       <Icon d={item.icon} className="h-[18px] w-[18px]" />
     </span>

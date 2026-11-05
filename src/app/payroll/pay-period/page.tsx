@@ -146,37 +146,37 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
                           </span>
                         )}
                       </td>
-                      <td className="px-2 py-2 text-slate-600 tabular-nums">{kronosId(r) ?? <span className="text-amber-700">Missing</span>}</td>
+                      <td className="px-2 py-2 text-slate-600 time">{kronosId(r) ?? <span className="text-amber-700">Missing</span>}</td>
                       <td className="px-2 py-2 text-xs whitespace-nowrap text-slate-600">
                         {Object.entries(r.codes).map(([code, units]) => (
                           <span key={code} className="block">
-                            {code} <span className="text-slate-500 tabular-nums">{n2(units)}</span>
+                            {code} <span className="text-slate-500 time">{n2(units)}</span>
                           </span>
                         ))}
                       </td>
-                      <td className="px-2 py-2 text-right tabular-nums">
+                      <td className="px-2 py-2 text-right time">
                         {money(r.linear.pay)}
                         <span className="block text-xs text-slate-500">
                           {r.linear.games ? `${r.linear.games} ${r.linear.games === 1 ? "game" : "games"}` : ""}
                         </span>
                       </td>
-                      <td className="px-2 py-2 text-right tabular-nums">
+                      <td className="px-2 py-2 text-right time">
                         {money(r.football.pay)}
                         <span className="block text-xs text-slate-500">
                           {r.football.games ? `${r.football.games} ${r.football.games === 1 ? "game" : "games"}` : ""}
                         </span>
                       </td>
-                      <td className="px-2 py-2 text-right tabular-nums">
+                      <td className="px-2 py-2 text-right time">
                         {money(r.timesheets.pay)}
                         <span className="block text-xs text-slate-500">{r.timesheets.hours ? `${n2(r.timesheets.hours)} hrs` : ""}</span>
                       </td>
-                      <td className="px-2 py-2 text-right tabular-nums">{money(r.totalCents)}</td>
-                      <td className="px-2 py-2 text-right tabular-nums">{n2(r.units)}</td>
-                      <td className="px-2 py-2 text-right font-semibold tabular-nums">{n2(r.adjustedUnits)}</td>
+                      <td className="px-2 py-2 text-right time">{money(r.totalCents)}</td>
+                      <td className="px-2 py-2 text-right time">{n2(r.units)}</td>
+                      <td className="px-2 py-2 text-right font-semibold time">{n2(r.adjustedUnits)}</td>
                       {ownTypes.map((t) => (
                         <Fragment key={t}>
-                          <td className="px-2 py-2 text-right tabular-nums">{ownCell(r.own[t])}</td>
-                          <td className="px-2 py-2 text-right font-semibold tabular-nums last:pr-4">{n2(r.own[t].adjustedUnits)}</td>
+                          <td className="px-2 py-2 text-right time">{ownCell(r.own[t])}</td>
+                          <td className="px-2 py-2 text-right font-semibold time last:pr-4">{n2(r.own[t].adjustedUnits)}</td>
                         </Fragment>
                       ))}
                     </tr>
@@ -187,16 +187,16 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
                     <td className="px-4 py-2" colSpan={3}>
                       Total
                     </td>
-                    <td className="px-2 py-2 text-right tabular-nums">{money(totals.linear)}</td>
-                    <td className="px-2 py-2 text-right tabular-nums">{money(totals.football)}</td>
-                    <td className="px-2 py-2 text-right tabular-nums">{money(totals.timesheets)}</td>
-                    <td className="px-2 py-2 text-right tabular-nums">{money(totals.total)}</td>
-                    <td className="px-2 py-2 text-right tabular-nums">{n2(totals.units)}</td>
-                    <td className="px-2 py-2 text-right tabular-nums">{n2(totals.adjustedUnits)}</td>
+                    <td className="px-2 py-2 text-right time">{money(totals.linear)}</td>
+                    <td className="px-2 py-2 text-right time">{money(totals.football)}</td>
+                    <td className="px-2 py-2 text-right time">{money(totals.timesheets)}</td>
+                    <td className="px-2 py-2 text-right time">{money(totals.total)}</td>
+                    <td className="px-2 py-2 text-right time">{n2(totals.units)}</td>
+                    <td className="px-2 py-2 text-right time">{n2(totals.adjustedUnits)}</td>
                     {ownTypes.map((t) => (
                       <Fragment key={t}>
-                        <td className="px-2 py-2 text-right tabular-nums">{ownCell(totals.own[t])}</td>
-                        <td className="px-2 py-2 text-right tabular-nums last:pr-4">{n2(totals.own[t].adjustedUnits)}</td>
+                        <td className="px-2 py-2 text-right time">{ownCell(totals.own[t])}</td>
+                        <td className="px-2 py-2 text-right time last:pr-4">{n2(totals.own[t].adjustedUnits)}</td>
                       </Fragment>
                     ))}
                   </tr>
@@ -230,8 +230,8 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
                       <td className="px-2 py-2 text-slate-600">{sourceLabel(l)}</td>
                       <td className="px-2 py-2 text-slate-600">{[l.title ?? l.showTypeName, l.positionName].filter(Boolean).join(" · ") || "—"}</td>
                       <td className="px-2 py-2 whitespace-nowrap text-slate-600">{l.payCode}</td>
-                      <td className="px-2 py-2 text-right text-slate-600 tabular-nums">{n2(l.hours)}</td>
-                      <td className="px-4 py-2 text-right tabular-nums">{l.payCents == null ? "No rate" : money(l.payCents)}</td>
+                      <td className="px-2 py-2 text-right text-slate-600 time">{n2(l.hours)}</td>
+                      <td className="px-4 py-2 text-right time">{l.payCents == null ? "No rate" : money(l.payCents)}</td>
                     </tr>
                   ))}
                 </tbody>

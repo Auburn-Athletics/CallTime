@@ -162,7 +162,7 @@ export async function ScheduledVsActual({ from, end }: { from: string; end: stri
                 <th className="px-4 py-2 text-right font-medium">Pay difference</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 tabular-nums">
+            <tbody className="divide-y divide-slate-100 time">
               {list.map((r) => {
                 const p = person.get(r.personId)!;
                 const diff = r.worked - r.scheduled;
@@ -235,7 +235,7 @@ export async function ScheduledVsActual({ from, end }: { from: string; end: stri
                   <th className="px-4 py-2 text-right font-medium">Pay difference</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 tabular-nums">
+              <tbody className="divide-y divide-slate-100 time">
                 {off.map(({ s, worked: w, payDiff }) => (
                   <tr key={s.shiftId}>
                     <td className="px-4 py-2 whitespace-nowrap">{formatShortDay(s.startsAt)}</td>

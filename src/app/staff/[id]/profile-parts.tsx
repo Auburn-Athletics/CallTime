@@ -75,10 +75,10 @@ function ShiftItem({ s, rateOf, link, aside }: { s: ShiftLine; rateOf: Data["rat
     <li className="flex items-center gap-3 px-4 py-2.5">
       <div className="w-10 shrink-0 border-r border-slate-200 pr-3 text-center leading-tight">
         <p className="text-xs font-semibold text-slate-500">{MONTHS[d.getUTCMonth()]}</p>
-        <p className="text-lg tabular-nums">{d.getUTCDate()}</p>
+        <p className="text-lg time">{d.getUTCDate()}</p>
       </div>
       <div className="min-w-0 flex-1 text-sm">
-        <p className="font-medium tabular-nums">
+        <p className="font-medium time">
           {formatTime(s.startsAt)} – {formatTime(s.endsAt)}
         </p>
         <p className="truncate text-slate-600">
@@ -92,7 +92,7 @@ function ShiftItem({ s, rateOf, link, aside }: { s: ShiftLine; rateOf: Data["rat
           · {s.positionName}
         </p>
         {rate != null && (
-          <p className="text-xs text-slate-500 tabular-nums">
+          <p className="text-xs text-slate-500 time">
             {rateLabel(rate)} · {money(payFor(rate, hoursBetween(s.startsAt, s.endsAt)))}
           </p>
         )}
@@ -199,11 +199,11 @@ export function HourLimitSection({ personId, data, editable }: { personId: numbe
         )}
         <div className="grid grid-cols-2 rounded-lg bg-slate-50 text-center">
           <div className="p-2">
-            <p className="font-semibold tabular-nums">{hrs(scheduled)}</p>
+            <p className="font-semibold time">{hrs(scheduled)}</p>
             <p className="text-xs text-slate-500">Scheduled this week</p>
           </div>
           <div className="border-l border-slate-200 p-2">
-            <p className={`font-semibold tabular-nums ${left != null && left < 0 ? "text-red-700" : ""}`}>
+            <p className={`font-semibold time ${left != null && left < 0 ? "text-red-700" : ""}`}>
               {left == null ? "No limit" : left < 0 ? `${hrs(-left)} over` : hrs(left)}
             </p>
             <p className="text-xs text-slate-500">Left this week</p>

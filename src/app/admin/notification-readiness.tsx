@@ -98,7 +98,7 @@ export async function NotificationReadiness() {
                   }
                 />
               </td>
-              <td className="px-4 py-2 tabular-nums" data-sort-value={r.devices}>
+              <td className="px-4 py-2 time" data-sort-value={r.devices}>
                 {r.devices || "—"}
               </td>
               <td className="px-4 py-2">
@@ -125,7 +125,7 @@ function Tile({ label, value, good }: { label: string; value: string; good: bool
   return (
     <div className={`card p-4 ${good ? "" : "border-amber-200 bg-amber-50"}`}>
       <p className="text-xs text-slate-600">{label}</p>
-      <p className="text-xl font-semibold tabular-nums">{value}</p>
+      <p className="text-xl font-semibold time">{value}</p>
     </div>
   );
 }

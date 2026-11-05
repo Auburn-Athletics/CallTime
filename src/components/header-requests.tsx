@@ -38,30 +38,54 @@ export function HeaderRequests({
   kinds?: { shifts: boolean; leave: boolean };
 }) {
   const [which, setWhich] = useState<Which | null>(null);
+  const [menu, setMenu] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !menuRef.current?.contains(e.target as Node)) setMenu(false);
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [menu]);
   const waitingPickups = data.releases.filter((r) => r.requests.length).length;
+  // One Requests button with a menu instead of a pill per kind (look upgrade, Jake 2026-11-05).
+  const items: { id: Which; label: string; count: number; waiting: boolean }[] = [
+    ...(kinds.shifts ? [{ id: "releases" as const, label: "Shift Releases", count: data.releases.length, waiting: waitingPickups > 0 }] : []),
+    ...(data.open.length > 0 ? [{ id: "open" as const, label: "Open Shift Requests", count: data.open.length, waiting: true }] : []),
+    ...(data.swaps.length > 0 ? [{ id: "swaps" as const, label: "Shift Swaps", count: data.swaps.length, waiting: true }] : []),
+    ...(kinds.leave ? [{ id: "leave" as const, label: "Leave Requests", count: data.leave.length, waiting: data.leave.length > 0 }] : []),
+  ];
+  const total = items.reduce((n, i) => n + i.count, 0);
   return (
     <>
-      <div className="flex items-center gap-1.5 sm:gap-2">
-        {kinds.shifts && (
-          <HeaderButton label="Shift releases" count={data.releases.length} alert={waitingPickups > 0} onClick={() => setWhich("releases")}>
-            <path d="M4 7h11l-3-3M16 13H5l3 3" />
-          </HeaderButton>
-        )}
-        {data.open.length > 0 && (
-          <HeaderButton label="Open shift requests" count={data.open.length} alert onClick={() => setWhich("open")}>
-            <path d="M10 4v12M4 10h12" />
-          </HeaderButton>
-        )}
-        {data.swaps.length > 0 && (
-          <HeaderButton label="Shift swaps" count={data.swaps.length} alert onClick={() => setWhich("swaps")}>
-            <path d="M5 7h10M12 4l3 3-3 3M15 13H5M8 10l-3 3 3 3" />
-          </HeaderButton>
-        )}
-        {kinds.leave && (
-          <HeaderButton label="Leave requests" count={data.leave.length} alert={data.leave.length > 0} onClick={() => setWhich("leave")}>
-            <rect x="3.5" y="5" width="13" height="11.5" rx="2" />
-            <path d="M3.5 9h13M7 3v3.5M13 3v3.5" />
-          </HeaderButton>
+      <div ref={menuRef} className="relative">
+        <HeaderButton label="Requests" count={total} alert={items.some((i) => i.waiting)} onClick={() => setMenu((m) => !m)} expanded={menu}>
+          <path d="M3.5 10.5 5.6 4.6A1.5 1.5 0 0 1 7 3.5h6a1.5 1.5 0 0 1 1.4 1.1l2.1 5.9V15a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 15z" />
+          <path d="M3.5 10.5h4l1 2h3l1-2h4" />
+        </HeaderButton>
+        {menu && (
+          <ul className="pop-in absolute right-0 z-40 mt-2 w-64 rounded-xl border border-slate-200 bg-white p-1.5 text-sm text-slate-800 shadow-lg">
+            {items.map((i) => (
+              <li key={i.id}>
+                <button
+                  type="button"
+                  className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left hover:bg-slate-100"
+                  onClick={() => {
+                    setMenu(false);
+                    setWhich(i.id);
+                  }}
+                >
+                  <span className={`tally ${i.waiting ? "tally-wait" : "tally-off"} !text-sm !font-medium`}>{i.label}</span>
+                  <span className="time text-slate-600">{i.count}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
         )}
       </div>
       <RequestsDialog which={which} onClose={() => setWhich(null)}>
@@ -80,19 +104,22 @@ function HeaderButton({
   count,
   alert,
   onClick,
+  expanded,
   children,
 }: {
   label: string;
   count: number;
   alert: boolean;
   onClick: () => void;
+  expanded?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-haspopup="dialog"
+      aria-haspopup={expanded === undefined ? "dialog" : "menu"}
+      aria-expanded={expanded}
       title={label}
       className="bar-pill relative flex items-center gap-1.5 rounded-full px-2.5 py-2 text-sm font-semibold shadow-sm sm:px-3 sm:py-1.5"
     >

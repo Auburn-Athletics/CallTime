@@ -149,11 +149,11 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                 <p className="text-xs text-slate-500">Since {formatDay(`${person.joinedOn} 00:00:00`)}</p>
               </div>
               <div className="border-x border-slate-100 p-3">
-                <p className="font-semibold tabular-nums">{worked.hours.toFixed(1)}</p>
+                <p className="font-semibold time">{worked.hours.toFixed(1)}</p>
                 <p className="text-xs text-slate-500">Hours worked</p>
               </div>
               <div className="p-3">
-                <p className="font-semibold tabular-nums">{worked.shifts}</p>
+                <p className="font-semibold time">{worked.shifts}</p>
                 <p className="text-xs text-slate-500">Shifts worked</p>
               </div>
             </div>

@@ -2,13 +2,10 @@ import Link from "next/link";
 import type { ShiftStatus } from "@/db/schema";
 import { showColor } from "@/lib/show-colors";
 import { dateLocale, hourOpts } from "@/lib/time";
+import { TipButton } from "@/components/tab-tips";
 
-const STATUS_STYLE: Record<ShiftStatus, string> = {
-  open: "bg-amber-50 text-amber-800 ring-amber-200",
-  offered: "bg-sky-50 text-sky-800 ring-sky-200",
-  confirmed: "bg-emerald-50 text-emerald-800 ring-emerald-200",
-  declined: "bg-red-50 text-red-700 ring-red-200",
-};
+// Shift status as a tally light (look upgrade, Jake 2026-11-05): green confirmed, amber waiting, gray declined.
+const STATUS_TALLY: Record<ShiftStatus, TallyTone> = { open: "wait", offered: "wait", confirmed: "ready", declined: "off" };
 
 const STATUS_LABEL: Record<ShiftStatus, string> = {
   open: "Open",
@@ -18,11 +15,14 @@ const STATUS_LABEL: Record<ShiftStatus, string> = {
 };
 
 export function StatusBadge({ status }: { status: ShiftStatus }) {
-  return (
-    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${STATUS_STYLE[status]}`}>
-      {STATUS_LABEL[status]}
-    </span>
-  );
+  return <Tally tone={STATUS_TALLY[status]}>{STATUS_LABEL[status]}</Tally>;
+}
+
+export type TallyTone = "live" | "ready" | "wait" | "off";
+
+/** A status light: red live or late, green confirmed or ready, amber waiting on someone, gray off. */
+export function Tally({ tone, children, className = "" }: { tone: TallyTone; children: React.ReactNode; className?: string }) {
+  return <span className={`tally tally-${tone} ${className}`}>{children}</span>;
 }
 
 /** A page's title and buttons. "sticky" keeps it at the top of the screen while the page scrolls. */
@@ -47,14 +47,11 @@ export function PageHeader({
       }`}
     >
       <div>
-        {beside ? (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <h1 className="font-display text-3xl leading-none font-bold tracking-wide uppercase sm:text-4xl">{title}</h1>
-            {beside}
-          </div>
-        ) : (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <h1 className="font-display text-3xl leading-none font-bold tracking-wide uppercase sm:text-4xl">{title}</h1>
-        )}
+          <TipButton />
+          {beside}
+        </div>
         {subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2 print:hidden">{actions}</div>}

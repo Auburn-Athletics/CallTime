@@ -8,6 +8,14 @@ export type ChangeAudience = "all" | "admin" | "scheduler" | "employee";
 export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
+  { date: "2026-11-05", for: "all", text: "Tab tips: after you press Got It, a small ? beside the page title opens the same tips again, so the page itself comes first." },
+  { date: "2026-11-05", for: "scheduler", text: "Schedule: the small month calendar now opens from the month button beside Today, so the week grid starts at the top of the page. Shift cards show the opponent in full, like Lakeview or @ Lakeview, instead of cutting it off." },
+  { date: "2026-11-05", for: "all", text: "Status lights everywhere: red is live or on the clock, green is confirmed or ready, amber is waiting on someone. Clock Out is now an outlined button; it still asks before clocking you out." },
+  { date: "2026-11-05", for: "all", text: "Times, hours and pay now use the scoreboard font with even-width numbers, so columns line up." },
+  { date: "2026-11-05", for: "scheduler", text: "Dashboard: while you're on the clock, the next game and your clock share one dark panel. Shift releases, open shift requests, swaps and leave requests are now one Requests button at the top." },
+  { date: "2026-11-05", for: "employee", text: "Your Dashboard now opens with your next shift and the clock, with birthdays and notices after them." },
+  { date: "2026-11-05", for: "all", text: "The menu's tab icons are outlined in their color, and only the open tab is filled, so the show type colors on the Schedule stand out. Section headings are no longer all capitals." },
+  { date: "2026-11-05", for: "all", text: "A new sign-in page: the department name as a big wordmark, today's date and time, and yard lines behind the form." },
   { date: "2026-11-03", for: "all", text: "Dashboard: Customize now sits right beside the Dashboard title at the top." },
   { date: "2026-11-03", for: "scheduler", text: "Dashboard: Events in the Next 7 Days is laid out like Who's Working Today, with a navy heading for each day and each event's show type color, Call and Air times, and how many are confirmed." },
   { date: "2026-11-03", for: "all", text: "While you're on the clock, the clock card looks like the Countdown to the next game: your position, the time worked so far, and Take a Break and Clock Out side by side." },

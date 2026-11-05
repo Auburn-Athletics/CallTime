@@ -51,7 +51,7 @@ export function ShowTypeHeading({ type, children }: { type?: ShowType; children?
     <span className="flex w-max items-center gap-2">
       <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${showColor(type?.color).dot}`} aria-hidden />
       <span className="font-semibold">{type?.name ?? "No show type"}</span>
-      {children && <span className="text-xs text-slate-500 tabular-nums">{children}</span>}
+      {children && <span className="text-xs text-slate-500 time">{children}</span>}
     </span>
   );
 }
@@ -106,6 +106,15 @@ function RowLabel({ children }: { children: React.ReactNode }) {
   return <div className="sticky left-0 z-10 flex items-start gap-2 border-r border-b border-slate-200 bg-white px-3 py-2 text-sm">{children}</div>;
 }
 
+/**
+ * The game on a shift chip (look upgrade, Jake 2026-11-05): the opponent in the condensed face, "vs." dropped and
+ * "at" shown as @, so a narrow week column fits the name instead of cutting it off.
+ */
+function chipTitle(title: string, sport: ReturnType<typeof sportOf>) {
+  const t = withoutSport(title, sport);
+  return t.replace(/^(vs\.?|v\.?)\s+/i, "").replace(/^(at|@)\s+/i, "@ ");
+}
+
 /** One shift as a small colored block that opens its game, or with `pick`, that position's crew picker. */
 function ShiftBlock({ p, detail, pick }: { p: Placed; detail: string; pick?: boolean }) {
   const colors = showColor(p.type?.color);
@@ -118,12 +127,12 @@ function ShiftBlock({ p, detail, pick }: { p: Placed; detail: string; pick?: boo
       <span className="flex items-start justify-between gap-1">
         <span className="flex min-w-0 items-center gap-1">
           <SportIcon sport={sport} className="h-3.5 w-3.5" />
-          <span className="truncate font-medium">{withoutSport(p.event.title, sport)}</span>
+          <span className="line-clamp-2 font-display text-sm leading-tight font-semibold tracking-wide">{chipTitle(p.event.title, sport)}</span>
         </span>
         {p.shift.personId && <SeenEye seenAt={p.shift.seenAt} className="mt-0.5" />}
       </span>
       <span className="block truncate">{detail}</span>
-      <span className="block opacity-80">{timeRange(p.shift)}</span>
+      <span className="time block text-[11px] opacity-80">{timeRange(p.shift)}</span>
     </>
   );
   if (pick)
@@ -236,7 +245,7 @@ export function PositionView({
           const dayBudget = dayShifts.reduce((n, p) => n + (cost(p) ?? 0), 0);
           const dayHours = dayShifts.reduce((n, p) => n + hoursBetween(p.shift.startsAt, p.shift.endsAt), 0);
           return (
-            <div key={d} className="border-b border-slate-100 bg-slate-50 p-2 text-xs text-slate-600 tabular-nums">
+            <div key={d} className="border-b border-slate-100 bg-slate-50 p-2 text-xs text-slate-600 time">
               {dayShifts.length > 0 && (
                 <>
                   <p>{dayHours.toFixed(2)} hrs</p>
@@ -255,7 +264,7 @@ export function PositionView({
 function PositionTotals({ hours: h, people, budget }: { hours: number; people: number; budget: number | null }) {
   const icon = "h-3.5 w-3.5 shrink-0";
   return (
-    <p className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-slate-600 tabular-nums">
+    <p className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-slate-600 time">
       <span className="inline-flex items-center gap-1" title="Total hours">
         <svg viewBox="0 0 20 20" className={icon} fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
           <circle cx="10" cy="10" r="7.5" />
@@ -507,7 +516,7 @@ export function ListView({ days, events, typeById, canPick }: { days: string[]; 
           <section key={d}>
             <h2 className="mb-2 flex items-center gap-3">
               <span
-                className={`inline-flex h-11 w-11 items-center justify-center rounded-lg text-xl font-semibold tabular-nums ${
+                className={`inline-flex h-11 w-11 items-center justify-center rounded-lg text-xl font-semibold time ${
                   d === now ? "bg-brand text-white" : "bg-slate-100 text-slate-700"
                 }`}
               >

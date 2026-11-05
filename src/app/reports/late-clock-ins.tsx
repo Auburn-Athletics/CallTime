@@ -59,7 +59,7 @@ export async function LateClockIns({ from, end }: { from: string; end: string })
                 <Link href={`/staff/${p.personId}`} className="min-w-0 flex-1 font-medium hover:underline">
                   {p.lastName}, {p.firstName}
                 </Link>
-                <span className="shrink-0 rounded-full bg-amber-50 px-2.5 py-0.5 text-sm font-semibold text-amber-800 tabular-nums ring-1 ring-amber-200">
+                <span className="shrink-0 rounded-full bg-amber-50 px-2.5 py-0.5 text-sm font-semibold text-amber-800 time ring-1 ring-amber-200">
                   {times.length} late
                 </span>
               </div>
@@ -70,7 +70,7 @@ export async function LateClockIns({ from, end }: { from: string; end: string })
                       {formatShortDay(t.clockIn)} · {t.title ?? "No game"}
                       {t.positionName && ` · ${t.positionName}`}
                     </span>
-                    <span className="tabular-nums">
+                    <span className="time">
                       Shift {formatTime(t.shiftStart!)}, clocked in {formatTime(t.clockIn)}{" "}
                       <span className="font-medium text-amber-800">({minutes} min late)</span>
                     </span>

@@ -83,11 +83,11 @@ function Preview({ m }: { m: NonNullable<MatchupResult["matchup"]> }) {
   const row = (title: string, show: (t: TeamSide) => React.ReactNode, has: (t: TeamSide) => unknown) =>
     has(left) || has(right) ? (
       <tr key={title} className="border-t border-slate-100">
-        <td className="w-[38%] py-2 pr-2 text-center font-medium tabular-nums">{has(left) ? show(left) : "—"}</td>
+        <td className="w-[38%] py-2 pr-2 text-center font-medium time">{has(left) ? show(left) : "—"}</td>
         <th scope="row" className="py-2 text-center text-xs font-semibold tracking-wide whitespace-nowrap text-slate-500 uppercase">
           {title}
         </th>
-        <td className="w-[38%] py-2 pl-2 text-center font-medium tabular-nums">{has(right) ? show(right) : "—"}</td>
+        <td className="w-[38%] py-2 pl-2 text-center font-medium time">{has(right) ? show(right) : "—"}</td>
       </tr>
     ) : null;
   const ratingLabel = left.rating?.label ?? right.rating?.label ?? "RPI";

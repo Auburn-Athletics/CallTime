@@ -25,7 +25,7 @@ export function ActivityList({
       <ul className="divide-y divide-slate-100 text-sm">
         {entries.map((e) => (
           <li key={e.id} className="flex flex-wrap gap-x-3 gap-y-0.5 px-4 py-2.5">
-            <span className="w-full shrink-0 text-xs text-slate-500 tabular-nums sm:w-36">
+            <span className="w-full shrink-0 text-xs text-slate-500 time sm:w-36">
               {formatDay(e.at)} {formatTime(e.at)}
             </span>
             <Change e={e} />
@@ -49,14 +49,14 @@ export function ActivityList({
               <path d="M7.5 5l5 5-5 5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
             </svg>
             <span className="font-semibold">{formatDay(`${d.on} 00:00:00`)}</span>
-            <span className="text-xs text-slate-500 tabular-nums">
+            <span className="text-xs text-slate-500 time">
               {d.entries.length} {d.entries.length === 1 ? "change" : "changes"}
             </span>
           </summary>
           <ul className="divide-y divide-slate-100 text-sm">
             {d.entries.map((e) => (
               <li key={e.id} className="flex gap-x-3 px-4 py-2.5">
-                <span className="w-16 shrink-0 text-xs leading-5 text-slate-500 tabular-nums">{formatTime(e.at)}</span>
+                <span className="w-16 shrink-0 text-xs leading-5 text-slate-500 time">{formatTime(e.at)}</span>
                 <Change e={e} />
               </li>
             ))}

@@ -164,7 +164,7 @@ export function CrewPicker({
           <span className="mx-1.5 text-slate-300" aria-hidden>
             |
           </span>
-          <span className={`tabular-nums ${over ? "font-medium text-amber-700" : "text-slate-500"}`} title="Scheduled this week">
+          <span className={`time ${over ? "font-medium text-amber-700" : "text-slate-500"}`} title="Scheduled this week">
             {hrs(h.week)}
             {h.limit != null && <span className="text-slate-500"> of {h.limit}h</span>}
           </span>
@@ -333,7 +333,7 @@ export function CrewPicker({
                   value={openShifts}
                   onChange={(e) => setOpenShifts(e.target.value)}
                   onBlur={() => setOpenShifts(String(openNumber))}
-                  className="h-9 w-16 border-y border-slate-300 text-center text-sm tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+                  className="h-9 w-16 border-y border-slate-300 text-center text-sm time [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
                 />
                 <button
                   type="button"

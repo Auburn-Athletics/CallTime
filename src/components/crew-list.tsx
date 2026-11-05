@@ -72,7 +72,7 @@ export function CrewList({ shiftId, token, label }: { shiftId: number; token?: s
                           </span>
                           <span className="block text-xs text-slate-500">{m.positionName}</span>
                         </span>
-                        <span className="text-xs whitespace-nowrap text-slate-500 tabular-nums">
+                        <span className="text-xs whitespace-nowrap text-slate-500 time">
                           {formatTime(m.startsAt)} – {formatTime(m.endsAt)}
                         </span>
                       </li>

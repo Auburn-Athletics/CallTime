@@ -512,8 +512,69 @@ body:has(form[aria-busy="true"])::before {
  * Game-day look (Jake, 2026-11-02). These panels are dark in both themes, so they use plain colors rather than
  * the Tailwind grays that flip in dark mode.
  */
+/* All caps stays on page titles and inside the dark panels only (look upgrade, Jake 2026-11-05). */
 @utility section-title {
-  @apply flex items-center gap-2 font-display text-xl font-bold tracking-wide text-slate-700 uppercase;
+  @apply flex items-center gap-2 font-display text-2xl font-bold tracking-wide text-slate-700;
+}
+
+/*
+ * Tally lights (look upgrade, Jake 2026-11-05): one status language everywhere, borrowed from the truck.
+ * Red = live now or late, green = confirmed or ready, amber = waiting on someone, gray = off.
+ */
+@utility tally {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: var(--color-slate-700);
+  &::before {
+    content: "";
+    width: 0.55rem;
+    height: 0.55rem;
+    flex-shrink: 0;
+    border-radius: 9999px;
+    background: var(--tally, #94a3b8);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--tally, #94a3b8) 25%, transparent);
+  }
+}
+.tally-live {
+  --tally: #dc2626;
+}
+.tally-ready {
+  --tally: #16a34a;
+}
+.tally-wait {
+  --tally: #d97706;
+}
+.tally-off {
+  --tally: #94a3b8;
+}
+/* On the dark panels the label reads white. */
+.gameday .tally,
+.scoreboard .tally {
+  color: #e2e8f0;
+}
+
+/* Sign-in (look upgrade, Jake 2026-11-05): yard lines over the department color, and a big wordmark when there's no logo. */
+.signin-backdrop {
+  background-image:
+    repeating-linear-gradient(90deg, transparent 0 78px, rgb(255 255 255 / 0.045) 78px 80px),
+    radial-gradient(ellipse at 50% 0%, rgb(255 255 255 / 0.1), transparent 60%);
+}
+.signin-brand > span:only-child {
+  font-size: clamp(3rem, 12vw, 4.5rem);
+  line-height: 1;
+  letter-spacing: 0.03em;
+}
+
+/* Timecode (look upgrade, Jake 2026-11-05): times, hours and money in the scoreboard face with even-width digits so columns line up. */
+@utility time {
+  font-family: var(--font-score);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
 }
 /* The Game Day card on the Dashboard and the scoreboard clock: navy into a touch of the accent, with yard lines. */
 .gameday,

@@ -29,7 +29,20 @@ export function nextGame(events: EventWithShifts[], typeById: Map<number, ShowTy
   );
 }
 
-export function GameDayCard({ event, showType, meId, now }: { event: EventWithShifts; showType?: ShowType; meId: number; now: string }) {
+/** `bare` drops the panel background, for when it shares the Dashboard's control strip with the clock. */
+export function GameDayCard({
+  event,
+  showType,
+  meId,
+  now,
+  bare = false,
+}: {
+  event: EventWithShifts;
+  showType?: ShowType;
+  meId: number;
+  now: string;
+  bare?: boolean;
+}) {
   const p = phase(event, now);
   const sport = sportOf({ ...event, showTypeName: showType?.name });
   const crew = [...new Map(event.shifts.filter((s) => s.personId && s.personName).map((s) => [s.personId!, s.personName!])).entries()];
@@ -39,17 +52,20 @@ export function GameDayCard({ event, showType, meId, now }: { event: EventWithSh
   return (
     <Link
       href={`/events/${event.id}`}
-      className="gameday mb-6 block rounded-xl p-5 shadow-sm transition hover:shadow-lg"
+      className={
+        bare ? "block p-5 transition hover:bg-[rgb(255_255_255/0.04)]" : "gameday mb-6 block rounded-xl p-5 shadow-sm transition hover:shadow-lg"
+      }
       aria-label={`Next game: ${event.title}`}
     >
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <p className="on-dark-label flex items-center gap-2">
-            {p.live && <span className="live-dot" aria-hidden />}
+          <p className={`tally ${p.live ? "tally-live" : "tally-wait"} on-dark-label`}>
             {p.label}
             {showType && ` · ${showType.name}`}
           </p>
-          <p className="mt-2 flex items-center gap-2 font-display text-3xl leading-none font-extrabold tracking-wide uppercase sm:text-4xl">
+          <p
+            className={`mt-2 flex items-center gap-2 font-display text-3xl leading-none font-extrabold tracking-wide uppercase ${bare ? "" : "sm:text-4xl"}`}
+          >
             <SportIcon sport={sport} className="h-7 w-7 text-[#f5b37a]" />
             <span className="min-w-0">{event.title}</span>
           </p>
@@ -58,7 +74,7 @@ export function GameDayCard({ event, showType, meId, now }: { event: EventWithSh
           </p>
         </div>
         <div className="text-right">
-          <Countdown now={now} to={p.to} className="score-digits block text-3xl sm:text-4xl" />
+          <Countdown now={now} to={p.to} className={`score-digits block text-3xl ${bare ? "" : "sm:text-4xl"}`} />
           <span className="on-dark-muted text-xs font-semibold">{p.under}</span>
         </div>
       </div>
@@ -122,11 +138,11 @@ export function Credential({
         </div>
         <div>
           <dt className="font-score text-[10px] tracking-widest text-slate-500 uppercase">Call Time</dt>
-          <dd className="font-semibold tabular-nums">{formatTime(shift.startsAt)}</dd>
+          <dd className="time font-semibold">{formatTime(shift.startsAt)}</dd>
         </div>
         <div>
           <dt className="font-score text-[10px] tracking-widest text-slate-500 uppercase">On air</dt>
-          <dd className="font-semibold tabular-nums">{formatTime(shift.gameStartsAt)}</dd>
+          <dd className="time font-semibold">{formatTime(shift.gameStartsAt)}</dd>
         </div>
         {shift.venue && (
           <div className="col-span-2">

@@ -124,18 +124,18 @@ export default async function ConfirmedTimeSheetsPage({ searchParams }: { search
                         {p.lastName}, {p.firstName}
                       </Link>
                     </td>
-                    <td className="px-2 py-2 text-right tabular-nums">{count}</td>
-                    <td className="px-2 py-2 text-right tabular-nums">{h(hours)}</td>
-                    <td className="px-4 py-2 text-right font-semibold tabular-nums">{money(pay)}</td>
+                    <td className="px-2 py-2 text-right time">{count}</td>
+                    <td className="px-2 py-2 text-right time">{h(hours)}</td>
+                    <td className="px-4 py-2 text-right font-semibold time">{money(pay)}</td>
                   </tr>
                 ))}
               </tbody>
               <tfoot className="border-t border-slate-200 bg-slate-50 font-semibold">
                 <tr>
                   <td className="px-4 py-2">Total</td>
-                  <td className="px-2 py-2 text-right tabular-nums">{rows.length}</td>
-                  <td className="px-2 py-2 text-right tabular-nums">{h(total)}</td>
-                  <td className="px-4 py-2 text-right tabular-nums">{money(totalPay)}</td>
+                  <td className="px-2 py-2 text-right time">{rows.length}</td>
+                  <td className="px-2 py-2 text-right time">{h(total)}</td>
+                  <td className="px-4 py-2 text-right time">{money(totalPay)}</td>
                 </tr>
               </tfoot>
             </table>
@@ -172,14 +172,14 @@ export default async function ConfirmedTimeSheetsPage({ searchParams }: { search
                           <td className="px-4 py-1.5 font-medium whitespace-nowrap">
                             {p.lastName}, {p.firstName}
                           </td>
-                          <td className="px-2 py-1.5 whitespace-nowrap tabular-nums">{formatTime(p.clockIn)}</td>
-                          <td className="px-2 py-1.5 whitespace-nowrap tabular-nums">
+                          <td className="px-2 py-1.5 whitespace-nowrap time">{formatTime(p.clockIn)}</td>
+                          <td className="px-2 py-1.5 whitespace-nowrap time">
                             {formatTime(p.clockOut!)}
                             {p.clockOut!.slice(0, 10) !== day && <span className="block text-xs text-slate-500">next day</span>}
                           </td>
-                          <td className="px-2 py-1.5 text-right tabular-nums">{h(hoursOf(p))}</td>
-                          <td className="px-2 py-1.5 text-right text-slate-500 tabular-nums">{rate(p) == null ? "—" : rateLabel(rate(p)!)}</td>
-                          <td className="px-2 py-1.5 text-right font-medium tabular-nums">{payOf(p) == null ? "—" : money(payOf(p)!)}</td>
+                          <td className="px-2 py-1.5 text-right time">{h(hoursOf(p))}</td>
+                          <td className="px-2 py-1.5 text-right text-slate-500 time">{rate(p) == null ? "—" : rateLabel(rate(p)!)}</td>
+                          <td className="px-2 py-1.5 text-right font-medium time">{payOf(p) == null ? "—" : money(payOf(p)!)}</td>
                           <td className="px-2 py-1.5">{p.showTypeName ?? "—"}</td>
                           <td className="px-2 py-1.5">{p.positionName ?? "—"}</td>
                           <td className="max-w-56 px-4 py-1.5 text-xs whitespace-pre-line text-slate-600">{p.notes}</td>

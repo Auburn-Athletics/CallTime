@@ -88,7 +88,7 @@ export default async function CallSheetPage({ params }: { params: Promise<{ id: 
                         <td className="py-1.5 pr-3 font-medium">
                           {p ? p.name : <span className="font-semibold text-amber-700">{s.pickup ? "Open shift" : "Open"}</span>}
                         </td>
-                        <td className="py-1.5 pr-3 whitespace-nowrap tabular-nums">
+                        <td className="py-1.5 pr-3 whitespace-nowrap time">
                           {p?.phone ? (
                             <a href={`tel:${p.phone.replace(/[^\d+]/g, "")}`} className="hover:underline">
                               {p.phone}
@@ -97,7 +97,7 @@ export default async function CallSheetPage({ params }: { params: Promise<{ id: 
                             ""
                           )}
                         </td>
-                        <td className="py-1.5 text-right whitespace-nowrap tabular-nums">{range(s.startsAt, s.endsAt)}</td>
+                        <td className="py-1.5 text-right whitespace-nowrap time">{range(s.startsAt, s.endsAt)}</td>
                       </tr>
                     );
                   })}

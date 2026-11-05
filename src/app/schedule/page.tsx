@@ -138,7 +138,6 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   // A month on the Positions and Employees views is one grid per week, stacked.
   const allDays = daysIn(from, to);
   const chunks = span === "month" ? Array.from({ length: allDays.length / 7 }, (_, i) => allDays.slice(i * 7, i * 7 + 7)) : [allDays];
-  const wide = view === "positions" || view === "employees" || view === "timeline";
   const typeById = new Map(showTypes.map((t) => [t.id, t]));
   // Each day's games with each show type's together, in show type order (Jake, 2026-10-14).
   const byDay = new Map<string, EventWithShifts[]>();
@@ -230,23 +229,9 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
         }
       />
 
-      {/* The month calendar is always showing (Jake, 2026-10-14): beside the schedule on desktop, or beside its
-          controls with the grid full width below for the wide views; at the top on phones. */}
-      <div className="lg:grid lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start lg:gap-x-6 print:block">
-        <aside
-          aria-label="Calendar and filters"
-          className={`mb-4 sm:max-w-xs lg:max-w-none print:hidden ${wide ? "" : "lg:sticky lg:top-6 lg:row-span-2"}`}
-        >
-          <MiniCalendar
-            selected={date}
-            today={today()}
-            view={view}
-            f={search.f}
-            person={focus?.id}
-            span={CREW_VIEWS.includes(view) ? search.span : undefined}
-          />
-        </aside>
-
+      {/* The month calendar moved into a pop-over on the date range so the schedule itself starts at the top
+          (look upgrade, Jake 2026-11-05; it was always showing beside the schedule from 2026-10-14). */}
+      <div>
         <div className="min-w-0 print:hidden">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             {/* Two kinds of view, kept apart: who's working (orange) and the calendar (navy). */}
@@ -295,6 +280,25 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
               </form>
             ) : (
               <div className="flex flex-wrap items-center gap-2">
+                <details key={`${view}-${date}`} className="relative">
+                  <summary className="btn-secondary cursor-pointer list-none gap-1.5" aria-label="Pick a date">
+                    <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={1.7} aria-hidden>
+                      <rect x="3.5" y="5" width="13" height="11.5" rx="2" />
+                      <path d="M3.5 9h13M7 3v3.5M13 3v3.5" />
+                    </svg>
+                    {toDate(date).toLocaleString(dateLocale(), { month: "long", year: "numeric", timeZone: "UTC" })} ▾
+                  </summary>
+                  <div className="absolute left-0 z-30 mt-2 w-72 sm:right-0 sm:left-auto">
+                    <MiniCalendar
+                      selected={date}
+                      today={today()}
+                      view={view}
+                      f={search.f}
+                      person={focus?.id}
+                      span={CREW_VIEWS.includes(view) ? search.span : undefined}
+                    />
+                  </div>
+                </details>
                 <div className="flex items-center gap-1">
                   <Link
                     href={href({ date: shiftDate(view, date, -1, span) })}
@@ -334,7 +338,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
           </div>
         </div>
 
-        <div className={`min-w-0 ${wide ? "lg:col-span-2" : "lg:col-start-2"}`}>
+        <div className="min-w-0">
           {printNote.length > 0 && <p className="mb-3 hidden text-sm text-slate-600 print:block">{printNote.join(" · ")}</p>}
           {(view === "week" || view === "month" || view === "timeline") && (
             <p className="mb-3 text-xs text-slate-500 print:hidden">Click a day to add a game.</p>

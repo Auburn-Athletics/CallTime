@@ -65,14 +65,14 @@ export function PunchTable({ punches, day, now, showDate }: { punches: Punch[]; 
                 )}
                 {p.notes && <span className="block text-xs whitespace-pre-line text-slate-500 italic">{p.notes}</span>}
               </td>
-              <td className="px-4 py-2 whitespace-nowrap tabular-nums">
+              <td className="px-4 py-2 whitespace-nowrap time">
                 {(showDate || (day && p.clockIn.slice(0, 10) !== day)) && (
                   <span className="block text-xs text-slate-500">{formatDay(p.clockIn)}</span>
                 )}
                 {formatTime(p.clockIn)}
                 {lateBy(p) > 0 && <span className="ml-1 rounded bg-amber-50 px-1 text-xs font-medium text-amber-800">Late {lateBy(p)}m</span>}
               </td>
-              <td className="px-4 py-2 whitespace-nowrap tabular-nums">
+              <td className="px-4 py-2 whitespace-nowrap time">
                 {p.clockOut ? (
                   <>
                     {(showDate || p.clockOut.slice(0, 10) !== p.clockIn.slice(0, 10)) && (
@@ -84,7 +84,7 @@ export function PunchTable({ punches, day, now, showDate }: { punches: Punch[]; 
                   <span className="font-medium text-emerald-700">On the Clock</span>
                 )}
               </td>
-              <td className="px-4 py-2 text-right tabular-nums">
+              <td className="px-4 py-2 text-right time">
                 {hours(workedHours(p, now))}
                 {breakSecondsOf(p, p.clockOut ?? now) >= 60 && (
                   <span className="block text-xs text-slate-500">{Math.round(breakSecondsOf(p, p.clockOut ?? now) / 60)} min break</span>
@@ -127,7 +127,7 @@ export function PunchTable({ punches, day, now, showDate }: { punches: Punch[]; 
             <td className="px-4 py-2" colSpan={4}>
               {punches.length} {punches.length === 1 ? "clock-in" : "clock-ins"}
             </td>
-            <td className="px-4 py-2 text-right tabular-nums">{hours(total)}</td>
+            <td className="px-4 py-2 text-right time">{hours(total)}</td>
             <td />
           </tr>
         </tfoot>

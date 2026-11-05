@@ -142,9 +142,7 @@ export function ShiftMenu({ eventId, positionId, label }: { eventId: number; pos
               {result.entries.map((e, i) => (
                 <li key={i} className="relative">
                   <span className="absolute top-1.5 -left-[1.3rem] h-2.5 w-2.5 rounded-full bg-brand ring-2 ring-white" aria-hidden />
-                  <p className="text-xs text-slate-500 tabular-nums">
-                    {e.at ? `${formatShortDay(e.at)}, ${formatTime(e.at)}` : "Before history began"}
-                  </p>
+                  <p className="text-xs text-slate-500 time">{e.at ? `${formatShortDay(e.at)}, ${formatTime(e.at)}` : "Before history began"}</p>
                   <p className="font-medium">{e.text}</p>
                   {e.note && <p className="text-slate-600">&ldquo;{e.note}&rdquo;</p>}
                   {e.by && <p className="text-xs text-slate-500">by {e.by}</p>}

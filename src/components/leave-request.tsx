@@ -116,7 +116,7 @@ function LeaveCalendar({
                       disabled={d < min}
                       aria-label={`${name} ${label(d)}`}
                       aria-pressed={d === value}
-                      className={`mx-auto my-0.5 flex h-9 w-9 items-center justify-center rounded-full tabular-nums disabled:cursor-not-allowed disabled:text-slate-300 ${
+                      className={`mx-auto my-0.5 flex h-9 w-9 items-center justify-center rounded-full time disabled:cursor-not-allowed disabled:text-slate-300 ${
                         d === value
                           ? "bg-brand font-semibold text-white"
                           : d === today

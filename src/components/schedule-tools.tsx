@@ -115,7 +115,7 @@ export function PickCalendar({ mode, value, onChange, label }: { mode: Mode; val
                         onClick={() => onChange(mode === "week" ? week[0] : mode === "month" ? `${shown}-01` : d)}
                         aria-label={`${label} ${d}`}
                         aria-pressed={dayPicked || weekPicked || monthPicked}
-                        className={`mx-auto flex h-8 w-8 items-center justify-center rounded-full tabular-nums ${
+                        className={`mx-auto flex h-8 w-8 items-center justify-center rounded-full time ${
                           dayPicked || monthPicked
                             ? "bg-brand font-semibold text-white"
                             : weekPicked
@@ -541,7 +541,7 @@ function CheckDialog({
 function IssueRow({ issue }: { issue: CheckIssue }) {
   const inner = (
     <>
-      <span className="w-24 shrink-0 text-slate-500 tabular-nums">{shortDay(issue.when.slice(0, 10))}</span>
+      <span className="w-24 shrink-0 text-slate-500 time">{shortDay(issue.when.slice(0, 10))}</span>
       <span className="min-w-0 flex-1">{issue.text}</span>
     </>
   );

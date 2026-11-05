@@ -70,7 +70,7 @@ export function TeamAvailability({
               ))}
             </ol>
             <div className="overflow-x-auto border-t border-slate-100">
-              <table data-nosort className="w-full min-w-[36rem] border-separate border-spacing-0.5 p-3 text-center text-xs tabular-nums">
+              <table data-nosort className="w-full min-w-[36rem] border-separate border-spacing-0.5 p-3 text-center text-xs time">
                 <thead>
                   <tr>
                     <th className="w-16">

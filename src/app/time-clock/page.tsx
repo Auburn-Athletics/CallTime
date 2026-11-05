@@ -78,7 +78,7 @@ export default async function TimeClockPage({ searchParams }: { searchParams: Pr
                   <li key={p.id} className="flex flex-wrap items-center gap-3 p-4 text-sm">
                     <Avatar person={{ id: p.personId, firstName: p.firstName, lastName: p.lastName, photoVersion: p.photoVersion }} size={36} />
                     <div className="min-w-0 flex-1">
-                      <p className="font-medium">
+                      <p className="tally tally-live !text-sm !font-medium !text-slate-900">
                         {p.firstName} {p.lastName}
                       </p>
                       <p className="text-slate-500">
@@ -91,10 +91,10 @@ export default async function TimeClockPage({ searchParams }: { searchParams: Pr
                         </p>
                       )}
                     </div>
-                    <span className="font-semibold tabular-nums text-emerald-700">{hours(workedHours(p, now))}</span>
+                    <span className="font-semibold time text-emerald-700">{hours(workedHours(p, now))}</span>
                     <form action={clockForPerson}>
                       <input type="hidden" name="personId" value={p.personId} />
-                      <button className="btn-secondary">Clock out</button>
+                      <button className="btn-secondary">Clock Out</button>
                     </form>
                   </li>
                 ))}

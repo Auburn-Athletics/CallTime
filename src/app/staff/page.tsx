@@ -57,7 +57,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
               aria-current={!show && list === l ? "page" : undefined}
             >
               {LISTS[l]}
-              <span className="tabular-nums opacity-80">{n}</span>
+              <span className="time opacity-80">{n}</span>
             </Link>
           );
         })}
@@ -78,7 +78,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                     <span className={`h-2 w-2 shrink-0 rounded-full ${showColor(t.color).dot}`} />
                     <span className="truncate">{t.name}</span>
                   </span>
-                  <span className="tabular-nums opacity-80">{active.filter((p) => inShow(p, t.id)).length}</span>
+                  <span className="time opacity-80">{active.filter((p) => inShow(p, t.id)).length}</span>
                 </Link>
                 {open && (
                   <ul className="mt-0.5 ml-5 space-y-0.5 border-l border-slate-200 pl-2">
@@ -90,7 +90,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                           aria-current={positionId === pos.id ? "page" : undefined}
                         >
                           <span className="truncate">{pos.name}</span>
-                          <span className="tabular-nums opacity-80">{active.filter((p) => inShow(p, t.id, pos.id)).length}</span>
+                          <span className="time opacity-80">{active.filter((p) => inShow(p, t.id, pos.id)).length}</span>
                         </Link>
                       </li>
                     ))}
@@ -159,7 +159,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                 href={href({ list: "pending" })}
                 className="mb-4 flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 hover:bg-amber-100"
               >
-                <span className="font-medium">
+                <span className="tally tally-wait !text-sm !text-amber-900">
                   {pending.length} new {pending.length === 1 ? "profile" : "profiles"} waiting for approval
                 </span>
                 <span>Review ›</span>

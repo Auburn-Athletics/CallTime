@@ -312,8 +312,8 @@ export default async function ReportsPage({
                         </Link>
                       </td>
                       <td className="hidden px-4 py-2 text-slate-500 sm:table-cell">{typeLabel(t.type, t.employeeTypeId)}</td>
-                      <td className="px-4 py-2 text-right tabular-nums">{t.shifts}</td>
-                      <td className="px-4 py-2 text-right font-medium tabular-nums">{t.hours.toFixed(1)}</td>
+                      <td className="px-4 py-2 text-right time">{t.shifts}</td>
+                      <td className="px-4 py-2 text-right font-medium time">{t.hours.toFixed(1)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -356,13 +356,13 @@ export default async function ReportsPage({
                     >
                       <span className={`h-2.5 w-2.5 rounded-full ${showColor(type.color).dot}`} aria-hidden />
                       {type.name}
-                      <span className="rounded-full bg-slate-100 px-2 text-xs font-semibold tabular-nums">{n}</span>
+                      <span className="rounded-full bg-slate-100 px-2 text-xs font-semibold time">{n}</span>
                     </Link>
                   );
                 })}
                 {untyped > 0 && (
                   <span className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-1.5 text-sm text-slate-500">
-                    No show type <span className="rounded-full bg-slate-100 px-2 text-xs font-semibold tabular-nums">{untyped}</span>
+                    No show type <span className="rounded-full bg-slate-100 px-2 text-xs font-semibold time">{untyped}</span>
                   </span>
                 )}
               </div>
@@ -426,10 +426,10 @@ export default async function ReportsPage({
                           <td className="hidden px-4 py-2 sm:table-cell">
                             <ShowTypeChip showType={typeById.get(e.showTypeId ?? -1)} />
                           </td>
-                          <td className="px-4 py-2 text-right tabular-nums">
+                          <td className="px-4 py-2 text-right time">
                             {c.confirmed}/{c.total}
                           </td>
-                          <td className={`px-4 py-2 text-right tabular-nums ${c.open ? "font-medium text-amber-700" : ""}`}>{c.open}</td>
+                          <td className={`px-4 py-2 text-right time ${c.open ? "font-medium text-amber-700" : ""}`}>{c.open}</td>
                         </tr>
                       );
                     })}
@@ -474,9 +474,9 @@ export default async function ReportsPage({
                         <span className={`font-medium ${g.key.startsWith("~") ? "text-slate-500" : ""}`}>{g.label}</span>
                         <span className="block text-xs text-slate-500">{g.people.join(", ")}</span>
                       </td>
-                      <td className="px-4 py-2 text-right tabular-nums">{g.people.length}</td>
-                      <td className="px-4 py-2 text-right font-medium tabular-nums">{g.shifts}</td>
-                      <td className="px-4 py-2 text-right tabular-nums">{g.hours.toFixed(1)}</td>
+                      <td className="px-4 py-2 text-right time">{g.people.length}</td>
+                      <td className="px-4 py-2 text-right font-medium time">{g.shifts}</td>
+                      <td className="px-4 py-2 text-right time">{g.hours.toFixed(1)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -536,13 +536,11 @@ export default async function ReportsPage({
                             .join(", ") || "No one scheduled yet"}
                         </span>
                       </td>
-                      <td className="hidden px-4 py-2 text-right tabular-nums sm:table-cell">{t.sessions.size}</td>
-                      <td className="px-4 py-2 text-right tabular-nums">{t.people.size}</td>
-                      <td className="px-4 py-2 text-right font-medium tabular-nums">{t.filled}</td>
-                      <td className={`hidden px-4 py-2 text-right tabular-nums sm:table-cell ${t.open ? "font-medium text-amber-700" : ""}`}>
-                        {t.open}
-                      </td>
-                      <td className="px-4 py-2 text-right tabular-nums">{t.hours.toFixed(1)}</td>
+                      <td className="hidden px-4 py-2 text-right time sm:table-cell">{t.sessions.size}</td>
+                      <td className="px-4 py-2 text-right time">{t.people.size}</td>
+                      <td className="px-4 py-2 text-right font-medium time">{t.filled}</td>
+                      <td className={`hidden px-4 py-2 text-right time sm:table-cell ${t.open ? "font-medium text-amber-700" : ""}`}>{t.open}</td>
+                      <td className="px-4 py-2 text-right time">{t.hours.toFixed(1)}</td>
                     </tr>
                   ))}
                 </tbody>

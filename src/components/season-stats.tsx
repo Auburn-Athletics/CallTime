@@ -15,7 +15,7 @@ export function SeasonStatsCard({ stats, name, badges }: { stats: SeasonStats; n
   return (
     <section id="season" aria-label={`${name}'s ${stats.label}`} className="card mb-6 scroll-mt-4 overflow-hidden">
       <div className="credential-top flex flex-wrap items-baseline justify-between gap-2 px-5 py-3">
-        <h2 className="font-display text-2xl font-bold tracking-wide uppercase">{stats.label}</h2>
+        <h2 className="font-display text-2xl font-bold tracking-wide">{stats.label}</h2>
         <span className="text-sm opacity-85">{stats.first ? `First game ${formatShortDay(stats.first)}` : "No games worked yet this season"}</span>
       </div>
       <dl className="grid grid-cols-2 divide-slate-100 sm:grid-cols-4 sm:divide-x">
@@ -46,7 +46,7 @@ export function SeasonStatsCard({ stats, name, badges }: { stats: SeasonStats; n
               {stats.sports.map((s) => (
                 <li key={s.label} className="flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 font-medium">
                   <SportIcon sport={SPORTS.find((x) => x.key === s.key)} className="h-4 w-4 text-accent" />
-                  {s.label} <span className="text-slate-500 tabular-nums">{s.count}</span>
+                  {s.label} <span className="text-slate-500 time">{s.count}</span>
                 </li>
               ))}
             </ul>

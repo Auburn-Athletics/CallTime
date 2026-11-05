@@ -69,7 +69,7 @@ export function GamePay({ eventId, unit, rows, heading }: { eventId: number; uni
                 <input type="hidden" name="positionId" value={r.positionId} />
                 {r.name}
               </td>
-              <td className="py-1.5 pr-2 text-slate-600 tabular-nums">{r.usualLabel ?? "No rate set"}</td>
+              <td className="py-1.5 pr-2 text-slate-600 time">{r.usualLabel ?? "No rate set"}</td>
               <td className="py-1.5">
                 <span className="relative">
                   <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-500">$</span>

@@ -115,7 +115,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const rendered = await Promise.all(visible.map((id) => panels[id]()));
   const customize = (
     <details className="group relative print:hidden">
-      <summary className="btn-secondary cursor-pointer list-none py-1 font-display text-sm tracking-wider uppercase">Customize</summary>
+      <summary className="btn-secondary btn-sm cursor-pointer list-none">Customize</summary>
       <div className="card absolute left-0 z-30 mt-2 w-[min(28rem,calc(100vw-2rem))] p-2 shadow-lg">
         <p className="px-2 pt-1 pb-2 text-xs text-slate-500">Choose what you see and the order. Saved on this device.</p>
         <form action={updateDashboard}>
@@ -201,9 +201,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       {/* Customize sits beside the title (Jake, 2026-11-03); its panel drops down over the page. */}
       <PageHeader title="Dashboard" subtitle={formatDay(`${day} 00:00:00`)} beside={customize} />
       {banner}
-      {await NextGameCard(day, viewer.id)}
-
-      {features().clockIn && (clock.open || clock.shift || clock.anytime.length > 0) && <ClockCard state={clock} />}
+      {await NextGameAndClock(day, viewer.id, clock)}
       <OpenShifts offers={offers} />
       {pollsPanel}
 
@@ -264,7 +262,7 @@ async function WorkingToday(day: string) {
           <h3 className="flex items-center gap-2 border-b border-slate-200 bg-slate-100 px-4 py-2 text-sm">
             <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${showColor(sec.type?.color).dot}`} aria-hidden />
             <span className="font-semibold">{sec.type?.name ?? "No show type"}</span>
-            <span className="text-xs text-slate-500 tabular-nums">
+            <span className="text-xs text-slate-500 time">
               {sec.count} {sec.count === 1 ? "person" : "people"}
             </span>
           </h3>
@@ -279,7 +277,7 @@ async function WorkingToday(day: string) {
               >
                 {g.positionName}
                 <span
-                  className={`min-w-6 rounded-full px-2 text-center text-xs leading-5 font-semibold tabular-nums ${(colors.get(g.positionId) ?? NO_POSITION_COLOR).count}`}
+                  className={`min-w-6 rounded-full px-2 text-center text-xs leading-5 font-semibold time ${(colors.get(g.positionId) ?? NO_POSITION_COLOR).count}`}
                 >
                   {g.rows.length}
                 </span>
@@ -297,7 +295,7 @@ async function WorkingToday(day: string) {
                         </Link>
                       </p>
                     </div>
-                    <span className="text-slate-600 tabular-nums">
+                    <span className="text-slate-600 time">
                       {formatTime(r.startsAt)} – {formatTime(r.endsAt)}
                     </span>
                   </li>
@@ -311,14 +309,31 @@ async function WorkingToday(day: string) {
   );
 }
 
-/** The next game as the Dashboard's Game Day card (Jake, 2026-11-02); nothing when none is in the next two weeks. */
-async function NextGameCard(day: string, meId: number) {
+/**
+ * The next game as the Dashboard's Game Day card (Jake, 2026-11-02), and the time clock. While someone is on the
+ * clock, the two share one dark control strip: the game on the left, their clock on the right (look upgrade, Jake 2026-11-05).
+ */
+async function NextGameAndClock(day: string, meId: number, clock: Awaited<ReturnType<typeof clockState>>) {
   const [events, showTypes] = await Promise.all([listEvents(day, addDays(day, 14)), listShowTypes()]);
   const typeById = new Map(showTypes.map((t) => [t.id, t]));
   const now = nowLocal();
   const game = nextGame(events, typeById, now);
-  if (!game) return null;
-  return <GameDayCard event={game} showType={typeById.get(game.showTypeId ?? -1)} meId={meId} now={now} />;
+  const showClock = features().clockIn && (clock.open || clock.shift || clock.anytime.length > 0);
+  if (game && showClock && clock.open)
+    return (
+      <div className="gameday mb-6 grid overflow-hidden rounded-xl shadow-sm lg:grid-cols-[1.35fr_1fr]">
+        <GameDayCard event={game} showType={typeById.get(game.showTypeId ?? -1)} meId={meId} now={now} bare />
+        <div className="border-t border-[rgb(255_255_255/0.14)] lg:border-t-0 lg:border-l">
+          <ClockCard state={clock} bare />
+        </div>
+      </div>
+    );
+  return (
+    <>
+      {game && <GameDayCard event={game} showType={typeById.get(game.showTypeId ?? -1)} meId={meId} now={now} />}
+      {showClock && <ClockCard state={clock} />}
+    </>
+  );
 }
 
 /**
@@ -342,7 +357,7 @@ async function UpcomingEvents(day: string) {
         <div key={d.on} className="card overflow-hidden">
           <h3 className="flex items-center gap-2 bg-brand px-4 py-2 text-sm text-white">
             <span className="font-display text-base font-bold tracking-wide uppercase">{when(d.on, day)}</span>
-            <span className="text-xs text-white/75 tabular-nums">
+            <span className="text-xs text-white/75 time">
               {d.events.length} {d.events.length === 1 ? "event" : "events"}
             </span>
           </h3>
@@ -364,13 +379,13 @@ async function UpcomingEvents(day: string) {
                       <span className="block truncate text-slate-500">{[type?.name, e.venue, e.outlet].filter(Boolean).join(" · ")}</span>
                     </span>
                     <span className="shrink-0 text-right">
-                      <span className="block text-slate-600 tabular-nums">
+                      <span className="block text-slate-600 time">
                         Call {formatTime(e.callTime)} · Air {formatTime(e.startsAt)}
                       </span>
                       {c.total > 0 && (
-                        <span className="block text-xs text-slate-500 tabular-nums">
+                        <span className={`tally ${c.confirmed >= c.total ? "tally-ready" : "tally-wait"} mt-1 !font-medium text-slate-600`}>
                           {c.confirmed}/{c.total} confirmed
-                          {c.open > 0 && <span className="font-medium text-amber-700"> · {c.open} open</span>}
+                          {c.open > 0 && ` · ${c.open} open`}
                         </span>
                       )}
                     </span>
@@ -404,7 +419,7 @@ async function GameDayWeather(day: string) {
             {d.icon}
           </span>
           <div className="min-w-0">
-            <p className="text-sm tabular-nums">
+            <p className="text-sm time">
               {d.high != null && <span className="text-2xl font-semibold">{d.high}°</span>}
               {d.low != null && <span className="text-slate-500"> / {d.low}°</span>}
             </p>
@@ -637,9 +652,10 @@ async function EmployeeHome({
   return (
     <div className="mx-auto max-w-5xl">
       <PageHeader title={`Hi, ${me.firstName}`} subtitle={formatDay(`${day} 00:00:00`)} />
-      {banner}
+      {/* Next shift first, then the clock; birthdays and notices after (look upgrade, Jake 2026-11-05). */}
       {next && <Credential shift={next} now={now} department={departmentName || "CallTime"} />}
       {features().clockIn && <ClockCard state={clock} />}
+      {banner}
       <OpenShifts offers={offers} />
       <SwapRequests items={swaps} />
       {polls}
