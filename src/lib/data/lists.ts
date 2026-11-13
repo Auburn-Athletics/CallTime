@@ -320,12 +320,22 @@ export async function personByScheduleToken(token: string) {
 }
 
 /** Marks a person's published shifts from fromDay on as seen, keeping the first time they saw each. */
-export async function markShiftsSeen(personId: number, fromDay: string, at: string) {
+export async function markShiftsSeen(personId: number, fromDay: string, at: string, onlyIds?: number[]) {
+  // `onlyIds`: just the shifts on screen, e.g. the Dashboard's next five (Jake, 2026-11-13).
+  if (onlyIds && !onlyIds.length) return;
   const db = await getDb();
   await db
     .update(shifts)
     .set({ seenAt: at })
-    .where(and(eq(shifts.personId, personId), gte(shifts.startsAt, `${fromDay} 00:00:00`), isNull(shifts.seenAt), isNotNull(shifts.publishedAt)));
+    .where(
+      and(
+        eq(shifts.personId, personId),
+        gte(shifts.startsAt, `${fromDay} 00:00:00`),
+        isNull(shifts.seenAt),
+        isNotNull(shifts.publishedAt),
+        onlyIds ? inArray(shifts.id, onlyIds) : undefined,
+      ),
+    );
 }
 
 /** A crew member's latest notifications, newest first. */

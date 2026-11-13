@@ -8,6 +8,7 @@ export type ChangeAudience = "all" | "admin" | "scheduler" | "employee";
 export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
+  { date: "2026-11-13", for: "scheduler", text: "The eye that shows someone has seen their shift now appears in the crew picker beside each person working, and it also appears when they open the app and see the shift on their Dashboard, not only when they open their My schedule link." },
   { date: "2026-11-05", for: "employee", text: "Your next shift on the Dashboard now looks like an event pass: your photo, name and season, then bands for the game, your position and where, with Call Time, On air and a countdown at the bottom." },
   { date: "2026-11-05", for: "all", text: "Tab tips: after you press Got It, a small ? beside the page title opens the same tips again, so the page itself comes first." },
   { date: "2026-11-05", for: "scheduler", text: "Schedule: the small month calendar now opens from the month button beside Today, so the week grid starts at the top of the page. Shift cards show the opponent in full, like Lakeview or @ Lakeview, instead of cutting it off." },

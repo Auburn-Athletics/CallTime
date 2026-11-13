@@ -173,6 +173,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
                       late={late[g.positionId] ?? []}
                       onShow={onShow[g.positionId] ?? []}
                       assignedIds={assignedIds}
+                      seen={Object.fromEntries(g.shifts.filter((s) => s.personId).map((s) => [s.personId!, s.seenAt]))}
                       openCount={posted.length}
                       hours={hours}
                       canPublish={mayPublish(crew.showTypeId, g.positionId)}

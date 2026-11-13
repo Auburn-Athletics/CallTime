@@ -39,6 +39,7 @@ import {
   listEvents,
   listPositions,
   listShowTypes,
+  markShiftsSeen,
   openShiftsFor,
   type OpenShiftOffer,
   openShiftsSoon,
@@ -634,6 +635,10 @@ async function EmployeeHome({
     listShiftDetailTemplates(),
   ]);
   const shifts = all.slice(0, 5);
+  // Opening the Dashboard counts as seeing the shifts on it, so the scheduler gets the eye (Jake, 2026-11-13).
+  // Before, only the My schedule link did this.
+  const unseen = shifts.filter((s) => !s.seenAt).map((s) => s.id);
+  if (unseen.length) await markShiftsSeen(me.id, day, nowLocal(), unseen);
   const ownDetails = await gameShiftDetails(shifts.map((s) => s.eventId));
   const detailsOf = (s: (typeof shifts)[number]) => shiftDetailsFor(detailTemplates, s, ownDetails.get(s.eventId));
   const now = nowLocal();

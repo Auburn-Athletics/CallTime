@@ -57,6 +57,7 @@ export function PickBlock({
           late={data.late}
           onShow={data.onShow}
           assignedIds={data.assignedIds}
+          seen={data.seen}
           openCount={data.openCount}
           hours={data.hours}
           canPublish={data.canPublish}

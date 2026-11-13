@@ -6,7 +6,7 @@ import { useActionState, useEffect, useRef, useState, useTransition } from "reac
 import { deletePositionShifts, saveCrew } from "@/app/actions";
 import type { Eligible, LateEligible, OnShowEligible } from "@/lib/data";
 import { formatTime } from "@/lib/time";
-import { Avatar } from "./ui";
+import { Avatar, SeenEye } from "./ui";
 import { ShiftMenu } from "./shift-history";
 
 const MAX_OPEN = 100;
@@ -32,6 +32,7 @@ export function CrewPicker({
   late = [],
   onShow = [],
   assignedIds,
+  seen = {},
   openCount = 0,
   hours,
   callTime,
@@ -51,6 +52,8 @@ export function CrewPicker({
   /** Working another position on this game; adding one moves them here (Jake, 2026-10-14). */
   onShow?: OnShowEligible[];
   assignedIds: number[];
+  /** When each person on it opened the app and saw this shift; null or missing = not seen yet (Jake, 2026-11-13). */
+  seen?: Record<number, string | null>;
   /** Open shifts posted for crew to pick up themselves. */
   openCount?: number;
   /** Hours each person is scheduled that week, and their weekly limit. */
@@ -161,6 +164,7 @@ export function CrewPicker({
           <span className="font-medium">
             {p.lastName}, {p.firstName}
           </span>
+          {on && assignedIds.includes(p.id) && <SeenEye seenAt={seen[p.id] ?? null} className="ml-1.5 text-slate-500" />}
           <span className="mx-1.5 text-slate-300" aria-hidden>
             |
           </span>

@@ -49,6 +49,7 @@ export async function loadCrewPicker(eventId: number, positionId: number) {
     late,
     onShow,
     assignedIds: shifts.filter((s) => s.personId).map((s) => s.personId!),
+    seen: Object.fromEntries(shifts.filter((s) => s.personId).map((s) => [s.personId!, s.seenAt])),
     openCount: posted.length,
     hours,
     canPublish: (await publishCheck(viewer))(event.showTypeId, positionId),
