@@ -11,7 +11,13 @@ export const WIDGETS = [
   { id: "open", label: "Open shifts" },
   { id: "files", label: "Shared files" },
   { id: "slack", label: "Slack" },
+  // Administrators only (Jake, 2026-11-13).
+  { id: "hourlimits", label: "Close to Hour Limits", adminOnly: true },
+  { id: "idle", label: "No Shift in 2+ Weeks", adminOnly: true },
 ] as const;
+
+/** Panels only administrators get. */
+export const ADMIN_WIDGETS: readonly WidgetId[] = WIDGETS.filter((w) => "adminOnly" in w && w.adminOnly).map((w) => w.id);
 
 export type WidgetId = (typeof WIDGETS)[number]["id"];
 export type DashboardPrefs = { order: WidgetId[]; hidden: WidgetId[] };

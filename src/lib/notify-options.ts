@@ -33,12 +33,15 @@ export const EVENTS: { id: NotifyEvent; label: string; adminOnly?: boolean }[] =
   // Jake, 2026-10-27.
   { id: "birthday", label: "It's my birthday (a happy birthday greeting)" },
   { id: "birthday_wish", label: "A coworker wishes me a happy birthday" },
+  // Jake, 2026-11-13.
+  { id: "tardy", label: "I've been late 3 times this semester" },
   // Administrators only (Jake, 2026-10-21).
   { id: "released", label: "Someone releases a shift", adminOnly: true },
   { id: "pickup_asked", label: "Someone asks to pick up a shift", adminOnly: true },
   { id: "leave_asked", label: "Someone requests leave", adminOnly: true },
   { id: "poll_results", label: "A poll closes (the results)", adminOnly: true },
   { id: "cert_expiring_admin", label: "Someone's certification is about to expire", adminOnly: true },
+  { id: "tardy_admin", label: "Someone has been late 3 times this semester", adminOnly: true },
 ];
 
 /** The alerts someone can get: administrators also get the ones about requests waiting on them. */

@@ -103,6 +103,19 @@ export const STARTER_TEMPLATES: Templates = {
     pushTitle: "{title}",
     pushBody: "{details}",
   },
+  // A tardy warning (Jake, 2026-11-13).
+  tardy: {
+    subject: "{title}",
+    body: `Hi {first_name},\n\n{details}\n\n${OPEN}`,
+    pushTitle: "{title}",
+    pushBody: "{details}",
+  },
+  tardy_admin: {
+    subject: "{title}",
+    body: "Hi {first_name},\n\n{details}\n\n[Open their staff page]({link})",
+    pushTitle: "{title}",
+    pushBody: "{details}",
+  },
   // To administrators (Jake, 2026-10-21).
   released: {
     subject: "{title}",

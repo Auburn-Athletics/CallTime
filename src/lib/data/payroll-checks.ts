@@ -1,0 +1,173 @@
+import "server-only";
+import { and, eq, gte, inArray, isNotNull, isNull, lt } from "drizzle-orm";
+import { getDb } from "@/db";
+import { events, people, positions, shifts, timePunches } from "@/db/schema";
+import { inDepartment } from "@/lib/department";
+import { features } from "@/lib/features";
+import { workedHours } from "@/lib/clock";
+import { personLimit, weeklyLimits } from "@/lib/settings";
+import { rules } from "@/lib/rules";
+import { addDays, dayKey, hoursBetween, nowLocal, today, weekStart } from "@/lib/time";
+import { listPeople } from "./catalog";
+import { punchesBetween } from "./punches";
+
+/** One thing to fix before payroll: who, when, and what it's about. */
+export type PayrollIssue = { personId: number; name: string; day: string; detail: string };
+
+/** A kind of problem, with every case of it in the pay period and where to fix it. */
+export type PayrollCheck = {
+  id: "open" | "unapproved" | "noclock" | "over" | "late";
+  title: string;
+  /** What to do about it, one short sentence. */
+  fix: string;
+  href: string;
+  linkLabel: string;
+  items: PayrollIssue[];
+};
+
+const nameOf = (p: { firstName: string; lastName: string }) => `${p.lastName}, ${p.firstName}`;
+
+/**
+ * Fix Before Payroll (Jake, 2026-11-13, from the UKG review): everything in a pay period
+ * that would make the hours sent to payroll wrong, gathered in one list on Pay Period.
+ * - Still clocked in: a clock-in from an earlier day with no clock-out.
+ * - Not approved: finished time sheets nobody has approved.
+ * - No clock-in: a published shift that has ended with no clock-in for it and isn't marked a
+ *   no-show or excused (linear and football pay from the schedule, so a missed game would still be paid).
+ * - Over the weekly hour limit: hours actually worked in a week above the person's limit.
+ * - Clocked in late: in the Late Clock-Ins range, so the hours may need a look.
+ * `from` is the first day, `end` the day after the last.
+ */
+export async function payrollChecks(from: string, end: string): Promise<PayrollCheck[]> {
+  if (!features().clockIn) return [];
+  const db = await getDb();
+  const now = nowLocal();
+  const day = today();
+  const [punches, open, staff, limits, ended] = await Promise.all([
+    punchesBetween(from, end),
+    punchesBetween(from, end < day ? end : day, { includeOpen: true }).then((ps) => ps.filter((p) => !p.clockOut)),
+    listPeople({ includeInactive: true }),
+    weeklyLimits(),
+    db
+      .select({
+        id: shifts.id,
+        personId: shifts.personId,
+        startsAt: shifts.startsAt,
+        firstName: people.firstName,
+        lastName: people.lastName,
+        title: events.title,
+        positionName: positions.name,
+      })
+      .from(shifts)
+      .innerJoin(events, eq(events.id, shifts.eventId))
+      .innerJoin(people, eq(people.id, shifts.personId))
+      .innerJoin(positions, eq(positions.id, shifts.positionId))
+      .where(
+        and(
+          gte(shifts.startsAt, `${from} 00:00:00`),
+          lt(shifts.startsAt, `${end} 00:00:00`),
+          lt(shifts.endsAt, now),
+          isNotNull(shifts.publishedAt),
+          inArray(shifts.status, ["offered", "confirmed"]),
+          // A shift marked a no-show or excused is already left out of pay.
+          isNull(shifts.attendance),
+          await inDepartment(shifts.departmentId),
+        ),
+      ),
+  ]);
+
+  // A shift counts as worked when any clock-in is tied to it, whenever it was made.
+  const shiftIds = ended.map((s) => s.id);
+  const clocked = new Set(
+    shiftIds.length
+      ? (await db.select({ shiftId: timePunches.shiftId }).from(timePunches).where(inArray(timePunches.shiftId, shiftIds))).map((r) => r.shiftId)
+      : [],
+  );
+
+  const what = (p: { title: string | null; positionName: string | null }) => [p.title, p.positionName].filter(Boolean).join(" · ") || "No game";
+
+  const stillIn = open
+    .filter((p) => dayKey(p.clockIn) < day)
+    .map((p) => ({ personId: p.personId, name: nameOf(p), day: dayKey(p.clockIn), detail: `${what(p)}, clocked in, never clocked out` }));
+
+  const unapproved = punches
+    .filter((p) => p.clockOut && !p.approvedAt)
+    .map((p) => ({ personId: p.personId, name: nameOf(p), day: dayKey(p.clockIn), detail: `${what(p)}, ${+workedHours(p, now).toFixed(2)} hrs` }));
+
+  const noClock = ended
+    .filter((s) => !clocked.has(s.id))
+    .map((s) => ({ personId: s.personId!, name: nameOf(s), day: dayKey(s.startsAt), detail: `${what(s)}, no clock-in` }));
+
+  // Hours worked each week (the department's weeks) against the weekly limit.
+  const byWeek = new Map<string, { personId: number; week: string; hours: number }>();
+  for (const p of punches) {
+    if (!p.clockOut) continue;
+    const week = weekStart(dayKey(p.clockIn));
+    const key = `${p.personId}|${week}`;
+    const row = byWeek.get(key) ?? { personId: p.personId, week, hours: 0 };
+    row.hours += workedHours(p, now);
+    byWeek.set(key, row);
+  }
+  const person = new Map(staff.map((p) => [p.id, p]));
+  const overItems: PayrollIssue[] = [];
+  for (const w of byWeek.values()) {
+    const p = person.get(w.personId);
+    const limit = p ? personLimit(p, limits) : null;
+    if (p && limit != null && w.hours > limit + 1e-9)
+      overItems.push({ personId: p.id, name: nameOf(p), day: w.week, detail: `Week of this day: ${+w.hours.toFixed(2)} hrs worked, limit ${limit}` });
+  }
+
+  const { lateReportFrom: lo, lateReportTo: hi } = rules();
+  const late = punches
+    .filter((p) => p.shiftStart && p.clockIn > p.shiftStart)
+    .map((p) => ({ p, minutes: Math.round(hoursBetween(p.shiftStart!, p.clockIn) * 60) }))
+    .filter(({ minutes }) => minutes >= lo && (hi === null || minutes <= hi))
+    .map(({ p, minutes }) => ({ personId: p.personId, name: nameOf(p), day: dayKey(p.clockIn), detail: `${what(p)}, ${minutes} min late` }));
+
+  const byDay = (a: PayrollIssue, b: PayrollIssue) => a.day.localeCompare(b.day) || a.name.localeCompare(b.name);
+  const last = addDays(end, -1);
+  const manage = `/time-clock/manage?from=${from}&to=${last}&status=unapproved`;
+  const checks: PayrollCheck[] = [
+    {
+      id: "open",
+      title: "Still Clocked In",
+      fix: "Clock them out with the right time, or their hours won't be counted.",
+      href: "/time-clock",
+      linkLabel: "Open Time Clock",
+      items: stillIn.sort(byDay),
+    },
+    {
+      id: "unapproved",
+      title: "Time Sheets Not Approved",
+      fix: "Only approved time sheets are paid. Check the hours and approve them.",
+      href: manage,
+      linkLabel: "Approve Time Sheets",
+      items: unapproved.sort(byDay),
+    },
+    {
+      id: "noclock",
+      title: "Shifts With No Clock-In",
+      fix: "Add the clock time if they worked. If they didn't, mark them a no-show or excused on Time Clock, because games pay from the schedule.",
+      href: "/time-clock/add",
+      linkLabel: "Add Clock Time",
+      items: noClock.sort(byDay),
+    },
+    {
+      id: "over",
+      title: "Over the Weekly Hour Limit",
+      fix: "Check these hours are right before they're sent.",
+      href: manage.replace("status=unapproved", "status=all"),
+      linkLabel: "Review Time Sheets",
+      items: overItems.sort(byDay),
+    },
+    {
+      id: "late",
+      title: "Clocked In Late",
+      fix: `${lo}${hi === null ? " or more" : ` to ${hi}`} minutes after call time. Make sure the hours match when they started.`,
+      href: `/reports?report=lateclock&from=${from}&to=${last}`,
+      linkLabel: "Late Clock-Ins Report",
+      items: late.sort(byDay),
+    },
+  ];
+  return checks;
+}
