@@ -24,8 +24,8 @@ export default function PrivacyPage() {
       <h2>What we collect</h2>
       <ul>
         <li>
-          <strong>Your profile:</strong> name, email, phone number, employee type, and a profile picture so crews can recognize each other. Students also give a Banner ID
-          (for payroll) and an expected graduation term. A birthday is optional and only used for the crew birthday calendar.
+          <strong>Your profile:</strong> name, email, phone number, employee type, and a profile picture so crews can recognize each other. Students
+          also give a Banner ID (for payroll) and an expected graduation term. A birthday is optional and only used for the crew birthday calendar.
         </li>
         <li>
           <strong>Work information your department adds:</strong> the positions and show types you&rsquo;re approved for, pay rates, weekly hour
@@ -103,6 +103,11 @@ export default function PrivacyPage() {
           at a venue; Matchup Preview asks ESPN and NCAA.com (through ncaa-api.henrygd.me) for team records and stats, with only the school, sport and
           game date, and team logos in it load from ESPN&rsquo;s image server; and Slack messages from channels your department connects are shown on
           the Dashboard. No staff information is sent to these services.
+        </li>
+        <li>
+          <strong>Sign in with Microsoft, when your department turns it on:</strong> you sign in on Microsoft&rsquo;s own page with your school
+          account, and Microsoft tells CallTime the email on that account. CallTime only uses it to find your CallTime account, and sends Microsoft
+          nothing about you.
         </li>
         <li>When the law requires it, or to protect the safety of people or CallTime.</li>
       </ul>

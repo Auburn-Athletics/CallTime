@@ -21,7 +21,7 @@ export function DemoBanner({ admin, signedIn }: { admin: boolean; signedIn: bool
       )}
       {admin && (
         <form action={resetDemo}>
-          <button className="underline underline-offset-2">Start over now</button>
+          <button className="py-1 underline underline-offset-2">Start over now</button>
         </form>
       )}
     </div>

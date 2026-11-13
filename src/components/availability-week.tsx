@@ -70,7 +70,7 @@ export function AvailabilityWeek({
                 <button
                   type="button"
                   onClick={() => open(d)}
-                  className="rounded-md px-1.5 text-lg leading-none text-slate-500 hover:bg-slate-100 hover:text-brand"
+                  className="min-h-7 min-w-7 rounded-md px-1.5 text-lg leading-none text-slate-500 hover:bg-slate-100 hover:text-brand"
                   aria-label={`Add unavailable time on ${dayLabel(d, { weekday: "long", month: "long", day: "numeric" })}`}
                 >
                   +

@@ -32,6 +32,8 @@ const PUBLIC = [
   /^\/api\/health$/,
   /^\/api\/call-sheet$/,
   /^\/api\/cron\//,
+  // Sign in with Microsoft and its return address (src/lib/microsoft.ts).
+  /^\/api\/auth\/microsoft(\/callback)?$/,
   /^\/manifest\.webmanifest$/,
   // Search engine files (src/lib/seo.ts); they say "hidden" until search is turned on.
   /^\/(robots\.txt|sitemap\.xml|llms\.txt)$/,
@@ -61,7 +63,13 @@ function gate(req: NextRequest) {
     // A My schedule link remembers itself, so its crew photos show without signing in.
     const link = /^\/my\/([0-9a-f]{32})(\/|$)/.exec(pathname)?.[1];
     if (link && req.cookies.get(LINK_COOKIE)?.value !== link)
-      res.cookies.set(LINK_COOKIE, link, { path: "/", httpOnly: true, sameSite: "lax", secure: req.nextUrl.protocol === "https:", maxAge: 30 * 86_400 });
+      res.cookies.set(LINK_COOKIE, link, {
+        path: "/",
+        httpOnly: true,
+        sameSite: "lax",
+        secure: req.nextUrl.protocol === "https:",
+        maxAge: 30 * 86_400,
+      });
     return res;
   }
   if (readSessionToken(req.cookies.get(SESSION_COOKIE)?.value)) return NextResponse.next();

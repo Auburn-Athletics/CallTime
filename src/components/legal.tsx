@@ -39,7 +39,7 @@ export function LegalLinks({ className = "", style }: { className?: string; styl
       <ul className="flex flex-wrap justify-center gap-x-4 gap-y-1">
         {LEGAL_LINKS.map((l) => (
           <li key={l.href}>
-            <Link href={l.href} className="underline-offset-2 hover:underline">
+            <Link href={l.href} className="inline-block py-1 underline-offset-2 hover:underline">
               {l.label}
             </Link>
           </li>

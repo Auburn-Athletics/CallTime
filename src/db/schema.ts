@@ -389,6 +389,12 @@ export const shifts = pgTable(
     // The coworkers the person chose to send the release to; only they can pick
     // it up. Null for releases made before choosing existed (anyone eligible).
     releasedTo: integer("released_to").array(),
+    // Attendance (Jake, 2026-11-13): "no_show" or "excused", marked by an administrator after the shift
+    // started. Cleared when the shift goes to someone else (a trigger, migration 0057). Left out of pay.
+    attendance: text("attendance").$type<"no_show" | "excused">(),
+    attendanceNote: text("attendance_note"),
+    attendanceAt: localTime("attendance_at"),
+    attendanceById: integer("attendance_by_id").references((): AnyPgColumn => people.id, { onDelete: "set null" }),
   },
   (t) => [index("shifts_event").on(t.eventId), index("shifts_person_starts").on(t.personId, t.startsAt), index("shifts_starts").on(t.startsAt)],
 );

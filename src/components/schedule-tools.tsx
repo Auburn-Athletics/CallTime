@@ -729,9 +729,11 @@ export function ScheduleTools({
 
   return (
     <>
-      <button type="button" className="btn-secondary" onClick={() => show("check")}>
-        Check Schedule
-      </button>
+      <span className="hidden sm:contents">
+        <button type="button" className="btn-secondary" onClick={() => show("check")}>
+          Check Schedule
+        </button>
+      </span>
       {canPublish && (
         <button type="button" className="btn-primary relative" onClick={() => show("publish")}>
           Publish
@@ -751,6 +753,21 @@ export function ScheduleTools({
         </button>
         {menu && (
           <div role="menu" className="absolute right-0 z-30 mt-1 w-56 rounded-xl border border-slate-200 bg-white py-1 shadow-lg">
+            {/* On phones these two leave the header and live here (Jake, 2026-11-13). */}
+            <div className="sm:hidden">
+              <button
+                type="button"
+                role="menuitem"
+                className="block w-full px-4 py-2.5 text-left text-sm hover:bg-slate-50"
+                onClick={() => show("check")}
+              >
+                Check Schedule
+              </button>
+              <Link href="/coverage" role="menuitem" className="block w-full px-4 py-2.5 text-left text-sm hover:bg-slate-50">
+                Coverage
+              </Link>
+              <div className="my-1 border-t border-slate-100" />
+            </div>
             <button
               type="button"
               role="menuitem"

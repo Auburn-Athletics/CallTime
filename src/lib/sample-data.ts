@@ -106,19 +106,26 @@ const ROSTER: { name: string; type: "full_time" | "tes" | "student"; positions: 
 /** Fills an empty database with the sample department. Returns how many people and games it added. */
 export async function seedSampleDepartment(db: Db) {
   // The built-in employee types and rate types (Jake, 2026-10-21), as a new department starts with.
-  await db.insert(employeeTypes).values([
-    { name: "Student", worksLike: "student", sortOrder: 0 },
-    { name: "TES", worksLike: "tes", sortOrder: 1 },
-    { name: "PSC", worksLike: "psc", sortOrder: 2 },
-    { name: "Full-time", worksLike: "full_time", sortOrder: 3 },
-  ]);
-  await db.insert(rateTypes).values([
-    { key: "hourly", perHour: true, sortOrder: 0 },
-    { key: "vb", perHour: true, sortOrder: 1 },
-    { key: "linear", perHour: false, sortOrder: 2 },
-    { key: "football", perHour: false, sortOrder: 3 },
-    { key: "wepav", perHour: true, sortOrder: 4 },
-  ]);
+  await db
+    .insert(employeeTypes)
+    .values([
+      { name: "Student", worksLike: "student", sortOrder: 0 },
+      { name: "TES", worksLike: "tes", sortOrder: 1 },
+      { name: "PSC", worksLike: "psc", sortOrder: 2 },
+      { name: "Full-time", worksLike: "full_time", sortOrder: 3 },
+    ])
+    // A freshly migrated database already has these (migration 0042), so `npm run seed` skips them (2026-11-13).
+    .onConflictDoNothing();
+  await db
+    .insert(rateTypes)
+    .values([
+      { key: "hourly", perHour: true, sortOrder: 0 },
+      { key: "vb", perHour: true, sortOrder: 1 },
+      { key: "linear", perHour: false, sortOrder: 2 },
+      { key: "football", perHour: false, sortOrder: 3 },
+      { key: "wepav", perHour: true, sortOrder: 4 },
+    ])
+    .onConflictDoNothing();
   const posRows = await db
     .insert(positions)
     .values(

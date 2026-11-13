@@ -10,6 +10,7 @@ import { addDays, formatDay, formatTime, nowLocal, today } from "@/lib/time";
 import { requirePagePower } from "@/lib/permissions";
 import { forgotClockOut } from "@/lib/clock";
 import { PersonSelect } from "@/components/person-select";
+import { AttendanceActions } from "@/components/attendance";
 
 export const metadata = { title: "Time Clock" };
 
@@ -120,19 +121,23 @@ export default async function TimeClockPage({ searchParams }: { searchParams: Pr
             {missing.length ? (
               <ul className="divide-y divide-slate-100">
                 {missing.map((s) => (
-                  <li key={s.id} className="flex items-center justify-between gap-3 p-4 text-sm">
+                  <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
                     <div className="min-w-0">
                       <p className="font-medium">{s.personName}</p>
                       <p className="text-slate-500">
                         {s.title} · {s.positionName} · {formatTime(s.startsAt)} – {formatTime(s.endsAt)}
                       </p>
                     </div>
-                    {isToday && !onClockIds.has(s.personId!) && (
-                      <form action={clockForPerson}>
-                        <input type="hidden" name="personId" value={s.personId!} />
-                        <button className="btn-secondary shrink-0">Clock in</button>
-                      </form>
-                    )}
+                    <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                      {isToday && !onClockIds.has(s.personId!) && !s.attendance && (
+                        <form action={clockForPerson}>
+                          <input type="hidden" name="personId" value={s.personId!} />
+                          <button className="btn-secondary btn-sm shrink-0">Clock in</button>
+                        </form>
+                      )}
+                      {/* No-show or excused, once the shift has started (Jake, 2026-11-13). */}
+                      {s.startsAt <= now && <AttendanceActions shiftId={s.id} attendance={s.attendance} />}
+                    </div>
                   </li>
                 ))}
               </ul>

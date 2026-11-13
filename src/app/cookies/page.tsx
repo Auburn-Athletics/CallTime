@@ -39,6 +39,11 @@ export default function CookiesPage() {
             <td>5 minutes</td>
           </tr>
           <tr>
+            <td>crew_ms_signin (cookie)</td>
+            <td>While you sign in with Microsoft, checks that the answer coming back is for the sign-in you started.</td>
+            <td>10 minutes</td>
+          </tr>
+          <tr>
             <td>crew_link (cookie)</td>
             <td>After you open your My Schedule link, lets your crew&rsquo;s profile pictures show on it. It holds that link&rsquo;s code.</td>
             <td>30 days</td>

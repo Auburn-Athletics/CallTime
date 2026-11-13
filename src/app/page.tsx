@@ -22,6 +22,7 @@ import { Credential, GameDayCard, nextGame } from "@/components/game-day";
 import { BirthdayBanner, BirthdayCalendar, daysInMonth } from "@/components/birthdays";
 import { wishesToday } from "@/lib/birthday-wishes";
 import { SlackPanel } from "@/components/slack-panel";
+import { FoldOnPhone } from "@/components/fold-on-phone";
 import { slackFeeds } from "@/lib/slack";
 import { loadForecast, weatherAt } from "@/lib/weather";
 import { dashboardDepartment, getBranding, weatherEnabled } from "@/lib/settings";
@@ -117,7 +118,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const customize = (
     <details className="group relative print:hidden">
       <summary className="btn-secondary btn-sm cursor-pointer list-none">Customize</summary>
-      <div className="card absolute left-0 z-30 mt-2 w-[min(28rem,calc(100vw-2rem))] p-2 shadow-lg">
+      <div className="card absolute left-0 z-30 mt-2 w-[min(28rem,calc(100vw-2rem))] p-2 shadow-lg max-sm:fixed max-sm:inset-x-4 max-sm:top-24 max-sm:w-auto">
         <p className="px-2 pt-1 pb-2 text-xs text-slate-500">Choose what you see and the order. Saved on this device.</p>
         <form action={updateDashboard}>
           <ul>
@@ -132,9 +133,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                     role="switch"
                     aria-checked={shown}
                     aria-label={`Show ${label}`}
-                    className={`relative h-5 w-9 shrink-0 rounded-full transition ${shown ? "bg-brand" : "bg-slate-300"}`}
+                    className={`relative h-6 w-11 shrink-0 rounded-full transition ${shown ? "bg-brand" : "bg-slate-300"}`}
                   >
-                    <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${shown ? "left-4.5" : "left-0.5"}`} />
+                    <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${shown ? "left-5.5" : "left-0.5"}`} />
                   </button>
                   <span className={`flex-1 text-sm ${shown ? "" : "text-slate-500"}`}>{label}</span>
                   <button name="op" value={`up:${id}`} disabled={i === 0} className={MOVE_BUTTON} aria-label={`Move ${label} up`}>
@@ -197,6 +198,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     </details>
   );
 
+  const firstShown = visible.findIndex((_, i) => rendered[i] !== null);
+
   return (
     <>
       {/* Customize sits beside the title (Jake, 2026-11-03); its panel drops down over the page. */}
@@ -209,17 +212,32 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       {visible.length === 0 && <Empty>Every panel is hidden. Use Customize at the top to turn some back on.</Empty>}
       <div className="space-y-8">
         {/* A panel with nothing to show today (Game Day Weather with no game) is left out. */}
+        {/* On phones only the first panel starts open, so the Dashboard is a few screens long instead of
+            seven (Jake, 2026-11-13). FoldOnPhone closes the rest on phones; wider screens keep them all open. */}
         {visible.map(
           (id, i) =>
             rendered[i] !== null && (
               <section key={id} id={id} className="scroll-mt-4">
-                <div className="mb-3">
-                  <SectionTitle icon={WIDGET_ICONS[id]}>{WIDGETS.find((w) => w.id === id)!.label}</SectionTitle>
-                </div>
-                {rendered[i]}
+                <details open data-fold={i === firstShown ? undefined : ""} className="group/fold">
+                  <summary className="mb-3 flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+                    <SectionTitle icon={WIDGET_ICONS[id]}>{WIDGETS.find((w) => w.id === id)!.label}</SectionTitle>
+                    <svg
+                      viewBox="0 0 20 20"
+                      className="h-5 w-5 shrink-0 text-slate-400 transition-transform group-open/fold:rotate-180"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={1.8}
+                      aria-hidden
+                    >
+                      <path d="m5 8 5 5 5-5" />
+                    </svg>
+                  </summary>
+                  {rendered[i]}
+                </details>
               </section>
             ),
         )}
+        <FoldOnPhone />
       </div>
     </>
   );
@@ -565,7 +583,7 @@ async function SharedFiles(admin: boolean) {
               {admin && (
                 <form action={deleteDocument}>
                   <input type="hidden" name="id" value={d.id} />
-                  <ConfirmButton message={`Remove "${d.title}" for everyone?`} className="text-xs text-slate-500 hover:text-red-600">
+                  <ConfirmButton message={`Remove "${d.title}" for everyone?`} className="-my-1 py-1 text-xs text-slate-500 hover:text-red-600">
                     Remove
                   </ConfirmButton>
                 </form>

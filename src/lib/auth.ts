@@ -66,7 +66,8 @@ export async function startSession(personId: number) {
 /** Where to go after signing in: the page they asked for, if it's one of ours. */
 export const safeNext = (next: unknown) => {
   const to = String(next ?? "");
-  return to.startsWith("/") && !to.startsWith("//") ? to : "/";
+  // Browsers read "/\evil.com" as "//evil.com", so backslashes and control characters are refused too (2026-11-13).
+  return to.startsWith("/") && !to.startsWith("//") && !/[\\\u0000-\u001f]/.test(to) ? to : "/";
 };
 
 // Right after an emailed-code sign-in, setting a password doesn't need the old one (that's "Forgot password").

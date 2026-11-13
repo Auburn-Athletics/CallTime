@@ -69,7 +69,7 @@ export function TeamAvailability({
                 </li>
               ))}
             </ol>
-            <div className="overflow-x-auto border-t border-slate-100">
+            <div className="overflow-x-auto border-t border-slate-100" tabIndex={0} role="region" aria-label="Free people by hour">
               <table data-nosort className="w-full min-w-[36rem] border-separate border-spacing-0.5 p-3 text-center text-xs time">
                 <thead>
                   <tr>
@@ -96,7 +96,7 @@ export function TeamAvailability({
                             key={d}
                             title={`${dayLabel(d)} ${hourLabel(h)}: ${n} of ${team.total} free`}
                             className={`rounded px-1 py-1 ${s > 0.6 ? "font-semibold text-white" : "text-slate-700"}`}
-                            style={{ background: `rgba(5, 150, 105, ${0.08 + s * 0.85})` }}
+                            style={{ background: heat(s) }}
                           >
                             {n}
                           </td>
@@ -139,4 +139,15 @@ export function TeamAvailability({
       </section>
     </div>
   );
+}
+
+/**
+ * A cell's green for the share of people free. Light cells keep dark numbers; from 60% up the cell is a solid
+ * dark green so white numbers pass the 4.5:1 contrast rule (it was 3.4:1 before, Jake 2026-11-13).
+ */
+function heat(s: number) {
+  if (s <= 0.6) return `rgba(5, 150, 105, ${0.08 + s * 0.85})`;
+  const t = (s - 0.6) / 0.4; // emerald-700 to emerald-900
+  const mix = (a: number, b: number) => Math.round(a + (b - a) * t);
+  return `rgb(${mix(4, 6)}, ${mix(120, 78)}, ${mix(87, 59)})`;
 }

@@ -13,6 +13,7 @@ import { availabilityDueDates } from "@/lib/settings";
 import { defaultDueMonth, LateAvailability } from "./late-availability";
 import { ReleasedShifts } from "./released-shifts";
 import { LateClockIns } from "./late-clock-ins";
+import { Attendance } from "./attendance";
 import { LinkSelect } from "@/components/link-select";
 import { CheckAllEvents, CoverageDownload } from "./coverage-download";
 import { ScheduledVsActual } from "./scheduled-vs-actual";
@@ -30,6 +31,7 @@ const REPORTS = [
   { id: "late", label: "Late Availability" },
   { id: "releases", label: "Released Shifts" },
   { id: "lateclock", label: "Late Clock-Ins" },
+  { id: "attendance", label: "Attendance" },
   { id: "actual", label: "Scheduled vs. Actual" },
 ] as const;
 type Report = (typeof REPORTS)[number]["id"];
@@ -83,7 +85,8 @@ export default async function ReportsPage({
   if (search.report === "notifications") redirect("/admin?section=notifications");
   // Late Clock-Ins and Late Availability go when the department turns off clocking in or due dates (Admin settings).
   const reports = REPORTS.filter(
-    (r) => ((r.id !== "lateclock" && r.id !== "actual") || features().clockIn) && (r.id !== "late" || features().availabilityDue),
+    (r) =>
+      ((r.id !== "lateclock" && r.id !== "actual" && r.id !== "attendance") || features().clockIn) && (r.id !== "late" || features().availabilityDue),
   );
   const report: Report = reports.some((r) => r.id === search.report) ? (search.report as Report) : "hours";
   const span: Span = SPANS.some((x) => x.id === search.span) ? (search.span as Span) : "week";
@@ -497,6 +500,7 @@ export default async function ReportsPage({
       {report === "late" && <LateAvailability dates={dueDates} month={dueMonth} />}
 
       {report === "lateclock" && <LateClockIns from={from} end={end} />}
+      {report === "attendance" && <Attendance from={from} end={end} />}
 
       {report === "actual" && <ScheduledVsActual from={from} end={end} />}
 

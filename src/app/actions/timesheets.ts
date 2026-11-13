@@ -5,7 +5,7 @@ import { and, eq, gt, inArray, isNotNull, isNull, lt } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { positions, shifts, showTypes, timePunches } from "@/db/schema";
+import { events, positions, shifts, showTypes, timePunches } from "@/db/schema";
 import { openPunch } from "@/lib/data";
 import { audit } from "@/lib/audit";
 import { isUniqueViolation } from "@/lib/db-errors";
@@ -181,4 +181,50 @@ export async function unapprovePunch(form: FormData) {
       },
     );
   revalidatePath("/time-clock", "layout");
+}
+
+const ATTENDANCE_LABEL = { no_show: "a no-show", excused: "excused" } as const;
+
+/**
+ * Marks the person on a shift a no-show or excused, or clears the mark (Jake, 2026-11-13), from the Time Clock
+ * or the Game Day Board. Only once the shift has started; a marked shift is left out of pay and season stats.
+ */
+export async function markAttendance(form: FormData) {
+  const me = await requirePower("timeClock");
+  const shiftId = id.parse(form.get("shiftId"));
+  await requireHere(shifts, shiftId);
+  const kind = z.enum(["no_show", "excused", "clear"]).parse(form.get("kind"));
+  const note =
+    z
+      .string()
+      .trim()
+      .max(500)
+      .parse(form.get("note") ?? "") || null;
+  const db = await getDb();
+  const [shift] = await db
+    .select({ personId: shifts.personId, startsAt: shifts.startsAt, eventId: shifts.eventId, title: events.title })
+    .from(shifts)
+    .innerJoin(events, eq(events.id, shifts.eventId))
+    .where(eq(shifts.id, shiftId));
+  if (!shift?.personId || shift.startsAt > nowLocal()) return;
+  const now = nowLocal();
+  await db
+    .update(shifts)
+    .set(
+      kind === "clear"
+        ? { attendance: null, attendanceNote: null, attendanceAt: null, attendanceById: null }
+        : { attendance: kind, attendanceNote: note, attendanceAt: now, attendanceById: me.id },
+    )
+    .where(eq(shifts.id, shiftId));
+  const who = await personName(shift.personId);
+  await audit(
+    kind === "clear" ? "attendance.cleared" : `attendance.${kind}`,
+    kind === "clear"
+      ? `Cleared the attendance mark for ${who} on ${shift.title} (${formatDay(shift.startsAt)}).`
+      : `Marked ${who} ${ATTENDANCE_LABEL[kind]} for ${shift.title} (${formatDay(shift.startsAt)})${note ? `: ${note}` : "."}`,
+    { personId: shift.personId, eventId: shift.eventId },
+  );
+  revalidatePath("/time-clock", "layout");
+  revalidatePath("/game-day");
+  revalidatePath(`/staff/${shift.personId}`);
 }

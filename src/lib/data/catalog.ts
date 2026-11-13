@@ -42,6 +42,9 @@ export type ShiftRow = {
   releasedAt: string | null;
   releaseNote: string | null;
   releasedTo: number[] | null;
+  /** Marked by an administrator after the shift started (Jake, 2026-11-13). */
+  attendance: "no_show" | "excused" | null;
+  attendanceNote: string | null;
 };
 
 export type EventWithShifts = Event & { shifts: ShiftRow[] };
@@ -260,6 +263,8 @@ export async function shiftsFor(eventIds: number[]): Promise<ShiftRow[]> {
       releasedAt: shifts.releasedAt,
       releaseNote: shifts.releaseNote,
       releasedTo: shifts.releasedTo,
+      attendance: shifts.attendance,
+      attendanceNote: shifts.attendanceNote,
     })
     .from(shifts)
     .innerJoin(positions, eq(positions.id, shifts.positionId))

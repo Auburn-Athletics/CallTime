@@ -30,7 +30,11 @@ const STAFF_TIPS: Record<string, Tip> = {
   },
   "/time-clock": {
     title: "Time Clock",
-    lines: ["See who's on the clock right now.", "Approve clock-outs here before payroll.", "Add Clock Time fixes a missed punch."],
+    lines: [
+      "See who's on the clock right now. Game Day Board is the same, live, for a control room screen.",
+      "Mark a No-show once a shift has started and they haven't come.",
+      "Approve clock-outs before payroll; Add Clock Time fixes a missed punch.",
+    ],
   },
   "/leave": {
     title: "Leave",

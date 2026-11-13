@@ -857,3 +857,16 @@ body:has(form[aria-busy="true"])::before {
     display: none;
   }
 }
+
+/* Touch screens: checkboxes, radios and links in tables get room for a fingertip (WCAG 2.2 target size, Jake 2026-11-13). */
+@media (pointer: coarse) {
+  input[type="checkbox"],
+  input[type="radio"] {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+  :is(td, th) a:not([class*="btn"]) {
+    display: inline-block;
+    padding-block: 0.25rem;
+  }
+}

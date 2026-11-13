@@ -138,6 +138,14 @@ export function AccountMenu({
           <Link href="/profile" role="menuitem" className="block px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
             Profile
           </Link>
+          {/* Answers for every tab, and what's new (Jake, 2026-11-13). */}
+          <Link
+            href="/help"
+            role="menuitem"
+            className="block border-t border-slate-100 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Help
+          </Link>
           <button
             type="button"
             role="menuitem"
