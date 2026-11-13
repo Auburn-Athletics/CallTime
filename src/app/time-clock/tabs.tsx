@@ -5,6 +5,8 @@ import { SegmentTabs } from "@/components/ui";
 
 const TABS = [
   { href: "/time-clock", label: "Overview" },
+  // A live screen for the control room (Jake, 2026-11-13).
+  { href: "/time-clock/board", label: "Game Day Board" },
   { href: "/time-clock/add", label: "Add Clock Time" },
   { href: "/time-clock/manage", label: "Manage Time Sheets" },
 ];

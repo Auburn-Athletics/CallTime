@@ -3,6 +3,7 @@ import { getBranding } from "@/lib/settings";
 import { SignInForm } from "./sign-in-form";
 import { DemoSignIn } from "./demo-sign-in";
 import { isDemo } from "@/lib/demo-mode";
+import { microsoftEnabled } from "@/lib/microsoft";
 import { LegalLinks } from "@/components/legal";
 import { ForgetCallSheet } from "@/components/offline-saver";
 import { formatDay, formatTime, nowLocal } from "@/lib/time";
@@ -16,8 +17,17 @@ export const metadata = { title: "Sign in" };
  * Look upgrade (Jake, 2026-11-05): yard lines on the backdrop, the name as a big wordmark, and today's slate
  * (date and time in the scoreboard face) above the form.
  */
-export default async function SignInPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
-  const [{ next }, { navColor, navText, topColor, logoUrl, departmentName }] = await Promise.all([searchParams, getBranding()]);
+const MS_ERRORS: Record<string, string> = {
+  unknown:
+    "That Microsoft account's email isn't on a CallTime account here. Sign in another way, or ask an administrator to check your email on Staff.",
+  shared: "Two CallTime accounts use that email, so Microsoft sign-in can't tell them apart. Ask an administrator to fix it.",
+  failed: "Microsoft sign-in didn't finish. Try again.",
+  expired: "That sign-in took too long. Try again.",
+  busy: "Too many tries from here. Wait 15 minutes.",
+};
+
+export default async function SignInPage({ searchParams }: { searchParams: Promise<{ next?: string; ms?: string }> }) {
+  const [{ next, ms }, { navColor, navText, topColor, logoUrl, departmentName }] = await Promise.all([searchParams, getBranding()]);
   const now = nowLocal();
   return (
     <>
@@ -42,6 +52,31 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
             ) : (
               <>
                 <p className="mb-5 text-sm text-slate-500">Use Face ID, or your email and password.</p>
+                {ms && MS_ERRORS[ms] && (
+                  <p role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">
+                    {MS_ERRORS[ms]}
+                  </p>
+                )}
+                {/* Sign in with Microsoft (Jake, 2026-11-13), when the MICROSOFT_* settings are set. */}
+                {microsoftEnabled() && (
+                  <>
+                    <a
+                      href={`/api/auth/microsoft?next=${encodeURIComponent(next ?? "/")}`}
+                      className="btn-secondary btn-lg mb-4 w-full justify-center gap-3"
+                    >
+                      <svg viewBox="0 0 21 21" className="h-5 w-5" aria-hidden>
+                        <path fill="#f25022" d="M1 1h9v9H1z" />
+                        <path fill="#7fba00" d="M11 1h9v9h-9z" />
+                        <path fill="#00a4ef" d="M1 11h9v9H1z" />
+                        <path fill="#ffb900" d="M11 11h9v9h-9z" />
+                      </svg>
+                      Sign in with Microsoft
+                    </a>
+                    <p className="mb-4 flex items-center gap-3 text-xs text-slate-500 before:h-px before:flex-1 before:bg-slate-200 after:h-px after:flex-1 after:bg-slate-200">
+                      or
+                    </p>
+                  </>
+                )}
                 <SignInForm next={next ?? "/"} />
               </>
             )}

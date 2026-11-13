@@ -211,9 +211,12 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
               showTypeId={showId}
               primary
             />
-            <Link href="/coverage" className="btn-secondary">
-              Coverage
-            </Link>
+            {/* On phones Coverage and Check Schedule move into Tools, so the shifts start on the first screen (Jake, 2026-11-13). */}
+            <span className="hidden sm:contents">
+              <Link href="/coverage" className="btn-secondary">
+                Coverage
+              </Link>
+            </span>
             <ScheduleTools
               date={date}
               from={from}
@@ -235,7 +238,33 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
         <div className="min-w-0 print:hidden">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             {/* Two kinds of view, kept apart: who's working (orange) and the calendar (navy). */}
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            {/* Phones get the two view groups as one menu, so they take one row instead of two (Jake, 2026-11-13). */}
+            <details key={`views-${view}-${span}`} className="relative sm:hidden">
+              <summary className="btn-secondary cursor-pointer list-none gap-1.5" aria-label="Change the view">
+                {crewOn ? `${VIEW_LABELS[view]} · ${span ? span[0].toUpperCase() + span.slice(1) : "Week"}` : VIEW_LABELS[view]} ▾
+              </summary>
+              <div className="absolute left-0 z-30 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
+                {VIEW_GROUPS.map((g) => (
+                  <div key={g.label} className="mb-1 last:mb-0">
+                    <p className="px-2 pt-1 pb-0.5 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">{g.label}</p>
+                    {g.views.map((v) => {
+                      const { link, on } = viewButton(v);
+                      return (
+                        <Link
+                          key={v}
+                          href={link}
+                          aria-current={on ? "true" : undefined}
+                          className={`flex min-h-11 items-center rounded-lg px-3 text-sm font-medium ${on ? g.on : "text-slate-700 hover:bg-slate-100"}`}
+                        >
+                          {VIEW_LABELS[v]}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+            </details>
+            <div className="hidden flex-wrap items-center gap-x-3 gap-y-2 sm:flex">
               {VIEW_GROUPS.map((g, i) => (
                 <div key={g.label} className="flex items-center gap-3">
                   {i > 0 && <span className="hidden h-7 w-px bg-slate-300 sm:block" aria-hidden />}
@@ -341,7 +370,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
         <div className="min-w-0">
           {printNote.length > 0 && <p className="mb-3 hidden text-sm text-slate-600 print:block">{printNote.join(" · ")}</p>}
           {(view === "week" || view === "month" || view === "timeline") && (
-            <p className="mb-3 text-xs text-slate-500 print:hidden">Click a day to add a game.</p>
+            <p className="mb-3 hidden text-xs text-slate-500 sm:block print:hidden">Click a day to add a game.</p>
           )}
           {noShifts && view !== "day" && (
             <Empty>

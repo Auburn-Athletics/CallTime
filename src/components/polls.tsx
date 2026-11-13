@@ -156,7 +156,7 @@ function PollCard({ poll, token }: { poll: Poll; token?: string }) {
       {admin && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {!poll.anonymous && poll.totalVotes > 0 && (
-            <button type="button" className="text-sm font-medium text-brand hover:underline" onClick={() => setShowVoters((v) => !v)}>
+            <button type="button" className="py-1 text-sm font-medium text-brand hover:underline" onClick={() => setShowVoters((v) => !v)}>
               {showVoters ? "Hide Who Voted" : "Show Who Voted"}
             </button>
           )}

@@ -74,7 +74,7 @@ export default async function ShowTypesPage() {
                           {p.positionName}
                           <Link
                             href={`/staff?show=${t.id}&position=${p.positionId}`}
-                            className="block text-xs font-normal whitespace-nowrap text-slate-500 hover:text-brand hover:underline sm:ml-2 sm:inline"
+                            className="block py-1 text-xs font-normal whitespace-nowrap text-slate-500 hover:text-brand hover:underline sm:ml-2 sm:inline sm:py-0"
                           >
                             {staffIn(t.id, p.positionId)} staff
                           </Link>

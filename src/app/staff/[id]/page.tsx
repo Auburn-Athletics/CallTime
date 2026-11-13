@@ -1,5 +1,6 @@
 import { features } from "@/lib/features";
-import { seasonStats } from "@/lib/season-stats";
+import { seasonOf, seasonStats } from "@/lib/season-stats";
+import { AttendanceLine } from "@/app/reports/attendance";
 import { SeasonStatsCard } from "@/components/season-stats";
 import { typeLabel } from "@/lib/employee-types";
 import Link from "next/link";
@@ -11,7 +12,7 @@ import { ActivityList } from "@/components/activity-list";
 import { ConfirmButton } from "@/components/confirm-button";
 import { listAudit } from "@/lib/audit";
 import { Avatar, Empty, SegmentTabs } from "@/components/ui";
-import { getPerson, hoursWorked } from "@/lib/data";
+import { attendanceItems, getPerson, hoursWorked } from "@/lib/data";
 import { graduationLabel } from "@/lib/staff-list";
 import { addDays, formatDay, timeSince, today, nowLocal } from "@/lib/time";
 import { AssignmentsSection, HourLimitSection, profileData, PscRateSection, ShiftSections } from "./profile-parts";
@@ -31,7 +32,8 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   const scope = admin ? await schedulerScope(person.id) : null;
   const roles = admin ? await listCustomRoles() : [];
   const day = today();
-  const [data, worked, certs, certTypes, missingCerts, earned, allAchievements, season] = await Promise.all([
+  const seasonDates = seasonOf(day);
+  const [data, worked, certs, certTypes, missingCerts, earned, allAchievements, season, attendance] = await Promise.all([
     profileData(person, day),
     hoursWorked(person.id, addDays(day, 1)),
     certsOfPerson(person.id),
@@ -40,6 +42,8 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
     achievementsOf(person.id),
     admin ? listAchievements() : [],
     seasonStats(person.id, nowLocal()),
+    // Late arrivals and no-shows this season, for administrators (Jake, 2026-11-13).
+    admin ? attendanceItems(seasonDates.from.slice(0, 10), seasonDates.to.slice(0, 10), person.id) : [],
   ]);
   const futureOff = person.unavailable.filter((u) => u.day >= day);
   const history = admin ? await listAudit({ personId: person.id, limit: 25 }) : [];
@@ -102,6 +106,34 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
         />
       </header>
       <SeasonStatsCard stats={season} name={person.firstName} badges={earned.length} />
+      {admin && (
+        <section className="card mb-6 p-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-semibold">Attendance · {seasonDates.label}</h2>
+            <p className="text-sm text-slate-500 time">
+              {attendance.filter((a) => a.kind === "no_show").length} no-shows · {attendance.filter((a) => a.kind === "late").length} late ·{" "}
+              {attendance.filter((a) => a.kind === "excused").length} excused
+            </p>
+          </div>
+          {attendance.length ? (
+            <ul className="mt-3 space-y-1 text-sm text-slate-600">
+              {attendance.slice(0, 10).map((item, i) => (
+                <AttendanceLine key={i} item={item} />
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-2 text-sm text-slate-500">On time for every shift this season.</p>
+          )}
+          {attendance.length > 10 && (
+            <Link
+              href={`/reports?report=attendance&from=${seasonDates.from.slice(0, 10)}&to=${day}`}
+              className="mt-2 inline-block text-sm font-medium text-brand hover:underline"
+            >
+              See all in Reports
+            </Link>
+          )}
+        </section>
+      )}
 
       {admin && !person.approved && (
         <div className="card mb-6 border-amber-200 bg-amber-50 p-4">
@@ -303,7 +335,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                       </span>
                       <form action={removeUnavailable}>
                         <input type="hidden" name="id" value={u.id} />
-                        <button className="text-xs text-slate-500 hover:text-red-600">Remove</button>
+                        <button className="-my-1 py-1 text-xs text-slate-500 hover:text-red-600">Remove</button>
                       </form>
                     </li>
                   ))}

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, gte, lt } from "drizzle-orm";
+import { and, eq, gte, isNull, lt } from "drizzle-orm";
 import { getDb } from "@/db";
 import { events, positions, shifts, showTypes } from "@/db/schema";
 import { sportOf } from "@/lib/matchup-sports";
@@ -44,7 +44,15 @@ export async function seasonStats(personId: number, now: string): Promise<Season
     .innerJoin(events, eq(events.id, shifts.eventId))
     .innerJoin(positions, eq(positions.id, shifts.positionId))
     .leftJoin(showTypes, eq(showTypes.id, events.showTypeId))
-    .where(and(eq(shifts.personId, personId), eq(shifts.status, "confirmed"), gte(shifts.startsAt, season.from), lt(shifts.endsAt, now)));
+    .where(
+      and(
+        eq(shifts.personId, personId),
+        eq(shifts.status, "confirmed"),
+        isNull(shifts.attendance),
+        gte(shifts.startsAt, season.from),
+        lt(shifts.endsAt, now),
+      ),
+    );
   const byPosition = new Map<string, number>();
   const bySport = new Map<string, { key: string; label: string; count: number }>();
   const games = new Set<number>();

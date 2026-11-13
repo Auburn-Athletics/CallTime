@@ -136,6 +136,15 @@ section{scroll-margin-top:72px}
 @media (max-width:860px){.phone-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* Demo band */
+.faq{padding-block:0 24px}
+.faq .wrap{display:grid;gap:28px}
+.qs{display:grid;gap:10px}
+.qs details{border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:0 20px}
+.qs summary{cursor:pointer;list-style:none;padding:18px 0;font:600 16px/1.35 var(--body);display:flex;justify-content:space-between;gap:16px}
+.qs summary::-webkit-details-marker{display:none}
+.qs summary::after{content:"+";font-weight:400;color:var(--muted)}
+.qs details[open] summary::after{content:"\2212"}
+.qs details p{padding-bottom:18px;color:var(--muted);font-size:15px;max-width:68ch}
 .demo{padding-block:88px}
 .demo-card{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:40px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:40px;box-shadow:var(--shadow)}
 .demo-card h2{font-size:clamp(34px,4vw,52px);text-transform:uppercase}
@@ -175,6 +184,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-betw
       <a href="#clock">Time clock</a>
       <a href="#payroll">Payroll</a>
       <a href="#phones">Phones</a>
+      <a href="#security">Security</a>
     </nav>
     <a class="btn btn-call" href="#demo">Request a Demo</a>
   </div>
@@ -192,8 +202,8 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-betw
         </div>
       </div>
       <div class="hero-shot">
-        <div class="browser"><div class="bar" aria-hidden="true"><span></span><span></span><span></span></div><img src="/site/shot-dcd72ab8.webp" width="1200" height="800" fetchpriority="high" alt="The CallTime dashboard: a time clock, today's crew grouped by position, and the next week's games"></div>
-        <div class="hero-phone"><img src="/site/shot-b2cbfd47.webp" width="780" height="1688" alt="An employee's phone showing the time clock paused on a break"></div>
+        <div class="browser"><div class="bar" aria-hidden="true"><span></span><span></span><span></span></div><img src="/site/shot-9987cb39.webp" width="1200" height="800" fetchpriority="high" alt="The CallTime dashboard: the next game counting down to call time beside the time clock, then crew polls"></div>
+        <div class="hero-phone"><img src="/site/shot-bca11da9.webp" width="780" height="1688" alt="An employee's phone showing their next shift as an event pass with their photo, name and season"></div>
       </div>
     </div>
   </section>
@@ -225,9 +235,11 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-betw
             <li>Four ways to see your dates: Day, Week, Month or a Timeline of any range</li>
             <li>Live budget tracking: hours and pay update on every row as you staff, so you know where the budget stands before you publish</li>
             <li>Show type templates fill in every position a game needs, so setup is quick and your time goes to choosing the right people</li>
+            <li>Check Schedule finds open spots and anyone booked twice before you publish</li>
+            <li>Import a whole season of games from a spreadsheet, then copy and paste weeks</li>
           </ul>
         </div>
-        <div class="frame"><img src="/site/shot-3c6f16ad.webp" width="1200" height="800" loading="lazy" decoding="async" alt="The schedule's Positions view, a row for each position grouped by show type"></div>
+        <div class="frame"><img src="/site/shot-b0e1c4d9.webp" width="1200" height="800" loading="lazy" decoding="async" alt="The schedule's Positions view, a row for each position grouped by show type, with hours and pay"></div>
       </section>
 
       <section class="row flip" aria-labelledby="f2">
@@ -244,15 +256,18 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-betw
 
       <section class="row" id="clock" aria-labelledby="f3">
         <div class="copy">
-          <p class="eyebrow">Time clock</p>
-          <h3 id="f3">Clock in at call time. Pause for breaks.</h3>
-          <p>Clock-in opens before each shift, 5 to 30 minutes early or any time that day, whichever your department picks. Take a Break freezes worked time until they tap Clock Back In, and break time comes out of hours and pay everywhere. Admins see who is on the clock live.</p>
+          <p class="eyebrow">Time clock and game day</p>
+          <h3 id="f3">Clock in at call time. See who's missing before air.</h3>
+          <p>Clock-in opens before each shift, 5 to 30 minutes early or any time that day, whichever your department picks. Take a Break freezes worked time until they tap Clock Back In, and break time comes out of hours and pay everywhere.</p>
+          <p>The Game Day Board puts today's games on one live screen for the control room: who's in, who's due and who's missing, with each person's phone number one tap away.</p>
           <ul class="ticks">
+            <li>Mark a no-show or an excused absence in one tap; a marked shift isn't paid</li>
+            <li>An attendance record of late arrivals and no-shows for every person, all season</li>
             <li>Time sheets wait for approval before they reach payroll</li>
             <li>You decide how many minutes late counts as late</li>
           </ul>
         </div>
-        <div class="frame"><img src="/site/shot-5d7289b2.webp" width="1200" height="800" loading="lazy" decoding="async" alt="The Late Clock-Ins report, grouped by person"></div>
+        <div class="frame"><img src="/site/shot-5d7fc66d.webp" width="1200" height="800" loading="lazy" decoding="async" alt="The Game Day Board: a game's crew by position, each due at call time with a button to call them"></div>
       </section>
 
       <section class="row flip" id="payroll" aria-labelledby="f4">
@@ -263,7 +278,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-betw
           <p>When a rate changes, apply it to everyone in that position in one step. Their pay updates right away across the schedule, time sheets and payroll.</p>
           <p>Name your own rate types under Show Type Rates, set what one Kronos unit is worth, and run pay periods every week, every 2 weeks, twice a month or monthly.</p>
         </div>
-        <div class="frame"><img src="/site/shot-4ca3b79b.webp" width="1200" height="800" loading="lazy" decoding="async" alt="The Pay Period tab with linear, football and time sheet totals for each employee"></div>
+        <div class="frame"><img src="/site/shot-0a03c0e4.webp" width="1200" height="800" loading="lazy" decoding="async" alt="The Pay Period tab with linear, football and time sheet totals and Kronos units for each employee"></div>
       </section>
     </div>
   </div>
@@ -275,15 +290,19 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-betw
         <h2 id="more-title">Availability, leave, shift swaps and reports for production crews.</h2>
       </div>
       <div class="grid">
-        <div class="cell wide"><h3>Availability</h3><p>Crew mark the times they can't work from their phone in a minute, including weekly repeats. Admins see who is free for every hour of the week before they build, and only available people show up when picking a crew. Set a due date for each month and see who turned theirs in late.</p></div>
+        <div class="cell wide"><h3>Availability</h3><p>Crew mark the times they can't work from their phone in a minute, including weekly repeats that end with the semester. Admins see who is free for every hour of the week before they build, and only available people show up when picking a crew. Set a due date for each month and see who turned theirs in late.</p></div>
         <div class="cell"><h3>Leave requests</h3><p>Approved days off block that person from being scheduled.</p></div>
-        <div class="cell"><h3>Shift release and pickup</h3><p>Crew release a shift with a reason. A coworker picks it up after an administrator approves.</p></div>
-        <div class="cell wide"><h3>Reports</h3><p>Hours by person, event coverage, shifts by graduation term, trainings, released shifts and late availability.</p></div>
+        <div class="cell"><h3>Swaps, releases and pickups</h3><p>Crew swap shifts with a coworker, release a shift with a reason, or ask for an open one. An administrator approves each one.</p></div>
+        <div class="cell wide"><h3>Reports</h3><p>Hours by person, event coverage, shifts by graduation term, trainings, released shifts, late availability, attendance, and scheduled vs. actual hours for every game.</p></div>
+        <div class="cell wide"><h3>Game day extras</h3><p>Each crew member's next shift shows as an event pass with a countdown to call time. Game Day Weather gives the forecast at the venue, Matchup Preview shows both teams' records, and the call sheet stays on their phone even with no signal at the venue.</p></div>
+        <div class="cell"><h3>Certifications and trainings</h3><p>Track who's certified for each position and when it runs out, and schedule trainings like any other shift.</p></div>
+        <div class="cell"><h3>Polls and Slack</h3><p>Ask the crew a quick question on the Dashboard, and show your Slack channels next to the schedule.</p></div>
+        <div class="cell"><h3>Season Stats and badges</h3><p>Every profile counts games, shifts and hours this season, the sports covered and the badges earned.</p></div>
         <div class="cell"><h3>Birthdays and anniversaries</h3><p>A crew calendar of birthdays and work anniversaries.</p></div>
-        <div class="cell"><h3>Roles and Employee Types</h3><p>Create your own roles, like a lead who can approve time sheets or leave, and your own employee types with their pay and hour rules.</p></div>
+        <div class="cell wide"><h3>Roles, Employee Types and Departments</h3><p>Create your own roles, like a lead who can approve time sheets or leave, and your own employee types with their pay and hour rules. Each department sees only its own games, crew and pay.</p></div>
         <div class="cell"><h3>Reminders and Email</h3><p>Choose when shift reminders go out, when The Week Ahead email is sent, the sender name and reply-to on every email, and who gets copies of feedback.</p></div>
         <div class="cell wide"><h3>Make It Yours</h3><p>Your department name, logo, header and accent colors, and a color for each show type. Pick the day your week starts, your time zone and date format, the city for game day weather, and a default crew size for each position. Turn off Leave, Availability or employee clock-in if your department doesn&#39;t use them.</p></div>
-        <div class="cell"><h3>Staff import</h3><p>Bring your roster in from a spreadsheet, then bulk edit positions and types.</p></div>
+        <div class="cell"><h3>Staff import and Help</h3><p>Bring your roster in from a spreadsheet, then bulk edit positions and types. A Help page inside CallTime answers questions for every tab.</p></div>
       </div>
     </div>
   </section>
@@ -296,10 +315,42 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-betw
         <p>CallTime works in the web browser on iPhone and Android phones. Add it to the home screen and it opens like an app, with push notifications for new shifts and reminders before call time (iPhones need iOS 16.4 or later).</p>
       </div>
       <div class="phone-row">
-        <figure class="phone"><div><img src="/site/shot-6698ccd8.webp" width="780" height="1688" loading="lazy" decoding="async" alt="An employee's schedule on a phone"></div><figcaption><b>My schedule</b>Upcoming shifts and leave.</figcaption></figure>
-        <figure class="phone"><div><img src="/site/shot-b2cbfd47.webp" width="780" height="1688" loading="lazy" decoding="async" alt="The time clock paused on a break"></div><figcaption><b>On a break</b>The timer waits for Clock Back In.</figcaption></figure>
-        <figure class="phone"><div><img src="/site/shot-9371bd97.webp" width="780" height="1688" loading="lazy" decoding="async" alt="An administrator's dashboard on a phone"></div><figcaption><b>Admin dashboard</b>Requests waiting, up top.</figcaption></figure>
-        <figure class="phone"><div><img src="/site/shot-9cb10705.webp" width="780" height="1688" loading="lazy" decoding="async" alt="The schedule list on a phone"></div><figcaption><b>Schedule</b>Publish and tools on the go.</figcaption></figure>
+        <figure class="phone"><div><img src="/site/shot-d962de2a.webp" width="780" height="1688" loading="lazy" decoding="async" alt="An employee's schedule on a phone"></div><figcaption><b>My schedule</b>Upcoming shifts and leave.</figcaption></figure>
+        <figure class="phone"><div><img src="/site/shot-f2372910.webp" width="780" height="1688" loading="lazy" decoding="async" alt="The Game Day Board on a phone, with who is on the clock, missing and still due"></div><figcaption><b>Game Day Board</b>Who's in and who's missing, live.</figcaption></figure>
+        <figure class="phone"><div><img src="/site/shot-7cd3ed56.webp" width="780" height="1688" loading="lazy" decoding="async" alt="An administrator's dashboard on a phone"></div><figcaption><b>Admin dashboard</b>The next game and the clock, up top.</figcaption></figure>
+        <figure class="phone"><div><img src="/site/shot-b13c4cda.webp" width="780" height="1688" loading="lazy" decoding="async" alt="The schedule list on a phone"></div><figcaption><b>Schedule</b>Publish and tools on the go.</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="more gut" id="security" aria-labelledby="security-title">
+    <div class="wrap">
+      <div class="intro">
+        <p class="eyebrow">Security and student data</p>
+        <h2 id="security-title">Built for a university's security review.</h2>
+      </div>
+      <div class="grid">
+        <div class="cell"><h3>Student records stay private</h3><p>Student workers' details can be education records under FERPA. CallTime uses them only to run your department's schedule and never sells or shares them.</p></div>
+        <div class="cell"><h3>Sign in your way</h3><p>Face ID or fingerprint, emailed codes, passwords with lockout after wrong tries, and Sign in with Microsoft for schools on Microsoft 365.</p></div>
+        <div class="cell"><h3>Each person sees their part</h3><p>Employees never see pay. Schedulers only build the show types they're given. Every change is in an activity log.</p></div>
+        <div class="cell wide"><h3>Your data is yours</h3><p>Each school gets its own site and database. Export everything to one spreadsheet whenever you like, and a public status page shows the site and reminders are running.</p></div>
+        <div class="cell"><h3>Review documents</h3><p>A HECVAT and security overview are available on request.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="faq gut" aria-labelledby="faq-title">
+    <div class="wrap">
+      <div class="intro">
+        <p class="eyebrow">Questions</p>
+        <h2 id="faq-title">What schools ask first.</h2>
+      </div>
+      <div class="qs">
+        <details><summary>How is CallTime priced?</summary><p>One yearly price per school, set by how many active crew members you have. Every feature is in every plan, with up to 10 administrators. Request a demo for a quote.</p></details>
+        <details><summary>Do we need to install anything?</summary><p>No. CallTime runs in the web browser on computers, iPhones and Android phones. Crew can add it to their home screen so it opens like an app.</p></details>
+        <details><summary>Does it work with Kronos?</summary><p>Payroll turns approved hours and per-game rates into Kronos units by pay code, with each person's Kronos ID, ready to download.</p></details>
+        <details><summary>How long does setup take?</summary><p>Import your roster and a season of games from spreadsheets, set your show types and pay rates, and you can publish your first week the same day. The Setup checklist walks you through it.</p></details>
+        <details><summary>Can we try it alongside what we use now?</summary><p>Yes. A 30-day pilot runs next to your current tool, and you can export everything at the end if you don't continue.</p></details>
       </div>
     </div>
   </section>

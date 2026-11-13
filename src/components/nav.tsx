@@ -34,7 +34,7 @@ const ITEMS: Item[] = [
   {
     href: "/availability",
     label: "Availability",
-    short: "Avail.",
+    short: "Availability",
     icon: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4",
     color: "#34d399",
     min: "scheduler",
@@ -67,7 +67,7 @@ const RANK: Record<Role, number> = { employee: 0, scheduler: 1, admin: 2 };
 const employeeItems = (token: string): Item[] => [
   { ...ITEMS[0], min: "employee" },
   { href: `/my/${token}`, label: "My schedule", short: "Schedule", icon: ITEMS[1].icon, color: ITEMS[1].color, min: "employee" },
-  { href: `/my/${token}/availability`, label: "Availability", short: "Avail.", icon: ITEMS[4].icon, color: ITEMS[4].color, min: "employee" },
+  { href: `/my/${token}/availability`, label: "Availability", short: "Availability", icon: ITEMS[4].icon, color: ITEMS[4].color, min: "employee" },
 ];
 
 export type NavViewer = { role: Role; scheduleToken: string; powers?: string[] } | null;

@@ -1,0 +1,207 @@
+import Link from "next/link";
+import { clockForPerson } from "@/app/actions";
+import { AttendanceActions, ATTENDANCE_TEXT } from "@/components/attendance";
+import { LiveRefresh } from "@/components/live-refresh";
+import { Empty, Tally } from "@/components/ui";
+import { listEvents, listPeople, listShowTypes, punchesFor, minutesLate } from "@/lib/data";
+import { requirePagePower } from "@/lib/permissions";
+import { addDays, formatTime, hoursBetween, nowLocal, today } from "@/lib/time";
+import { FullScreenButton } from "./full-screen";
+
+export const metadata = { title: "Game Day Board" };
+
+type Status = "in" | "out" | "late-missing" | "due" | "no_show" | "excused" | "open";
+
+/**
+ * The Game Day Board (Jake, 2026-11-13): today's games on one live screen for the control room. Each crew
+ * member shows as in, due, missing or marked, with their phone a tap away and the No-show button right there.
+ * It refreshes itself every 10 seconds. Scheduled vs. Actual (Reports) is the same picture after the fact.
+ */
+export default async function GameDayBoardPage({ searchParams }: { searchParams: Promise<{ all?: string }> }) {
+  await requirePagePower("timeClock");
+  const { all } = await searchParams;
+  const now = nowLocal();
+  const day = today();
+  const [games, punches, people, types] = await Promise.all([listEvents(day, addDays(day, 1)), punchesFor(day), listPeople(), listShowTypes()]);
+  const phoneOf = new Map(people.map((p) => [p.id, p.phone]));
+  const typeName = new Map(types.map((t) => [t.id, t.name]));
+  const punchOf = new Map(punches.filter((p) => p.shiftId).map((p) => [p.shiftId!, p]));
+  // Games still to come or under way, unless "Show finished games" is on.
+  const shown = games.filter((g) => all || g.endsAt > now);
+
+  const rows = shown.map((g) => ({
+    game: g,
+    crew: g.shifts
+      .filter((s) => s.status !== "declined")
+      .map((s) => {
+        const punch = punchOf.get(s.id);
+        const status: Status = !s.personId
+          ? "open"
+          : s.attendance
+            ? s.attendance
+            : punch
+              ? punch.clockOut
+                ? "out"
+                : "in"
+              : s.startsAt <= now
+                ? "late-missing"
+                : "due";
+        return { shift: s, punch, status, late: punch ? minutesLate(punch.shiftStart, punch.clockIn) : 0 };
+      }),
+  }));
+  const crew = rows.flatMap((r) => r.crew).filter((c) => c.status !== "open");
+  const count = (...s: Status[]) => crew.filter((c) => s.includes(c.status)).length;
+
+  return (
+    <div id="game-day-board" className="overflow-auto rounded-2xl bg-[#0b1220] p-4 text-slate-100 sm:p-6">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="font-display text-3xl leading-none font-bold tracking-wide text-white uppercase sm:text-4xl">Game Day Board</h2>
+          <p className="mt-1 text-sm text-slate-300">
+            {shown.length} {shown.length === 1 ? "game" : "games"} today · updates every 10 seconds
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="[&_span]:!text-slate-300">
+            <LiveRefresh seconds={10} />
+          </span>
+          <Link href={all ? "/time-clock/board" : "/time-clock/board?all=1"} className="btn-secondary">
+            {all ? "Hide Finished Games" : "Show Finished Games"}
+          </Link>
+          <FullScreenButton />
+        </div>
+      </div>
+
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <BoardTile label="On the Clock" value={count("in")} tone="text-emerald-300" />
+        <BoardTile label="Missing" value={count("late-missing")} tone={count("late-missing") ? "text-red-300" : "text-white"} />
+        <BoardTile label="Still Due" value={count("due")} tone="text-amber-300" />
+        <BoardTile label="No-Shows" value={count("no_show")} tone={count("no_show") ? "text-red-300" : "text-white"} />
+      </div>
+
+      {rows.length === 0 ? (
+        <div className="rounded-xl bg-white/5 p-6 [&_*]:!text-slate-300">
+          <Empty>No more games today.</Empty>
+        </div>
+      ) : (
+        <div className={`grid gap-4 ${rows.length > 1 ? "xl:grid-cols-2" : ""}`}>
+          {rows.map(({ game, crew }) => {
+            const onAir = game.startsAt <= now && game.endsAt > now;
+            const toCall = Math.round(hoursBetween(now, game.callTime) * 60);
+            return (
+              <section key={game.id} className="rounded-xl border border-white/10 bg-white/[0.04]">
+                <header className="flex flex-wrap items-start justify-between gap-2 border-b border-white/10 p-4">
+                  <div className="min-w-0">
+                    <h3 className="font-display text-2xl leading-tight font-bold tracking-wide text-white uppercase">{game.title}</h3>
+                    <p className="text-sm text-slate-300">{[typeName.get(game.showTypeId ?? -1), game.venue].filter(Boolean).join(" · ")}</p>
+                  </div>
+                  <div className="text-sm sm:text-right">
+                    {onAir ? (
+                      <Tally tone="live" className="!text-white">
+                        On Air
+                      </Tally>
+                    ) : game.endsAt <= now ? (
+                      <Tally tone="off" className="!text-slate-300">
+                        Finished
+                      </Tally>
+                    ) : toCall > 0 ? (
+                      <span className="text-slate-300">Call in {toCall >= 60 ? `${Math.floor(toCall / 60)}h ${toCall % 60}m` : `${toCall}m`}</span>
+                    ) : (
+                      <Tally tone="wait" className="!text-amber-200">
+                        Crew Call
+                      </Tally>
+                    )}
+                    <p className="mt-1 text-slate-300 time">
+                      Call {formatTime(game.callTime)} · Air {formatTime(game.startsAt)}
+                    </p>
+                  </div>
+                </header>
+                <ul className="divide-y divide-white/10">
+                  {crew.map(({ shift, punch, status, late }) => {
+                    const phone = shift.personId ? phoneOf.get(shift.personId) : null;
+                    return (
+                      <li key={shift.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 text-sm">
+                        <span className="w-28 shrink-0 text-xs font-semibold tracking-wide text-slate-400 uppercase">{shift.positionName}</span>
+                        <span className="min-w-32 flex-1 font-medium text-white">
+                          {shift.personName ?? <span className="text-slate-400">Open spot</span>}
+                        </span>
+                        <StatusText status={status} late={late} punchIn={punch?.clockIn} startsAt={shift.startsAt} />
+                        {(status === "late-missing" || status === "due") && phone && (
+                          <a
+                            href={`tel:${phone.replace(/[^\d+]/g, "")}`}
+                            className="inline-flex min-h-9 items-center rounded-md border border-white/25 px-2.5 text-xs font-semibold text-white hover:bg-white/10"
+                          >
+                            Call {phone}
+                          </a>
+                        )}
+                        {status === "late-missing" && (
+                          <form action={clockForPerson}>
+                            <input type="hidden" name="personId" value={shift.personId!} />
+                            <button className="min-h-9 rounded-md border border-white/25 px-2.5 text-xs font-semibold text-white hover:bg-white/10">
+                              Clock In
+                            </button>
+                          </form>
+                        )}
+                        {(status === "late-missing" || status === "no_show" || status === "excused") && (
+                          <AttendanceActions shiftId={shift.id} attendance={shift.attendance} dark />
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function BoardTile({ label, value, tone }: { label: string; value: number; tone: string }) {
+  return (
+    <div className="rounded-xl border border-white/10 bg-white/[0.04] p-4">
+      <p className="text-xs font-semibold tracking-wide text-slate-400 uppercase">{label}</p>
+      <p className={`mt-1 font-score text-4xl font-semibold ${tone}`}>{value}</p>
+    </div>
+  );
+}
+
+function StatusText({ status, late, punchIn, startsAt }: { status: Status; late: number; punchIn?: string; startsAt: string }) {
+  switch (status) {
+    case "in":
+      return (
+        <Tally tone={late ? "wait" : "ready"} className={late ? "!text-amber-200" : "!text-emerald-200"}>
+          In {formatTime(punchIn!)}
+          {late ? ` · ${late}m late` : ""}
+        </Tally>
+      );
+    case "out":
+      return (
+        <Tally tone="off" className="!text-slate-300">
+          Clocked Out
+        </Tally>
+      );
+    case "late-missing":
+      return (
+        <Tally tone="live" className="!text-red-200">
+          Missing since {formatTime(startsAt)}
+        </Tally>
+      );
+    case "due":
+      return (
+        <Tally tone="wait" className="!text-amber-200">
+          Due {formatTime(startsAt)}
+        </Tally>
+      );
+    case "no_show":
+    case "excused":
+      return (
+        <Tally tone={status === "no_show" ? "live" : "off"} className="!text-slate-200">
+          {ATTENDANCE_TEXT[status]}
+        </Tally>
+      );
+    default:
+      return null;
+  }
+}

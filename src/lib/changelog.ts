@@ -8,6 +8,13 @@ export type ChangeAudience = "all" | "admin" | "scheduler" | "employee";
 export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
+  { date: "2026-11-13", for: "admin", text: "Game Day Board: Time Clock has a new live screen for the control room. Each of today's games lists its crew as in, due or missing, with their phone number one tap away and No-show and Clock In right beside them. Full Screen puts it on a monitor." },
+  { date: "2026-11-13", for: "admin", text: "Late arrivals and no-shows: mark someone a No-show or Excused once their shift has started, from the Time Clock or the Game Day Board. A marked shift isn't paid. Reports › Attendance lists each person's late clock-ins and no-shows, and each person's Staff page shows their season." },
+  { date: "2026-11-13", for: "all", text: "Help: your account menu has a Help page with answers for the tabs you use, a search box, and what's new this month." },
+  { date: "2026-11-13", for: "scheduler", text: "Schedule on a phone: Coverage and Check Schedule moved into Tools, and the Crew and Calendar views are one View menu, so the week starts on the first screen." },
+  { date: "2026-11-13", for: "scheduler", text: "Dashboard on a phone: only the first panel starts open. Tap a panel's title to open it." },
+  { date: "2026-11-13", for: "all", text: "Easier to tap on a phone: bigger checkboxes, switches and small links. The phone menu says Availability in full." },
+  { date: "2026-11-13", for: "admin", text: "Availability: the busiest hours on the team chart are a darker green, so their numbers are easier to read." },
   { date: "2026-11-13", for: "scheduler", text: "The eye that shows someone has seen their shift now appears in the crew picker beside each person working, and it also appears when they open the app and see the shift on their Dashboard, not only when they open their My schedule link." },
   { date: "2026-11-05", for: "employee", text: "Your next shift on the Dashboard now looks like an event pass: your photo, name and season, then bands for the game, your position and where, with Call Time, On air and a countdown at the bottom." },
   { date: "2026-11-05", for: "all", text: "Tab tips: after you press Got It, a small ? beside the page title opens the same tips again, so the page itself comes first." },

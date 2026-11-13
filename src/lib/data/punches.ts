@@ -268,6 +268,8 @@ export async function scheduledHours(fromDay: string, toDay: string): Promise<Sc
         or(eq(shifts.status, "confirmed"), eq(shifts.status, "offered")),
         gte(shifts.startsAt, `${fromDay} 00:00:00`),
         lt(shifts.startsAt, `${toDay} 00:00:00`),
+        // A no-show or excused shift wasn't worked, so it isn't paid or counted (Jake, 2026-11-13).
+        isNull(shifts.attendance),
         await inDepartment(events.departmentId),
       ),
     )
