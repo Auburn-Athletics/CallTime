@@ -11,6 +11,8 @@ import { PayrollHeader, Tile, windowLabel } from "../window";
 import { PayPeriodStartForm } from "./start-form";
 import { DEFAULT_PERIOD_START, kronosId, otherLabel, periodAfter, periodBefore, periodStartFor, periodTotals, pickPeriod } from "./totals";
 import { features } from "@/lib/features";
+import { payrollChecks } from "@/lib/data/payroll-checks";
+import { FixBeforePayroll } from "./fix-list";
 
 export const metadata = { title: "Payroll · Pay Period" };
 
@@ -25,7 +27,7 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
   await requirePagePower("payroll");
   const anchor = await payPeriodStart(DEFAULT_PERIOD_START);
   const { from, to, end } = pickPeriod((await searchParams).start, anchor);
-  const { lines, rows, totals, ownTypes } = await periodTotals(from, end);
+  const [{ lines, rows, totals, ownTypes }, checks] = await Promise.all([periodTotals(from, end), payrollChecks(from, end)]);
   const current = periodStartFor(today(), anchor);
   const qs = `start=${from}`;
   const other = otherLabel();
@@ -69,6 +71,8 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
         <PayPeriodStartForm start={anchor} length={rules().periodLength} />
       </div>
 
+      <FixBeforePayroll checks={checks} missingIds={rows.filter((r) => !kronosId(r)).length} unpriced={totals.unpriced} />
+
       <p className="mb-4 text-sm text-slate-600">
         {features().clockIn
           ? "Linear and football games on the published schedule pay their per-game rate. Confirmed time sheets for everything else pay hours × the hourly rate."
@@ -94,12 +98,6 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
           <Tile key={t} label={`${t} Adjusted Unit`} value={n2(totals.own[t].adjustedUnits)} />
         ))}
       </div>
-      {totals.unpriced > 0 && (
-        <p className="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
-          {totals.unpriced} {totals.unpriced === 1 ? "line has" : "lines have"} no rate set, so {totals.unpriced === 1 ? "it isn't" : "they aren't"}{" "}
-          counted yet. Set rates in Time Card.
-        </p>
-      )}
 
       {rows.length === 0 ? (
         <Empty>

@@ -2,6 +2,8 @@
 
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { warnAfterClockIn } from "@/lib/tardy-warning";
 import { features } from "@/lib/features";
 import { z } from "zod";
 import { getDb } from "@/db";
@@ -63,6 +65,9 @@ export async function clockIn(_prev: ClockResult, form: FormData): Promise<Clock
     }))
   )
     return { error: "You're already clocked in." };
+  // Three tardies in a semester warns them and the administrators (Jake, 2026-11-13), after the reply.
+  const shiftStart = state.shift.startsAt;
+  after(() => warnAfterClockIn(person, now, shiftStart).catch((e) => console.error("Tardy warning failed:", e)));
   revalidatePath("/", "layout");
   return { ok: "You're clocked in." };
 }

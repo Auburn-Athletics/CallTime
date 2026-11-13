@@ -260,6 +260,8 @@ const SECTION_ICONS: Record<string, string> = {
   chat: "M4 5h16v11H8l-4 4z",
   poll: "M4 20V10M10 20V4M16 20v-7M22 20H2",
   swap: "M7 7h13l-3-3M17 17H4l3 3",
+  clock: "M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18",
+  idle: "M6 3h12M6 21h12M8 3v4l4 5-4 5v4M16 3v4l-4 5 4 5v4",
 };
 
 /** A Dashboard section heading in the display face, with a small accent icon. */

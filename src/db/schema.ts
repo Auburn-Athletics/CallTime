@@ -664,6 +664,9 @@ export const notifyEvent = pgEnum("notify_event", [
   // Jake, 2026-10-27: a greeting on your birthday, and a coworker wishing you a happy one.
   "birthday",
   "birthday_wish",
+  // Jake, 2026-11-13: a warning at 3 tardies in a semester, to the employee and to administrators.
+  "tardy",
+  "tardy_admin",
 ]);
 
 export const notificationOptOuts = pgTable(

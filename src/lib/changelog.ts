@@ -8,6 +8,9 @@ export type ChangeAudience = "all" | "admin" | "scheduler" | "employee";
 export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
+  { date: "2026-11-13", for: "admin", text: "Payroll › Pay Period: a Fix Before Payroll list at the top shows what could make the period's hours wrong: people still clocked in, time sheets not approved, shifts with no clock-in, weeks over the hour limit, late clock-ins, missing Kronos IDs and lines with no rate. Each one links to where you fix it." },
+  { date: "2026-11-13", for: "all", text: "Tardies: clocking in 2 to 10 minutes after call time is a tardy. At 3 in a semester (and again at 6, 9 and so on) you get a warning and a note on your Dashboard, and the admins are told." },
+  { date: "2026-11-13", for: "admin", text: "Two new Dashboard panels for admins: Close to Hour Limits (within 3 hours of the weekly limit this week, or over it) and No Shift in 2+ Weeks (leaving out anyone who asked for leave or blocked out a whole day in that time)." },
   { date: "2026-11-13", for: "admin", text: "Game Day Board: Time Clock has a new live screen for the control room. Each of today's games lists its crew as in, due or missing, with their phone number one tap away and No-show and Clock In right beside them. Full Screen puts it on a monitor." },
   { date: "2026-11-13", for: "admin", text: "Late arrivals and no-shows: mark someone a No-show or Excused once their shift has started, from the Time Clock or the Game Day Board. A marked shift isn't paid. Reports › Attendance lists each person's late clock-ins and no-shows, and each person's Staff page shows their season." },
   { date: "2026-11-13", for: "all", text: "Help: your account menu has a Help page with answers for the tabs you use, a search box, and what's new this month." },

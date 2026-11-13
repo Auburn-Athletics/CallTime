@@ -6,6 +6,7 @@ import { events, people, personPhotos, positions, shifts } from "@/db/schema";
 import { rules } from "@/lib/rules";
 import { hoursBetween } from "@/lib/time";
 import { punchesBetween } from "./punches";
+import { isTardy, termOf, type Term } from "@/lib/tardies";
 
 /** One late arrival, no-show or excused absence (Jake, 2026-11-13). */
 export type AttendanceItem = {
@@ -40,6 +41,32 @@ export const minutesLate = (shiftStart: string | null, clockIn: string) => {
   const m = Math.round(hoursBetween(shiftStart, clockIn) * 60);
   return m > rules().lateAfter ? m : 0;
 };
+
+/** One tardy: a clock-in in the Late Clock-Ins range (2 to 10 minutes) after call time (Jake, 2026-11-13). */
+export type Tardy = { punchId: number; minutes: number; title: string | null; shiftStart: string; clockIn: string };
+
+/** Minutes after its shift started a clock-in came, with no "late after" cutoff (0 when on time or early). */
+export const minutesAfterStart = (shiftStart: string, clockIn: string) =>
+  clockIn > shiftStart ? Math.round(hoursBetween(shiftStart, clockIn) * 60) : 0;
+
+/** One person's tardies in the semester `day` falls in, oldest first. Three in a semester sends a warning (src/lib/tardy-warning.ts). */
+export async function tardiesInTerm(personId: number, day: string): Promise<{ term: Term; tardies: Tardy[] }> {
+  const term = termOf(day);
+  const { lateReportFrom: from, lateReportTo: to } = rules();
+  const punches = await punchesBetween(term.from, term.end, { personId });
+  const tardies = punches
+    .filter((p) => p.shiftStart)
+    .map((p) => ({
+      punchId: p.id,
+      minutes: minutesAfterStart(p.shiftStart!, p.clockIn),
+      title: p.title,
+      shiftStart: p.shiftStart!,
+      clockIn: p.clockIn,
+    }))
+    .filter((t) => isTardy(t.minutes, { from, to }))
+    .sort((a, b) => a.clockIn.localeCompare(b.clockIn));
+  return { term, tardies };
+}
 
 /**
  * Everyone's late arrivals (from clock-ins), no-shows and excused absences (marked by an administrator)

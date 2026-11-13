@@ -47,19 +47,25 @@ import {
   upcomingShiftsFor,
   workingOn,
 } from "@/lib/data";
-import { parsePrefs, PREFS_COOKIE, WIDGETS, type WidgetId } from "@/lib/dashboard-prefs";
-import { addDays, formatDay, formatShortDay, formatTime, nowLocal, today } from "@/lib/time";
+import { ADMIN_WIDGETS, parsePrefs, PREFS_COOKIE, WIDGETS, type WidgetId } from "@/lib/dashboard-prefs";
+import { closeToHourLimits, idleStaff } from "@/lib/data/staff-watch";
+import { CloseToLimitsPanel, IdlePanel } from "@/components/staff-watch";
+import { tardiesInTerm } from "@/lib/data/attendance";
+import { TARDY_WARN_AT } from "@/lib/tardies";
+import { rules } from "@/lib/rules";
+import { addDays, formatDay, formatShortDay, formatTime, nowLocal, today, weekStart } from "@/lib/time";
 import { isAdmin, requirePage, type Viewer } from "@/lib/permissions";
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ bmonth?: string }> }) {
   const viewer = await requirePage("employee");
   const day = today();
-  const [clock, offers, birthdaysToday, polls, signIn] = await Promise.all([
+  const [clock, offers, birthdaysToday, polls, signIn, late] = await Promise.all([
     clockState(viewer.id, nowLocal()),
     openShiftsFor(viewer.id, nowLocal()),
     features().birthdays ? birthdaysWithin(day, 1) : [],
     pollsFor(viewer.id, isAdmin(viewer) ? "admin" : viewer.role === "scheduler" ? "scheduler" : "employee"),
     isDemo() ? null : signInMethods(viewer.id),
+    features().clockIn ? tardiesInTerm(viewer.id, day) : null,
   ]);
   // A poll that closed since the last reminder run gets its results out now, after the page is sent.
   after(() => sendPollResults().catch((e) => console.error("Poll results failed:", e)));
@@ -81,6 +87,19 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <span className="btn-primary shrink-0">Make a Password</span>
         </Link>
       )}
+      {/* At 3 tardies in a semester the employee sees this until the semester ends (Jake, 2026-11-13). */}
+      {late && late.tardies.length >= TARDY_WARN_AT && (
+        <div role="status" className="card mb-4 border-l-4 border-l-amber-400 p-4 text-sm">
+          <p className="font-semibold">
+            You&apos;ve been late {late.tardies.length} times in {late.term.label}
+          </p>
+          <p className="text-slate-600">
+            Clocking in {rules().lateReportFrom}
+            {rules().lateReportTo === null ? " or more" : ` to ${rules().lateReportTo}`} minutes after call time counts as late. Please plan to arrive
+            on time. Last time: {formatShortDay(late.tardies.at(-1)!.clockIn)}, {late.tardies.at(-1)!.minutes} min late.
+          </p>
+        </div>
+      )}
       {features().birthdays && (
         <BirthdayBanner today={birthdaysToday} meId={viewer.id} wishes={birthdaysToday.length ? await wishesToday(viewer.id, day) : undefined} />
       )}
@@ -100,6 +119,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     ...(features().slack ? [] : ["slack" as const]),
     ...(features().birthdays ? [] : ["birthdays" as const]),
     ...dept.off,
+    // Close to Hour Limits and No Shift in 2+ Weeks are for administrators (Jake, 2026-11-13).
+    ...(isAdmin(viewer) ? [] : ADMIN_WIDGETS),
+    ...(features().hourLimits ? [] : ["hourlimits" as const]),
   ]);
   const prefs = { ...saved, order: saved.order.filter((id) => !off.has(id)) };
   const visible = prefs.order.filter((id) => !prefs.hidden.includes(id));
@@ -113,6 +135,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     open: () => OpenPositions(day),
     files: () => SharedFiles(isAdmin(viewer)),
     slack: async () => <SlackPanel feeds={await slackFeeds()} admin={isAdmin(viewer)} />,
+    hourlimits: async () => <CloseToLimitsPanel rows={await closeToHourLimits(day)} weekOf={weekStart(day)} />,
+    idle: async () => <IdlePanel rows={await idleStaff(day)} day={day} />,
   };
   const rendered = await Promise.all(visible.map((id) => panels[id]()));
   const customize = (
@@ -524,6 +548,8 @@ const WIDGET_ICONS: Record<WidgetId, Parameters<typeof SectionTitle>[0]["icon"]>
   open: "open",
   files: "file",
   slack: "chat",
+  hourlimits: "clock",
+  idle: "idle",
 };
 
 /** Customize dashboard's move up / move down buttons: bordered and in brand color so they're easy to spot and tap. */

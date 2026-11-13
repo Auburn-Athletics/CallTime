@@ -407,6 +407,13 @@
       "when": 1792940300000,
       "tag": "0057_attendance",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1792940400000,
+      "tag": "0058_tardy_warnings",
+      "breakpoints": true
     }
   ]
 }
