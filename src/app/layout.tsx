@@ -15,6 +15,8 @@ import { readableOnWhite } from "@/lib/colors";
 import { getDb } from "@/db";
 import { DemoBanner } from "@/components/demo-banner";
 import { TabTips, TipsProvider } from "@/components/tab-tips";
+import { DeniedNote } from "@/components/denied-note";
+import { Suspense } from "react";
 import { ensureDemoData, isDemo } from "@/lib/demo";
 import { nowLocal, timePrefs } from "@/lib/time";
 import { features } from "@/lib/features";
@@ -142,6 +144,9 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl px-4 pb-8 outline-none md:px-8">
               {me ? (
                 <TipsProvider role={me.role} token={me.scheduleToken}>
+                  <Suspense>
+                    <DeniedNote />
+                  </Suspense>
                   <TabTips />
                   {children}
                 </TipsProvider>

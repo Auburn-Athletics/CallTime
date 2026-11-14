@@ -66,7 +66,9 @@ const RANK: Record<Role, number> = { employee: 0, scheduler: 1, admin: 2 };
 // Employees get their own schedule and availability (their My schedule link).
 const employeeItems = (token: string): Item[] => [
   { ...ITEMS[0], min: "employee" },
-  { href: `/my/${token}`, label: "My schedule", short: "Schedule", icon: ITEMS[1].icon, color: ITEMS[1].color, min: "employee" },
+  { href: `/my/${token}`, label: "My Schedule", short: "Schedule", icon: ITEMS[1].icon, color: ITEMS[1].color, min: "employee" },
+  // Their own Leave tab (walkthrough, 2026-11-13): Help said "Open Leave" but students had none.
+  { href: `/my/${token}/leave`, label: "Leave", icon: ITEMS[3].icon, color: ITEMS[3].color, min: "employee" },
   { href: `/my/${token}/availability`, label: "Availability", short: "Availability", icon: ITEMS[4].icon, color: ITEMS[4].color, min: "employee" },
 ];
 
@@ -125,7 +127,9 @@ export function Nav({
   if (!me || pathname.startsWith("/join") || pathname.startsWith("/sign-in")) return null;
   if (pathname.startsWith("/my/") && !pathname.startsWith(`/my/${me.scheduleToken}`)) return null;
   const named = (i: Item): Item => {
-    const key = (i.href.startsWith("/my/") ? (i.href.endsWith("/availability") ? "/availability" : "/my") : i.href) as TabKey;
+    const key = (
+      i.href.startsWith("/my/") ? (i.href.endsWith("/availability") ? "/availability" : i.href.endsWith("/leave") ? "/leave" : "/my") : i.href
+    ) as TabKey;
     const name = names[key];
     return name ? { ...i, label: name, short: name } : i;
   };

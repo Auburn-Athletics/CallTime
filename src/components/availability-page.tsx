@@ -29,11 +29,11 @@ export function AvailabilityBody({
 }) {
   const link = (d: string) => `${base}?${query}${query ? "&" : ""}date=${d}`;
   return (
-    <div className="lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-start lg:gap-6">
+    <div className="lg:grid lg:grid-cols-[19rem_minmax(0,1fr)] lg:items-start lg:gap-6">
       <aside aria-label="Calendar" className="mb-4 hidden lg:block">
         <MiniCalendar selected={date} today={today} view="week" base={base} weekOnly person={token ? undefined : person.id} />
         <p className="mt-3 text-xs text-slate-500">
-          Tap a day on the week to add a time {token ? "you're" : `${person.name.split(" ")[0]} is`} not available.
+          Pick a day on the week to add a time {token ? "you're" : `${person.name.split(" ")[0]} is`} not available.
         </p>
       </aside>
       <div className="min-w-0">

@@ -610,7 +610,7 @@ function PublishDialog({
     <Dialog dialogRef={dialogRef} title="Publish schedule" onClose={onClose}>
       <div className="space-y-4 p-5">
         <p className="text-sm text-slate-600">
-          Publishing finalizes these dates. The crew see their shifts on their My schedule page and get a notification listing what is new or changed.
+          Publishing finalizes these dates. The crew see their shifts on their My Schedule page and get a notification listing what is new or changed.
         </p>
         {preview?.limited && (
           <p className="rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900">

@@ -11,18 +11,18 @@ import { viewer } from "@/lib/permissions";
 import { OpenShifts } from "@/components/open-shifts";
 import { Polls } from "@/components/polls";
 import { pollsFor } from "@/lib/polls";
-import { RequestLeave } from "@/components/leave-request";
 import { ReleaseShift } from "@/components/release-shift";
 import { SwapRequests, SwapShift } from "@/components/swap-shift";
 import { swapItemsFor } from "@/lib/swaps";
 import { CrewList } from "@/components/crew-list";
 import { MatchupPreview } from "@/components/matchup-preview";
 import { ShiftDetails } from "@/components/shift-details";
+import { ShiftMore } from "@/components/shift-more";
 import { gameShiftDetails, listShiftDetailTemplates, shiftDetailsFor } from "@/lib/shift-details";
 import { sportOf } from "@/lib/matchup-sports";
 import {
   getPhoto,
-  listLeave,
+  recentShiftsFor,
   listShowTypes,
   markShiftsSeen,
   clockState,
@@ -33,7 +33,7 @@ import {
 } from "@/lib/data";
 import { formatDay, formatTime, nowLocal, today } from "@/lib/time";
 
-export const metadata = { title: "My schedule", robots: { index: false } };
+export const metadata = { title: "My Schedule", robots: { index: false } };
 
 /**
  * A crew member's own upcoming shifts, reached by their private link. Opening
@@ -55,46 +55,69 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
   ]);
   const ownDetails = await gameShiftDetails(shifts.map((s) => s.eventId));
   const detailsOf = (s: (typeof shifts)[number]) => shiftDetailsFor(detailTemplates, s, ownDetails.get(s.eventId));
-  const [clock, leave, offers, swaps, polls] = await Promise.all([
+  const [clock, offers, swaps, polls] = await Promise.all([
     clockState(person.id, nowLocal()),
-    listLeave({ personId: person.id }),
     openShiftsFor(person.id, nowLocal()),
     swapItemsFor(person.id),
     // Voting only here; administrators manage polls from the Dashboard.
     person.active ? pollsFor(person.id, "employee") : [],
   ]);
-  const myLeave = leave.filter((l) => l.endDay >= day);
+  // Signed in as this person, the clock, open shifts, swaps and polls are on their Dashboard, so My Schedule is
+  // just the schedule (walkthrough, 2026-11-13). The link alone, with no sign-in, still has everything.
+  const signedInHere = (await viewer())?.id === person.id;
+  const past = (await recentShiftsFor(person.id, day, 8)).filter((s) => s.status !== "declined");
   const typeById = new Map(showTypes.map((t) => [t.id, t]));
   const now = nowLocal();
   const feed = `${(await headers()).get("host")}/my/${token}/calendar.ics`;
 
   return (
     <div className="mx-auto max-w-xl">
-      <div className="mb-6 flex items-center gap-3">
+      <div className="mb-6 flex flex-wrap items-center gap-3">
         <Avatar person={{ ...person, photoVersion: photo?.updatedAt ?? null }} size={48} />
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">My schedule</h1>
-          <p className="text-sm text-slate-500">{person.name}</p>
+          <h1 className="font-display text-3xl leading-none font-bold tracking-wide uppercase sm:text-4xl">My Schedule</h1>
+          <p className="mt-1 text-sm text-slate-500">{person.name}</p>
         </div>
-        {features().availability && (
-          <Link href={`/my/${token}/availability`} className="btn-secondary ml-auto">
-            My availability
-          </Link>
+        {!signedInHere && (
+          <div className="ml-auto flex flex-wrap gap-2">
+            {features().leave && (
+              <Link href={`/my/${token}/leave`} className="btn-secondary">
+                My Leave
+              </Link>
+            )}
+            {features().availability && (
+              <Link href={`/my/${token}/availability`} className="btn-secondary">
+                My Availability
+              </Link>
+            )}
+          </div>
         )}
       </div>
 
       {/* Signed in, the layout already saves the offline call sheet; a My schedule link alone saves its own. */}
       {(await viewer())?.id !== person.id && <OfflineSaver token={token} />}
-      {features().clockIn && <ClockCard state={clock} token={token} />}
+      {features().clockIn && !signedInHere && <ClockCard state={clock} token={token} />}
       {/* Signed in as this person, the layout already watches; a My schedule link alone needs its own. */}
       {features().clockIn && (await viewer())?.id !== person.id && (await autoClockOutOn()) && (
         <LocationWatcher token={token} active={!!clock.open} />
       )}
-      <OpenShifts offers={offers} token={token} />
-      <SwapRequests items={swaps} token={token} />
-      <Polls polls={polls} now={now} token={token} />
+      {signedInHere ? (
+        <p className="mb-4 text-sm text-slate-500">
+          Clock in, open shifts, swaps and polls are on your{" "}
+          <Link href="/" className="font-medium text-brand hover:underline">
+            Dashboard
+          </Link>
+          .
+        </p>
+      ) : (
+        <>
+          <OpenShifts offers={offers} token={token} />
+          <SwapRequests items={swaps} token={token} />
+          <Polls polls={polls} now={now} token={token} />
+        </>
+      )}
 
-      {notes[0] && (
+      {notes[0] && !signedInHere && (
         <div className="mb-4 rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900" role="status">
           <p className="mb-1 font-semibold">{notes[0].message.split("\n")[0]}</p>
           <ul className="list-disc space-y-0.5 pl-5">
@@ -139,9 +162,11 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
                       {!s.releasedAt && (
                         <SwapShift shiftId={s.id} token={token} label={`${s.title} · ${s.positionName} · ${formatDay(s.startsAt)}`} />
                       )}
-                      <CrewList shiftId={s.id} token={token} label={s.title} />
-                      {features().matchup && sportOf(s) && <MatchupPreview shiftId={s.id} token={token} label={s.title} />}
-                      {detailsOf(s) && <ShiftDetails details={detailsOf(s)!} label={s.title} />}
+                      <ShiftMore>
+                        <CrewList shiftId={s.id} token={token} label={s.title} />
+                        {features().matchup && sportOf(s) && <MatchupPreview shiftId={s.id} token={token} label={s.title} />}
+                        {detailsOf(s) && <ShiftDetails details={detailsOf(s)!} label={s.title} />}
+                      </ShiftMore>
                     </>
                   }
                 />
@@ -156,37 +181,19 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
           ))}
         </ul>
       )}
-      {features().leave && (
+      {past.length > 0 && (
         <section className="mt-8">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold">My leave</h2>
-            <RequestLeave person={{ id: person.id, name: person.name }} token={token} today={day} />
-          </div>
-          {myLeave.length ? (
-            <ul className="card divide-y divide-slate-100">
-              {myLeave.map((l) => (
-                <li key={l.id} className="flex items-center justify-between gap-3 p-4 text-sm">
-                  <span>
-                    {formatDay(`${l.startDay} 00:00:00`)}
-                    {l.endDay !== l.startDay && ` – ${formatDay(`${l.endDay} 00:00:00`)}`}
-                  </span>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${
-                      l.status === "approved"
-                        ? "bg-emerald-50 text-emerald-800 ring-emerald-200"
-                        : l.status === "denied"
-                          ? "bg-red-50 text-red-700 ring-red-200"
-                          : "bg-amber-50 text-amber-800 ring-amber-200"
-                    }`}
-                  >
-                    {{ pending: "Waiting for approval", approved: "Approved", denied: "Denied" }[l.status]}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-slate-500">No leave requested.</p>
-          )}
+          <h2 className="mb-3 text-lg font-semibold">Past Shifts</h2>
+          <ul className="card divide-y divide-slate-100">
+            {past.map((s) => (
+              <li key={s.id} className="flex flex-wrap items-baseline justify-between gap-x-3 p-4 text-sm">
+                <span className="font-medium">{s.title}</span>
+                <span className="text-slate-600">
+                  {formatDay(s.startsAt)} · {s.positionName} · {formatTime(s.startsAt)} – {formatTime(s.endsAt)}
+                </span>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 

@@ -42,7 +42,7 @@ export function HelpSearch({ topics }: { topics: HelpTopic[] }) {
             <div className="divide-y divide-slate-100">
               {t.items.map((i) => (
                 <details key={i.q} open={words.length > 0} className="group p-4">
-                  <summary className="flex min-h-6 cursor-pointer list-none items-center justify-between gap-3 font-medium [&::-webkit-details-marker]:hidden">
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 font-medium [&::-webkit-details-marker]:hidden">
                     {i.q}
                     <span className="text-slate-400 transition-transform group-open:rotate-180" aria-hidden>
                       ▾

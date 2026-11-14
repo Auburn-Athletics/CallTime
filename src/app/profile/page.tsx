@@ -58,7 +58,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             <p className="mt-1 text-sm text-white/80">{typeLabel(me.type, me.employeeTypeId)}</p>
           </div>
           <Link href={`/my/${me.scheduleToken}`} className="rounded-lg bg-white/15 px-3 py-2 text-sm font-medium hover:bg-white/25">
-            My schedule
+            My Schedule
           </Link>
         </div>
       </header>
@@ -74,7 +74,11 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
         <div className="min-w-0 space-y-6 lg:col-span-3">
           <form action={updateMyProfile} className="card space-y-6 p-5">
             <h2 className="font-semibold">My information</h2>
-            <ProfileFields person={me} locked={me.role !== "admin"} photoUrl={me.photoVersion ? `/people/${me.id}/photo?v=${encodeURIComponent(me.photoVersion)}` : null} />
+            <ProfileFields
+              person={me}
+              locked={me.role !== "admin"}
+              photoUrl={me.photoVersion ? `/people/${me.id}/photo?v=${encodeURIComponent(me.photoVersion)}` : null}
+            />
             <button className="btn-primary">Save</button>
           </form>
 

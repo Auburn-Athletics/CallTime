@@ -919,7 +919,7 @@ async function ActivitySection() {
       <div className="flex items-baseline justify-between gap-3 border-b border-slate-100 p-5 pb-3">
         <div>
           <h2 className="text-lg font-semibold">Activity</h2>
-          <p className="text-sm text-slate-500">The latest changes by day, and who made them. Tap a day to open or close it.</p>
+          <p className="text-sm text-slate-500">The latest changes by day, and who made them. Select a day to open or close it.</p>
         </div>
         <Link href="/admin/activity" className="text-sm font-medium whitespace-nowrap text-brand hover:underline">
           See all ›

@@ -68,7 +68,7 @@ export async function requestLeave(_prev: { error?: string; ok?: string } | null
     return { ok: "Leave approved. Those days are marked unavailable." };
   }
   revalidatePath("/leave");
-  if (token) revalidatePath(`/my/${token}`);
+  if (token) revalidatePath(`/my/${token}`, "layout");
   return { ok: "Leave request sent. An administrator will approve it." };
 }
 

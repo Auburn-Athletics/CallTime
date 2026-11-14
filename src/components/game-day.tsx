@@ -137,7 +137,7 @@ export function Credential({
     showTypeName?: string | null;
   };
   now: string;
-  department: string;
+  department: string | null;
   logoUrl?: string | null;
   person: { id: number; firstName: string; lastName: string; photoVersion?: string | null };
 }) {
@@ -154,9 +154,11 @@ export function Credential({
         <span className="min-w-0">
           {logoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={logoUrl} alt={department} className="max-h-14 w-auto max-w-[10rem] object-contain" />
+            <img src={logoUrl} alt={department || "CallTime"} className="max-h-14 w-auto max-w-[10rem] object-contain" />
           ) : (
-            <span className="block truncate font-display text-2xl leading-none font-extrabold tracking-wide uppercase">{department}</span>
+            <span className="block truncate font-display text-2xl leading-none font-extrabold tracking-wide uppercase">
+              {department || "CallTime"}
+            </span>
           )}
         </span>
         <span className="pass-date time shrink-0">{sameDay ? "TODAY" : formatShortDay(shift.startsAt).toUpperCase()}</span>
@@ -167,7 +169,8 @@ export function Credential({
         <div className="min-w-0 flex-1 self-center">
           <p className="pass-first truncate">{person.firstName}</p>
           <p className="pass-last truncate">{person.lastName}</p>
-          <p className="mt-1 truncate text-xs font-semibold text-[#334155]">{department}</p>
+          {/* Only a department that set its name: "CallTime" already heads the pass (walkthrough, 2026-11-13). */}
+          {department && <p className="mt-1 truncate text-xs font-semibold text-[#334155]">{department}</p>}
           <p className="pass-season time mt-2">{season(shift.startsAt.slice(0, 10))}</p>
         </div>
         <span className="pass-seal" aria-hidden>

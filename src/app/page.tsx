@@ -15,6 +15,7 @@ import { swapItemsFor } from "@/lib/swaps";
 import { CrewList } from "@/components/crew-list";
 import { MatchupPreview } from "@/components/matchup-preview";
 import { ShiftDetails } from "@/components/shift-details";
+import { ShiftMore } from "@/components/shift-more";
 import { gameShiftDetails, listShiftDetailTemplates, shiftDetailsFor } from "@/lib/shift-details";
 import { sportOf } from "@/lib/matchup-sports";
 import { SportIcon } from "@/components/sport-icon";
@@ -701,9 +702,16 @@ async function EmployeeHome({
   return (
     <div className="mx-auto max-w-5xl">
       <PageHeader title={`Hi, ${me.firstName}`} subtitle={formatDay(`${day} 00:00:00`)} />
-      {/* Next shift first, then the clock; birthdays and notices after (look upgrade, Jake 2026-11-05). */}
-      {next && <Credential shift={next} now={now} department={departmentName || "CallTime"} logoUrl={logoUrl} person={me} />}
-      {features().clockIn && <ClockCard state={clock} />}
+      {/* Next shift first, then the clock; birthdays and notices after (look upgrade, Jake 2026-11-05). On a laptop the
+          clock sits beside the pass, and on a phone it comes first once it can be used (walkthrough, 2026-11-13). */}
+      <div className="flex flex-col md:grid md:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] md:items-start md:gap-6">
+        {next && <Credential shift={next} now={now} department={departmentName} logoUrl={logoUrl} person={me} />}
+        {features().clockIn && (
+          <div className={clock.open || clock.shift?.canClockIn ? "-order-1 md:order-none" : ""}>
+            <ClockCard state={clock} />
+          </div>
+        )}
+      </div>
       {banner}
       <OpenShifts offers={offers} />
       <SwapRequests items={swaps} />
@@ -732,9 +740,11 @@ async function EmployeeHome({
                   extra={
                     <>
                       {!s.releasedAt && <SwapShift shiftId={s.id} label={`${s.title} · ${s.positionName} · ${formatShortDay(s.startsAt)}`} />}
-                      <CrewList shiftId={s.id} label={s.title} />
-                      {features().matchup && sportOf(s) && <MatchupPreview shiftId={s.id} label={s.title} />}
-                      {detailsOf(s) && <ShiftDetails details={detailsOf(s)!} label={s.title} />}
+                      <ShiftMore>
+                        <CrewList shiftId={s.id} label={s.title} />
+                        {features().matchup && sportOf(s) && <MatchupPreview shiftId={s.id} label={s.title} />}
+                        {detailsOf(s) && <ShiftDetails details={detailsOf(s)!} label={s.title} />}
+                      </ShiftMore>
                     </>
                   }
                 />

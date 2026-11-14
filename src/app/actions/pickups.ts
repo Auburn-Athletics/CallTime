@@ -490,7 +490,7 @@ export async function releaseShift(_prev: ClockResult, form: FormData): Promise<
           text: [
             `${person.firstName} ${person.lastName} released ${shiftLine(released)} (${hoursText(hoursBetween(released.startsAt, released.endsAt))}) and sent it to you.`,
             note && `Note: ${note}`,
-            "Pick it up from your dashboard or My schedule.",
+            "Pick it up from your Dashboard or My Schedule.",
           ]
             .filter(Boolean)
             .join("\n"),
