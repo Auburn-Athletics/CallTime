@@ -175,7 +175,7 @@ const ENTRIES: SettingEntry[] = [
   { title: "Positions and Pay Rates", where: "Staff › Positions", href: "/staff/positions", words: "camera director rates pay only some games" },
   { title: "Certifications", where: "Staff › Certifications", href: "/staff/certifications", words: "license required training expire" },
   { title: "Achievements", where: "Staff › Achievements", href: "/staff/achievements", words: "badges awards" },
-  { title: "Show Type Rates", where: "Payroll › Show Type Rates", href: "/payroll/show-type-rates", words: "pay per game hourly rate types" },
+  { title: "Pay Rates", where: "Payroll › Pay Rates", href: "/payroll/show-type-rates", words: "pay per game hourly rate types" },
   { title: "Pay Period", where: "Payroll › Pay Period", href: "/payroll/pay-period", words: "units kronos payroll length" },
 ];
 

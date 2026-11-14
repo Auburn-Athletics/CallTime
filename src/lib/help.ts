@@ -148,7 +148,7 @@ export const HELP: HelpTopic[] = [
       },
       {
         q: "How is pay worked out?",
-        a: "Each show type has a rate type: hourly, or a flat rate per game. CallTime picks the right rate for every shift. Payroll › Pay Rates has every rate in one place: show type rates, position rates and special events units.",
+        a: "Each show type has a rate type: hourly, or a flat rate per game. CallTime picks the right rate for every shift. Payroll › Pay Rates sets what each show type pays, and lists every other rate with a link to where it's changed.",
       },
       {
         q: "How do I get hours into Kronos?",

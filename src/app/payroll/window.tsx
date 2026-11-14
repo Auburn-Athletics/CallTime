@@ -37,12 +37,13 @@ function presets() {
   ];
 }
 
+// Pay Period first: it's what payday needs (walkthrough, 2026-11-13).
 const TABS = [
-  { href: "/payroll", label: "Scheduled Hours" },
-  { href: "/payroll/time-sheets", label: "Confirmed Time Sheets" },
-  { href: "/payroll/time-card", label: "Time Card" },
   { href: "/payroll/pay-period", label: "Pay Period" },
-  { href: "/payroll/show-type-rates", label: "Show Type Rates" },
+  { href: "/payroll/time-sheets", label: "Confirmed Time Sheets" },
+  { href: "/payroll/scheduled", label: "Scheduled Hours" },
+  { href: "/payroll/time-card", label: "Time Card" },
+  { href: "/payroll/show-type-rates", label: "Pay Rates" },
 ];
 
 /** Payroll's title, its sections, and the date window the hours sections use. */

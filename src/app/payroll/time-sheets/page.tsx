@@ -21,7 +21,7 @@ const h = (n: number) => n.toFixed(2);
 export default async function ConfirmedTimeSheetsPage({ searchParams }: { searchParams: Promise<WindowSearch> }) {
   await requirePagePower("payroll");
   // No time sheets when employees don't clock in (Admin settings › Scheduling).
-  if (!features().clockIn) redirect("/payroll");
+  if (!features().clockIn) redirect("/payroll/scheduled");
   const { from, to, end } = payrollWindow(await searchParams);
   const [approved, waiting, rateOf] = await Promise.all([
     punchesBetween(from, end, { finishedOnly: true, approved: true }),

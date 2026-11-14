@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { asc } from "drizzle-orm";
 import { getDb } from "@/db";
 import { rateTypes } from "@/db/schema";
@@ -8,7 +9,7 @@ import { requirePagePower } from "@/lib/permissions";
 import { PayrollHeader } from "../window";
 import { AddRateType, RateTypeRow, ShowTypeRates } from "./forms";
 
-export const metadata = { title: "Payroll · Show Type Rates" };
+export const metadata = { title: "Payroll · Pay Rates" };
 
 /**
  * Payroll › Show Type Rates (Jake, 2026-10-21): the rate types positions are paid,
@@ -23,6 +24,30 @@ export default async function ShowTypeRatesPage() {
   return (
     <>
       <PayrollHeader path="/payroll/show-type-rates" />
+      {/* Pay Rates (walkthrough, 2026-11-13): rates were set in four places, so this tab lists every one and where it's changed. */}
+      <section className="card mb-6 max-w-4xl p-5">
+        <h2 className="text-lg font-semibold">Every Rate, and Where It&apos;s Set</h2>
+        <ul className="mt-3 divide-y divide-slate-100 text-sm">
+          {[
+            ["Rate types and what each show type pays", "Below on this tab", null],
+            ["Each position's amount for every rate type", "Payroll › Time Card", "/payroll/time-card"],
+            ["One person's own rates, or a PSC's hourly rate", "Their Staff page", "/staff"],
+            ["Special events units", "Staff › Show Types", "/staff/show-types"],
+            ["Dollars per Kronos unit", "Admin settings › Scheduling", "/admin?section=scheduling"],
+          ].map(([what, where, href]) => (
+            <li key={what} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2">
+              <span>{what}</span>
+              {href ? (
+                <Link href={href} className="font-medium text-brand hover:underline">
+                  {where} ›
+                </Link>
+              ) : (
+                <span className="text-slate-500">{where}</span>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
       <section className="card mb-6 max-w-4xl p-5">
         <h2 className="text-lg font-semibold">Rate Types</h2>
         <p className="mb-4 text-sm text-slate-500">

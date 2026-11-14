@@ -298,8 +298,8 @@ export function PositionAssignments({
           </span>
         ) : null}
         <span className="basis-full text-xs text-slate-500">
-          They can be crewed in a position only on its checked show levels. Each show type pays one rate type, picked on Payroll › Show Type Rates.
-          Show types that pay the same rate type share one rate.
+          They can be crewed in a position only on its checked show levels. Each show type pays one rate type, picked on Payroll › Pay Rates. Show
+          types that pay the same rate type share one rate.
         </span>
       </div>
     </form>
