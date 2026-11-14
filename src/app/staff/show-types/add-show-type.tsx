@@ -155,7 +155,7 @@ function AddShowTypeForm({ positions, close }: { positions: { id: number; name: 
               aria-label="New position name"
             />
             <button type="button" className="btn-secondary" onClick={addExtra} disabled={!draft.trim()}>
-              Add to list
+              Add to List
             </button>
           </div>
         </fieldset>

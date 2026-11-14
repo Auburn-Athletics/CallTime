@@ -36,7 +36,7 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
           </Link>
           .
         </p>
-        <button className="btn-primary mt-4 w-full sm:w-auto">Submit profile</button>
+        <button className="btn-primary mt-4 w-full sm:w-auto">Submit Profile</button>
       </form>
     </div>
   );

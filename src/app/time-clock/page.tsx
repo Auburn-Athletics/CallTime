@@ -146,7 +146,7 @@ export default async function TimeClockPage({ searchParams }: { searchParams: Pr
                       {isToday && !onClockIds.has(s.personId!) && !s.attendance && (
                         <form action={clockForPerson}>
                           <input type="hidden" name="personId" value={s.personId!} />
-                          <button className="btn-secondary btn-sm shrink-0">Clock in</button>
+                          <button className="btn-secondary btn-sm shrink-0">Clock In</button>
                         </form>
                       )}
                       {/* No-show or excused, once the shift has started (Jake, 2026-11-13). */}
@@ -182,7 +182,7 @@ export default async function TimeClockPage({ searchParams }: { searchParams: Pr
                       .map((p) => ({ value: String(p.id), label: `${p.lastName}, ${p.firstName}` }))}
                   />
                 </div>
-                <button className="btn-primary shrink-0">Clock in</button>
+                <button className="btn-primary shrink-0">Clock In</button>
               </form>
             </section>
           )}

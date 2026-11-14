@@ -112,7 +112,7 @@ export default async function ShowTypesPage() {
                     className="input min-w-0 flex-1"
                     aria-label={`New ${t.name} position`}
                   />
-                  <button className="btn-secondary">Add position</button>
+                  <button className="btn-secondary">Add Position</button>
                 </form>
 
                 {/* Sports (Jake, 2026-10-29): videoboard positions vary by sport; New Game asks which sport. */}

@@ -79,7 +79,7 @@ function Offer({ offer, token, action, pending }: { offer: OpenShiftOffer; token
         </div>
         {offer.requested ? (
           <button name="cancel" value="1" className="btn-secondary" disabled={pending}>
-            Cancel request
+            Cancel Request
           </button>
         ) : asking ? (
           <div className="flex gap-2">
@@ -92,7 +92,7 @@ function Offer({ offer, token, action, pending }: { offer: OpenShiftOffer; token
           </div>
         ) : (
           <button type="button" className="btn-primary" onClick={() => setAsking(true)}>
-            Pick up
+            Pick Up
           </button>
         )}
       </form>

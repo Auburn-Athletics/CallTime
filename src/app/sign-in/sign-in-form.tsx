@@ -100,7 +100,7 @@ function CodeSignIn({ next, email, back }: { next: string; email: string; back: 
         <input type="hidden" name="email" value={sent.email} />
         <span className="text-slate-500">Didn&rsquo;t get it? </span>
         <button className="font-medium text-brand hover:underline" disabled={requesting}>
-          Send a new code
+          Send a New Code
         </button>
         <span className="text-slate-500"> · </span>
         <a href={`/sign-in?next=${encodeURIComponent(next)}`} className="font-medium text-brand hover:underline">

@@ -114,7 +114,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
             <>
               <ImportStaff />
               <Link href="/staff/new" className="btn-primary">
-                Add person
+                Add Person
               </Link>
             </>
           )

@@ -105,7 +105,7 @@ export function ImportGames() {
             <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">
               Added {state.adding} {state.adding === 1 ? "game" : "games"} from {state.file}.{" "}
               <Link href="/coverage?days=28" className="font-medium underline">
-                See what still needs crew
+                See What Still Needs Crew
               </Link>
             </p>
           ) : (

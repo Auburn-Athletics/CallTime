@@ -114,7 +114,7 @@ export const HELP: HelpTopic[] = [
       },
       {
         q: "Can I copy last week?",
-        a: "Yes: Tools › Copy and paste schedule copies games and crews from one range of dates to another.",
+        a: "Yes: Tools › Copy and Paste Schedule copies games and crews from one range of dates to another.",
       },
     ],
   },

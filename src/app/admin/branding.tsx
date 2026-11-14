@@ -182,7 +182,7 @@ export function LogoForm({ logoUrl, navColor, navText }: { logoUrl: string | nul
         </form>
         {logoUrl && (
           <form action={removeLogo}>
-            <button className="text-sm font-medium text-red-700 hover:underline">Remove logo</button>
+            <button className="text-sm font-medium text-red-700 hover:underline">Remove Logo</button>
           </form>
         )}
         <Message state={state} />

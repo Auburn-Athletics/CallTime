@@ -113,7 +113,7 @@ export function ShiftSections({ data, day, scheduleHref, own }: { data: Data; da
         <div className="flex items-center justify-between border-b border-slate-100 p-4">
           <h2 className="font-semibold">Upcoming shifts</h2>
           <Link href={scheduleHref} className="text-sm font-medium text-brand hover:underline">
-            View schedule
+            View Schedule
           </Link>
         </div>
         {data.upcoming.length ? (

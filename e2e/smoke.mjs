@@ -92,7 +92,7 @@ await test("schedule opens the crew picker and the publish box", desktop, async 
   await page.getByRole("button", { name: "Publish", exact: true }).click();
   await page.getByRole("dialog", { name: /publish schedule/i }).waitFor();
   await page.keyboard.press("Escape");
-  await page.locator("button[title*='Select crew']").first().click();
+  await page.locator("button[title*='Select Crew']").first().click();
   await page.getByRole("dialog").getByRole("button", { name: "Update" }).waitFor({ timeout: 15_000 });
 });
 

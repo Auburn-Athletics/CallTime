@@ -259,7 +259,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
                                   <span className="label">End</span>
                                   <input type="datetime-local" name="endsAt" required defaultValue={toInputValue(s.endsAt)} className="input" />
                                 </label>
-                                <button className="btn-primary w-full">Save times</button>
+                                <button className="btn-primary w-full">Save Times</button>
                                 <p className="text-slate-500">Changing times puts the shift back to unpublished until you publish again.</p>
                               </form>
                             </details>
@@ -267,7 +267,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
                               <form action={removeShift}>
                                 <input type="hidden" name="shiftId" value={s.id} />
                                 <button className="btn btn-sm text-slate-500 hover:text-red-600" title="Remove this open spot">
-                                  Remove spot
+                                  Remove Spot
                                 </button>
                               </form>
                             )}
@@ -294,7 +294,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
                 </option>
               ))}
             </select>
-            <button className="btn-secondary">Add a spot</button>
+            <button className="btn-secondary">Add a Spot</button>
           </form>
         )}
       </div>

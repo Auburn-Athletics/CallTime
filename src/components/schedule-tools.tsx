@@ -370,7 +370,7 @@ function CopyDialog({ dialogRef, start, types, open, onClose }: ToolProps) {
     });
 
   return (
-    <Dialog dialogRef={dialogRef} title="Copy and paste schedule" onClose={onClose}>
+    <Dialog dialogRef={dialogRef} title="Copy and Paste Schedule" onClose={onClose}>
       <div className="space-y-5 overflow-y-auto p-5">
         <div className="max-w-xs">
           <ModeSelect mode={mode} setMode={changeMode} label="Choose schedule view" />
@@ -419,7 +419,7 @@ function CopyDialog({ dialogRef, start, types, open, onClose }: ToolProps) {
           {result ? "Done" : "Cancel"}
         </button>
         <button type="button" className="btn-primary" disabled={!picked.size || !to || sameRange || pending} onClick={run}>
-          {pending ? "Copying…" : "Copy and paste schedule"}
+          {pending ? "Copying…" : "Copy and Paste Schedule"}
         </button>
       </div>
     </Dialog>
@@ -638,7 +638,7 @@ function PublishDialog({
           <p className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
             {problems} {problems === 1 ? "thing" : "things"} to look at first, like unfilled spots or double-booked people.
             <button type="button" className="font-semibold underline" onClick={() => onCheck(from, last)}>
-              See them
+              See Them
             </button>
           </p>
         )}
@@ -803,7 +803,7 @@ export function ScheduleTools({
             </a>
             <div className="my-1 border-t border-slate-100" />
             <button type="button" role="menuitem" className="block w-full px-4 py-2 text-left text-sm hover:bg-slate-50" onClick={() => show("copy")}>
-              Copy and paste schedule
+              Copy and Paste Schedule
             </button>
             <Link href="/schedule/import" role="menuitem" className="block w-full px-4 py-2 text-left text-sm hover:bg-slate-50">
               Import Schedule

@@ -137,7 +137,7 @@ function ShiftBlock({ p, detail, pick }: { p: Placed; detail: string; pick?: boo
   );
   if (pick)
     return (
-      <PickBlock eventId={p.event.id} positionId={p.shift.positionId} className={`w-full ${className}`} title={`${title}. Select crew`}>
+      <PickBlock eventId={p.event.id} positionId={p.shift.positionId} className={`w-full ${className}`} title={`${title}. Select Crew`}>
         {body}
       </PickBlock>
     );
@@ -562,7 +562,7 @@ export function ListView({ days, events, typeById, canPick }: { days: string[]; 
                             eventId={first.event.id}
                             positionId={first.shift.positionId}
                             className="min-w-0 hover:underline"
-                            title={`${first.event.title} · ${first.shift.positionName}. Select crew`}
+                            title={`${first.event.title} · ${first.shift.positionName}. Select Crew`}
                           >
                             {label}
                           </PickBlock>

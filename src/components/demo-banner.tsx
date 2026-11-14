@@ -8,20 +8,24 @@ export function DemoBanner({ admin, signedIn }: { admin: boolean; signedIn: bool
     <div
       role="region"
       aria-label="Demo site"
-      className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-amber-300 px-4 py-1.5 text-center text-xs font-medium text-amber-950 print:hidden"
+      className="flex items-center justify-center gap-x-3 gap-y-1 bg-amber-300 max-sm:whitespace-nowrap sm:flex-wrap px-4 py-1.5 text-center text-xs font-medium text-amber-950 print:hidden"
     >
+      {/* One line on a phone: "Demo · Switch Role" (walkthrough, 2026-11-13). */}
       <span>
-        <strong>Demo site.</strong> Everyone and everything here is made up, nothing is emailed, and it starts over every night.
+        <strong>Demo</strong>
+        <span className="max-sm:hidden"> site. Everyone and everything here is made up, nothing is emailed, and it starts over every night.</span>
       </span>
-      <PhoneViewToggle />
+      <span className="max-sm:hidden">
+        <PhoneViewToggle />
+      </span>
       {signedIn && (
         <Link href="/sign-in?switch=1" className="underline underline-offset-2">
-          Switch role
+          Switch Role
         </Link>
       )}
       {admin && (
         <form action={resetDemo}>
-          <button className="py-1 underline underline-offset-2">Start over now</button>
+          <button className="py-1 underline underline-offset-2">Start Over Now</button>
         </form>
       )}
     </div>

@@ -230,7 +230,7 @@ function SwapItemRow({ item: s, token }: { item: SwapItem; token?: string }) {
           <form action={cancel}>
             {hidden}
             <button className="text-sm font-medium text-red-700 hover:underline" disabled={cancelling}>
-              Cancel request
+              Cancel Request
             </button>
           </form>
         )}

@@ -90,7 +90,7 @@ export function AccountMenu({
     return bar(
       <div className="mx-auto flex max-w-6xl justify-end px-4 md:px-8">
         <Link href={`/sign-in?next=${encodeURIComponent(pathname)}`} className="btn-secondary btn-sm">
-          Sign in
+          Sign In
         </Link>
       </div>,
     );
@@ -186,7 +186,7 @@ export function AccountMenu({
               role="menuitem"
               className="block w-full border-t border-slate-100 px-4 py-2.5 text-left text-sm font-medium text-slate-700 hover:bg-slate-50"
             >
-              Sign out
+              Sign Out
             </button>
           </form>
         </div>

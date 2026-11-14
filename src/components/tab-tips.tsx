@@ -168,7 +168,7 @@ export function TabTips() {
         <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-accent text-white [&_svg]:h-4 [&_svg]:w-4" aria-hidden>
           {BULB}
         </span>
-        <p className="min-w-0 flex-1 text-slate-700">
+        <p className="min-w-[12rem] flex-1 text-slate-700">
           <span className="font-semibold text-slate-900">{tip.title}:</span> {tip.lines[0]}
         </p>
         <div className="ml-auto flex items-center gap-1">

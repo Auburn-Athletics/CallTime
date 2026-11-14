@@ -214,7 +214,7 @@ function ClockInStep({ state, token }: { state: ClockState; token?: string }) {
 
       {shift?.canClockIn && !picking && (
         <button type="button" className="btn-primary btn-lg w-full" onClick={() => setPicking(true)}>
-          Clock in
+          Clock In
         </button>
       )}
 

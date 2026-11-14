@@ -17,14 +17,15 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
     <div className="card mx-auto mt-10 max-w-md p-6 text-center">
       <h1 className="text-2xl font-semibold tracking-tight">Something went wrong</h1>
       <p className="mt-2 text-sm text-slate-600">
-        If this page was open while the app was updated, refreshing usually fixes it. It&apos;s been reported. If it keeps happening, use Leave Feedback to say what you were doing.
+        If this page was open while the app was updated, refreshing usually fixes it. It&apos;s been reported. If it keeps happening, use Leave
+        Feedback to say what you were doing.
       </p>
       <div className="mt-5 flex justify-center gap-2">
         <button type="button" className="btn-primary" onClick={() => window.location.reload()}>
-          Refresh the page
+          Refresh the Page
         </button>
         <button type="button" className="btn-secondary" onClick={reset}>
-          Try again
+          Try Again
         </button>
       </div>
       {error.digest && <p className="mt-4 text-xs text-slate-500">Error code {error.digest}</p>}
