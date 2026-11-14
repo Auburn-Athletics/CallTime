@@ -33,6 +33,7 @@ import {
   departmentName,
   dashboardDepartment,
   tabNames,
+  payPeriodStart,
 } from "@/lib/settings";
 import { WeatherPlaceForm } from "./weather-place";
 import { MatchupSchoolForm } from "./matchup-school";
@@ -62,6 +63,8 @@ import { clearDashboardStart, saveDashboardPanel } from "./actions";
 import { WorkPlaces } from "./work-places";
 import { isTrainingType } from "@/lib/positions";
 import { UnitForm } from "./unit-form";
+import { PayPeriodStartForm } from "@/app/payroll/pay-period/start-form";
+import { DEFAULT_PERIOD_START } from "@/lib/pay-period";
 import { ADMIN_GROUPS, groupOf, pickGroup, type AdminGroup } from "@/lib/admin-groups";
 
 const MILES_LABEL: Record<number, string> = { 0.25: "¼", 0.5: "½" };
@@ -113,8 +116,7 @@ const SECTIONS = [
   { id: "integration", label: "Integration" },
   { id: "shift-details", label: "Shift Details" },
   { id: "achievements", label: "Achievements" },
-  { id: "activity", label: "Activity" },
-  { id: "data", label: "Your Data" },
+  { id: "records", label: "Records" },
   { id: "setup", label: "Setup" },
 ] as const;
 type Section = (typeof SECTIONS)[number]["id"];
@@ -131,7 +133,12 @@ export default async function AdminSettingsPage({
 }) {
   const me = await requirePage("admin");
   const { section: asked, group, a, sort } = await searchParams;
-  const section: Section = SECTIONS.find((s) => s.id === (asked === "slack" ? "integration" : asked))?.id ?? "customization";
+  // Old links keep working: Activity and Your Data are now one Records tab (Jake, 2026-11-14).
+  const alias: Record<string, string> = { slack: "integration", activity: "records", data: "records" };
+  const wanted = asked ? (alias[asked] ?? asked) : undefined;
+  // With no tab picked, open on Setup until the needed steps are done, then on Customization.
+  const fallback: Section = wanted ? "customization" : await setupDefault();
+  const section: Section = SECTIONS.find((s) => s.id === wanted)?.id ?? fallback;
   return (
     <>
       <PageHeader title="Admin settings" subtitle="Your department's look, scheduling rules, time and language, notifications, and integrations." />
@@ -139,7 +146,7 @@ export default async function AdminSettingsPage({
       {section !== "setup" && <SetupBanner />}
       <SegmentTabs
         label="Admin settings sections"
-        items={SECTIONS.map((s) => ({ href: s.id === "customization" ? "/admin" : `/admin?section=${s.id}`, label: s.label, on: s.id === section }))}
+        items={SECTIONS.map((s) => ({ href: `/admin?section=${s.id}`, label: s.label, on: s.id === section }))}
       />
       {section === "customization" && <Customization me={me} />}
       {section === "scheduling" && <Scheduling meId={me.id} group={pickGroup("scheduling", group)} />}
@@ -149,8 +156,12 @@ export default async function AdminSettingsPage({
       {section === "integration" && <IntegrationSection />}
       {section === "shift-details" && <ShiftDetailsSection />}
       {section === "achievements" && <AchievementTracker only={a} sort={sort} />}
-      {section === "activity" && <ActivitySection />}
-      {section === "data" && <DataSection meId={me.id} />}
+      {section === "records" && (
+        <>
+          <ActivitySection />
+          <DataSection meId={me.id} />
+        </>
+      )}
       {section === "setup" && <SetupSection />}
     </>
   );
@@ -667,6 +678,17 @@ async function Scheduling({ meId, group }: { meId: number; group: AdminGroup | n
         </section>
       )}
 
+      {show("pay-period") && (
+        <section id="pay-period" className="card mb-6 scroll-mt-4 p-5">
+          <h2 className="text-lg font-semibold">Pay Period</h2>
+          <p className="mb-4 text-sm text-slate-500">
+            How long pay periods are, and for weekly and 2-week ones, the first day of any of them. Payroll › Pay Period uses this. (Moved here from
+            Pay Period, 2026-11-14.)
+          </p>
+          <PayPeriodStartForm start={await payPeriodStart(DEFAULT_PERIOD_START)} length={rules().periodLength} />
+        </section>
+      )}
+
       {show("kronos-unit") && (
         <section id="kronos-unit" className="card mb-6 scroll-mt-4 p-5">
           <h2 className="text-lg font-semibold">Kronos Unit</h2>
@@ -1011,6 +1033,11 @@ async function SignInSection() {
       </section>
     </>
   );
+}
+
+async function setupDefault(): Promise<Section> {
+  const { done, of } = setupProgress(await setupChecklist());
+  return done < of ? "setup" : "customization";
 }
 
 /** A line above every section while required setup steps are left (Jake, 2026-11-01). */

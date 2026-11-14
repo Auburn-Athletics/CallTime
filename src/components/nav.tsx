@@ -286,20 +286,27 @@ function TabFace({ item, on, badge }: { item: Item; on: boolean; badge?: number 
         <span className={on ? "" : "opacity-90"} style={{ color: item.color }}>
           <Icon d={item.icon} />
         </span>
-        <Badge n={badge} className="absolute -top-1.5 left-3" />
+        <Badge n={badge} quiet className="absolute -top-1.5 left-3" />
       </span>
-      <span className={`max-w-full truncate ${on ? "" : "opacity-75"}`}>{item.short ?? item.label}</span>
+      <span className={`max-w-full truncate ${on ? "" : "opacity-75"}`}>
+        {item.short ?? item.label}
+        {/* Read after the tab's name: "Clock, 7 waiting" (walkthrough, 2026-11-13). */}
+        {!!badge && <span className="sr-only">, {badge} waiting</span>}
+      </span>
     </>
   );
 }
 
 /** A count, such as clock-outs waiting for approval. */
-function Badge({ n, className = "" }: { n?: number; className?: string }) {
+function Badge({ n, className = "", quiet = false }: { n?: number; className?: string; quiet?: boolean }) {
   if (!n) return null;
   return (
-    <span className={`min-w-5 rounded-full bg-red-600 px-1.5 text-center text-[10px] leading-5 font-semibold text-white ${className}`}>
+    <span
+      aria-hidden={quiet || undefined}
+      className={`min-w-5 rounded-full bg-red-600 px-1.5 text-center text-[10px] leading-5 font-semibold text-white ${className}`}
+    >
       {n > 99 ? "99+" : n}
-      <span className="sr-only"> waiting</span>
+      {!quiet && <span className="sr-only"> waiting</span>}
     </span>
   );
 }

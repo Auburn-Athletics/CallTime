@@ -75,6 +75,8 @@ export function pickGroup(section: string, asked: string | undefined): AdminGrou
 
 /** Where a setting is: its section, its group's button when it has one, and its card. */
 export function adminHref(section: string | null, id?: string) {
+  // Plain /admin opens on Setup while setup is unfinished, so Customization is always named (2026-11-14).
+  section ??= "customization";
   const group = id ? groupOf(section, id) : null;
   const query = [section && `section=${section}`, group && `group=${group}`].filter(Boolean).join("&");
   return `/admin${query ? `?${query}` : ""}${id ? `#${id}` : ""}`;

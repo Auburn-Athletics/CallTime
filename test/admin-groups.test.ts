@@ -9,7 +9,7 @@ describe("admin settings buttons", () => {
     expect(adminHref("scheduling", "late")).toBe("/admin?section=scheduling&group=clock#late");
     expect(adminHref("scheduling", "hours")).toBe("/admin?section=scheduling#hours");
     expect(adminHref("notifications", "birthdays")).toBe("/admin?section=notifications&group=push#birthdays");
-    expect(adminHref(null, "logo")).toBe("/admin#logo");
+    expect(adminHref(null, "logo")).toBe("/admin?section=customization#logo");
     expect(groupOf("scheduling", "graduation")).toBeNull();
   });
 

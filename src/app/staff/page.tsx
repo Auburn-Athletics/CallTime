@@ -213,7 +213,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                   <thead className="hidden bg-slate-50 text-left text-xs font-medium text-slate-500 md:table-header-group">
                     <tr>
                       <th className="px-4 py-2">Name</th>
-                      <th className="px-4 py-2">Phone</th>
+                      <th className="hidden px-4 py-2 min-[1400px]:table-cell">Phone</th>
                       <th className="px-4 py-2">Email</th>
                       <th className="px-4 py-2">Status</th>
                       <th className="px-4 py-2">Expected graduation</th>
@@ -240,13 +240,16 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                               href={`/staff/${p.id}`}
                               className="flex items-center gap-3 font-medium text-brand after:absolute after:inset-0 hover:underline"
                             >
-                              {p.lastName}, {p.firstName}
+                              <span className="md:whitespace-nowrap">
+                                {p.lastName}, {p.firstName}
+                              </span>
                               {!p.active && <span className="text-xs font-normal text-slate-500">Inactive</span>}
                               {!p.approved && <span className="text-xs font-normal text-amber-700">Needs approval</span>}
                             </Link>
                           </div>
                         </td>
-                        <td className="text-slate-600 md:px-4 md:py-2.5 md:whitespace-nowrap">
+                        {/* Phone waits for a wide screen so names stay on one line on a laptop (walkthrough, 2026-11-13). */}
+                        <td className="text-slate-600 md:hidden md:px-4 md:py-2.5 md:whitespace-nowrap min-[1400px]:table-cell">
                           {p.phone ? (
                             <a href={`tel:${p.phone.replace(/[^\d+]/g, "")}`} className="relative z-10 hover:underline">
                               {p.phone}

@@ -93,6 +93,12 @@ const ENTRIES: SettingEntry[] = [
     words: "email schedulers releases pickups notify",
   },
   { title: "Roles", where: "Admin settings › Scheduling", href: A("scheduling", "roles"), words: "custom role powers jobs permissions" },
+  {
+    title: "Pay Period",
+    where: "Admin settings › Scheduling",
+    href: A("scheduling", "pay-period"),
+    words: "pay period length weekly biweekly first day payroll",
+  },
   { title: "Kronos Unit", where: "Admin settings › Scheduling", href: A("scheduling", "kronos-unit"), words: "units payroll dollars 25" },
   {
     title: "Permissions",
@@ -162,8 +168,8 @@ const ENTRIES: SettingEntry[] = [
     words: "where to start pass dress code",
   },
   { title: "Achievements Tracker", where: "Admin settings › Achievements", href: "/admin?section=achievements", words: "badges earned" },
-  { title: "Activity", where: "Admin settings › Activity", href: "/admin?section=activity", words: "log history audit who changed" },
-  { title: "Your Data", where: "Admin settings › Your Data", href: "/admin?section=data", words: "export download backup clear staff" },
+  { title: "Activity", where: "Admin settings › Records", href: "/admin?section=records", words: "log history audit who changed" },
+  { title: "Your Data", where: "Admin settings › Records", href: "/admin?section=records#data", words: "export download backup clear staff" },
   // Elsewhere
   {
     title: "Employee Types",
