@@ -376,7 +376,7 @@ export default async function ReportsPage({
               <p className="mt-3 text-xs text-slate-500">
                 Showing {typeById.get(showId)?.name ?? "one show type"} only.{" "}
                 <Link href={link({ show: null })} className="font-medium text-brand hover:underline">
-                  Show all
+                  Show All
                 </Link>
               </p>
             )}

@@ -84,7 +84,8 @@ export async function requirePagePower(power: Power): Promise<Viewer> {
   const v = await viewer();
   if (!v) redirect("/sign-in");
   if (can(v, power)) return v;
-  redirect("/");
+  // The Dashboard says why, so a link that bounced doesn't look broken (walkthrough, 2026-11-13).
+  redirect("/?denied=admin");
 }
 
 /** For server actions and downloads: throws unless the signed-in person can do `power`. */
@@ -118,7 +119,7 @@ export async function requirePage(role: Role): Promise<Viewer> {
   const v = await viewer();
   if (!v) redirect("/sign-in");
   if (atLeast(v, role)) return v;
-  redirect("/");
+  redirect(`/?denied=${role}`);
 }
 
 export class PermissionError extends Error {

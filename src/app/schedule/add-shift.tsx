@@ -21,7 +21,7 @@ const NEW_GAME = 0;
  * "New game on this day" (Jake, 2026-10-14) opens the full New Game form for
  * that day instead, and a day with no game goes straight to it. `day` and
  * `positionId` preset the choices, as from the + in a Positions view cell.
- * The + Add shift button (no `day`) goes straight to New game (Jake,
+ * The + Add Game button (no `day`) goes straight to New game (Jake,
  * 2026-10-14), on today if it's in `days`, else the first of them.
  */
 export function AddShift({
@@ -49,7 +49,7 @@ export function AddShift({
   /** The Add shift button in the Schedule header, in the main button style. */
   primary?: boolean;
 }) {
-  // The + Add shift button starts a game on today, or the first day showing.
+  // The + Add Game button starts a game on today, or the first day showing.
   const [pickedDay] = useState(day ?? (days.includes(today()) ? today() : days[0]));
   const choices = games.filter((g) => g.day === pickedDay);
   const [open, setOpen] = useState<false | "shift" | "game">(false);
@@ -94,11 +94,11 @@ export function AddShift({
         </button>
       ) : (
         <button type="button" onClick={() => setOpen("game")} className={primary ? "btn-primary" : "btn-secondary"}>
-          + Add shift
+          + Add Game
         </button>
       )}
       {open === "shift" && (
-        <Modal title="Add shift" close={() => setOpen(false)}>
+        <Modal title="Add Shift" close={() => setOpen(false)}>
           <div className="space-y-4 p-5">
             <label className="block text-sm">
               <span className="label">Game</span>
@@ -150,7 +150,7 @@ export function AddShift({
               Cancel
             </button>
             <button type="button" onClick={submit} disabled={(!!game && !allowed.some((p) => p.id === pos)) || pending} className="btn-primary">
-              {!game ? "Next" : pending ? "Adding…" : "Add shift"}
+              {!game ? "Next" : pending ? "Adding…" : "Add Shift"}
             </button>
           </div>
         </Modal>

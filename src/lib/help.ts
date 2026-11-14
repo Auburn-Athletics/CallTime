@@ -37,15 +37,15 @@ export const HELP: HelpTopic[] = [
     items: [
       {
         q: "Where do I see my schedule?",
-        a: "Your next shift is the pass at the top of the Dashboard. Schedule lists every published shift. Use the calendar link there to add your shifts to your phone's calendar.",
+        a: "Your next shift is the pass at the top of the Dashboard. My Schedule lists every published shift and your past ones. The calendar link at the bottom of My Schedule adds your shifts to your phone's calendar.",
       },
       {
         q: "I can't work a shift. What do I do?",
-        a: "Under the shift, tap Release and give a reason. It stays yours until a coworker picks it up and an administrator approves, so keep it until you hear back.",
+        a: "Under the shift, tap Release Shift and give a reason. It stays yours until a coworker picks it up and an administrator approves, so keep it until you hear back. Crew List, Matchup Preview and Shift Details are under More.",
       },
       {
         q: "How do I swap a shift with someone?",
-        a: "Under the shift, tap Swap and pick the coworker and the shift of theirs you'd take. They accept, then an administrator approves it.",
+        a: "Under the shift, tap Swap Shift and pick the coworker and the shift of theirs you'd take. They accept, then an administrator approves it.",
       },
       {
         q: "Can I pick up extra shifts?",
@@ -83,11 +83,11 @@ export const HELP: HelpTopic[] = [
     items: [
       {
         q: "How do I mark when I can't work?",
-        a: "Open Availability and add the times you can't work. For classes, use a weekly repeat with an end date so it stops after the semester.",
+        a: "Open Availability, pick a day and add the times you can't work. For classes, pick the weekdays under Repeat on. It repeats until the end of the semester unless you change the Repeat until date.",
       },
       {
         q: "How do I ask for a day off?",
-        a: "Open Leave and send a request. You'll be notified when it's approved. Approved days off keep you off new shifts, but don't take you off shifts you already have.",
+        a: "Open the Leave tab and tap Request Leave. You'll be notified when it's approved. Approved days off keep you off new shifts, but don't take you off shifts you already have.",
       },
     ],
   },
@@ -98,7 +98,7 @@ export const HELP: HelpTopic[] = [
     items: [
       {
         q: "How do I add a game?",
-        a: "On Schedule, tap + Add shift or a day's +. Pick the show type and it fills in the positions that show type needs. Tools › Import Schedule adds a whole season from a spreadsheet.",
+        a: "On Schedule, tap + Add Game or a day's +. Pick the show type and it fills in the positions that show type needs. Tools › Import Schedule adds a whole season from a spreadsheet.",
       },
       {
         q: "How do I pick a crew?",
@@ -106,7 +106,7 @@ export const HELP: HelpTopic[] = [
       },
       {
         q: "What's the difference between Update and Publish?",
-        a: "Update saves the crew. Publish also tells them, by email and push. Crew only see published shifts.",
+        a: "Update saves the crew. Publish also tells them, by email and push. Crew only see published shifts. Schedulers publish what Admin settings › Scheduling allows (to start, trainings and Office Hours); an administrator publishes the rest.",
       },
       {
         q: "How do I check the week before publishing?",
@@ -114,7 +114,7 @@ export const HELP: HelpTopic[] = [
       },
       {
         q: "Can I copy last week?",
-        a: "Yes: Tools › Copy and paste schedule copies games and crews from one range of dates to another.",
+        a: "Yes: Tools › Copy and Paste Schedule copies games and crews from one range of dates to another.",
       },
     ],
   },
@@ -144,15 +144,15 @@ export const HELP: HelpTopic[] = [
     items: [
       {
         q: "How do I approve hours?",
-        a: "Time Clock › Manage Time Sheets lists finished clock-ins. Approve them before you run payroll; editing a time asks for approval again.",
+        a: "Requests › Time Sheets to Approve, or the number on the Time Clock tab, opens Manage Time Sheets with the ones waiting. Approve them before you run payroll; editing a time asks for approval again.",
       },
       {
         q: "How is pay worked out?",
-        a: "Each show type has a rate type: hourly, or a flat rate per game. CallTime picks the right rate for every shift. Set rates under Payroll › Show Type Rates.",
+        a: "Each show type has a rate type: hourly, or a flat rate per game. CallTime picks the right rate for every shift. Payroll › Pay Rates sets what each show type pays, and lists every other rate with a link to where it's changed.",
       },
       {
         q: "How do I get hours into Kronos?",
-        a: "Payroll › Pay Period shows each person's units by pay code with their Kronos ID. Download it as Excel or CSV.",
+        a: "Payroll opens on Pay Period. Clear the Fix Before Payroll list first, then download it as Excel or CSV: it has each person's units by pay code with their Kronos ID.",
       },
     ],
   },
@@ -182,7 +182,7 @@ export const HELP: HelpTopic[] = [
       },
       {
         q: "How do I back up our data?",
-        a: "Admin settings › Your Data › Export All Data downloads everything as one spreadsheet.",
+        a: "Admin settings › Records › Export All Data downloads everything as one spreadsheet.",
       },
     ],
   },

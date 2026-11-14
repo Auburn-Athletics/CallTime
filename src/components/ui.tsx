@@ -32,8 +32,11 @@ export function PageHeader({
   actions,
   beside,
   sticky = false,
+  plain = false,
 }: {
   title: string;
+  /** A game's or person's name: normal case instead of the all-caps tab title (walkthrough, 2026-11-13). */
+  plain?: boolean;
   subtitle?: string;
   actions?: React.ReactNode;
   /** Sits right beside the title, like the Dashboard's Customize button (Jake, 2026-11-03). */
@@ -48,7 +51,15 @@ export function PageHeader({
     >
       <div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <h1 className="font-display text-3xl leading-none font-bold tracking-wide uppercase sm:text-4xl">{title}</h1>
+          <h1
+            className={
+              plain
+                ? "text-2xl leading-tight font-semibold tracking-tight sm:text-3xl"
+                : "font-display text-3xl leading-none font-bold tracking-wide uppercase sm:text-4xl"
+            }
+          >
+            {title}
+          </h1>
           <TipButton />
           {beside}
         </div>

@@ -23,9 +23,9 @@ const STAFF_TIPS: Record<string, Tip> = {
   "/schedule": {
     title: "The Schedule",
     lines: [
-      "+ Add shift or click an empty day to add a game.",
+      "+ Add Game, or click an empty day, to add a game.",
       "Click a shift to pick its crew. Update saves; Publish also tells them.",
-      "Check Schedule finds open spots and double-booked people before you publish.",
+      "Check Schedule (under Tools on a phone) finds open spots and double-booked people before you publish.",
     ],
   },
   "/time-clock": {
@@ -38,7 +38,7 @@ const STAFF_TIPS: Record<string, Tip> = {
   },
   "/leave": {
     title: "Leave",
-    lines: ["Requests show here and on the Dashboard's Leave requests button.", "Approving doesn't take someone off shifts they're already on."],
+    lines: ["Requests show here and under Requests at the top of every page.", "Approving doesn't take someone off shifts they're already on."],
   },
   "/availability": { title: "Availability", lines: ["See when people can and can't work.", "Search several names at once to compare them."] },
   "/staff": {
@@ -51,12 +51,37 @@ const STAFF_TIPS: Record<string, Tip> = {
   },
   "/payroll": {
     title: "Payroll",
-    lines: ["Pay Period has the units for Kronos.", "Time Sheets lists approved hours; download either as Excel or CSV."],
+    lines: ["Pay Period has the units for Kronos. Clear Fix Before Payroll first, then download.", "Pay Rates has every rate in one place."],
   },
   "/reports": { title: "Reports", lines: ["Pick a report with the buttons at the top.", "Click a column heading to sort it."] },
   "/admin": {
     title: "Admin settings",
     lines: ["Type in the search box to jump to any setting.", "The Setup checklist shows what's left to get your department going."],
+  },
+};
+
+// Schedulers get their own wording where the administrator tips name things they don't have (walkthrough, 2026-11-13).
+const SCHEDULER_TIPS: Record<string, Tip> = {
+  ...STAFF_TIPS,
+  "/": {
+    title: "Your Dashboard",
+    lines: ["The top card is the next game, counting down to Call Time.", "Clock in and out here, and answer polls and swap requests."],
+  },
+  "/schedule": {
+    title: "The Schedule",
+    lines: [
+      "+ Add Game, or click an empty day, to add a game.",
+      "Click a shift to pick its crew. Update saves it; an administrator publishes and tells the crew.",
+      "Check Schedule (under Tools on a phone) finds open spots and double-booked people.",
+    ],
+  },
+  "/leave": {
+    title: "Leave",
+    lines: ["See who's off, and ask for your own days off.", "Administrators approve requests. Approved leave keeps people off new shifts."],
+  },
+  "/staff": {
+    title: "Staff",
+    lines: ["Search for anyone on the crew.", "Each person's page has their positions, certifications and Season Stats."],
   },
 };
 
@@ -69,15 +94,16 @@ const EMPLOYEE_TIPS: Record<string, Tip> = {
       "Under each upcoming shift you can release it, swap it, or see who you're working with.",
     ],
   },
-  "/my": { title: "My Schedule", lines: ["All your published shifts.", "Add them to your phone's calendar with the calendar link."] },
+  "/my": { title: "My Schedule", lines: ["Your shifts, coming up and past.", "The calendar link at the bottom adds them to your phone's calendar."] },
   "/availability": { title: "Availability", lines: ["Mark the days and times you can't work.", "Schedulers see this when they build crews."] },
   "/leave": { title: "Leave", lines: ["Ask for days off here. You'll get a notification when it's approved."] },
 };
 
 function tipFor(path: string, role: Role, token: string): [string, Tip] | null {
-  const tips = role === "employee" ? EMPLOYEE_TIPS : STAFF_TIPS;
+  const tips = role === "employee" ? EMPLOYEE_TIPS : role === "scheduler" ? SCHEDULER_TIPS : STAFF_TIPS;
   if (role === "employee" && path === `/my/${token}`) return ["/my", tips["/my"]];
   if (role === "employee" && path === `/my/${token}/availability`) return ["/availability", tips["/availability"]];
+  if (role === "employee" && path === `/my/${token}/leave`) return ["/leave", tips["/leave"]];
   if (path === "/") return ["/", tips["/"]];
   const key = Object.keys(tips).find((k) => k !== "/" && (path === k || path.startsWith(`${k}/`) || path.startsWith(`${k}?`)));
   return key ? [key, tips[key]] : null;
@@ -94,23 +120,31 @@ function seen(): string[] {
 // Look upgrade (Jake, 2026-11-05): once Got It is clicked, the card is gone and a small ? beside the page
 // title opens the same tips in a pop-over, so the page title is the first thing on every tab.
 
-type TipsState = { found: [string, Tip] | null; key: string | null; dismissed: boolean | null; dismiss: () => void };
-const TipsContext = createContext<TipsState>({ found: null, key: null, dismissed: null, dismiss: () => {} });
+type TipsState = { found: [string, Tip] | null; key: string | null; dismissed: boolean | null; dismiss: () => void; dismissAll: () => void };
+const TipsContext = createContext<TipsState>({ found: null, key: null, dismissed: null, dismiss: () => {}, dismissAll: () => {} });
+/** In the seen list: every tab's card is put away (Hide All Tips). The ? beside each title still opens them. */
+const ALL = "*";
 
 export function TipsProvider({ role, token, children }: { role: Role; token: string; children: React.ReactNode }) {
   const path = usePathname();
   const found = tipFor(path, role, token);
-  const key = found && `${role === "employee" ? "e" : "s"}:${found[0]}`;
+  const key = found && `${role === "employee" ? "e" : role === "scheduler" ? "c" : "s"}:${found[0]}`;
   // null until the browser has read what was seen, so neither the card nor the ? flashes.
   const [dismissed, setDismissed] = useState<boolean | null>(null);
-  useEffect(() => setDismissed(!key || seen().includes(key)), [key]);
+  useEffect(() => setDismissed(!key || seen().includes(key) || seen().includes(ALL)), [key]);
   const dismiss = () => {
     try {
       if (key) localStorage.setItem(TIPS_KEY, JSON.stringify([...seen(), key]));
     } catch {}
     setDismissed(true);
   };
-  return <TipsContext.Provider value={{ found, key, dismissed, dismiss }}>{children}</TipsContext.Provider>;
+  const dismissAll = () => {
+    try {
+      localStorage.setItem(TIPS_KEY, JSON.stringify([...seen(), ALL]));
+    } catch {}
+    setDismissed(true);
+  };
+  return <TipsContext.Provider value={{ found, key, dismissed, dismiss, dismissAll }}>{children}</TipsContext.Provider>;
 }
 
 const BULB = (
@@ -119,30 +153,54 @@ const BULB = (
   </svg>
 );
 
-/** The first-time card, above the page. */
+/**
+ * The first-time card, above the page: one line until opened, so the page starts near the top, with Hide All Tips
+ * for people who don't want them on any tab (walkthrough, 2026-11-13; it was a three-line box on every tab).
+ */
 export function TabTips() {
-  const { found, dismissed, dismiss } = useContext(TipsContext);
+  const { found, dismissed, dismiss, dismissAll } = useContext(TipsContext);
+  const [open, setOpen] = useState(false);
   if (!found || dismissed !== false) return null;
   const [, tip] = found;
   return (
-    <aside
-      aria-label="Tips for this tab"
-      className="pop-in mb-6 flex items-start gap-3 rounded-xl border border-accent/30 bg-accent/5 p-4 print:hidden"
-    >
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent text-white" aria-hidden>
-        {BULB}
-      </span>
-      <div className="min-w-0 flex-1 text-sm">
-        <p className="font-display text-lg font-bold tracking-wide">{tip.title}</p>
-        <ul className="mt-1 list-disc space-y-0.5 pl-5 text-slate-700">
-          {tip.lines.map((l) => (
+    <aside aria-label="Tips for this tab" className="pop-in mb-4 rounded-xl border border-accent/30 bg-accent/5 px-3 py-2 text-sm print:hidden">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-accent text-white [&_svg]:h-4 [&_svg]:w-4" aria-hidden>
+          {BULB}
+        </span>
+        <p className="min-w-[12rem] flex-1 text-slate-700">
+          <span className="font-semibold text-slate-900">{tip.title}:</span> {tip.lines[0]}
+        </p>
+        <div className="ml-auto flex items-center gap-1">
+          {tip.lines.length > 1 && (
+            <button
+              type="button"
+              aria-expanded={open}
+              className="rounded-md px-2 py-1 text-xs font-medium text-slate-600 hover:bg-white/70 hover:text-slate-900"
+              onClick={() => setOpen((o) => !o)}
+            >
+              {open ? "Less" : "More Tips"}
+            </button>
+          )}
+          <button
+            type="button"
+            className="rounded-md px-2 py-1 text-xs font-medium text-slate-600 hover:bg-white/70 hover:text-slate-900"
+            onClick={dismissAll}
+          >
+            Hide All Tips
+          </button>
+          <button type="button" className="btn-primary btn-sm" onClick={dismiss}>
+            Got It
+          </button>
+        </div>
+      </div>
+      {open && (
+        <ul className="mt-2 list-disc space-y-0.5 pl-12 text-slate-700">
+          {tip.lines.slice(1).map((l) => (
             <li key={l}>{l}</li>
           ))}
         </ul>
-      </div>
-      <button type="button" className="btn-primary btn-sm shrink-0" onClick={dismiss}>
-        Got It
-      </button>
+      )}
     </aside>
   );
 }

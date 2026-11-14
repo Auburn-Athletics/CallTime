@@ -184,11 +184,11 @@ export function RequestLeave({
           setTimeout(() => dialog.current?.showModal());
         }}
       >
-        Request leave
+        Request Leave
       </button>
       <dialog
         ref={dialog}
-        aria-label="Request leave"
+        aria-label="Request Leave"
         onClick={(e) => e.target === dialog.current && dialog.current?.close()}
         className="m-auto w-[min(30rem,calc(100vw-1.5rem))] rounded-xl p-0 shadow-xl backdrop:bg-slate-900/40"
       >
@@ -223,7 +223,7 @@ function LeaveForm({
   return (
     <form action={action} className="flex max-h-[90vh] flex-col">
       <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-        <h2 className="text-lg font-semibold">Request leave</h2>
+        <h2 className="text-lg font-semibold">Request Leave</h2>
         <button type="button" onClick={close} className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="Close">
           <XIcon />
         </button>

@@ -42,7 +42,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
           message={event.groupId ? "Delete this game, both its crews, and all their shifts?" : "Delete this event and all its shifts?"}
           className="btn-danger"
         >
-          Delete event
+          Delete Game
         </ConfirmButton>
       </form>
     </>

@@ -217,6 +217,14 @@ export async function signOut() {
 export async function updateMyProfile(form: FormData) {
   const me = await currentPerson();
   if (!me) redirect("/sign-in?next=/profile");
+  // Employee type and Banner ID decide pay and Kronos: only an administrator changes them,
+  // from Staff (walkthrough, 2026-11-13). A student who picked Full-time dropped off payroll.
+  // A student with no Banner ID yet may fill it in once.
+  if (me.role !== "admin") {
+    form.set("type", me.type);
+    form.set("employeeTypeId", me.employeeTypeId == null ? "" : String(me.employeeTypeId));
+    if (me.bannerId) form.set("bannerId", me.bannerId);
+  }
   const { notes, joinedOn, ...data } = await personFields(form);
   void notes;
   void joinedOn;

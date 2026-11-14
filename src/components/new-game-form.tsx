@@ -157,7 +157,7 @@ export function NewGameForm({
           ) : (
             <label className="sm:col-span-2">
               <span className="label">Game</span>
-              <input name="title" required placeholder="Football vs. Georgia" className="input" />
+              <input name="title" required placeholder="Football vs. Riverside" className="input" />
             </label>
           )}
         </div>
@@ -228,7 +228,7 @@ export function NewGameForm({
           placeholder={
             training
               ? "What the training covers, where, and anything to bring."
-              : "Sport, opponent, venue, and any directions.\ne.g. Volleyball vs. Florida at Neville Arena. Park in Lot B, wear Auburn polo."
+              : "Sport, opponent, venue, and any directions.\ne.g. Volleyball vs. Lakeview at University Arena. Park in Lot B, wear the department polo."
           }
           className="input"
         />

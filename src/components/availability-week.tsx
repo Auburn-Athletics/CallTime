@@ -4,6 +4,10 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { deleteAvailability, saveAvailability } from "@/app/actions";
 import { TimePicker } from "@/components/time-picker";
 import { WEEKDAY_NAMES, WEEKDAY_SHORT } from "@/lib/availability";
+import { termOf } from "@/lib/tardies";
+
+/** The last day of the semester `day` is in (YYYY-MM-DD). */
+const lastDayOfTerm = (day: string) => new Date(Date.parse(`${termOf(day).end}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 import { dateLocale } from "@/lib/time";
 import { XIcon } from "@/components/ui";
 
@@ -169,8 +173,9 @@ function SlotForm({
   const [from, setFrom] = useState(slot?.startTime ?? "08:00");
   const [to, setTo] = useState(slot?.endTime ?? "17:00");
   const [repeat, setRepeat] = useState<number[]>(slot?.repeatDays ?? []);
-  const [ends, setEnds] = useState(!!slot?.untilDay);
-  const [until, setUntil] = useState(slot?.untilDay ?? "");
+  // A class ends with the semester, so a new repeat stops at the end of this one unless they change it (walkthrough, 2026-11-13).
+  const [ends, setEnds] = useState(slot ? !!slot.untilDay : true);
+  const [until, setUntil] = useState(slot?.untilDay ?? lastDayOfTerm(day));
   useEffect(() => {
     if (state?.ok || delState?.ok) setTimeout(close, 700);
   }, [state, delState, close]);
@@ -264,7 +269,7 @@ function SlotForm({
           <div>
             <label className="flex items-center gap-2 text-sm font-medium">
               <input type="checkbox" name="ends" checked={ends} onChange={(e) => setEnds(e.target.checked)} className="h-4 w-4 accent-brand" />
-              Ends on a date
+              Repeat until
             </label>
             {ends ? (
               <input

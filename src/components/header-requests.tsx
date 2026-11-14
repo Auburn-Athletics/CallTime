@@ -30,12 +30,16 @@ const leaveDays = (l: { startDay: string; endDay: string }) => {
  * how many are waiting and opens a pop-up to approve them. Open shift
  * requests only appear when someone has asked for one.
  */
+export type RequestLink = { label: string; count: number; href: string };
+
 export function HeaderRequests({
   data,
   kinds = { shifts: true, leave: true },
+  links = [],
 }: {
   data: AdminRequests;
   kinds?: { shifts: boolean; leave: boolean };
+  links?: RequestLink[];
 }) {
   const [which, setWhich] = useState<Which | null>(null);
   const [menu, setMenu] = useState(false);
@@ -60,11 +64,17 @@ export function HeaderRequests({
     ...(data.swaps.length > 0 ? [{ id: "swaps" as const, label: "Shift Swaps", count: data.swaps.length, waiting: true }] : []),
     ...(kinds.leave ? [{ id: "leave" as const, label: "Leave Requests", count: data.leave.length, waiting: data.leave.length > 0 }] : []),
   ];
-  const total = items.reduce((n, i) => n + i.count, 0);
+  const total = items.reduce((n, i) => n + i.count, 0) + links.reduce((n, l) => n + l.count, 0);
   return (
     <>
       <div ref={menuRef} className="relative">
-        <HeaderButton label="Requests" count={total} alert={items.some((i) => i.waiting)} onClick={() => setMenu((m) => !m)} expanded={menu}>
+        <HeaderButton
+          label="Requests"
+          count={total}
+          alert={items.some((i) => i.waiting) || links.length > 0}
+          onClick={() => setMenu((m) => !m)}
+          expanded={menu}
+        >
           <path d="M3.5 10.5 5.6 4.6A1.5 1.5 0 0 1 7 3.5h6a1.5 1.5 0 0 1 1.4 1.1l2.1 5.9V15a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 15z" />
           <path d="M3.5 10.5h4l1 2h3l1-2h4" />
         </HeaderButton>
@@ -83,6 +93,18 @@ export function HeaderRequests({
                   <span className={`tally ${i.waiting ? "tally-wait" : "tally-off"} !text-sm !font-medium`}>{i.label}</span>
                   <span className="time text-slate-600">{i.count}</span>
                 </button>
+              </li>
+            ))}
+            {links.map((l) => (
+              <li key={l.href}>
+                <Link
+                  href={l.href}
+                  onClick={() => setMenu(false)}
+                  className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left hover:bg-slate-100"
+                >
+                  <span className="tally tally-wait !text-sm !font-medium">{l.label}</span>
+                  <span className="time text-slate-600">{l.count} ›</span>
+                </Link>
               </li>
             ))}
           </ul>

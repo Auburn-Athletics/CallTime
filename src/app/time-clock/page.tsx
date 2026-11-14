@@ -4,7 +4,7 @@ import Link from "next/link";
 import { clockForPerson } from "@/app/actions";
 import { LiveRefresh } from "@/components/live-refresh";
 import { Avatar, Empty } from "@/components/ui";
-import { listEvents, listPeople, punchesFor } from "@/lib/data";
+import { clockOutsWaiting, listEvents, listPeople, punchesFor } from "@/lib/data";
 import { hours, lateBy, punchLabel, PunchTable } from "./punch-table";
 import { addDays, formatDay, formatTime, nowLocal, today } from "@/lib/time";
 import { requirePagePower } from "@/lib/permissions";
@@ -39,8 +39,22 @@ export default async function TimeClockPage({ searchParams }: { searchParams: Pr
   const late = punches.filter((p) => lateBy(p) > 0).length;
   const total = punches.reduce((sum, p) => sum + workedHours(p, now), 0);
 
+  // The count on the tab shows here too, with the way to them (walkthrough, 2026-11-13).
+  const waiting = await clockOutsWaiting();
+  const oldest = waiting.reduce((d, p) => (p.clockIn.slice(0, 10) < d ? p.clockIn.slice(0, 10) : d), day);
   return (
     <>
+      {waiting.length > 0 && (
+        <Link
+          href={`/time-clock/manage?status=unapproved&from=${oldest}`}
+          className="mb-4 flex items-center justify-between gap-3 rounded-lg bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900 ring-1 ring-amber-200 hover:bg-amber-100"
+        >
+          <span className="tally tally-wait">
+            {waiting.length} {waiting.length === 1 ? "time sheet is" : "time sheets are"} waiting for approval
+          </span>
+          <span>Review ›</span>
+        </Link>
+      )}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-semibold">{formatDay(`${day} 00:00:00`)}</h2>
         {isToday && <LiveRefresh />}
@@ -132,7 +146,7 @@ export default async function TimeClockPage({ searchParams }: { searchParams: Pr
                       {isToday && !onClockIds.has(s.personId!) && !s.attendance && (
                         <form action={clockForPerson}>
                           <input type="hidden" name="personId" value={s.personId!} />
-                          <button className="btn-secondary btn-sm shrink-0">Clock in</button>
+                          <button className="btn-secondary btn-sm shrink-0">Clock In</button>
                         </form>
                       )}
                       {/* No-show or excused, once the shift has started (Jake, 2026-11-13). */}
@@ -168,7 +182,7 @@ export default async function TimeClockPage({ searchParams }: { searchParams: Pr
                       .map((p) => ({ value: String(p.id), label: `${p.lastName}, ${p.firstName}` }))}
                   />
                 </div>
-                <button className="btn-primary shrink-0">Clock in</button>
+                <button className="btn-primary shrink-0">Clock In</button>
               </form>
             </section>
           )}

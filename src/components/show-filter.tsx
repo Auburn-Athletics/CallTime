@@ -116,7 +116,7 @@ export function ShowFilter({ types }: { types: ShowTypeOption[] }) {
         </button>
         {current && (
           <button type="button" onClick={() => apply(toPicked(types, null))} className="text-sm font-medium text-brand hover:underline">
-            Show everything
+            Show Everything
           </button>
         )}
       </div>

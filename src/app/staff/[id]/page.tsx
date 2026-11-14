@@ -149,7 +149,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
             <form action={rejectPerson}>
               <input type="hidden" name="id" value={person.id} />
               <ConfirmButton message={`Delete ${person.name}'s profile?`} className="btn-danger">
-                Delete profile
+                Delete Profile
               </ConfirmButton>
             </form>
           </div>
@@ -213,7 +213,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                         Disable it
                       </ConfirmButton>
                     ) : (
-                      <button className="font-medium text-brand hover:underline">Enable it</button>
+                      <button className="font-medium text-brand hover:underline">Enable It</button>
                     )}
                   </form>
                   {person.removedAt && (

@@ -5,7 +5,7 @@ import { getEvent, getEventGroup, listPeople, listShowTypes } from "@/lib/data";
 import { requirePage } from "@/lib/permissions";
 import { formatDay, formatTime } from "@/lib/time";
 
-export const metadata = { title: "Call sheet" };
+export const metadata = { title: "Call Sheet" };
 
 /**
  * One page for game day: when and where, notes for the crew, and every
@@ -34,7 +34,7 @@ export default async function CallSheetPage({ params }: { params: Promise<{ id: 
 
       <article className="card p-6 print:border-0 print:p-0 print:shadow-none">
         <header className="mb-4 border-b border-slate-200 pb-4">
-          <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Call sheet</p>
+          <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Call Sheet</p>
           <h1 className="text-2xl font-semibold tracking-tight">{event.title}</h1>
           <p className="mt-1 text-slate-700">{formatDay(event.startsAt)}</p>
           <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-4">

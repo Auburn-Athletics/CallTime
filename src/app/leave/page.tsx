@@ -24,7 +24,9 @@ const range = (r: LeaveRow) =>
  */
 export default async function LeavePage() {
   // Administrators, and added roles with Approve Leave (Jake, 2026-10-21), decide requests.
-  const admin = can(await requirePage("scheduler"), "leave");
+  // The reason someone gave is for whoever approves it: schedulers see the dates (walkthrough, 2026-11-13).
+  const me = await requirePage("scheduler");
+  const admin = can(me, "leave");
   // The department can turn the Leave tab off (Admin settings › Scheduling, Jake 2026-10-21).
   if (!features().leave) redirect("/");
   const day = today();
@@ -48,7 +50,7 @@ export default async function LeavePage() {
         {pending.length ? (
           <ul className="space-y-3">
             {pending.map((r) => (
-              <LeaveCard key={r.id} r={r}>
+              <LeaveCard key={r.id} r={r} showNotes={admin || r.personId === me.id}>
                 {admin && (
                   <>
                     <form action={denyLeave}>
@@ -74,7 +76,7 @@ export default async function LeavePage() {
         {approved.length ? (
           <ul className="space-y-3">
             {approved.map((r) => (
-              <LeaveCard key={r.id} r={r}>
+              <LeaveCard key={r.id} r={r} showNotes={admin || r.personId === me.id}>
                 {admin && (
                   <>
                     <form action={denyLeave}>
@@ -101,7 +103,7 @@ export default async function LeavePage() {
           <summary className="cursor-pointer font-semibold">Past and denied ({history.length})</summary>
           <ul className="mt-3 space-y-3">
             {history.map((r) => (
-              <LeaveCard key={r.id} r={r} />
+              <LeaveCard key={r.id} r={r} showNotes={admin || r.personId === me.id} />
             ))}
           </ul>
         </details>
@@ -110,7 +112,7 @@ export default async function LeavePage() {
   );
 }
 
-function LeaveCard({ r, children }: { r: LeaveRow; children?: React.ReactNode }) {
+function LeaveCard({ r, children, showNotes }: { r: LeaveRow; children?: React.ReactNode; showNotes: boolean }) {
   const tone = {
     pending: "bg-amber-50 text-amber-800 ring-amber-200",
     approved: "bg-emerald-50 text-emerald-800 ring-emerald-200",
@@ -130,7 +132,7 @@ function LeaveCard({ r, children }: { r: LeaveRow; children?: React.ReactNode })
           <p className="text-sm text-slate-700">
             {range(r)} · {days(r)} {days(r) === 1 ? "day" : "days"}
           </p>
-          {r.notes && <p className="mt-1 text-sm whitespace-pre-line text-slate-600">{r.notes}</p>}
+          {showNotes && r.notes && <p className="mt-1 text-sm whitespace-pre-line text-slate-600">{r.notes}</p>}
           <p className="mt-1 text-xs text-slate-500">Requested {formatShortDay(r.createdAt)}</p>
           {r.conflicts.length > 0 && r.status !== "denied" && (
             <div className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">

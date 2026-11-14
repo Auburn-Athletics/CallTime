@@ -8,11 +8,14 @@ import { payPeriodStart } from "@/lib/settings";
 import { formatDay, today } from "@/lib/time";
 import { rules } from "@/lib/rules";
 import { PayrollHeader, Tile, windowLabel } from "../window";
-import { PayPeriodStartForm } from "./start-form";
+import { DownloadButtons } from "./download-buttons";
+import { FoldOnPhone } from "./fold-on-phone";
+import { isAdmin } from "@/lib/permissions";
+import { PERIOD_LENGTHS } from "@/lib/rules";
 import { DEFAULT_PERIOD_START, kronosId, otherLabel, periodAfter, periodBefore, periodStartFor, periodTotals, pickPeriod } from "./totals";
 import { features } from "@/lib/features";
 import { payrollChecks } from "@/lib/data/payroll-checks";
-import { FixBeforePayroll } from "./fix-list";
+import { FixBeforePayroll, problemCount } from "./fix-list";
 
 export const metadata = { title: "Payroll · Pay Period" };
 
@@ -24,11 +27,16 @@ const n2 = (n: number) => n.toFixed(2);
  * (every 2 weeks unless the department picks another length, Jake 2026-10-21).
  */
 export default async function PayPeriodPage({ searchParams }: { searchParams: Promise<{ start?: string }> }) {
-  await requirePagePower("payroll");
+  const me = await requirePagePower("payroll");
   const anchor = await payPeriodStart(DEFAULT_PERIOD_START);
   const { from, to, end } = pickPeriod((await searchParams).start, anchor);
   const [{ lines, rows, totals, ownTypes }, checks] = await Promise.all([periodTotals(from, end), payrollChecks(from, end)]);
   const current = periodStartFor(today(), anchor);
+  // The page opens on the last finished period: the one to send (walkthrough, 2026-11-13).
+  const toSend = periodBefore(current, anchor);
+  const missingIds = rows.filter((r) => !kronosId(r)).length;
+  const problems = problemCount(checks, missingIds, totals.unpriced);
+  const lengthLabel = PERIOD_LENGTHS.find((p) => p.id === rules().periodLength)!.label.toLowerCase();
   const qs = `start=${from}`;
   const other = otherLabel();
   const sourceLabel = (l: (typeof lines)[number]) =>
@@ -45,33 +53,44 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
     <>
       <PayrollHeader path="/payroll/pay-period" />
 
-      <div className="card mb-6 space-y-4 p-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <Link href={`/payroll/pay-period?start=${periodBefore(from, anchor)}`} className="btn-secondary" aria-label="Previous pay period">
-            ‹
+      <div className="card mb-4 flex flex-wrap items-center gap-2 p-4">
+        <Link href={`/payroll/pay-period?start=${periodBefore(from, anchor)}`} className="btn-secondary" aria-label="Previous pay period">
+          ‹
+        </Link>
+        <p className="min-w-0 text-center font-semibold sm:min-w-56">{windowLabel(from, to)}</p>
+        <Link href={`/payroll/pay-period?start=${periodAfter(from)}`} className="btn-secondary" aria-label="Next pay period">
+          ›
+        </Link>
+        {from === toSend ? (
+          <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800 ring-1 ring-emerald-200">Period to Send</span>
+        ) : from === current ? (
+          <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-amber-200">Still Open</span>
+        ) : null}
+        {from !== toSend && (
+          <Link href={`/payroll/pay-period?start=${toSend}`} className="text-sm text-brand hover:underline">
+            Period to Send ›
           </Link>
-          <p className="min-w-0 text-center font-semibold sm:min-w-56">{windowLabel(from, to)}</p>
-          <Link href={`/payroll/pay-period?start=${periodAfter(from)}`} className="btn-secondary" aria-label="Next pay period">
-            ›
-          </Link>
-          {from !== current && (
-            <Link href={`/payroll/pay-period?start=${current}`} className="text-sm text-brand hover:underline">
-              Current period
+        )}
+        <p className="w-full text-xs text-slate-500 sm:ml-auto sm:w-auto">
+          Pay periods run {lengthLabel}.{" "}
+          {isAdmin(me) ? (
+            <Link href="/admin?section=scheduling#pay-period" className="text-brand hover:underline">
+              Change
             </Link>
+          ) : (
+            "An administrator changes this in Admin settings."
           )}
-          <div className="flex w-full flex-wrap gap-2 *:w-full sm:ml-auto sm:w-auto sm:*:w-auto">
-            <a href={`/payroll/pay-period/download.xlsx?${qs}`} className="btn-primary">
-              Download as Excel
-            </a>
-            <a href={`/payroll/pay-period/download.csv?${qs}`} className="btn-secondary">
-              Download CSV
-            </a>
-          </div>
-        </div>
-        <PayPeriodStartForm start={anchor} length={rules().periodLength} />
+        </p>
       </div>
 
-      <FixBeforePayroll checks={checks} missingIds={rows.filter((r) => !kronosId(r)).length} unpriced={totals.unpriced} />
+      <FixBeforePayroll checks={checks} missingIds={missingIds} unpriced={totals.unpriced} />
+
+      <div className="card mb-6 flex flex-wrap items-center gap-3 p-4">
+        <p className="flex-1 text-sm text-slate-600">
+          {problems ? "Download once the list above is clear." : "Everything checks out. Download the file for Kronos."}
+        </p>
+        <DownloadButtons qs={qs} problems={problems} />
+      </div>
 
       <p className="mb-4 text-sm text-slate-600">
         {features().clockIn
@@ -107,8 +126,7 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
         </Empty>
       ) : (
         <div className="space-y-6">
-          <section className="card overflow-hidden">
-            <h2 className="border-b border-slate-100 px-4 py-3 font-semibold">By employee</h2>
+          <FoldOnPhone className="card overflow-hidden" summary={`By Employee (${rows.length})`}>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[64rem] text-sm">
                 <thead className="bg-slate-50 text-left text-xs text-slate-500">
@@ -201,11 +219,16 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
                 </tfoot>
               </table>
             </div>
-          </section>
+          </FoldOnPhone>
 
-          <section className="card overflow-hidden">
-            <h2 className="border-b border-slate-100 px-4 py-3 font-semibold">Every line</h2>
-            <div className="overflow-x-auto">
+          <details className="card group overflow-hidden">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-4 py-3 font-semibold hover:bg-slate-50">
+              Every Line ({lines.length})
+              <span className="text-sm text-slate-400 group-open:rotate-90" aria-hidden>
+                ›
+              </span>
+            </summary>
+            <div className="overflow-x-auto border-t border-slate-100">
               <table className="w-full min-w-[48rem] text-sm">
                 <thead className="bg-slate-50 text-left text-xs text-slate-500">
                   <tr>
@@ -235,7 +258,7 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
                 </tbody>
               </table>
             </div>
-          </section>
+          </details>
         </div>
       )}
     </>

@@ -10,9 +10,12 @@ const SHOWN = 8;
  * make this period's hours wrong, each kind folded with a link to where it's fixed.
  * Missing Kronos IDs and lines with no rate are counted here too, from the period's totals.
  */
+export const problemCount = (checks: PayrollCheck[], missingIds: number, unpriced: number) =>
+  checks.reduce((n, c) => n + c.items.length, 0) + missingIds + unpriced;
+
 export function FixBeforePayroll({ checks, missingIds, unpriced }: { checks: PayrollCheck[]; missingIds: number; unpriced: number }) {
   const found = checks.filter((c) => c.items.length);
-  const total = found.reduce((n, c) => n + c.items.length, 0) + missingIds + unpriced;
+  const total = problemCount(checks, missingIds, unpriced);
   if (!total)
     return (
       <p className="mb-6 rounded-lg bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900 ring-1 ring-emerald-200">

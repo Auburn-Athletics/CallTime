@@ -65,7 +65,7 @@ export function DepartmentNameForm({ current }: { current: string | null }) {
       <div className="flex flex-wrap items-end gap-3">
         <label className="block min-w-0 flex-1 text-sm sm:max-w-md">
           <span className="label">Department name</span>
-          <input name="name" defaultValue={current ?? ""} maxLength={60} className="input w-full" placeholder="Auburn Sports Production" />
+          <input name="name" defaultValue={current ?? ""} maxLength={60} className="input w-full" placeholder="Sports Video Production" />
         </label>
         <button className="btn-primary" disabled={saving}>
           {saving ? "Saving…" : "Save Name"}
@@ -182,7 +182,7 @@ export function LogoForm({ logoUrl, navColor, navText }: { logoUrl: string | nul
         </form>
         {logoUrl && (
           <form action={removeLogo}>
-            <button className="text-sm font-medium text-red-700 hover:underline">Remove logo</button>
+            <button className="text-sm font-medium text-red-700 hover:underline">Remove Logo</button>
           </form>
         )}
         <Message state={state} />

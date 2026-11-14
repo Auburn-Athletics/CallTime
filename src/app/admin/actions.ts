@@ -401,7 +401,7 @@ export async function saveWeeklyLimits(_prev: Result, form: FormData): Promise<R
   return { ok: "Saved." };
 }
 
-/** Payroll › Pay Period: how long pay periods are, and for weekly and 2-week ones, the first day of any of them. */
+/** Admin settings › Scheduling › Pay Period (moved from Payroll, 2026-11-14): how long pay periods are, and for weekly and 2-week ones, the first day of any of them. */
 export async function savePayPeriodStart(_prev: Result, form: FormData): Promise<Result> {
   await requirePower("payroll");
   const length = PERIOD_LENGTHS.find((p) => p.id === form.get("length"))?.id ?? "biweekly";
@@ -413,6 +413,7 @@ export async function savePayPeriodStart(_prev: Result, form: FormData): Promise
   const label = PERIOD_LENGTHS.find((p) => p.id === length)!.label.toLowerCase();
   await audit("settings.pay_period", counted ? `Pay periods now run ${label} from ${day}.` : `Pay periods now run ${label}.`);
   revalidatePath("/payroll", "layout");
+  revalidatePath("/admin");
   return { ok: "Saved." };
 }
 

@@ -29,6 +29,8 @@ export function Polls({
 }) {
   const [creating, setCreating] = useState(0);
   if (!canStart && !polls.length) return null;
+  const live = polls.filter((p) => p.state !== "closed");
+  const finished = polls.filter((p) => p.state === "closed");
   return (
     <section className="mb-6" aria-labelledby="polls-title">
       <div className="mb-3 flex items-center justify-between gap-3">
@@ -42,13 +44,33 @@ export function Polls({
         )}
       </div>
       {polls.length ? (
-        <ul className="grid gap-3 md:grid-cols-2">
-          {polls.map((p) => (
-            <li key={p.id}>
-              <PollCard poll={p} token={token} />
-            </li>
-          ))}
-        </ul>
+        <>
+          {live.length > 0 && (
+            <ul className="grid gap-3 md:grid-cols-2">
+              {live.map((p) => (
+                <li key={p.id}>
+                  <PollCard poll={p} token={token} />
+                </li>
+              ))}
+            </ul>
+          )}
+          {/* Finished polls fold away, so results don't take a screen and a half (walkthrough, 2026-11-13). */}
+          {finished.length > 0 && (
+            <details className={`group ${live.length ? "mt-3" : ""}`}>
+              <summary className="btn-secondary btn-sm min-h-11 cursor-pointer list-none sm:min-h-0">
+                <span className="group-open:hidden">Show {finished.length === 1 ? "1 Finished Poll" : `${finished.length} Finished Polls`}</span>
+                <span className="hidden group-open:inline">Hide Finished Polls</span>
+              </summary>
+              <ul className="mt-3 grid gap-3 md:grid-cols-2">
+                {finished.map((p) => (
+                  <li key={p.id}>
+                    <PollCard poll={p} token={token} />
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </>
       ) : (
         <p className="card p-4 text-sm text-slate-500">No polls right now. Start one to ask everyone, or just some positions, a question.</p>
       )}

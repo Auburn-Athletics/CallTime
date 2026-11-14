@@ -168,9 +168,14 @@ export function CrewPicker({
           <span className="mx-1.5 text-slate-300" aria-hidden>
             |
           </span>
-          <span className={`time ${over ? "font-medium text-amber-700" : "text-slate-500"}`} title="Scheduled this week">
-            {hrs(h.week)}
-            {h.limit != null && <span className="text-slate-500"> of {h.limit}h</span>}
+          <span className={`time ${over ? "font-medium text-amber-700" : "text-slate-500"}`} title="Hours scheduled this week">
+            {h.limit != null ? (
+              <>
+                {Math.round(h.week * 10) / 10} of {h.limit} hrs this week
+              </>
+            ) : (
+              <>{hrs(h.week)} this week</>
+            )}
           </span>
           {!assignedIds.includes(p.id) && note(p.id) && <span className="block text-xs text-sky-700">{note(p.id)}</span>}
           {over ? (
@@ -228,7 +233,7 @@ export function CrewPicker({
     <>
       {!autoOpen && (
         <button type="button" onClick={open} className="btn-secondary">
-          Select crew
+          Select Crew
         </button>
       )}
       <dialog
@@ -249,7 +254,12 @@ export function CrewPicker({
           <div className="border-b border-slate-100 p-4">
             <div className="flex items-start justify-between gap-2">
               <h2 className="text-lg font-semibold">{positionName}</h2>
-              <ShiftMenu eventId={eventId} positionId={positionId} label={gameTitle ? `${positionName} · ${gameTitle}` : positionName} />
+              <ShiftMenu
+                eventId={eventId}
+                positionId={positionId}
+                label={gameTitle ? `${positionName} · ${gameTitle}` : positionName}
+                onDelete={deleting || pending ? undefined : deleteShift}
+              />
             </div>
             {gameTitle && <p className="text-sm font-medium text-slate-700">{gameTitle}</p>}
             <p className="text-sm text-slate-500">
@@ -377,21 +387,13 @@ export function CrewPicker({
                 </button>
               )}
             </div>
-            <div className="mt-2 flex items-start justify-between gap-3">
-              <p className="text-xs text-slate-500">
-                {canPublish
-                  ? "Update adds them to the shift. Publish also sends them a notification."
-                  : "Update adds them to the shift. An administrator publishes the schedule and notifies them."}
-              </p>
-              <button
-                type="button"
-                onClick={deleteShift}
-                disabled={deleting || pending}
-                className="shrink-0 text-xs font-medium whitespace-nowrap text-red-700 hover:underline disabled:opacity-50"
-              >
-                {deleting ? "Deleting…" : "Delete shift"}
-              </button>
-            </div>
+            <p className="mt-2 text-xs text-slate-500">
+              {deleting
+                ? "Deleting…"
+                : canPublish
+                  ? "Update adds them to the shift. Publish also sends them a notification. Delete Shift is under ⋯ at the top."
+                  : "Update adds them to the shift. An administrator publishes the schedule and notifies them. Delete Shift is under ⋯ at the top."}
+            </p>
           </div>
         </form>
       </dialog>

@@ -89,7 +89,7 @@ function WeekGrid({ days, corner, children }: { days: string[]; corner: string; 
         className={
           days.length === 1
             ? "grid grid-cols-[8rem_1fr] sm:grid-cols-[11rem_1fr]"
-            : "grid min-w-max grid-cols-[8rem_repeat(7,7.5rem)] sm:grid-cols-[11rem_repeat(7,minmax(8rem,1fr))] lg:min-w-0 print:min-w-0 print:grid-cols-[9rem_repeat(7,minmax(0,1fr))]"
+            : "grid min-w-max grid-cols-[8rem_repeat(7,7.5rem)] sm:grid-cols-[11rem_repeat(7,minmax(8rem,1fr))] lg:min-w-0 lg:grid-cols-[9rem_repeat(7,minmax(0,1fr))] print:min-w-0 print:grid-cols-[9rem_repeat(7,minmax(0,1fr))]"
         }
       >
         <div className="sticky left-0 z-10 border-r border-b border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-500">{corner}</div>
@@ -137,7 +137,7 @@ function ShiftBlock({ p, detail, pick }: { p: Placed; detail: string; pick?: boo
   );
   if (pick)
     return (
-      <PickBlock eventId={p.event.id} positionId={p.shift.positionId} className={`w-full ${className}`} title={`${title}. Select crew`}>
+      <PickBlock eventId={p.event.id} positionId={p.shift.positionId} className={`w-full ${className}`} title={`${title}. Select Crew`}>
         {body}
       </PickBlock>
     );
@@ -562,7 +562,7 @@ export function ListView({ days, events, typeById, canPick }: { days: string[]; 
                             eventId={first.event.id}
                             positionId={first.shift.positionId}
                             className="min-w-0 hover:underline"
-                            title={`${first.event.title} · ${first.shift.positionName}. Select crew`}
+                            title={`${first.event.title} · ${first.shift.positionName}. Select Crew`}
                           >
                             {label}
                           </PickBlock>

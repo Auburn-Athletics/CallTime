@@ -11,7 +11,21 @@ import { showColor } from "@/lib/show-colors";
  * `joining` is the new-hire link (Join): every field is required there, the
  * picture and phone number too (Jake, 2026-10-14).
  */
-export function ProfileFields({ person, photoUrl, joining = false }: { person?: Person; photoUrl?: string | null; joining?: boolean }) {
+/**
+ * `locked` (own Profile, not an administrator): employee type and Banner ID feed Pay Period and
+ * Kronos, so only an administrator changes them (walkthrough, 2026-11-13). They show read-only.
+ */
+export function ProfileFields({
+  person,
+  photoUrl,
+  joining = false,
+  locked = false,
+}: {
+  person?: Person;
+  photoUrl?: string | null;
+  joining?: boolean;
+  locked?: boolean;
+}) {
   // Staff › Employee Types: the department's own names, each working like a built-in kind.
   const types = employeeTypeList();
   const [typeId, setTypeId] = useState<number | undefined>(
@@ -79,43 +93,62 @@ export function ProfileFields({ person, photoUrl, joining = false }: { person?: 
           className="input"
         />
       </label>
-      <fieldset className="sm:col-span-2">
-        <legend className="label">Employee type</legend>
-        <div className="flex flex-wrap gap-2">
-          <input type="hidden" name="type" value={type} />
-          {types.map((t) => (
-            <label
-              key={t.id}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm has-[:checked]:border-brand has-[:checked]:bg-brand-light has-[:checked]:font-medium"
-            >
-              <input
-                type="radio"
-                name="employeeTypeId"
-                value={t.id}
-                checked={typeId === t.id}
-                onChange={() => setTypeId(t.id)}
-                className="accent-brand"
-              />
-              {t.name}
+      {locked ? (
+        <div className="sm:col-span-2">
+          <p className="label">Employee type{type === "student" ? " and Banner ID" : ""}</p>
+          <p className="text-sm text-slate-800">
+            {types.find((t) => t.id === typeId)?.name ?? "Not set"}
+            {type === "student" && person?.bannerId && <span className="text-slate-500"> · Banner ID {person.bannerId}</span>}
+          </p>
+          <p className="mt-1 text-xs text-slate-500">These decide how you&rsquo;re paid, so an administrator changes them. Ask one if they&rsquo;re wrong.</p>
+          {type === "student" && !person?.bannerId && (
+            <label className="mt-3 block">
+              <span className="label">Banner ID</span>
+              <input name="bannerId" required inputMode="numeric" pattern="\d{9}" title="9-digit Banner ID" placeholder="9 digits" className="input" />
             </label>
-          ))}
+          )}
         </div>
-      </fieldset>
-      {/* Banner ID is for students only (Jake, 2026-10-14). */}
-      {type === "student" && (
-        <label>
-          <span className="label">Banner ID</span>
-          <input
-            name="bannerId"
-            required
-            inputMode="numeric"
-            pattern="\d{9}"
-            title="9-digit Banner ID"
-            defaultValue={person?.bannerId ?? ""}
-            placeholder="9 digits"
-            className="input"
-          />
-        </label>
+      ) : (
+        <>
+          <fieldset className="sm:col-span-2">
+            <legend className="label">Employee type</legend>
+            <div className="flex flex-wrap gap-2">
+              <input type="hidden" name="type" value={type} />
+              {types.map((t) => (
+                <label
+                  key={t.id}
+                  className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm has-[:checked]:border-brand has-[:checked]:bg-brand-light has-[:checked]:font-medium"
+                >
+                  <input
+                    type="radio"
+                    name="employeeTypeId"
+                    value={t.id}
+                    checked={typeId === t.id}
+                    onChange={() => setTypeId(t.id)}
+                    className="accent-brand"
+                  />
+                  {t.name}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          {/* Banner ID is for students only (Jake, 2026-10-14). */}
+          {type === "student" && (
+            <label>
+              <span className="label">Banner ID</span>
+              <input
+                name="bannerId"
+                required
+                inputMode="numeric"
+                pattern="\d{9}"
+                title="9-digit Banner ID"
+                defaultValue={person?.bannerId ?? ""}
+                placeholder="9 digits"
+                className="input"
+              />
+            </label>
+          )}
+        </>
       )}
       {type === "student" && (
         <label>

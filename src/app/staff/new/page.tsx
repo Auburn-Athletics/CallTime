@@ -18,7 +18,7 @@ export default async function NewPersonPage() {
         <hr className="border-slate-100" />
         <QualificationFields positions={positions} showTypes={showTypes} />
         <div className="flex gap-2">
-          <button className="btn-primary">Add person</button>
+          <button className="btn-primary">Add Person</button>
           <Link href="/staff" className="btn-secondary">
             Cancel
           </Link>

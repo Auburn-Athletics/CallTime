@@ -34,8 +34,8 @@ export default async function TimeCardPage() {
       <PayrollHeader path="/payroll/time-card" />
       <p className="mb-4 max-w-3xl text-sm text-slate-600">
         {features().clockIn
-          ? "Set the pay for each position. Each show type pays one of these rates, picked on Show Type Rates. Hourly-only positions, like Office Hours, pay one hourly rate for students and one for TES on every show type."
-          : "Set the pay for each position. Employees don't clock in, so every rate is a flat amount per shift, and each show type pays the one picked on Show Type Rates. Positions like Office Hours pay one flat rate for students and one for TES on every show type."}{" "}
+          ? "Set the pay for each position. Each show type pays one of these rates, picked on Pay Rates. Hourly-only positions, like Office Hours, pay one hourly rate for students and one for TES on every show type."
+          : "Set the pay for each position. Employees don't clock in, so every rate is a flat amount per shift, and each show type pays the one picked on Pay Rates. Positions like Office Hours pay one flat rate for students and one for TES on every show type."}{" "}
         When an employee is approved for a position on their staff profile, they get that position&rsquo;s rate. You can change one person&rsquo;s
         rate on their profile.
       </p>

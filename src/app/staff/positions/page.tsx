@@ -92,8 +92,8 @@ export default async function PositionsPage() {
           </ul>
         )}
         <p className="mt-3 text-xs text-slate-500">
-          Each show type pays one of these rates, picked on Payroll › Show Type Rates. Hourly-only positions, like Office Hours, pay their student or
-          TES hourly rate on every show type. Set how many of each position a game needs on the Show Types tab. Approve staff for positions on their
+          Each show type pays one of these rates, picked on Payroll › Pay Rates. Hourly-only positions, like Office Hours, pay their student or TES
+          hourly rate on every show type. Set how many of each position a game needs on the Show Types tab. Approve staff for positions on their
           profile.
         </p>
       </div>

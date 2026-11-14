@@ -4,7 +4,7 @@ import { useActionState, useState } from "react";
 import { savePayPeriodStart } from "@/app/admin/actions";
 import { PERIOD_LENGTHS, type PeriodLength } from "@/lib/rules";
 
-/** Payroll › Pay Period: how long pay periods are, and the day weekly and 2-week ones count from. */
+/** Admin settings › Scheduling › Pay Period: how long pay periods are, and the day weekly and 2-week ones count from. */
 export function PayPeriodStartForm({ start, length }: { start: string; length: PeriodLength }) {
   const [state, action, pending] = useActionState(savePayPeriodStart, null);
   const [picked, setPicked] = useState(length);

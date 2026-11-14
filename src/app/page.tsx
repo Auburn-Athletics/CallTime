@@ -15,6 +15,7 @@ import { swapItemsFor } from "@/lib/swaps";
 import { CrewList } from "@/components/crew-list";
 import { MatchupPreview } from "@/components/matchup-preview";
 import { ShiftDetails } from "@/components/shift-details";
+import { ShiftMore } from "@/components/shift-more";
 import { gameShiftDetails, listShiftDetailTemplates, shiftDetailsFor } from "@/lib/shift-details";
 import { sportOf } from "@/lib/matchup-sports";
 import { SportIcon } from "@/components/sport-icon";
@@ -161,7 +162,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                   >
                     <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${shown ? "left-5.5" : "left-0.5"}`} />
                   </button>
-                  <span className={`flex-1 text-sm ${shown ? "" : "text-slate-500"}`}>{label}</span>
+                  <span className={`min-w-0 flex-1 truncate text-sm ${shown ? "" : "text-slate-500"}`}>{label}</span>
                   <button name="op" value={`up:${id}`} disabled={i === 0} className={MOVE_BUTTON} aria-label={`Move ${label} up`}>
                     <svg
                       viewBox="0 0 20 20"
@@ -300,54 +301,66 @@ async function WorkingToday(day: string) {
   }
   return (
     <div className="space-y-4">
-      {sections.map((sec) => (
-        <div key={sec.key} className="card overflow-hidden">
-          <h3 className="flex items-center gap-2 border-b border-slate-200 bg-slate-100 px-4 py-2 text-sm">
-            <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${showColor(sec.type?.color).dot}`} aria-hidden />
-            <span className="font-semibold">{sec.type?.name ?? "No show type"}</span>
-            <span className="text-xs text-slate-500 time">
-              {sec.count} {sec.count === 1 ? "person" : "people"}
-            </span>
-          </h3>
-          {sec.groups.map((g) => (
-            <section
-              key={g.positionId}
-              aria-label={`${sec.type?.name ?? "No show type"}: ${g.positionName}`}
-              className="border-b border-slate-100 last:border-b-0"
-            >
-              <h4
-                className={`flex items-center justify-between border-l-4 px-4 py-2 text-sm font-semibold ${(colors.get(g.positionId) ?? NO_POSITION_COLOR).head}`}
+      {sections.map((sec) => {
+        // One game under this show type: name it once in the header, not under every person (walkthrough, 2026-11-13).
+        const all = sec.groups.flatMap((g) => g.rows);
+        const one = all.every((r) => r.eventId === all[0].eventId) ? all[0] : null;
+        return (
+          <div key={sec.key} className="card overflow-hidden">
+            <h3 className="flex flex-wrap items-center gap-x-2 border-b border-slate-200 bg-slate-100 px-4 py-2 text-sm">
+              <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${showColor(sec.type?.color).dot}`} aria-hidden />
+              <span className="font-semibold">{sec.type?.name ?? "No show type"}</span>
+              {one && (
+                <Link href={`/events/${one.eventId}`} className="min-w-0 truncate text-slate-700 hover:underline">
+                  · {one.title}
+                </Link>
+              )}
+              <span className="text-xs text-slate-500 time">
+                {sec.count} {sec.count === 1 ? "person" : "people"}
+              </span>
+            </h3>
+            {sec.groups.map((g) => (
+              <section
+                key={g.positionId}
+                aria-label={`${sec.type?.name ?? "No show type"}: ${g.positionName}`}
+                className="border-b border-slate-100 last:border-b-0"
               >
-                {g.positionName}
-                <span
-                  className={`min-w-6 rounded-full px-2 text-center text-xs leading-5 font-semibold time ${(colors.get(g.positionId) ?? NO_POSITION_COLOR).count}`}
+                <h4
+                  className={`flex items-center justify-between border-l-4 px-4 py-2 text-sm font-semibold ${(colors.get(g.positionId) ?? NO_POSITION_COLOR).head}`}
                 >
-                  {g.rows.length}
-                </span>
-              </h4>
-              <ul className="divide-y divide-slate-100">
-                {g.rows.map((r) => (
-                  <li key={r.shiftId} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
-                    <div>
-                      <Link href={`/staff/${r.personId}`} className="font-medium hover:underline">
-                        {r.name}
-                      </Link>
-                      <p className="text-slate-500">
-                        <Link href={`/events/${r.eventId}`} className="hover:underline">
-                          {r.title}
+                  {g.positionName}
+                  <span
+                    className={`min-w-6 rounded-full px-2 text-center text-xs leading-5 font-semibold time ${(colors.get(g.positionId) ?? NO_POSITION_COLOR).count}`}
+                  >
+                    {g.rows.length}
+                  </span>
+                </h4>
+                <ul className="divide-y divide-slate-100">
+                  {g.rows.map((r) => (
+                    <li key={r.shiftId} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
+                      <div>
+                        <Link href={`/staff/${r.personId}`} className="font-medium hover:underline">
+                          {r.name}
                         </Link>
-                      </p>
-                    </div>
-                    <span className="text-slate-600 time">
-                      {formatTime(r.startsAt)} – {formatTime(r.endsAt)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
-        </div>
-      ))}
+                        {!one && (
+                          <p className="text-slate-500">
+                            <Link href={`/events/${r.eventId}`} className="hover:underline">
+                              {r.title}
+                            </Link>
+                          </p>
+                        )}
+                      </div>
+                      <span className="text-slate-600 time">
+                        {formatTime(r.startsAt)} – {formatTime(r.endsAt)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -554,7 +567,7 @@ const WIDGET_ICONS: Record<WidgetId, Parameters<typeof SectionTitle>[0]["icon"]>
 
 /** Customize dashboard's move up / move down buttons: bordered and in brand color so they're easy to spot and tap. */
 const MOVE_BUTTON =
-  "flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-brand shadow-sm hover:border-brand hover:bg-brand hover:text-white disabled:border-slate-200 disabled:bg-slate-50 disabled:text-slate-300 disabled:shadow-none";
+  "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-white text-brand shadow-sm hover:border-brand hover:bg-brand hover:text-white disabled:border-slate-200 disabled:bg-slate-50 disabled:text-slate-300 disabled:shadow-none";
 
 async function OpenPositions(day: string) {
   const list = await openShiftsSoon(day, 21);
@@ -701,9 +714,16 @@ async function EmployeeHome({
   return (
     <div className="mx-auto max-w-5xl">
       <PageHeader title={`Hi, ${me.firstName}`} subtitle={formatDay(`${day} 00:00:00`)} />
-      {/* Next shift first, then the clock; birthdays and notices after (look upgrade, Jake 2026-11-05). */}
-      {next && <Credential shift={next} now={now} department={departmentName || "CallTime"} logoUrl={logoUrl} person={me} />}
-      {features().clockIn && <ClockCard state={clock} />}
+      {/* Next shift first, then the clock; birthdays and notices after (look upgrade, Jake 2026-11-05). On a laptop the
+          clock sits beside the pass, and on a phone it comes first once it can be used (walkthrough, 2026-11-13). */}
+      <div className="flex flex-col md:grid md:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] md:items-start md:gap-6">
+        {next && <Credential shift={next} now={now} department={departmentName} logoUrl={logoUrl} person={me} />}
+        {features().clockIn && (
+          <div className={clock.open || clock.shift?.canClockIn ? "-order-1 md:order-none" : ""}>
+            <ClockCard state={clock} />
+          </div>
+        )}
+      </div>
       {banner}
       <OpenShifts offers={offers} />
       <SwapRequests items={swaps} />
@@ -732,9 +752,11 @@ async function EmployeeHome({
                   extra={
                     <>
                       {!s.releasedAt && <SwapShift shiftId={s.id} label={`${s.title} · ${s.positionName} · ${formatShortDay(s.startsAt)}`} />}
-                      <CrewList shiftId={s.id} label={s.title} />
-                      {features().matchup && sportOf(s) && <MatchupPreview shiftId={s.id} label={s.title} />}
-                      {detailsOf(s) && <ShiftDetails details={detailsOf(s)!} label={s.title} />}
+                      <ShiftMore>
+                        <CrewList shiftId={s.id} label={s.title} />
+                        {features().matchup && sportOf(s) && <MatchupPreview shiftId={s.id} label={s.title} />}
+                        {detailsOf(s) && <ShiftDetails details={detailsOf(s)!} label={s.title} />}
+                      </ShiftMore>
                     </>
                   }
                 />

@@ -370,7 +370,7 @@ function CopyDialog({ dialogRef, start, types, open, onClose }: ToolProps) {
     });
 
   return (
-    <Dialog dialogRef={dialogRef} title="Copy and paste schedule" onClose={onClose}>
+    <Dialog dialogRef={dialogRef} title="Copy and Paste Schedule" onClose={onClose}>
       <div className="space-y-5 overflow-y-auto p-5">
         <div className="max-w-xs">
           <ModeSelect mode={mode} setMode={changeMode} label="Choose schedule view" />
@@ -419,7 +419,7 @@ function CopyDialog({ dialogRef, start, types, open, onClose }: ToolProps) {
           {result ? "Done" : "Cancel"}
         </button>
         <button type="button" className="btn-primary" disabled={!picked.size || !to || sameRange || pending} onClick={run}>
-          {pending ? "Copying…" : "Copy and paste schedule"}
+          {pending ? "Copying…" : "Copy and Paste Schedule"}
         </button>
       </div>
     </Dialog>
@@ -610,7 +610,7 @@ function PublishDialog({
     <Dialog dialogRef={dialogRef} title="Publish schedule" onClose={onClose}>
       <div className="space-y-4 p-5">
         <p className="text-sm text-slate-600">
-          Publishing finalizes these dates. The crew see their shifts on their My schedule page and get a notification listing what is new or changed.
+          Publishing finalizes these dates. The crew see their shifts on their My Schedule page and get a notification listing what is new or changed.
         </p>
         {preview?.limited && (
           <p className="rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900">
@@ -638,7 +638,7 @@ function PublishDialog({
           <p className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
             {problems} {problems === 1 ? "thing" : "things"} to look at first, like unfilled spots or double-booked people.
             <button type="button" className="font-semibold underline" onClick={() => onCheck(from, last)}>
-              See them
+              See Them
             </button>
           </p>
         )}
@@ -680,6 +680,7 @@ export function ScheduleTools({
   showTypes,
   unpublished,
   canPublish,
+  publishLabel = "Publish",
   exportQuery,
 }: {
   /** The dates, filter and employee in view, for Save as PDF and Export Schedule. */
@@ -689,8 +690,10 @@ export function ScheduleTools({
   to: string;
   showTypes: TypeInfo[];
   unpublished: number;
-  /** Only administrators publish. */
+  /** Administrators publish everything; schedulers only what Admin settings allows. */
   canPublish: boolean;
+  /** "Publish Trainings" for a scheduler who may only publish trainings and Office Hours. */
+  publishLabel?: string;
 }) {
   const [menu, setMenu] = useState(false);
   const [opened, setOpened] = useState<"delete" | "copy" | "publish" | "check" | null>(null);
@@ -736,7 +739,7 @@ export function ScheduleTools({
       </span>
       {canPublish && (
         <button type="button" className="btn-primary relative" onClick={() => show("publish")}>
-          Publish
+          {publishLabel}
           {unpublished > 0 && (
             <span
               className="ml-1.5 rounded-full bg-accent px-1.5 text-xs font-semibold text-white"
@@ -800,7 +803,7 @@ export function ScheduleTools({
             </a>
             <div className="my-1 border-t border-slate-100" />
             <button type="button" role="menuitem" className="block w-full px-4 py-2 text-left text-sm hover:bg-slate-50" onClick={() => show("copy")}>
-              Copy and paste schedule
+              Copy and Paste Schedule
             </button>
             <Link href="/schedule/import" role="menuitem" className="block w-full px-4 py-2 text-left text-sm hover:bg-slate-50">
               Import Schedule

@@ -93,7 +93,7 @@ export function ReleaseShift({
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          className="rounded-lg bg-violet-100 px-3 py-1.5 text-sm font-medium text-violet-800 ring-1 ring-violet-200 hover:bg-violet-200"
+          className="rounded-lg bg-white px-3 py-1.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
           onClick={open}
           disabled={releasing}
         >
