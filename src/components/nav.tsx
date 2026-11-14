@@ -9,7 +9,7 @@ import type { Branding } from "@/lib/settings";
 
 /** `color` is the tab's own color: its icon tile and the bar beside it when it's open (Jake, 2026-10-14). */
 /** `power`: an administrator tab that an added role with that job also gets (Admin settings › Roles). */
-type Item = { href: string; label: string; short?: string; icon: string; color: string; min: Role; power?: string };
+type Item = { href: string; label: string; short?: string; icon: string; color: string; min: Role; power?: string; to?: string };
 
 const ITEMS: Item[] = [
   { href: "/", label: "Dashboard", short: "Home", icon: "M3 12l9-8 9 8M5 10v10h5v-6h4v6h5V10", color: "#f97316", min: "scheduler" },
@@ -112,12 +112,15 @@ export function Nav({
   me,
   branding,
   badges = {},
+  badgeLinks = {},
   hidden = [],
   names = {},
 }: {
   me: NavViewer;
   branding: Branding;
   badges?: Record<string, number>;
+  /** Where a tab goes while it has a count: Time Clock opens the time sheets waiting (walkthrough, 2026-11-13). */
+  badgeLinks?: Record<string, string>;
   hidden?: string[];
   /** Tab names the department changed (Admin settings › Customization). */
   names?: TabNames;
@@ -137,7 +140,9 @@ export function Nav({
     me.role === "employee"
       ? employeeItems(me.scheduleToken).filter((i) => !hidden.some((h) => h !== "/" && i.href.endsWith(h)))
       : ITEMS.filter((i) => (RANK[me.role] >= RANK[i.min] || (!!i.power && !!me.powers?.includes(i.power))) && !hidden.includes(i.href))
-  ).map(named);
+  )
+    .map(named)
+    .map((i) => (badges[i.href] && badgeLinks[i.href] ? { ...i, to: badgeLinks[i.href] } : i));
   const active = (href: string) =>
     href === "/" || href === `/my/${me.scheduleToken}`
       ? pathname === href
@@ -159,7 +164,7 @@ export function Nav({
               return (
                 <Link
                   key={item.href}
-                  href={item.href}
+                  href={item.to ?? item.href}
                   className={`nav-item relative flex items-center gap-3 rounded-lg py-1.5 pr-3 pl-3 text-sm font-medium ${on ? "nav-item-active" : ""}`}
                 >
                   {/* The open tab's color bar. */}
@@ -229,7 +234,7 @@ function PhoneBar({
               return (
                 <Link
                   key={item.href}
-                  href={item.href}
+                  href={item.to ?? item.href}
                   onClick={() => setOpen(false)}
                   className={`nav-item flex min-h-12 items-center gap-3 rounded-lg px-3 text-base font-medium ${on ? "nav-item-active" : ""}`}
                 >
@@ -250,7 +255,7 @@ function PhoneBar({
         {shown.map((item) => {
           const on = active(item.href);
           return (
-            <Link key={item.href} href={item.href} className={`${tab} ${on ? "nav-item-active" : ""}`}>
+            <Link key={item.href} href={item.to ?? item.href} className={`${tab} ${on ? "nav-item-active" : ""}`}>
               <TabFace item={item} on={on} badge={badges[item.href]} />
             </Link>
           );

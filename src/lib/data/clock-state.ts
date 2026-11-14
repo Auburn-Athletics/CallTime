@@ -134,6 +134,7 @@ export async function clockOutsWaiting() {
   return db
     .select({
       id: timePunches.id,
+      clockIn: timePunches.clockIn,
       showTypeId: timePunches.showTypeId,
       positionId: timePunches.positionId,
       shiftPosition: shifts.positionId,

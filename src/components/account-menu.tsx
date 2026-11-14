@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { signOut } from "@/app/actions";
 import type { FeedbackKind } from "@/app/feedback-actions";
 import { FeedbackDialog } from "@/components/feedback-dialog";
-import { HeaderRequests } from "@/components/header-requests";
+import { HeaderRequests, type RequestLink } from "@/components/header-requests";
 import { pillText } from "@/lib/colors";
 import { Brand } from "@/components/nav";
 import { Avatar } from "@/components/ui";
@@ -34,11 +34,14 @@ export function AccountMenu({
   topText,
   requests,
   requestKinds,
+  requestLinks = [],
 }: {
   me: Me | null;
   requests?: AdminRequests | null;
   /** Which buttons to show: shift requests, leave, or both (administrators get both). */
   requestKinds?: { shifts: boolean; leave: boolean };
+  /** Other things waiting, like time sheets and new profiles: links to where they're approved. */
+  requestLinks?: RequestLink[];
   logoUrl: string | null;
   departmentName?: string | null;
   navColor: string;
@@ -104,7 +107,8 @@ export function AccountMenu({
         <Brand logoUrl={logoUrl} name={departmentName} className="max-h-8" />
       </Link>
       <div className="flex items-center gap-2 sm:gap-3">
-        {requests && pathname === "/" && <HeaderRequests data={requests} kinds={requestKinds} />}
+        {/* On every page, not only the Dashboard (walkthrough, 2026-11-13). */}
+        {requests && <HeaderRequests data={requests} kinds={requestKinds} links={requestLinks} />}
         <button
           type="button"
           onClick={() => setOpen(!open)}

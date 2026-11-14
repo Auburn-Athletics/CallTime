@@ -2,7 +2,7 @@ import { THEME_SCRIPT } from "@/lib/theme";
 import type { Metadata, Viewport } from "next";
 import { AccountMenu } from "@/components/account-menu";
 import { Nav } from "@/components/nav";
-import { adminRequests, clockOutsWaiting, openPunch } from "@/lib/data";
+import { adminRequests, clockOutsWaiting, listPeople, openPunch } from "@/lib/data";
 import { LegalFooter } from "@/components/legal";
 import { SortableTables } from "@/components/sortable-tables";
 import { OfflineSaver } from "@/components/offline-saver";
@@ -59,10 +59,20 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const timeClock = can(me, "timeClock");
   const shiftAsks = can(me, "requests");
   const leaveAsks = can(me, "leave") && features().leave;
-  const [waiting, all] = await Promise.all([
-    timeClock && clockIn ? clockOutsWaiting().then((w) => w.length) : 0,
+  const [waitingPunches, all, pendingProfiles] = await Promise.all([
+    timeClock && clockIn ? clockOutsWaiting() : [],
     shiftAsks || leaveAsks ? adminRequests(nowLocal()) : null,
+    admin ? listPeople({ pendingOnly: true }).then((p) => p.length) : 0,
   ]);
+  const waiting = waitingPunches.length;
+  // Everything waiting on an administrator in one Requests menu (walkthrough, 2026-11-13): time sheets and new
+  // profiles too, each a link to where it's approved. The time sheets link starts at the oldest one waiting.
+  const oldest = waitingPunches.reduce((d, p) => (p.clockIn.slice(0, 10) < d ? p.clockIn.slice(0, 10) : d), nowLocal().slice(0, 10));
+  const timeSheetsHref = `/time-clock/manage?status=unapproved&from=${oldest}`;
+  const requestLinks = [
+    ...(waiting ? [{ label: "Time Sheets to Approve", count: waiting, href: timeSheetsHref }] : []),
+    ...(pendingProfiles ? [{ label: "New Profiles", count: pendingProfiles, href: "/staff?list=pending" }] : []),
+  ];
   const requests =
     all && !admin
       ? {
@@ -113,6 +123,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             me={me && { role: me.role, scheduleToken: me.scheduleToken, powers: [...me.powers] }}
             branding={branding}
             badges={{ "/time-clock": waiting }}
+            badgeLinks={{ "/time-clock": timeSheetsHref }}
             names={tabs}
             hidden={[
               ...(clockIn ? [] : ["/time-clock"]),
@@ -140,6 +151,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
               topText={branding.topText}
               requests={requests}
               requestKinds={requestKinds}
+              requestLinks={requestLinks}
             />
             <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl px-4 pb-8 outline-none md:px-8">
               {me ? (
