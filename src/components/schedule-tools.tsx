@@ -680,6 +680,7 @@ export function ScheduleTools({
   showTypes,
   unpublished,
   canPublish,
+  publishLabel = "Publish",
   exportQuery,
 }: {
   /** The dates, filter and employee in view, for Save as PDF and Export Schedule. */
@@ -689,8 +690,10 @@ export function ScheduleTools({
   to: string;
   showTypes: TypeInfo[];
   unpublished: number;
-  /** Only administrators publish. */
+  /** Administrators publish everything; schedulers only what Admin settings allows. */
   canPublish: boolean;
+  /** "Publish Trainings" for a scheduler who may only publish trainings and Office Hours. */
+  publishLabel?: string;
 }) {
   const [menu, setMenu] = useState(false);
   const [opened, setOpened] = useState<"delete" | "copy" | "publish" | "check" | null>(null);
@@ -736,7 +739,7 @@ export function ScheduleTools({
       </span>
       {canPublish && (
         <button type="button" className="btn-primary relative" onClick={() => show("publish")}>
-          Publish
+          {publishLabel}
           {unpublished > 0 && (
             <span
               className="ml-1.5 rounded-full bg-accent px-1.5 text-xs font-semibold text-white"

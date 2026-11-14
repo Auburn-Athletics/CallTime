@@ -107,7 +107,7 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
                           {g.empty > 0 && (
                             <span className="flex items-center gap-3">
                               <Link href={`/events/${event.id}`} className="text-xs font-medium text-brand hover:underline">
-                                Select crew
+                                Select Crew
                               </Link>
                               <form action={postOpenShifts}>
                                 <input type="hidden" name="eventId" value={event.id} />

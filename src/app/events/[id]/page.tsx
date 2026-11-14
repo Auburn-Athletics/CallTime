@@ -132,7 +132,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
                 {timesOf(crew)}
                 {canGame && (
                   <Link href={`/events/${crew.id}/edit`} className="ml-2 text-xs font-medium whitespace-nowrap text-brand hover:underline">
-                    Edit times
+                    Edit Times
                   </Link>
                 )}
               </p>
@@ -146,6 +146,27 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
         <div className="mb-4">
           <CoverageBar confirmed={c.confirmed} offered={c.offered} total={c.total} />
         </div>
+        {/* Why some positions have no Select crew, and what the eye means (walkthrough, 2026-11-13). */}
+        {(() => {
+          const mine = groups.filter((g) => can(g.positionId)).map((g) => g.positionName);
+          const anySeen = crew.shifts.some((s) => s.personId && s.seenAt);
+          if (!anySeen && (isAdmin(viewer) || mine.length === groups.length)) return null;
+          return (
+            <p className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+              {!isAdmin(viewer) && mine.length < groups.length && (
+                <span>
+                  {mine.length ? `You schedule ${mine.join(", ")}.` : "You don't schedule any positions on this game."} An administrator crews the
+                  rest.
+                </span>
+              )}
+              {anySeen && (
+                <span className="inline-flex items-center gap-1">
+                  <SeenEye seenAt="2000-01-01 00:00:00" className="text-slate-500" /> = they&rsquo;ve seen this shift
+                </span>
+              )}
+            </p>
+          );
+        })()}
 
         <div className="space-y-3">
           {groups.map((g) => {
@@ -222,7 +243,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
                           <>
                             <details key={`${s.startsAt}-${s.endsAt}`} className="relative">
                               <summary className="cursor-pointer list-none rounded-md px-2 py-1 text-xs font-medium text-brand hover:bg-slate-100">
-                                Times
+                                Change Times
                               </summary>
                               {/* A different call or end time for just this person. */}
                               <form
@@ -283,6 +304,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   return (
     <>
       <PageHeader
+        plain
         title={event.title}
         subtitle={
           ownTimes
@@ -294,11 +316,11 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
         actions={
           <>
             <Link href={`/events/${event.id}/call-sheet`} className="btn-secondary">
-              Call sheet
+              Call Sheet
             </Link>
             {canGame && (
               <Link href={`/events/${event.id}/edit`} className="btn-secondary">
-                Edit game
+                Edit Game
               </Link>
             )}
           </>

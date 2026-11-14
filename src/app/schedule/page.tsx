@@ -22,7 +22,9 @@ import {
 } from "@/lib/data";
 import { showColor } from "@/lib/show-colors";
 import { addDays, dateLocale, dayKey, formatDay, formatShortDay, formatTime, toDate, today, weekdayHeaders, weekStart } from "@/lib/time";
-import { canManageGames, canSchedule, isAdmin, requirePage } from "@/lib/permissions";
+import { Suspense } from "react";
+import { PhoneDefaultView } from "./phone-view";
+import { canManageGames, canSchedule, isAdmin, publishCheck, requirePage } from "@/lib/permissions";
 
 export const metadata = { title: "Schedule" };
 
@@ -108,6 +110,10 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   const viewer = await requirePage("scheduler");
   // Shift blocks on the crew views open the crew picker for positions the viewer schedules.
   const canPick = (showTypeId: number | null, positionId: number) => canSchedule(viewer, showTypeId, positionId);
+  // A scheduler only sees Publish when something in view is theirs to publish, and it says what (walkthrough,
+  // 2026-11-13): before, every scheduler saw Publish and most of it was an administrator's job.
+  const mayPublish = await publishCheck(viewer);
+  const limitedPublisher = !isAdmin(viewer) && !viewer.powers.has("publish");
   const search = await searchParams;
   // Positions is the default view (Jake, 2026-10-13).
   const view: View = VIEWS.includes(search.view as View) ? (search.view as View) : "positions";
@@ -195,6 +201,9 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
 
   return (
     <>
+      <Suspense>
+        <PhoneDefaultView />
+      </Suspense>
       {/* The schedule prints sideways so a week fits across the page (Tools › Print Schedule). */}
       <style>{"@media print { @page { size: landscape; margin: 0.4in } }"}</style>
       <PageHeader
@@ -202,7 +211,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
         subtitle={title(view, date, from, to, span)}
         actions={
           <>
-            {/* + Add shift opens the New Game form here; it replaced the New Game button (Jake, 2026-10-14). */}
+            {/* + Add Game opens the New Game form here; it replaced the New Game button (Jake, 2026-10-14). */}
             <AddShift
               games={[]}
               positions={allPositions.map((p) => ({ id: p.id, name: p.name }))}
@@ -222,8 +231,9 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
               from={from}
               to={to}
               showTypes={showTypes.map(({ id, name, color }) => ({ id, name, color }))}
-              unpublished={allEvents.reduce((n, e) => n + e.shifts.filter((s) => !s.publishedAt).length, 0)}
-              canPublish={viewer.role !== "employee"}
+              unpublished={allEvents.reduce((n, e) => n + e.shifts.filter((s) => !s.publishedAt && mayPublish(e.showTypeId, s.positionId)).length, 0)}
+              canPublish={!limitedPublisher || allEvents.some((e) => e.shifts.some((s) => !s.publishedAt && mayPublish(e.showTypeId, s.positionId)))}
+              publishLabel={limitedPublisher ? "Publish Trainings" : "Publish"}
               exportQuery={new URLSearchParams(
                 Object.entries({ from, to, f: search.f, person: focus ? String(focus.id) : undefined }).filter((e): e is [string, string] => !!e[1]),
               ).toString()}
@@ -492,7 +502,7 @@ function AddGameArea({ day, showId, label }: { day: string; showId?: number; lab
 }
 
 function DayView({ events, typeById, focused }: { events: EventWithShifts[]; typeById: TypeMap; focused?: boolean }) {
-  if (!events.length) return <Empty>No games this day. Use + Add shift to add one.</Empty>;
+  if (!events.length) return <Empty>No games this day. Use + Add Game to add one.</Empty>;
   // Each show type's games together under its name (Jake, 2026-10-14).
   return (
     <div className="space-y-6">

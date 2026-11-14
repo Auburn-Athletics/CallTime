@@ -12,7 +12,18 @@ import { XIcon } from "@/components/ui";
  * was published and seen, released and picked up, oldest first. Also Change
  * Show Type (Jake, 2026-10-19), for a game that moves after it's published.
  */
-export function ShiftMenu({ eventId, positionId, label }: { eventId: number; positionId: number; label: string }) {
+export function ShiftMenu({
+  eventId,
+  positionId,
+  label,
+  onDelete,
+}: {
+  eventId: number;
+  positionId: number;
+  label: string;
+  /** Delete Shift, kept in this menu so it isn't a thumb's width from Update (walkthrough, 2026-11-13). It asks first. */
+  onDelete?: () => void;
+}) {
   const [menu, setMenu] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -66,6 +77,19 @@ export function ShiftMenu({ eventId, positionId, label }: { eventId: number; pos
           <button type="button" role="menuitem" onClick={openTypes} className="block w-full px-4 py-2 text-left hover:bg-slate-50">
             Change Show Type
           </button>
+          {onDelete && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenu(false);
+                onDelete();
+              }}
+              className="block w-full border-t border-slate-100 px-4 py-2 text-left text-red-700 hover:bg-red-50"
+            >
+              Delete Shift
+            </button>
+          )}
         </div>
       )}
       <dialog

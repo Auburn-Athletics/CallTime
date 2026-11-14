@@ -17,7 +17,7 @@ export function EventFields({
     <div className="grid gap-4 sm:grid-cols-2">
       <label className="sm:col-span-2">
         <span className="label">Title</span>
-        <input name="title" required defaultValue={event?.title} placeholder="Football vs. Georgia" className="input" />
+        <input name="title" required defaultValue={event?.title} placeholder="Football vs. Riverside" className="input" />
       </label>
       <label>
         <span className="label">Show type</span>
@@ -36,7 +36,7 @@ export function EventFields({
       </label>
       <label>
         <span className="label">Venue</span>
-        <input name="venue" defaultValue={event?.venue ?? ""} placeholder="Jordan-Hare Stadium" className="input" />
+        <input name="venue" defaultValue={event?.venue ?? ""} placeholder="Memorial Stadium" className="input" />
       </label>
       <label>
         <span className="label">Network or outlet</span>
@@ -64,13 +64,7 @@ export function EventFields({
       </label>
       <label>
         <span className="label">End</span>
-        <input
-          type="datetime-local"
-          name="endsAt"
-          required
-          defaultValue={event ? toInputValue(event.endsAt) : `${day}T21:00`}
-          className="input"
-        />
+        <input type="datetime-local" name="endsAt" required defaultValue={event ? toInputValue(event.endsAt) : `${day}T21:00`} className="input" />
       </label>
       <label className="sm:col-span-2">
         <span className="label">Notes for the crew</span>
