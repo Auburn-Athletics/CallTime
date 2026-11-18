@@ -8,6 +8,7 @@ export type ChangeAudience = "all" | "admin" | "scheduler" | "employee";
 export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
+  { date: "2026-11-18", for: "scheduler", text: "Staff › Sign-up link for new hires now has a Copy Link button, so you can paste the link straight into a text or email." },
   {
     date: "2026-11-18",
     for: "admin",
