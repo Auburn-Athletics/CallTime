@@ -13,6 +13,7 @@ import { isAdmin, requirePage } from "@/lib/permissions";
 import { approvePeople, deletePeople, deletePerson, resetJoinLink } from "@/app/actions";
 import { joinCode } from "@/lib/settings";
 import { ConfirmButton } from "@/components/confirm-button";
+import { CopyButton } from "@/components/copy-button";
 import { deleteMessage, TrashIcon } from "@/components/delete-person";
 
 export const metadata = { title: "Staff" };
@@ -306,7 +307,10 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
               <summary className="cursor-pointer text-sm font-medium text-brand">Sign-up link for new hires</summary>
               <div className="card mt-2 p-4 text-sm">
                 <p className="mb-2 text-slate-600">Send this to a new hire. Their profile shows up under Waiting for approval.</p>
-                <code className="block rounded-lg bg-slate-100 px-3 py-2 break-all select-all">{joinUrl}</code>
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <code className="block min-w-0 flex-1 rounded-lg bg-slate-100 px-3 py-2 break-all select-all">{joinUrl}</code>
+                  <CopyButton text={joinUrl} className="btn-primary shrink-0" />
+                </div>
                 {admin && (
                   <form action={resetJoinLink} className="mt-3">
                     <p className="mb-2 text-slate-600">If the link got passed around, get a new one. The old link stops working.</p>
