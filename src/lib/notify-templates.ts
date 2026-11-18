@@ -110,6 +110,13 @@ export const STARTER_TEMPLATES: Templates = {
     pushTitle: "{title}",
     pushBody: "{details}",
   },
+  // Availability due soon (Jake, 2026-11-18).
+  availability_due: {
+    subject: "{title}",
+    body: "Hi {first_name},\n\n{details}\n\n[Update My Availability]({link})",
+    pushTitle: "{title}",
+    pushBody: "{details}",
+  },
   tardy_admin: {
     subject: "{title}",
     body: "Hi {first_name},\n\n{details}\n\n[Open their staff page]({link})",

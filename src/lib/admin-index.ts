@@ -85,6 +85,12 @@ const ENTRIES: SettingEntry[] = [
     href: A("scheduling", "availability-due"),
     words: "deadline late availability month",
   },
+  {
+    title: "Availability Reminders",
+    where: "Admin settings › Scheduling",
+    href: A("scheduling", "availability-reminders"),
+    words: "remind reminder due soon notify email push availability 3 days 1 day",
+  },
   { title: "Weekly Hour Limits", where: "Admin settings › Scheduling", href: A("scheduling", "hours"), words: "max hours cap student tes 20 29" },
   {
     title: "Scheduler Publishing",

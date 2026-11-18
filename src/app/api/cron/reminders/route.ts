@@ -1,4 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
+import { sendAvailabilityReminders } from "@/lib/availability-reminders";
 import { sendCertReminders } from "@/lib/certifications";
 import { checkAchievements } from "@/lib/achievements";
 import { sendBirthdayGreetings } from "@/lib/birthday-wishes";
@@ -39,6 +40,7 @@ export async function GET(req: Request) {
     certifications: sendCertReminders,
     achievements: () => checkAchievements(),
     birthdays: () => sendBirthdayGreetings(),
+    availability: () => sendAvailabilityReminders(),
     changesEmail: sendChangesEmail,
   };
   const results: Record<string, number | string> = {};

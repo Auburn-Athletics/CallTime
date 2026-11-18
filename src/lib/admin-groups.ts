@@ -60,7 +60,12 @@ export const ADMIN_GROUPS: Record<string, AdminGroup[]> = {
 };
 
 /** Anchors inside a card, and the card that holds them. */
-const INSIDE: Record<string, string> = { late: "clock-in", "auto-clock-out": "clock-in", "forgotten-clock-outs": "clock-in" };
+const INSIDE: Record<string, string> = {
+  late: "clock-in",
+  "auto-clock-out": "clock-in",
+  "forgotten-clock-outs": "clock-in",
+  "availability-reminders": "availability-due",
+};
 
 /** The group a card is in (null: the section's main page). */
 export function groupOf(section: string | null, id: string): string | null {

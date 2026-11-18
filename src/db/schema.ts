@@ -399,7 +399,7 @@ export const shifts = pgTable(
     attendanceAt: localTime("attendance_at"),
     attendanceById: integer("attendance_by_id").references((): AnyPgColumn => people.id, { onDelete: "set null" }),
     // Running Late (Jake, 2026-11-17): the person tapped Running Late on game day and said by how many minutes.
-    // Cleared when the shift goes to someone else (the same trigger as attendance, migration 0059_nov17_features).
+    // Cleared when the shift goes to someone else (the same trigger as attendance, migration 0060_nov17_features).
     runningLateMinutes: integer("running_late_minutes"),
     runningLateAt: localTime("running_late_at"),
   },
@@ -676,6 +676,8 @@ export const notifyEvent = pgEnum("notify_event", [
   "tardy_admin",
   // Jake, 2026-11-17: a crew member taps Running Late on game day; administrators hear about it.
   "running_late",
+  // Jake, 2026-11-18: 3 days and 1 day before availability is due, to anyone who hasn't put it in.
+  "availability_due",
 ]);
 
 export const notificationOptOuts = pgTable(
