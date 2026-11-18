@@ -9,7 +9,7 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
   { date: "2026-11-17", for: "employee", text: "Availability reminders: 3 days and 1 day before a month's availability is due, you get an email and push if you haven't put it in yet. Turn it off in Profile › Notifications." },
-  { date: "2026-11-17", for: "admin", text: "Availability Reminders: Admin settings › Scheduling › Availability Due Dates now reminds everyone who hasn't put in a month's availability, 3 days and 1 day before it's due, at 9 AM. Administrators and full-time staff aren't reminded. A switch there turns it off." },
+  { date: "2026-11-17", for: "admin", text: "Availability Reminders: Admin settings › Scheduling › Availability Due Dates now reminds everyone who hasn't put in a month's availability, 3 days and 1 day before it's due, at 9 AM. Only one-off entries in that month count, not repeating ones like a class schedule. Administrators and full-time staff aren't reminded. A switch there turns it off." },
   { date: "2026-11-14", for: "employee", text: "Your Profile shows your employee type and Banner ID, but only an administrator can change them, since they decide how you're paid." },
   { date: "2026-11-14", for: "employee", text: "Simpler shifts: each shift shows Release Shift and Swap Shift, with Crew List, Matchup Preview and Shift Details under More. On game day, Clock In comes first on your phone and sits beside your pass on a computer." },
   { date: "2026-11-14", for: "employee", text: "My Schedule is just your schedule now, with your past shifts. Leave has its own tab, and Availability uses your phone's time picker and repeats until the end of the semester unless you pick another date." },

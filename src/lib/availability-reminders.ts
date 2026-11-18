@@ -27,23 +27,17 @@ const lastDayOf = (month: string) => {
 
 /**
  * Who still needs to put in a month's availability: active employees and schedulers (not
- * administrators or full-time staff) with nothing added or changed for that month this round.
+ * administrators or full-time staff) with no one-off entry on a day in that month.
  *
- * Something counts when it falls in the month and either starts in the month (whenever it was
- * entered, so putting it in early counts) or was added or edited since the previous month's due
- * date. A repeating class schedule from months ago that nobody touched doesn't count, so the
- * reminder still goes out. Released-shift notes the app adds on its own don't count either.
+ * Repeating entries (a class schedule) never count, even new or edited ones (Jake, 2026-11-17),
+ * so someone whose only entries repeat is still reminded. A one-off entry in the month counts
+ * whenever it was put in, so putting it in early counts. Released-shift notes the app adds on its
+ * own don't count unless the person edited them.
  */
-export async function missingAvailability(month: string, dates: Record<string, string>) {
+export async function missingAvailability(month: string) {
   const db = await getDb();
-  const due = dates[month];
   const first = `${month}-01`;
   const last = lastDayOf(month);
-  const earlier = Object.keys(dates)
-    .filter((m) => m < month && dates[m] < due)
-    .sort()
-    .at(-1);
-  const since = `${earlier ? addDays(dates[earlier], 1) : addDays(due, -30)} 00:00:00`;
 
   const staff = await db
     .select({ id: people.id, firstName: people.firstName })
@@ -54,16 +48,12 @@ export async function missingAvailability(month: string, dates: Record<string, s
   const slots = await db
     .select({
       personId: availabilitySlots.personId,
-      startDay: availabilitySlots.startDay,
-      repeatDays: availabilitySlots.repeatDays,
-      untilDay: availabilitySlots.untilDay,
-      createdAt: availabilitySlots.createdAt,
-      updatedAt: availabilitySlots.updatedAt,
     })
     .from(availabilitySlots)
     .where(
       and(
-        sql`${availabilitySlots.startDay} <= ${last}`,
+        eq(availabilitySlots.repeatDays, ""),
+        sql`${availabilitySlots.startDay} between ${first} and ${last}`,
         or(
           isNull(availabilitySlots.notes),
           sql`${availabilitySlots.notes} not like 'Released shift:%'`,
@@ -71,14 +61,7 @@ export async function missingAvailability(month: string, dates: Record<string, s
         ),
       ),
     );
-  const done = new Set<number>();
-  for (const s of slots) {
-    const end = s.repeatDays ? (s.untilDay ?? "9999-12-31") : s.startDay;
-    if (end < first) continue;
-    const startsInMonth = s.startDay >= first;
-    const touched = s.createdAt >= since || (s.updatedAt != null && s.updatedAt >= since);
-    if (startsInMonth || touched) done.add(s.personId);
-  }
+  const done = new Set(slots.map((s) => s.personId));
   return staff.filter((p) => !done.has(p.id));
 }
 
@@ -106,7 +89,7 @@ export async function sendAvailabilityReminders(now = nowLocal()) {
     if (!claimed) continue;
     const when = left === 1 ? "tomorrow" : `in ${left} days`;
     const dueText = formatDay(`${due} 00:00:00`);
-    for (const p of await missingAvailability(month, dates)) {
+    for (const p of await missingAvailability(month)) {
       await notify(p.id, "availability_due", {
         subject: `Your ${monthName(month)} availability is due ${when}`,
         text: `Please put in your availability for ${monthName(month)} by ${dueText}. Add the times you can't work on the Availability tab. If you can work any time that month, you can ignore this.`,

@@ -37,7 +37,7 @@ const remindedIds = async () =>
 describe("availability reminders", () => {
   it("lists who hasn't put in the month's availability, leaving out administrators", async () => {
     const { missingAvailability } = await import("@/lib/availability-reminders");
-    const ids = (await missingAvailability(month, { [month]: due })).map((p) => p.id).sort();
+    const ids = (await missingAvailability(month)).map((p) => p.id).sort();
     expect(ids).toEqual([d.sched.id, d.ben.id, d.cal.id].sort());
   });
 
@@ -53,8 +53,11 @@ describe("availability reminders", () => {
 
   it("sends the 1-day reminder only to whoever still hasn't", async () => {
     const { sendAvailabilityReminders } = await import("@/lib/availability-reminders");
-    // Ben edits his class schedule; that counts.
+    // Ben edits his class schedule, and Cal adds a new one for next month: repeating entries never count.
     await d.db.update(d.s.availabilitySlots).set({ updatedAt: time.nowLocal() }).where(eq(d.s.availabilitySlots.personId, d.ben.id));
+    await d.db.insert(d.s.availabilitySlots).values({ personId: d.cal.id, startDay: `${month}-02`, repeatDays: "2,4", createdAt: time.nowLocal() });
+    // Sam puts in a one-off day off next month; that counts.
+    await d.db.insert(d.s.availabilitySlots).values({ personId: d.sched.id, startDay: `${month}-20`, createdAt: time.nowLocal() });
     expect(await sendAvailabilityReminders(`${time.addDays(due, -1)} 10:00:00`)).toBe(2);
     expect(await sendAvailabilityReminders(`${time.addDays(due, -1)} 11:00:00`)).toBe(0);
   });
