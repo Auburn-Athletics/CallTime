@@ -490,6 +490,7 @@ const FEATURE_NAMES: Record<keyof Features, string> = {
   leave: "the Leave tab",
   availability: "the Availability tab",
   matchup: "Matchup Preview",
+  availabilityReminders: "Availability Reminders",
   pickups: "Shift Releases and Pickups",
   swaps: "Shift Swaps",
   birthdays: "Birthdays",

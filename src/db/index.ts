@@ -169,6 +169,8 @@ async function refreshTimePrefs(db: Db) {
         swaps: v[FEATURE_KEYS.swaps] !== "off",
         birthdays: v[FEATURE_KEYS.birthdays] !== "off",
         matchup: v[FEATURE_KEYS.matchup] !== "off",
+        availabilityReminders:
+          v[FEATURE_KEYS.availabilityReminders] !== "off" && v[FEATURE_KEYS.availabilityDue] !== "off" && v[FEATURE_KEYS.availability] !== "off",
       });
       setRules(parseRules(v));
       prefsState.timePrefsAt = Date.now();

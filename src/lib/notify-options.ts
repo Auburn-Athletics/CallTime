@@ -1,4 +1,5 @@
 import type { NotifyChannel, NotifyEvent } from "@/db/schema";
+import { features } from "@/lib/features";
 import { DEFAULT_RULES, duration, rules } from "@/lib/rules";
 
 // The ways crew can be notified and what about. Shared by the settings screen and the server.
@@ -35,6 +36,8 @@ export const EVENTS: { id: NotifyEvent; label: string; adminOnly?: boolean }[] =
   { id: "birthday_wish", label: "A coworker wishes me a happy birthday" },
   // Jake, 2026-11-13.
   { id: "tardy", label: "I've been late 3 times this semester" },
+  // Jake, 2026-11-18.
+  { id: "availability_due", label: "My availability is due soon and I haven't put it in" },
   // Administrators only (Jake, 2026-10-21).
   { id: "released", label: "Someone releases a shift", adminOnly: true },
   { id: "pickup_asked", label: "Someone asks to pick up a shift", adminOnly: true },
@@ -51,7 +54,8 @@ export const eventsFor = (admin: boolean) =>
       (admin || !e.adminOnly) &&
       // A reminder the department turned off isn't offered.
       !(e.id === "shift24h" && rules().reminderFirst === null) &&
-      !(e.id === "shift60m" && rules().reminderSecond === null),
+      !(e.id === "shift60m" && rules().reminderSecond === null) &&
+      !(e.id === "availability_due" && !features().availabilityReminders),
   );
 
 /** For each channel, the alerts that are on. */
