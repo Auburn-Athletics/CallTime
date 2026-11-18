@@ -1,7 +1,7 @@
 "use server";
 
-import { departmentForNew, requireHere } from "@/lib/department";
-import { and, eq, inArray, isNull, ne, or } from "drizzle-orm";
+import { departmentForNew, inDepartment, requireHere } from "@/lib/department";
+import { and, desc, eq, inArray, isNull, lt, ne, or } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -9,7 +9,7 @@ import { getDb } from "@/db";
 import { events, positions, shifts, showTypes } from "@/db/schema";
 import { eligibleByPosition, lateByPosition, onShowByPosition, getEvent } from "@/lib/data";
 import { audit } from "@/lib/audit";
-import { isAdmin, publishCheck, viewer } from "@/lib/permissions";
+import { canSchedule, isAdmin, publishCheck, requireRole, viewer } from "@/lib/permissions";
 import { notify } from "@/lib/notify";
 import { publishPosition } from "@/app/schedule/tools-actions";
 import { addDays, dayKey, formatDay, formatTime, fromInputValue, toDate } from "@/lib/time";
@@ -579,4 +579,104 @@ export async function updateShiftTimes(form: FormData) {
       },
     );
   revalidatePath("/", "layout");
+}
+
+/** Past games a crew can be copied from: the same sport (or show type, with no sport), newest first. */
+export async function crewSources(
+  eventId: number,
+): Promise<{ error?: string; games?: { id: number; title: string; callTime: string; crew: number }[] }> {
+  await requireRole("scheduler");
+  await requireHere(events, eventId);
+  const event = await getEvent(eventId);
+  if (!event) return { error: "That game is gone. Go back and refresh." };
+  const db = await getDb();
+  const rows = await db
+    .select({ id: events.id, title: events.title, callTime: events.callTime })
+    .from(events)
+    .where(
+      and(
+        await inDepartment(events.departmentId),
+        ne(events.id, eventId),
+        lt(events.callTime, event.callTime),
+        event.sport ? eq(events.sport, event.sport) : event.showTypeId ? eq(events.showTypeId, event.showTypeId) : undefined,
+        event.showTypeId ? eq(events.showTypeId, event.showTypeId) : undefined,
+      ),
+    )
+    .orderBy(desc(events.callTime))
+    .limit(12);
+  if (!rows.length) return { games: [] };
+  const crew = await db
+    .select({ eventId: shifts.eventId, personId: shifts.personId })
+    .from(shifts)
+    .where(
+      and(
+        inArray(
+          shifts.eventId,
+          rows.map((r) => r.id),
+        ),
+        eq(shifts.status, "confirmed"),
+      ),
+    );
+  return {
+    games: rows
+      .map((r) => ({ ...r, crew: crew.filter((c) => c.eventId === r.id && c.personId).length }))
+      .filter((r) => r.crew > 0)
+      .slice(0, 8),
+  };
+}
+
+/**
+ * Use Crew From (Jake, 2026-11-17): fills this game's empty spots with the people who worked the same positions on
+ * another game. Only people the crew picker would offer (qualified, free, under their hour limit) and only
+ * positions this person schedules. Nobody already on the game moves, and nothing is published.
+ */
+export async function copyCrewFrom(eventId: number, fromEventId: number): Promise<{ error?: string; ok?: string }> {
+  const v = await requireRole("scheduler");
+  await requireHere(events, eventId);
+  await requireHere(events, fromEventId);
+  const [event, from] = await Promise.all([getEvent(eventId), getEvent(fromEventId)]);
+  if (!event || !from) return { error: "That game is gone. Go back and refresh." };
+  const eligible = await eligibleByPosition(event);
+  const onGame = new Set(event.shifts.map((s) => s.personId).filter((p): p is number => !!p));
+  const fills: { shiftId: number; personId: number; name: string }[] = [];
+  const notFree: string[] = [];
+  for (const positionId of [...new Set(event.shifts.map((s) => s.positionId))]) {
+    if (!canSchedule(v, event.showTypeId, positionId)) continue;
+    const spots = event.shifts.filter((s) => s.positionId === positionId && !s.personId && !s.pickup);
+    if (!spots.length) continue;
+    const offered = new Map((eligible[positionId] ?? []).map((p) => [p.id, p.name]));
+    for (const s of from.shifts.filter((s) => s.positionId === positionId && s.personId && s.status === "confirmed")) {
+      if (!spots.length) break;
+      const pid = s.personId!;
+      if (onGame.has(pid)) continue;
+      if (!offered.has(pid)) {
+        notFree.push(s.personName ?? `#${pid}`);
+        continue;
+      }
+      fills.push({ shiftId: spots.shift()!.id, personId: pid, name: offered.get(pid)! });
+      onGame.add(pid);
+    }
+  }
+  if (!fills.length)
+    return {
+      error: notFree.length
+        ? `No one could be added. ${[...new Set(notFree)].join(", ")} ${notFree.length === 1 ? "isn't" : "aren't"} free or qualified for this game.`
+        : "There were no empty spots that game's crew could fill.",
+    };
+  const db = await getDb();
+  await db.transaction(async (tx) => {
+    for (const f of fills)
+      await tx
+        .update(shifts)
+        .set({ personId: f.personId, status: "confirmed", seenAt: null, publishedAt: null, ...NOT_RELEASED })
+        .where(and(eq(shifts.id, f.shiftId), isNull(shifts.personId)));
+  });
+  await audit("crew.copied", `${event.title}: used the crew from ${from.title} (added ${fills.map((f) => f.name).join(", ")}).`, { eventId });
+  revalidatePath("/", "layout");
+  const skipped = [...new Set(notFree)];
+  return {
+    ok: `Added ${fills.length} ${fills.length === 1 ? "person" : "people"} from ${from.title}.${
+      skipped.length ? ` Left out because they aren't free or qualified: ${skipped.join(", ")}.` : ""
+    } Check the crew, then publish when you're ready.`,
+  };
 }

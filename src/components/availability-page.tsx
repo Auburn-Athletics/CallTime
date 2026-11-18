@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AvailabilityWeek, type DayEntry } from "@/components/availability-week";
 import { MiniCalendar } from "@/components/mini-calendar";
 import { formatShortDay } from "@/lib/time";
+import { ImportClasses } from "@/components/import-classes";
 
 /** The calendar, the week of unavailable times, and the list of repeating times. */
 export function AvailabilityBody({
@@ -55,6 +56,7 @@ export function AvailabilityBody({
 
         <section className="card mt-6">
           <h2 className="border-b border-slate-100 p-4 font-semibold">Repeating times</h2>
+          <ImportClasses personId={person.id} token={token} prompt={!week.repeating.length} />
           {week.repeating.length ? (
             <ul className="divide-y divide-slate-100 text-sm">
               {week.repeating.map((r) => (
@@ -68,7 +70,7 @@ export function AvailabilityBody({
               ))}
             </ul>
           ) : (
-            <p className="p-4 text-sm text-slate-500">None yet. When adding a time, pick days under Repeat on for things like a class schedule.</p>
+            <p className="p-4 text-sm text-slate-500">None yet. Use Import Classes, or pick days under Repeat on when adding a time.</p>
           )}
         </section>
       </div>

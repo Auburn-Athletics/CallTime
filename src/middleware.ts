@@ -21,6 +21,8 @@ const PUBLIC = [
   // Error reports from the error pages, which can show before anyone signs in.
   /^\/api\/client-error$/,
   /^\/phone-view$/,
+  // The check link on a Work History PDF (src/lib/work-history.ts); it checks its own signature.
+  /^\/verify\/[\w-]+$/,
   /^\/join(\/|$)/,
   /^\/my\//,
   // Photos check for themselves: a signed-in person, or a My schedule link opened on this browser.

@@ -42,6 +42,9 @@ export async function upcomingShiftsFor(personId: number, fromDay: string, opts:
       // For its Matchup Preview (Jake, 2026-10-26).
       sport: events.sport,
       showTypeName: showTypes.name,
+      // Running Late (Jake, 2026-11-17).
+      runningLateMinutes: shifts.runningLateMinutes,
+      runningLateAt: shifts.runningLateAt,
     })
     .from(shifts)
     .innerJoin(events, eq(events.id, shifts.eventId))

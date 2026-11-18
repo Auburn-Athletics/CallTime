@@ -123,6 +123,13 @@ export const STARTER_TEMPLATES: Templates = {
     pushTitle: "{title}",
     pushBody: "{details}",
   },
+  // Running Late on game day (Jake, 2026-11-17).
+  running_late: {
+    subject: "{title}",
+    body: "Hi {first_name},\n\n{details}\n\n[Open the Game Day Board]({link})",
+    pushTitle: "{title}",
+    pushBody: "{details}",
+  },
   // To administrators (Jake, 2026-10-21).
   released: {
     subject: "{title}",

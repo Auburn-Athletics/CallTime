@@ -132,7 +132,7 @@ export function formatNumericDate(local: string, withYear = true): string {
   }
 }
 
-const zone = () => timePrefs().timeZone;
+export const zone = () => timePrefs().timeZone;
 
 const zoneFormats = new Map<string, Intl.DateTimeFormat>();
 const offsetCache = new Map<string, number>();

@@ -421,6 +421,13 @@
       "when": 1792940500000,
       "tag": "0059_availability_reminders",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1792940600000,
+      "tag": "0060_nov17_features",
+      "breakpoints": true
     }
   ]
 }

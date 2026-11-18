@@ -1,9 +1,9 @@
 import "server-only";
 import { cleanTabNames, type TabNames } from "@/lib/tab-names";
 import { parsePrefs, WIDGETS, type DashboardPrefs, type WidgetId } from "@/lib/dashboard-prefs";
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
-import { appSettings, type PersonType } from "@/db/schema";
+import { appSettings, people, type PersonType } from "@/db/schema";
 import { DEFAULT_NAV_COLOR, normalizeHex, textOn } from "@/lib/colors";
 import { features } from "@/lib/features";
 import { typeHourLimit } from "@/lib/employee-types";
@@ -80,6 +80,33 @@ export async function emailSender(): Promise<EmailSender> {
     .where(inArray(appSettings.key, ["emailFromName", "emailReplyTo", "feedbackCopyTo"]));
   const v = (k: string) => rows.find((r) => r.key === k)?.value.trim() || null;
   return { fromName: v("emailFromName"), replyTo: v("emailReplyTo"), feedbackCopy: v("feedbackCopyTo") };
+}
+
+/**
+ * The Game Day Contact (Admin settings › Scheduling, Jake 2026-11-17): the person crew call from Call Producer on game
+ * day. Only someone active with a phone number counts. null = not set, and no Call button shows.
+ */
+export const GAME_DAY_CONTACT_KEY = "gameDayContactId";
+
+export async function gameDayContactId(): Promise<number | null> {
+  const db = await getDb();
+  const [row] = await db
+    .select()
+    .from(appSettings)
+    .where(inArray(appSettings.key, [GAME_DAY_CONTACT_KEY]));
+  const n = Number(row?.value);
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+
+export async function gameDayContact(): Promise<{ id: number; firstName: string; lastName: string; phone: string } | null> {
+  const id = await gameDayContactId();
+  if (!id) return null;
+  const db = await getDb();
+  const [p] = await db
+    .select({ id: people.id, firstName: people.firstName, lastName: people.lastName, phone: people.phone, active: people.active })
+    .from(people)
+    .where(eq(people.id, id));
+  return p?.active && p.phone?.trim() ? { id: p.id, firstName: p.firstName, lastName: p.lastName, phone: p.phone.trim() } : null;
 }
 
 /** The logo ("logo") or background picture ("bg"), stored base64-encoded with its type. */

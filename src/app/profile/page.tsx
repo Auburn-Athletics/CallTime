@@ -18,6 +18,7 @@ import { ShowTipsAgain } from "@/components/tab-tips";
 import { signInMethods } from "@/lib/auth";
 import { PersonCertifications } from "@/components/certifications";
 import { Badges } from "@/components/achievements";
+import { QuietHoursForm } from "@/components/quiet-hours";
 import { achievementsOf } from "@/lib/achievements";
 import { certsOfPerson, missingCertsOf } from "@/lib/certifications";
 import { seasonStats } from "@/lib/season-stats";
@@ -64,6 +65,11 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
       </header>
 
       <SeasonStatsCard stats={season} name={me.firstName} badges={earned.length} />
+      <p className="-mt-2 mb-6 text-right text-sm">
+        <Link href="/wrap" className="font-medium text-brand hover:underline">
+          Semester Wrap ›
+        </Link>
+      </p>
 
       {saved && (
         <p className="mb-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">
@@ -91,6 +97,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             </div>
             <p className="mb-4 text-sm text-slate-500">How we let you know about your schedule. Tap one to choose what it tells you about.</p>
             <NotificationSettings prefs={prefs} email={me.email} vapidKey={publicKey} admin={me.role === "admin"} />
+            <QuietHoursForm from={me.quietFrom} to={me.quietTo} />
           </section>
 
           <section id="sign-in" className="card scroll-mt-4 p-5">
@@ -123,6 +130,16 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
               </div>
             </section>
           )}
+          <section id="work-history" className="card scroll-mt-4 p-5">
+            <h2 className="font-semibold">My Work History</h2>
+            <p className="mb-3 text-sm text-slate-500">
+              A one-page PDF of your games, hours, positions, certifications and achievements for a résumé or job application. It has a link an
+              employer can open to confirm it.
+            </p>
+            <a href="/profile/work-history.pdf" className="btn-secondary" download>
+              Download My Work History
+            </a>
+          </section>
           <DownloadShifts day={day} joinedOn={me.joinedOn} />
           <ShiftSections data={data} day={day} scheduleHref={`/my/${me.scheduleToken}`} own />
         </div>

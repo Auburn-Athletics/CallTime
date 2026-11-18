@@ -16,6 +16,7 @@ import { isDemo } from "@/lib/demo-mode";
 import { sendEmail } from "@/lib/email";
 import { isAdmin, viewer } from "@/lib/permissions";
 import { sendPushReport } from "@/lib/push";
+import { isHm } from "@/lib/quiet-hours";
 
 type Result = { error?: string; ok?: string } | null;
 
@@ -123,4 +124,21 @@ export async function emailPushSetupSteps(_prev: Result): Promise<Result> {
   for (const p of to) if (await sendEmail(p.email, "Turn on CallTime notifications", text)) sent++;
   await audit("notifications.setup_steps", `Emailed push notification setup steps to ${sent} ${sent === 1 ? "employee" : "employees"}.`);
   return sent ? { ok: `Sent to ${sent} ${sent === 1 ? "employee" : "employees"}.` } : { error: "No emails could be sent. Check the email settings." };
+}
+
+/** Profile › Notifications › Quiet Hours (Jake, 2026-11-17): no push between two times, or off. */
+export async function saveQuietHours(_prev: Result, form: FormData): Promise<Result> {
+  const person = await me();
+  const on = form.get("on") === "on";
+  const from = String(form.get("from") ?? "");
+  const to = String(form.get("to") ?? "");
+  if (on && (!isHm(from) || !isHm(to))) return { error: "Pick when quiet hours start and end." };
+  if (on && from === to) return { error: "Quiet hours need a different start and end." };
+  const db = await getDb();
+  await db
+    .update(people)
+    .set(on ? { quietFrom: from, quietTo: to } : { quietFrom: null, quietTo: null })
+    .where(eq(people.id, person.id));
+  revalidatePath("/profile");
+  return { ok: on ? "Saved. Push waits during quiet hours; shift reminders still come through." : "Saved. Quiet hours are off." };
 }

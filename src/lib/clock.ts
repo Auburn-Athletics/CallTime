@@ -30,3 +30,9 @@ export function workedHours(p: WithBreaks, now: string) {
 export function endBreakAt(p: WithBreaks, at: string) {
   return { breakSeconds: breakSecondsOf({ ...p, clockOut: null }, at), breakStartedAt: null };
 }
+
+/** Running Late (Jake, 2026-11-17): the choices, in minutes. */
+export const RUNNING_LATE_CHOICES = [5, 10, 15, 30, 45, 60] as const;
+/** Running Late opens this many minutes before a shift starts, and stays open this many after it starts. */
+export const LATE_OPENS_BEFORE = 180;
+export const LATE_OPEN_AFTER = 60;

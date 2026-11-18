@@ -8,6 +8,7 @@ import { sendPush } from "@/lib/push";
 import { emailHtml, emailText, fillTemplate, pushText, type TemplateShift, type Templates, withStarters } from "@/lib/notify-templates";
 import { nowLocal } from "@/lib/time";
 import { departmentName } from "@/lib/settings";
+import { inQuietHours, PUSH_ANYWAY } from "@/lib/quiet-hours";
 
 /** A person's notification settings: for each channel, the alerts that are on (all of them unless turned off). */
 export async function notifyPrefs(personId: number): Promise<NotifyPrefs> {
@@ -91,9 +92,12 @@ export async function notify(
       starts: message.starts,
     });
   const body = fill(template.body);
+  // Quiet Hours (Jake, 2026-11-17): no push overnight unless it's about a shift now; it goes by email instead.
+  const quiet = !PUSH_ANYWAY.includes(event) && inQuietHours(nowLocal().slice(11, 16), person.quietFrom, person.quietTo);
+  const byEmail = wants("email") || (quiet && wants("push"));
   const [email, push] = await Promise.all([
-    wants("email") ? sendEmail(person.email, pushText(fill(template.subject)).split("\n")[0], emailText(body), { html: emailHtml(body) }) : false,
-    wants("push")
+    byEmail ? sendEmail(person.email, pushText(fill(template.subject)).split("\n")[0], emailText(body), { html: emailHtml(body) }) : false,
+    wants("push") && !quiet
       ? sendPush(personId, {
           title: pushText(fill(template.pushTitle)),
           body: pushText(fill(template.pushBody)).slice(0, 1000),

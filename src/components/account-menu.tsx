@@ -7,6 +7,7 @@ import { signOut } from "@/app/actions";
 import type { FeedbackKind } from "@/app/feedback-actions";
 import { FeedbackDialog } from "@/components/feedback-dialog";
 import { HeaderRequests, type RequestLink } from "@/components/header-requests";
+import { GlobalSearch } from "@/components/global-search";
 import { pillText } from "@/lib/colors";
 import { Brand } from "@/components/nav";
 import { Avatar } from "@/components/ui";
@@ -108,6 +109,7 @@ export function AccountMenu({
       </Link>
       <div className="flex items-center gap-2 sm:gap-3">
         {/* On every page, not only the Dashboard (walkthrough, 2026-11-13). */}
+        <GlobalSearch light={!!topColor} />
         {requests && <HeaderRequests data={requests} kinds={requestKinds} links={requestLinks} />}
         <button
           type="button"

@@ -64,3 +64,6 @@ export function readSignedToken(token: string | undefined, now = Date.now()): st
   if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null;
   return Number(expires) > now ? value : null;
 }
+
+/** A short signature for a value that never expires (the Work History check link, 2026-11-17). */
+export const shortSignature = (value: string) => sign(value).slice(0, 16);

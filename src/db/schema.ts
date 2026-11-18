@@ -144,6 +144,9 @@ export const people = pgTable(
     removedAt: localTime("removed_at"),
     // When they first reviewed their notification settings (asked right after their first sign-in).
     notificationsSetAt: localTime("notifications_set_at"),
+    // Quiet Hours (Jake, 2026-11-17): no push from quietFrom to quietTo ("HH:MM", department time); null = off.
+    quietFrom: text("quiet_from"),
+    quietTo: text("quiet_to"),
     // Secret part of the person's "My schedule" link. Opening that link is how
     // the scheduler knows they have seen their shifts (until sign-in exists).
     scheduleToken: text("schedule_token")
@@ -395,6 +398,10 @@ export const shifts = pgTable(
     attendanceNote: text("attendance_note"),
     attendanceAt: localTime("attendance_at"),
     attendanceById: integer("attendance_by_id").references((): AnyPgColumn => people.id, { onDelete: "set null" }),
+    // Running Late (Jake, 2026-11-17): the person tapped Running Late on game day and said by how many minutes.
+    // Cleared when the shift goes to someone else (the same trigger as attendance, migration 0060_nov17_features).
+    runningLateMinutes: integer("running_late_minutes"),
+    runningLateAt: localTime("running_late_at"),
   },
   (t) => [index("shifts_event").on(t.eventId), index("shifts_person_starts").on(t.personId, t.startsAt), index("shifts_starts").on(t.startsAt)],
 );
@@ -667,6 +674,8 @@ export const notifyEvent = pgEnum("notify_event", [
   // Jake, 2026-11-13: a warning at 3 tardies in a semester, to the employee and to administrators.
   "tardy",
   "tardy_admin",
+  // Jake, 2026-11-17: a crew member taps Running Late on game day; administrators hear about it.
+  "running_late",
   // Jake, 2026-11-18: 3 days and 1 day before availability is due, to anyone who hasn't put it in.
   "availability_due",
 ]);
