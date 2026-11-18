@@ -12,7 +12,17 @@ import { DownloadButtons } from "./download-buttons";
 import { FoldOnPhone } from "./fold-on-phone";
 import { isAdmin } from "@/lib/permissions";
 import { PERIOD_LENGTHS } from "@/lib/rules";
-import { DEFAULT_PERIOD_START, kronosId, otherLabel, periodAfter, periodBefore, periodStartFor, periodTotals, pickPeriod } from "./totals";
+import {
+  DEFAULT_PERIOD_START,
+  kronosId,
+  missingKronosId,
+  otherLabel,
+  periodAfter,
+  periodBefore,
+  periodStartFor,
+  periodTotals,
+  pickPeriod,
+} from "./totals";
 import { features } from "@/lib/features";
 import { payrollChecks } from "@/lib/data/payroll-checks";
 import { FixBeforePayroll, problemCount } from "./fix-list";
@@ -34,7 +44,7 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
   const current = periodStartFor(today(), anchor);
   // The page opens on the last finished period: the one to send (walkthrough, 2026-11-13).
   const toSend = periodBefore(current, anchor);
-  const missingIds = rows.filter((r) => !kronosId(r)).length;
+  const missingIds = rows.filter(missingKronosId).length;
   const problems = problemCount(checks, missingIds, totals.unpriced);
   const lengthLabel = PERIOD_LENGTHS.find((p) => p.id === rules().periodLength)!.label.toLowerCase();
   const qs = `start=${from}`;
@@ -162,7 +172,9 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
                           </span>
                         )}
                       </td>
-                      <td className="px-2 py-2 text-slate-600 time">{kronosId(r) ?? <span className="text-amber-700">Missing</span>}</td>
+                      <td className="px-2 py-2 text-slate-600 time">
+                        {kronosId(r) ?? (missingKronosId(r) ? <span className="text-amber-700">Missing</span> : "—")}
+                      </td>
                       <td className="px-2 py-2 text-xs whitespace-nowrap text-slate-600">
                         {Object.entries(r.codes).map(([code, units]) => (
                           <span key={code} className="block">

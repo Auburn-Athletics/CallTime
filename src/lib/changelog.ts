@@ -9,6 +9,11 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-11-18",
+    for: "admin",
+    text: "Fix Before Payroll and the Pay Period table only flag a missing ID for students now. TES, PSC and full-time staff don't have one, so they're no longer counted as missing.",
+  },
+  {
     date: "2026-11-17",
     for: "employee",
     text: "Availability reminders: 3 days and 1 day before a month's availability is due, you get an email and push if you haven't put it in yet. Turn it off in Profile › Notifications.",

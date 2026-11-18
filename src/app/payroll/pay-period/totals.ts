@@ -26,6 +26,15 @@ export const kronosId = (p: { type: PersonType | null; employeeTypeId?: number |
   // Which ID an employee type sends is set on Staff › Employee Types (Jake, 2026-11-01).
   (kronosIdKind(p.type, p.employeeTypeId) === "banner" ? p.bannerId : p.employeeId) ?? p.employeeId ?? p.bannerId;
 
+/**
+ * Whether a missing Kronos ID should be flagged: students only. TES, PSC and full-time staff
+ * don't have an ID, so theirs is never counted as missing (Jake, 2026-11-18).
+ */
+export const needsKronosId = (p: { type: PersonType | null }) => p.type === "student";
+
+/** A student with no ID to send to Kronos. */
+export const missingKronosId = (p: Parameters<typeof kronosId>[0]) => needsKronosId(p) && !kronosId(p);
+
 export { DEFAULT_PERIOD_START, periodAfter, periodBefore, periodStartFor, pickPeriod } from "@/lib/pay-period";
 
 export type PeriodLine = {
