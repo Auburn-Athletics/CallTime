@@ -1,5 +1,5 @@
-import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
+import { ScheduleLinkGone, signInHref } from "@/components/schedule-link-notice";
 import { RequestLeave } from "@/components/leave-request";
 import { features } from "@/lib/features";
 import { viewer } from "@/lib/permissions";
@@ -21,20 +21,17 @@ const STATUS = {
 export default async function MyLeavePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const person = await personByScheduleToken(token);
-  if (!person) notFound();
+  if (!person) return <ScheduleLinkGone />;
   if (!features().leave) redirect(`/my/${token}`);
+  // Changes need a sign-in; the link alone only shows the schedule (security review, 2026-11-18).
+  const signedInHere = (await viewer())?.id === person.id;
+  if (!signedInHere) redirect(signInHref(`/my/${token}/leave`));
   const day = today();
   const leave = await listLeave({ personId: person.id });
   const upcoming = leave.filter((l) => l.endDay >= day);
-  const signedInHere = (await viewer())?.id === person.id;
 
   return (
     <div className="mx-auto max-w-xl">
-      {!signedInHere && (
-        <Link href={`/my/${token}`} className="mb-3 inline-block text-sm text-brand hover:underline">
-          ‹ My Schedule
-        </Link>
-      )}
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-3xl leading-none font-bold tracking-wide uppercase sm:text-4xl">My Leave</h1>

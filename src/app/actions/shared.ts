@@ -18,13 +18,13 @@ import {
   shifts,
   timePunches,
 } from "@/db/schema";
-import { openPunch, personByScheduleToken, shiftToClockInto } from "@/lib/data";
+import { openPunch, shiftToClockInto } from "@/lib/data";
+import { actingPerson } from "@/lib/schedule-link";
 import { parseRate } from "@/lib/money";
 import { rateField, rateKinds, startingHourly, type RateKind, BUILT_IN_RATES, isBuiltInRate } from "@/lib/pay";
 import { audit } from "@/lib/audit";
 import { isUniqueViolation } from "@/lib/db-errors";
 import { canManageGames, canSchedule, PermissionError, requireRole, requirePower } from "@/lib/permissions";
-import { currentPerson } from "@/lib/session";
 import { nowLocal } from "@/lib/time";
 import { endBreakAt } from "@/lib/clock";
 
@@ -38,7 +38,7 @@ export const optional = z
 export const id = z.coerce.number().int().positive();
 
 // Permissions: every action below checks who is signed in (see lib/permissions).
-// Actions from a crew member's My schedule link are allowed by the link itself.
+// A crew member's My schedule link only views; their own changes need them signed in (see clockPerson).
 
 export const OUT_OF_SCOPE = "That show type or position isn't in your scheduler permissions.";
 
@@ -87,11 +87,12 @@ export async function positionName(positionId: number) {
 
 export type ClockResult = { error?: string; ok?: string } | null;
 
-/** Whose clock it is: the crew member's My schedule link, or whoever is signed in. */
+/**
+ * Whose clock it is: whoever is signed in. A My schedule link only views (security review, 2026-11-18), so a
+ * form from that page, which sends its token, also needs the link to be the signed-in person's own.
+ */
 export async function clockPerson(form: FormData) {
-  const token = String(form.get("token") ?? "");
-  const person = token ? await personByScheduleToken(token) : await currentPerson();
-  return person?.active && person.approved ? person : null;
+  return actingPerson(String(form.get("token") ?? ""));
 }
 
 /** Clears a shift's release when a scheduler changes who is on it. */

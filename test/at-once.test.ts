@@ -34,8 +34,11 @@ describe("everyone at once", () => {
   it("files a pickup request once when the button is tapped three times", async () => {
     const id = await game("Double Tap", time.addDays(time.today(), 5), 1);
     await actions.saveCrew(null, form({ eventId: id, positionId: d.camera.id, personIds: [], openShifts: 1, intent: "publish" }));
+    // From Ben's My schedule page, signed in (a link alone only views, 2026-11-18).
+    await signInAs(d.ben.id);
     const tap = () => actions.pickUpShift(null, form({ token: d.ben.scheduleToken, eventId: id, positionId: d.camera.id }));
     const results = await Promise.all([tap(), tap(), tap()]);
+    await signInAs(d.admin.id);
     expect(results.every((r) => r?.ok)).toBe(true);
     expect(await pendingFor(id)).toHaveLength(1);
   });
@@ -43,7 +46,9 @@ describe("everyone at once", () => {
   it("puts a person on only one spot when an approval is sent twice at once", async () => {
     const id = await game("Two Spots", time.addDays(time.today(), 6), 2);
     await actions.saveCrew(null, form({ eventId: id, positionId: d.camera.id, personIds: [], openShifts: 2, intent: "publish" }));
+    await signInAs(d.cal.id);
     await actions.pickUpShift(null, form({ token: d.cal.scheduleToken, eventId: id, positionId: d.camera.id }));
+    await signInAs(d.admin.id);
     const [req] = await pendingFor(id);
     const results = await Promise.all([1, 2, 3].map(() => actions.approvePickup(null, form({ id: req.id }))));
     expect(results.filter((r) => r?.ok)).toHaveLength(1);
@@ -54,9 +59,12 @@ describe("everyone at once", () => {
   it("fills the one open spot once when every crew member asks and it's approved for all of them at once", async () => {
     const id = await game("Last Spot", time.addDays(time.today(), 7), 1);
     await actions.saveCrew(null, form({ eventId: id, positionId: d.camera.id, personIds: [], openShifts: 1, intent: "publish" }));
-    await Promise.all(
-      [d.ann, d.ben, d.cal].map((p) => actions.pickUpShift(null, form({ token: p.scheduleToken, eventId: id, positionId: d.camera.id }))),
-    );
+    // Each signed in on their own phone; the test's one cookie jar asks one after another, then approves all at once.
+    for (const p of [d.ann, d.ben, d.cal]) {
+      await signInAs(p.id);
+      await actions.pickUpShift(null, form({ token: p.scheduleToken, eventId: id, positionId: d.camera.id }));
+    }
+    await signInAs(d.admin.id);
     const asks = await pendingFor(id);
     expect(asks).toHaveLength(3);
     const results = await Promise.all(asks.map((r) => actions.approvePickup(null, form({ id: r.id }))));
@@ -101,10 +109,13 @@ describe("everyone at once", () => {
       .values(Array.from({ length: 15 }, (_, i) => ({ firstName: `Rush${i}`, lastName: "Tester", email: `rush${i}@example.edu`, type: "student" as const, role: "scheduler" as const })))
       .returning();
     await d.db.insert(d.s.personPositions).values(people.map((p) => ({ personId: p.id, positionId: d.office.id, hourlyRateCents: 1100 })));
-    // Office Hours, which schedulers clock into without a shift. Each person taps twice, everyone at the same moment.
-    await Promise.all(
-      people.flatMap((p) => [1, 2].map(() => actions.clockIn(null, form({ token: p.scheduleToken!, positionId: d.office.id, anytime: "1" })))),
-    );
+    // Office Hours, which schedulers clock into without a shift. Each person, signed in, taps twice at the same moment
+    // (the test's one cookie jar means one person after another).
+    for (const p of people) {
+      await signInAs(p.id);
+      await Promise.all([1, 2].map(() => actions.clockIn(null, form({ token: p.scheduleToken!, positionId: d.office.id, anytime: "1" }))));
+    }
+    await signInAs(d.admin.id);
     const open = await d.db.select().from(d.s.timePunches);
     for (const p of people) expect(open.filter((x) => x.personId === p.id && !x.clockOut)).toHaveLength(1);
   });

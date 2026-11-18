@@ -14,6 +14,15 @@ let day: string;
 let eventId: number;
 
 const shiftsOf = async (id: number) => (await data.getEvent(id))!.shifts;
+/** Runs a crew member's action signed in as them (a My schedule link alone only views, 2026-11-18), then back as the admin. */
+async function as<T>(personId: number, run: () => Promise<T>) {
+  await signInAs(personId);
+  try {
+    return await run();
+  } finally {
+    await signInAs(d.admin.id);
+  }
+}
 const notesFor = async (personId: number) => (await data.notificationsFor(personId, 20)).map((n) => n.message).join("\n---\n");
 
 async function newGame(title: string, on: string, cameras = 2) {
@@ -87,12 +96,14 @@ describe("releasing and picking up shifts", () => {
   it("lets crew release a shift, telling coworkers who could take it", async () => {
     const shift = (await shiftsOf(eventId)).find((s) => s.personId === d.ann.id)!;
     // The release box lists who can work it; Ben is already on the game, so he isn't one of them.
-    const listed = await actions.releaseCandidates(shift.id, d.ann.scheduleToken);
+    const listed = await as(d.ann.id, () => actions.releaseCandidates(shift.id, d.ann.scheduleToken));
     expect(listed.people?.map((p) => p.id)).toEqual([d.cal.id]);
-    const unpicked = await actions.releaseShift(null, form({ token: d.ann.scheduleToken, shiftId: shift.id, note: "Exam" }));
+    const unpicked = await as(d.ann.id, () => actions.releaseShift(null, form({ token: d.ann.scheduleToken, shiftId: shift.id, note: "Exam" })));
     expect(unpicked?.error).toMatch(/at least one person/);
     // Only checked people who can still work it are sent the shift.
-    const r = await actions.releaseShift(null, form({ token: d.ann.scheduleToken, shiftId: shift.id, note: "Exam", sendTo: [d.cal.id, d.ben.id] }));
+    const r = await as(d.ann.id, () =>
+      actions.releaseShift(null, form({ token: d.ann.scheduleToken, shiftId: shift.id, note: "Exam", sendTo: [d.cal.id, d.ben.id] })),
+    );
     expect(r?.ok).toMatch(/released and was sent to Cal/);
     expect((await shiftsOf(eventId)).find((s) => s.id === shift.id)!.releasedTo).toEqual([d.cal.id]);
     expect(await notesFor(d.cal.id)).toContain("Shift available: Volleyball vs. LSU");
@@ -103,12 +114,12 @@ describe("releasing and picking up shifts", () => {
 
   it("sends a pickup request an administrator approves, then blocks the releaser's time", async () => {
     const shift = (await shiftsOf(eventId)).find((s) => s.personId === d.ann.id)!;
-    const r = await actions.pickUpShift(null, form({ token: d.cal.scheduleToken, released: "1", shiftId: shift.id }));
+    const r = await as(d.cal.id, () => actions.pickUpShift(null, form({ token: d.cal.scheduleToken, released: "1", shiftId: shift.id })));
     expect(r?.ok).toMatch(/Request sent/);
     expect((await shiftsOf(eventId)).find((s) => s.id === shift.id)!.personId).toBe(d.ann.id);
     expect((await data.openShiftsFor(d.cal.id, time.nowLocal())).find((o) => o.shiftId === shift.id)?.requested).toBe(true);
     // Ben is on the game already, so he can't ask for it.
-    expect((await actions.pickUpShift(null, form({ token: d.ben.scheduleToken, released: "1", shiftId: shift.id })))?.error).toBeTruthy();
+    expect((await as(d.ben.id, () => actions.pickUpShift(null, form({ token: d.ben.scheduleToken, released: "1", shiftId: shift.id }))))?.error).toBeTruthy();
 
     const { releases } = await data.adminRequests(time.nowLocal());
     const release = releases.find((x) => x.shiftId === shift.id)!;
@@ -130,9 +141,13 @@ describe("releasing and picking up shifts", () => {
 
   it("lets crew take back a released shift before anyone picks it up", async () => {
     const shift = (await shiftsOf(eventId)).find((s) => s.personId === d.ben.id)!;
-    expect((await actions.releaseShift(null, form({ token: d.ben.scheduleToken, shiftId: shift.id })))?.error).toMatch(/reason/);
-    expect((await actions.releaseShift(null, form({ token: d.ben.scheduleToken, shiftId: shift.id, note: "Sick" })))?.ok).toMatch(/released/);
-    expect((await actions.takeBackShift(null, form({ token: d.ben.scheduleToken, shiftId: shift.id })))?.ok).toMatch(/took the shift back/);
+    expect((await as(d.ben.id, () => actions.releaseShift(null, form({ token: d.ben.scheduleToken, shiftId: shift.id }))))?.error).toMatch(/reason/);
+    expect((await as(d.ben.id, () => actions.releaseShift(null, form({ token: d.ben.scheduleToken, shiftId: shift.id, note: "Sick" }))))?.ok).toMatch(
+      /released/,
+    );
+    expect((await as(d.ben.id, () => actions.takeBackShift(null, form({ token: d.ben.scheduleToken, shiftId: shift.id }))))?.ok).toMatch(
+      /took the shift back/,
+    );
     const after = (await shiftsOf(eventId)).find((s) => s.id === shift.id)!;
     expect(after.personId).toBe(d.ben.id);
     expect(after.releasedAt).toBeNull();
@@ -158,10 +173,8 @@ describe("releasing and picking up shifts", () => {
     const r = await actions.saveCrew(null, form({ eventId: next, positionId: d.camera.id, personIds: [d.ann.id], openShifts: 2, intent: "publish" }));
     expect(r.ok).toMatch(/Published/);
     expect(await notesFor(d.ben.id)).toContain("Open shifts you can pick up");
-    const [first, second] = await Promise.all([
-      actions.pickUpShift(null, form({ token: d.ben.scheduleToken, eventId: next, positionId: d.camera.id })),
-      actions.pickUpShift(null, form({ token: d.cal.scheduleToken, eventId: next, positionId: d.camera.id })),
-    ]);
+    const first = await as(d.ben.id, () => actions.pickUpShift(null, form({ token: d.ben.scheduleToken, eventId: next, positionId: d.camera.id })));
+    const second = await as(d.cal.id, () => actions.pickUpShift(null, form({ token: d.cal.scheduleToken, eventId: next, positionId: d.camera.id })));
     expect(first?.ok).toMatch(/Request sent/);
     expect(second?.ok).toMatch(/Request sent/);
     const { open } = await data.adminRequests(time.nowLocal());
@@ -176,7 +189,7 @@ describe("releasing and picking up shifts", () => {
     expect((await data.openShiftsFor(d.cal.id, time.nowLocal())).find((o) => o.eventId === next)?.requested).toBe(false);
     expect((await data.adminRequests(time.nowLocal())).open.some((q) => q.eventId === next)).toBe(false);
     // Cal asks again and is approved for the last spot.
-    await actions.pickUpShift(null, form({ token: d.cal.scheduleToken, eventId: next, positionId: d.camera.id }));
+    await as(d.cal.id, () => actions.pickUpShift(null, form({ token: d.cal.scheduleToken, eventId: next, positionId: d.camera.id })));
     const again = (await data.adminRequests(time.nowLocal())).open.find((q) => q.eventId === next)!;
     expect((await actions.approvePickup(null, form({ id: again.id })))?.ok).toMatch(/Approved/);
     const cams = (await shiftsOf(next)).filter((s) => s.positionId === d.camera.id);

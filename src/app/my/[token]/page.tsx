@@ -1,19 +1,12 @@
 import Link from "next/link";
 import { headers } from "next/headers";
-import { notFound } from "next/navigation";
 import { Avatar, ShowTypeChip } from "@/components/ui";
-import { ClockCard } from "@/components/clock-card";
 import { features } from "@/lib/features";
-import { LocationWatcher } from "@/components/location-watcher";
 import { OfflineSaver } from "@/components/offline-saver";
-import { autoClockOutOn } from "@/lib/settings";
 import { viewer } from "@/lib/permissions";
-import { OpenShifts } from "@/components/open-shifts";
-import { Polls } from "@/components/polls";
-import { pollsFor } from "@/lib/polls";
 import { ReleaseShift } from "@/components/release-shift";
-import { SwapRequests, SwapShift } from "@/components/swap-shift";
-import { swapItemsFor } from "@/lib/swaps";
+import { SwapShift } from "@/components/swap-shift";
+import { ScheduleLinkGone, SignInToChange } from "@/components/schedule-link-notice";
 import { CrewList } from "@/components/crew-list";
 import { MatchupPreview } from "@/components/matchup-preview";
 import { ShiftDetails } from "@/components/shift-details";
@@ -25,9 +18,7 @@ import {
   recentShiftsFor,
   listShowTypes,
   markShiftsSeen,
-  clockState,
   notificationsFor,
-  openShiftsFor,
   personByScheduleToken,
   upcomingShiftsFor,
 } from "@/lib/data";
@@ -38,11 +29,14 @@ export const metadata = { title: "My Schedule", robots: { index: false } };
 /**
  * A crew member's own upcoming shifts, reached by their private link. Opening
  * it marks those shifts as seen, which puts the eye on them for the scheduler.
+ * The link only shows (security review, 2026-11-18): releasing and swapping here need them signed in, and
+ * the clock, open shifts, swaps and polls are on their Dashboard.
  */
 export default async function MySchedulePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const person = await personByScheduleToken(token);
-  if (!person) notFound();
+  // A year old, reset, or the account turned off: say how to get the current link instead of a bare "not found".
+  if (!person) return <ScheduleLinkGone />;
 
   const day = today();
   await markShiftsSeen(person.id, day, nowLocal());
@@ -55,16 +49,10 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
   ]);
   const ownDetails = await gameShiftDetails(shifts.map((s) => s.eventId));
   const detailsOf = (s: (typeof shifts)[number]) => shiftDetailsFor(detailTemplates, s, ownDetails.get(s.eventId));
-  const [clock, offers, swaps, polls] = await Promise.all([
-    clockState(person.id, nowLocal()),
-    openShiftsFor(person.id, nowLocal()),
-    swapItemsFor(person.id),
-    // Voting only here; administrators manage polls from the Dashboard.
-    person.active ? pollsFor(person.id, "employee") : [],
-  ]);
   // Signed in as this person, the clock, open shifts, swaps and polls are on their Dashboard, so My Schedule is
-  // just the schedule (walkthrough, 2026-11-13). The link alone, with no sign-in, still has everything.
-  const signedInHere = (await viewer())?.id === person.id;
+  // just the schedule (walkthrough, 2026-11-13). The link alone only shows it (security review, 2026-11-18).
+  const me = await viewer();
+  const signedInHere = me?.id === person.id;
   const past = (await recentShiftsFor(person.id, day, 8)).filter((s) => s.status !== "declined");
   const typeById = new Map(showTypes.map((t) => [t.id, t]));
   const now = nowLocal();
@@ -78,29 +66,10 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
           <h1 className="font-display text-3xl leading-none font-bold tracking-wide uppercase sm:text-4xl">My Schedule</h1>
           <p className="mt-1 text-sm text-slate-500">{person.name}</p>
         </div>
-        {!signedInHere && (
-          <div className="ml-auto flex flex-wrap gap-2">
-            {features().leave && (
-              <Link href={`/my/${token}/leave`} className="btn-secondary">
-                My Leave
-              </Link>
-            )}
-            {features().availability && (
-              <Link href={`/my/${token}/availability`} className="btn-secondary">
-                My Availability
-              </Link>
-            )}
-          </div>
-        )}
       </div>
 
       {/* Signed in, the layout already saves the offline call sheet; a My schedule link alone saves its own. */}
-      {(await viewer())?.id !== person.id && <OfflineSaver token={token} />}
-      {features().clockIn && !signedInHere && <ClockCard state={clock} token={token} />}
-      {/* Signed in as this person, the layout already watches; a My schedule link alone needs its own. */}
-      {features().clockIn && (await viewer())?.id !== person.id && (await autoClockOutOn()) && (
-        <LocationWatcher token={token} active={!!clock.open} />
-      )}
+      {!signedInHere && <OfflineSaver token={token} />}
       {signedInHere ? (
         <p className="mb-4 text-sm text-slate-500">
           Clock in, open shifts, swaps and polls are on your{" "}
@@ -110,11 +79,7 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
           .
         </p>
       ) : (
-        <>
-          <OpenShifts offers={offers} token={token} />
-          <SwapRequests items={swaps} token={token} />
-          <Polls polls={polls} now={now} token={token} />
-        </>
+        <SignInToChange path={`/my/${token}`} firstName={person.firstName} someoneElse={!!me} />
       )}
 
       {notes[0] && !signedInHere && (
@@ -151,7 +116,7 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
                 </div>
               </div>
               {s.notes && <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-sm whitespace-pre-line text-slate-700">{s.notes}</p>}
-              {s.startsAt > now ? (
+              {signedInHere && s.startsAt > now ? (
                 <ReleaseShift
                   shiftId={s.id}
                   released={!!s.releasedAt}
@@ -217,7 +182,9 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
         </div>
       </section>
 
-      <p className="mt-6 text-center text-xs text-slate-500">Keep this link private. It shows your schedule without signing in.</p>
+      <p className="mt-6 text-center text-xs text-slate-500">
+        Keep this link private. It shows your schedule without signing in, and stops working after a year.
+      </p>
     </div>
   );
 }

@@ -62,7 +62,9 @@ describe("offline call sheet", () => {
     const { GET } = await import("@/app/api/call-sheet/route");
     await signInAs(null);
     expect((await GET(new Request("http://x/api/call-sheet"))).status).toBe(401);
-    const sheet = await (await GET(new Request(`http://x/api/call-sheet?token=${d.ann.scheduleToken}`))).json();
+    // The link's token comes in a header, never the address (2026-11-18).
+    expect((await GET(new Request(`http://x/api/call-sheet?token=${d.ann.scheduleToken}`))).status).toBe(401);
+    const sheet = await (await GET(new Request("http://x/api/call-sheet", { headers: { "x-schedule-token": d.ann.scheduleToken } }))).json();
     expect(sheet.name).toBe("Ann Tester");
     expect(sheet.shifts).toHaveLength(1);
     expect(sheet.shifts[0]).toMatchObject({ title: "Soccer vs. Tech", position: "Camera", notes: "Park in Lot B" });
