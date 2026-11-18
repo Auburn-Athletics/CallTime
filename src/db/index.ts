@@ -8,6 +8,7 @@ import { DEFAULT_TIME_PREFS, setTimePrefs } from "@/lib/time";
 import { FEATURE_KEYS, setFeatures } from "@/lib/features";
 import { parseRules, RULE_KEYS, setRules } from "@/lib/rules";
 import { setCustomShowColors } from "@/lib/show-colors";
+import { isDemo } from "@/lib/demo-mode";
 import * as schema from "./schema";
 import { migrateInSteps } from "./migrate-steps";
 
@@ -33,11 +34,12 @@ async function connect(): Promise<Db> {
     const { migrate } = await import("drizzle-orm/node-postgres/migrator");
     // Idle connections close after 20 seconds (a server copy can sit idle a long time and the network may drop
     // them quietly), connecting gives up after 10 seconds, and no single query may take more than 30.
-    // Like the postgres package, sslmode=require encrypts without checking the certificate (Supabase's isn't public).
+    // Any sslmode but "disable" encrypts and checks the database's certificate (security review, 2026-11).
+    // Supabase signs its certificates with its own authority, so give that certificate in DATABASE_CA_CERT.
     const parsed = new URL(url);
     const sslmode = parsed.searchParams.get("sslmode");
     parsed.searchParams.delete("sslmode");
-    const ssl = sslmode && sslmode !== "disable" ? { rejectUnauthorized: false } : undefined;
+    const ssl = sslmode && sslmode !== "disable" ? sslOptions() : undefined;
     const pool = new Pool({
       connectionString: parsed.toString(),
       ssl,
@@ -62,6 +64,11 @@ async function connect(): Promise<Db> {
     return db as unknown as Db;
   }
 
+  // A live server with no DATABASE_URL would quietly keep everything in a folder that disappears with it,
+  // so that's refused. The demo site, an explicit ALLOW_EMBEDDED_DB=1 and `next build` (which has no database) may.
+  if (!embeddedDbAllowed())
+    throw new Error("DATABASE_URL is not set. A production server needs a real database (set ALLOW_EMBEDDED_DB=1 to use the embedded one anyway).");
+
   const { PGlite } = await import("@electric-sql/pglite");
   const { drizzle } = await import("drizzle-orm/pglite");
   const { migrate } = await import("drizzle-orm/pglite/migrator");
@@ -71,6 +78,38 @@ async function connect(): Promise<Db> {
   const db = drizzle(new PGlite(dataDir), { schema });
   await migrate(db, { migrationsFolder });
   return db as unknown as Db;
+}
+
+/** Whether the embedded database may be used: anywhere but a production server, unless that's said outright. */
+export function embeddedDbAllowed(env: NodeJS.ProcessEnv = process.env) {
+  return (
+    env.NODE_ENV !== "production" ||
+    isDemo() ||
+    env.ALLOW_EMBEDDED_DB === "1" ||
+    env.NEXT_PHASE === "phase-production-build"
+  );
+}
+
+/**
+ * How to check the database's certificate. DATABASE_CA_CERT holds the certificate of the authority that signed
+ * it (the PEM text, or that text base64-encoded, since some hosts mangle line breaks). Without it, the computer's
+ * own list of authorities is used. DATABASE_SSL_NO_VERIFY=1 turns the check off (still encrypted), and says so loudly.
+ */
+export function sslOptions(env: NodeJS.ProcessEnv = process.env): { ca?: string; rejectUnauthorized: boolean } {
+  const raw = env.DATABASE_CA_CERT?.trim();
+  if (raw) {
+    const ca = raw.includes("-----BEGIN") ? raw.replace(/\\n/g, "\n") : Buffer.from(raw, "base64").toString("utf8");
+    if (!ca.includes("-----BEGIN CERTIFICATE-----")) throw new Error("DATABASE_CA_CERT is not a PEM certificate (or base64 of one).");
+    return { ca, rejectUnauthorized: true };
+  }
+  if (env.DATABASE_SSL_NO_VERIFY === "1") {
+    console.warn(
+      "WARNING: DATABASE_SSL_NO_VERIFY=1 — the database's certificate is NOT checked, so a machine in the middle could read " +
+        "or change every query. Set DATABASE_CA_CERT to the Supabase CA certificate and remove DATABASE_SSL_NO_VERIFY.",
+    );
+    return { rejectUnauthorized: false };
+  }
+  return { rejectUnauthorized: true };
 }
 
 /** Whether the database is missing any update in the drizzle folder (drizzle notes each one it ran). */
