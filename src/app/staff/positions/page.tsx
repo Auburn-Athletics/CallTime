@@ -1,4 +1,4 @@
-import { count, eq } from "drizzle-orm";
+import { count } from "drizzle-orm";
 import { deletePosition } from "@/app/actions";
 import { getDb } from "@/db";
 import { shifts } from "@/db/schema";

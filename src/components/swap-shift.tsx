@@ -66,6 +66,7 @@ function SwapShiftButton({ shiftId, label, token }: { shiftId: number; label: st
         {sending ? "Asking…" : "Swap Shift"}
       </button>
       {state && <div className="basis-full">{message(state)}</div>}
+      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- clicking the backdrop is a mouse shortcut; Escape closes the dialog */}
       <dialog
         ref={dialog}
         aria-label="Swap Shift"

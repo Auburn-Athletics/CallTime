@@ -75,7 +75,7 @@ body {
   }
 }
 @utility input {
-  @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none;
+  @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-brand focus:outline-2 focus:outline-offset-2 focus:outline-brand;
 }
 @utility label {
   @apply mb-1 block text-sm font-medium text-slate-700;
@@ -245,6 +245,20 @@ html[data-bg="full"]
 th[data-sortable] {
   cursor: pointer;
   user-select: none;
+}
+/* The heading's text sits in a button (for keyboards and screen readers) that looks like the plain heading. */
+th[data-sortable] > button[data-sort-button] {
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+  border-radius: 0.25rem;
+}
+th[data-sortable] > button[data-sort-button]:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
 }
 th[data-sortable]:hover {
   text-decoration: underline;
@@ -456,6 +470,10 @@ html[data-theme="dark"] .btn-primary:hover {
 }
 html[data-theme="dark"] :is(.border-brand, .focus\:border-brand:focus) {
   border-color: color-mix(in srgb, var(--color-brand) 50%, #fff);
+}
+/* Focus outlines (a solid 2px line, at least 3:1 against the page) are lightened the same way on dark pages. */
+html[data-theme="dark"] :is(.input:focus, .focus-visible\:outline-brand:focus-visible) {
+  outline-color: color-mix(in srgb, var(--color-brand) 50%, #fff);
 }
 
 /*

@@ -81,7 +81,7 @@ async function connect(): Promise<Db> {
 }
 
 /** Whether the embedded database may be used: anywhere but a production server, unless that's said outright. */
-export function embeddedDbAllowed(env: NodeJS.ProcessEnv = process.env) {
+export function embeddedDbAllowed(env: Record<string, string | undefined> = process.env) {
   return (
     env.NODE_ENV !== "production" ||
     isDemo() ||
@@ -95,7 +95,7 @@ export function embeddedDbAllowed(env: NodeJS.ProcessEnv = process.env) {
  * it (the PEM text, or that text base64-encoded, since some hosts mangle line breaks). Without it, the computer's
  * own list of authorities is used. DATABASE_SSL_NO_VERIFY=1 turns the check off (still encrypted), and says so loudly.
  */
-export function sslOptions(env: NodeJS.ProcessEnv = process.env): { ca?: string; rejectUnauthorized: boolean } {
+export function sslOptions(env: Record<string, string | undefined> = process.env): { ca?: string; rejectUnauthorized: boolean } {
   const raw = env.DATABASE_CA_CERT?.trim();
   if (raw) {
     const ca = raw.includes("-----BEGIN") ? raw.replace(/\\n/g, "\n") : Buffer.from(raw, "base64").toString("utf8");

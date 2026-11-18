@@ -234,6 +234,7 @@ function Dialog({
   children: React.ReactNode;
 }) {
   return (
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- clicking the backdrop is a mouse shortcut; Escape closes the dialog
     <dialog
       ref={dialogRef}
       aria-label={title}

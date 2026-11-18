@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, expect, it } from "vitest";
 import { form, redirectOf, seedDepartment, signInAs } from "./harness";
 
 // Schedulers publish their trainings and Office Hours, not games (Jake, 2026-10-21).

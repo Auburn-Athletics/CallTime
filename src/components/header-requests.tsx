@@ -188,6 +188,7 @@ function RequestsDialog({ which, onClose, children }: { which: Which | null; onC
   }, [which]);
   const copy = shown && TITLES[shown];
   return (
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- clicking the backdrop is a mouse shortcut; Escape closes the dialog
     <dialog
       ref={dialog}
       aria-label={copy?.title}

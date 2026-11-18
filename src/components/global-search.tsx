@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { searchEverything, type SearchHit } from "@/app/search-actions";
 
 /**
@@ -15,7 +15,13 @@ export function GlobalSearch({ light }: { light?: boolean }) {
   const [active, setActive] = useState(0);
   const [pending, start] = useTransition();
   const input = useRef<HTMLInputElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  // Where focus was before the search opened (the button, or wherever Ctrl+K was pressed); it goes back there on close.
+  const opener = useRef<HTMLElement | null>(null);
   const router = useRouter();
+  const listId = useId();
+  const optionId = (n: number) => `${listId}-${n}`;
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -27,8 +33,14 @@ export function GlobalSearch({ light }: { light?: boolean }) {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, []);
+  // A native modal dialog (as in the crew picker) keeps Tab inside it and hides the rest of the page from screen readers.
   useEffect(() => {
-    if (open) setTimeout(() => input.current?.focus(), 0);
+    const d = dialog.current;
+    if (!open || !d || d.open) return;
+    const focused = document.activeElement;
+    opener.current = focused instanceof HTMLElement && focused !== document.body ? focused : trigger.current;
+    d.showModal();
+    input.current?.focus();
   }, [open]);
   useEffect(() => {
     if (!q.trim()) {
@@ -46,26 +58,48 @@ export function GlobalSearch({ light }: { light?: boolean }) {
     return () => clearTimeout(t);
   }, [q]);
 
-  const close = () => {
+  const close = () => dialog.current?.close();
+  // Runs however the dialog closes (Escape, the backdrop, a result).
+  const onClose = () => {
     setOpen(false);
     setQ("");
     setHits([]);
+    opener.current?.focus();
   };
   const go = (h: SearchHit) => {
+    // Going to another page: focus belongs there, not back on the button.
+    opener.current = null;
     close();
     // Settings links carry ?section= and a #card, which a full load follows best (as Admin settings' own search does).
     if (h.href.includes("#")) window.location.href = h.href;
     else router.push(h.href);
   };
+  // Results come in groups (People, Games…), each labelled by its name.
+  const groups: { name: string; items: { hit: SearchHit; n: number }[] }[] = [];
+  hits.forEach((hit, n) => {
+    const last = groups[groups.length - 1];
+    if (last?.name === hit.group) last.items.push({ hit, n });
+    else groups.push({ name: hit.group, items: [{ hit, n }] });
+  });
+  const expanded = open && hits.length > 0;
+  const status = !q.trim()
+    ? "Type a name, a game, or a word like “payroll”."
+    : hits.length
+      ? `${hits.length} result${hits.length === 1 ? "" : "s"}. Arrow keys move, Enter opens.`
+      : pending
+        ? ""
+        : `Nothing matches “${q.trim()}”. Try another word.`;
 
   return (
     <>
       <button
+        ref={trigger}
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Search (Ctrl+K)"
+        aria-haspopup="dialog"
         title="Search (Ctrl+K)"
-        className={`flex h-10 items-center gap-2 rounded-full px-3 text-sm ring-brand/30 hover:ring-4 focus-visible:ring-4 ${
+        className={`flex h-10 items-center gap-2 rounded-full px-3 text-sm ring-brand/30 hover:ring-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current ${
           // The bar is colored on phones, and on computers too when there's a secondary color.
           light ? "bg-white/15 text-current" : "bg-white/15 text-current md:bg-slate-100 md:text-slate-600"
         }`}
@@ -77,22 +111,31 @@ export function GlobalSearch({ light }: { light?: boolean }) {
         <span className="hidden lg:inline">Search</span>
         <kbd className="hidden rounded border border-current/30 px-1 text-xs opacity-70 lg:inline">Ctrl K</kbd>
       </button>
-      {open && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center bg-slate-900/40 p-4 pt-[10vh]" onClick={close}>
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Search"
-            className="w-full max-w-xl overflow-hidden rounded-xl bg-white text-slate-900 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
+      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- clicking the backdrop is a mouse shortcut; Escape closes the dialog */}
+      <dialog
+        ref={dialog}
+        onClose={onClose}
+        aria-label="Search"
+        className="mx-auto mt-[10vh] w-[min(36rem,calc(100vw-2rem))] overflow-hidden rounded-xl bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-900/40"
+        onClick={(e) => e.target === dialog.current && close()}
+      >
+        {open && (
+          <>
             <input
               ref={input}
               type="search"
+              role="combobox"
+              aria-expanded={expanded}
+              aria-controls={listId}
+              aria-autocomplete="list"
+              aria-activedescendant={expanded && hits[active] ? optionId(active) : undefined}
               value={q}
               onChange={(e) => setQ(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Escape") close();
+                if (e.key === "Escape") {
+                  e.preventDefault();
+                  close();
+                }
                 if (e.key === "ArrowDown") {
                   e.preventDefault();
                   setActive((a) => Math.min(hits.length - 1, a + 1));
@@ -101,38 +144,51 @@ export function GlobalSearch({ light }: { light?: boolean }) {
                   e.preventDefault();
                   setActive((a) => Math.max(0, a - 1));
                 }
-                if (e.key === "Enter" && hits[active]) go(hits[active]);
+                if (e.key === "Enter" && hits[active]) {
+                  e.preventDefault();
+                  go(hits[active]);
+                }
               }}
               placeholder="Search people, games, pages, settings and help"
               aria-label="Search"
               autoComplete="off"
-              className="w-full border-b border-slate-200 px-4 py-4 text-base outline-none"
+              className="w-full border-b border-slate-200 px-4 py-4 text-base outline-none focus-visible:border-b-2 focus-visible:border-brand"
             />
-            <ul className="max-h-[60vh] overflow-y-auto py-1" role="listbox" aria-label="Results">
-              {hits.map((h, n) => (
-                <li key={`${h.group}-${h.href}-${n}`} role="option" aria-selected={n === active}>
-                  {(n === 0 || hits[n - 1].group !== h.group) && (
-                    <p className="px-4 pt-3 pb-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">{h.group}</p>
-                  )}
-                  <button
-                    type="button"
-                    onMouseEnter={() => setActive(n)}
-                    onClick={() => go(h)}
-                    className={`block w-full px-4 py-2 text-left ${n === active ? "bg-slate-100" : ""}`}
+            <div id={listId} role="listbox" aria-label="Results" className="max-h-[60vh] overflow-y-auto">
+              {groups.map((g) => (
+                <div key={g.items[0].n} role="group" aria-labelledby={`${listId}-g${g.items[0].n}`}>
+                  <div
+                    id={`${listId}-g${g.items[0].n}`}
+                    role="presentation"
+                    className="px-4 pt-3 pb-1 text-xs font-semibold tracking-wide text-slate-600 uppercase"
                   >
-                    <span className="block text-sm font-medium">{h.title}</span>
-                    {h.detail && <span className="block text-xs text-slate-500">{h.detail}</span>}
-                  </button>
-                </li>
+                    {g.name}
+                  </div>
+                  {g.items.map(({ hit: h, n }) => (
+                    // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- the keyboard moves through results from the search box
+                    <div
+                      key={`${h.href}-${n}`}
+                      id={optionId(n)}
+                      role="option"
+                      aria-selected={n === active}
+                      tabIndex={-1}
+                      onMouseEnter={() => setActive(n)}
+                      onClick={() => go(h)}
+                      className={`cursor-pointer px-4 py-2 ${n === active ? "bg-slate-100" : ""}`}
+                    >
+                      <span className="block text-sm font-medium">{h.title}</span>
+                      {h.detail && <span className="block text-xs text-slate-600">{h.detail}</span>}
+                    </div>
+                  ))}
+                </div>
               ))}
-              {q.trim() && !pending && hits.length === 0 && (
-                <li className="px-4 py-3 text-sm text-slate-500">Nothing matches &ldquo;{q.trim()}&rdquo;. Try another word.</li>
-              )}
-              {!q.trim() && <li className="px-4 py-3 text-sm text-slate-500">Type a name, a game, or a word like &ldquo;payroll&rdquo;.</li>}
-            </ul>
-          </div>
-        </div>
-      )}
+            </div>
+            <p className="px-4 py-3 text-sm text-slate-600" role="status">
+              {status}
+            </p>
+          </>
+        )}
+      </dialog>
     </>
   );
 }

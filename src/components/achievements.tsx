@@ -66,6 +66,7 @@ function AchievementForm({
       <div className="space-y-4 overflow-y-auto p-5 text-sm">
         <label className="block">
           <span className="label">Name</span>
+          {/* eslint-disable-next-line jsx-a11y/no-autofocus -- it appears when the person asks for it (opens the box, presses Edit or sends the code), so focus moves to it */}
           <input name="name" required maxLength={60} defaultValue={a?.name} className="input" placeholder="e.g. Season Regular" autoFocus />
         </label>
         <label className="block">

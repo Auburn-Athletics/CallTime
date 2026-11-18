@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
-import { appSettings, notificationOptOuts, notifications, people, type NotifyChannel, type NotifyEvent } from "@/db/schema";
+import { appSettings, notificationOptOuts, notifications, people, type NotifyEvent } from "@/db/schema";
 import { sendEmail } from "@/lib/email";
 import { CHANNELS, EVENTS, type NotifyPrefs } from "@/lib/notify-options";
 import { sendPush } from "@/lib/push";

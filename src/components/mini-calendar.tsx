@@ -80,7 +80,7 @@ export function MiniCalendar({
         <select
           value={month}
           onChange={(e) => setMonth(Number(e.target.value))}
-          className="min-w-0 flex-1 rounded-md border-0 bg-transparent py-1 pr-6 pl-1 text-sm font-semibold focus:ring-2 focus:ring-brand/20"
+          className="min-w-0 flex-1 rounded-md border-0 bg-transparent py-1 pr-6 pl-1 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
           aria-label="Month"
         >
           {MONTHS.map((m, i) => (
@@ -92,7 +92,7 @@ export function MiniCalendar({
         <select
           value={year}
           onChange={(e) => setYear(Number(e.target.value))}
-          className="rounded-md border-0 bg-transparent py-1 pr-6 pl-1 text-sm font-semibold focus:ring-2 focus:ring-brand/20"
+          className="rounded-md border-0 bg-transparent py-1 pr-6 pl-1 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
           aria-label="Year"
         >
           {years.map((y) => (
