@@ -667,6 +667,8 @@ export const notifyEvent = pgEnum("notify_event", [
   // Jake, 2026-11-13: a warning at 3 tardies in a semester, to the employee and to administrators.
   "tardy",
   "tardy_admin",
+  // Jake, 2026-11-18: 3 days and 1 day before availability is due, to anyone who hasn't put it in.
+  "availability_due",
 ]);
 
 export const notificationOptOuts = pgTable(

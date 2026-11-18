@@ -19,6 +19,8 @@ export type Features = {
   pickups: boolean;
   swaps: boolean;
   birthdays: boolean;
+  /** Availability Reminders (Jake, 2026-11-18): 3 days and 1 day before availability is due. Off with Availability Due Dates. */
+  availabilityReminders: boolean;
 };
 export const DEFAULT_FEATURES: Features = {
   clockIn: true,
@@ -32,6 +34,7 @@ export const DEFAULT_FEATURES: Features = {
   pickups: true,
   swaps: true,
   birthdays: true,
+  availabilityReminders: true,
 };
 
 /** The app_settings key for each; the value is "off" when turned off and missing when on. */
@@ -47,6 +50,7 @@ export const FEATURE_KEYS: Record<keyof Features, string> = {
   pickups: "pickupsOn",
   swaps: "swapsOn",
   birthdays: "birthdaysOn",
+  availabilityReminders: "availabilityRemindersOn",
 };
 
 const holder = globalThis as unknown as { __FEATURES?: Features };

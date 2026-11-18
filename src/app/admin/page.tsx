@@ -583,6 +583,15 @@ async function Scheduling({ meId, group }: { meId: number; group: AdminGroup | n
               <AvailabilityDueForm dates={due} months={dueMonths(due)} />
             </div>
           )}
+          {on.availabilityDue && (
+            <div id="availability-reminders" className="mt-5 scroll-mt-4 border-t border-slate-100 pt-4">
+              <FeatureHeader feature="availabilityReminders" on={on.availabilityReminders} title="Availability Reminders">
+                {on.availabilityReminders
+                  ? "3 days and 1 day before a month's availability is due, anyone who hasn't put in availability for that month gets a reminder by email and push, at 9 AM. Repeating entries, like a class schedule, don't count as putting it in. Administrators and full-time staff aren't reminded. Each person can turn it off in Profile › Notifications."
+                  : "Off: no reminders before availability is due."}
+              </FeatureHeader>
+            </div>
+          )}
         </section>
       )}
 
