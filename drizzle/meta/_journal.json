@@ -428,6 +428,34 @@
       "when": 1792940600000,
       "tag": "0060_nov17_features",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1792940700000,
+      "tag": "0061_security_sessions",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1792940700100,
+      "tag": "0062_security_schedule_link",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1792940700200,
+      "tag": "0063_security_payroll",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1792940700300,
+      "tag": "0064_security_privacy",
+      "breakpoints": true
     }
   ]
 }
