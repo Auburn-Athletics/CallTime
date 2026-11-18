@@ -8,7 +8,7 @@ const SHOWN = 8;
 /**
  * Fix Before Payroll (Jake, 2026-11-13): one list at the top of Pay Period of what would
  * make this period's hours wrong, each kind folded with a link to where it's fixed.
- * Missing Kronos IDs and lines with no rate are counted here too, from the period's totals.
+ * Missing Kronos IDs (students only) and lines with no rate are counted here too, from the period's totals.
  */
 export const problemCount = (checks: PayrollCheck[], missingIds: number, unpriced: number) =>
   checks.reduce((n, c) => n + c.items.length, 0) + missingIds + unpriced;
@@ -71,7 +71,9 @@ export function FixBeforePayroll({ checks, missingIds, unpriced }: { checks: Pay
             <span className="rounded-full bg-amber-50 px-2 py-0.5 text-sm font-semibold text-amber-800 ring-1 ring-amber-200 time">{missingIds}</span>
             <span className="flex-1">
               <span className="font-medium">Missing Kronos ID</span>
-              <span className="block text-sm text-slate-600">Marked &ldquo;Missing&rdquo; in the table below. Add the ID on their staff page.</span>
+              <span className="block text-sm text-slate-600">
+                Students only. Marked &ldquo;Missing&rdquo; in the table below. Add the Banner ID on their staff page.
+              </span>
             </span>
           </li>
         )}
