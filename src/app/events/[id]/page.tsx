@@ -34,6 +34,7 @@ import { gameShiftDetails, listShiftDetailTemplates, shiftDetailsFor } from "@/l
 import { GameShiftDetailsForm } from "./game-shift-details";
 import { payBasis, perHour, pickRate, rateLabel, ratesOf, type Rate } from "@/lib/pay";
 import { GamePay, type GamePayRow } from "./game-pay";
+import { UseCrewFrom } from "@/components/use-crew-from";
 
 export default async function EventPage({ params }: { params: Promise<{ id: string }> }) {
   const viewer = await requirePage("scheduler");
@@ -318,6 +319,17 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
             <Link href={`/events/${event.id}/call-sheet`} className="btn-secondary">
               Call Sheet
             </Link>
+            {/* Use Crew From (Jake, 2026-11-17): on games still to come that have an empty spot this person schedules. */}
+            {event.endsAt > now &&
+              crews
+                .filter((crew) => crew.shifts.some((s) => !s.personId && !s.pickup && canSchedule(viewer, crew.showTypeId, s.positionId)))
+                .map((crew) => (
+                  <UseCrewFrom
+                    key={crew.id}
+                    eventId={crew.id}
+                    label={crews.length > 1 ? showTypes.find((t) => t.id === crew.showTypeId)?.name : undefined}
+                  />
+                ))}
             {canGame && (
               <Link href={`/events/${event.id}/edit`} className="btn-secondary">
                 Edit Game

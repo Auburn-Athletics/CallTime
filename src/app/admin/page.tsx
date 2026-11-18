@@ -34,11 +34,20 @@ import {
   dashboardDepartment,
   tabNames,
   payPeriodStart,
+  gameDayContactId,
 } from "@/lib/settings";
 import { WeatherPlaceForm } from "./weather-place";
 import { MatchupSchoolForm } from "./matchup-school";
 import { saveAutoClockOutMiles, saveBackgroundLook, saveBackupClockOut, saveFeature, saveWeather } from "./actions";
-import { ClockInWindowForm, EmailSenderForm, FeedbackCopyForm, LateRulesForm, ReminderTimesForm, WeekAheadTimeForm } from "./rule-forms";
+import {
+  ClockInWindowForm,
+  EmailSenderForm,
+  FeedbackCopyForm,
+  GameDayContactForm,
+  LateRulesForm,
+  ReminderTimesForm,
+  WeekAheadTimeForm,
+} from "./rule-forms";
 import {
   CERT_WARN_CHOICES,
   CLOCK_OUT_GRACE_CHOICES,
@@ -328,20 +337,22 @@ async function Scheduling({ meId, group }: { meId: number; group: AdminGroup | n
   // Only the cards behind the button picked, or the ones in no group on the main page (Jake, 2026-11-02).
   const show = (id: string) => groupOf("scheduling", id) === (group?.id ?? null);
   const db = await getDb();
-  const [backup, auto, due, limits, staff, showTypes, positions, scopeShows, scopePositions, publishRules, alertIds, roles] = await Promise.all([
-    backupClockOutMinutes(),
-    autoClockOut(),
-    availabilityDueDates(),
-    weeklyLimits(),
-    listPeople({ includeInactive: true }),
-    listShowTypes(),
-    listPositions(),
-    db.select().from(schedulerShowTypes),
-    db.select().from(schedulerPositions),
-    schedulerPublish(),
-    schedulerAlertIds(),
-    listCustomRoles(),
-  ]);
+  const [backup, auto, due, limits, staff, showTypes, positions, scopeShows, scopePositions, publishRules, alertIds, roles, contactId] =
+    await Promise.all([
+      backupClockOutMinutes(),
+      autoClockOut(),
+      availabilityDueDates(),
+      weeklyLimits(),
+      listPeople({ includeInactive: true }),
+      listShowTypes(),
+      listPositions(),
+      db.select().from(schedulerShowTypes),
+      db.select().from(schedulerPositions),
+      schedulerPublish(),
+      schedulerAlertIds(),
+      listCustomRoles(),
+      gameDayContactId(),
+    ]);
   const people = staff
     .filter((p) => !p.removedAt)
     .map((p) => ({
@@ -463,6 +474,22 @@ async function Scheduling({ meId, group }: { meId: number; group: AdminGroup | n
               </div>
             </>
           )}
+        </section>
+      )}
+
+      {show("game-day-contact") && (
+        <section id="game-day-contact" className="card mb-6 scroll-mt-4 p-5">
+          <h2 className="text-lg font-semibold">Game Day Contact</h2>
+          <p className="mb-4 text-sm text-slate-500">
+            From 3 hours before their shift, crew see Running Late and a Call button for this person on their Dashboard. Only people with a phone
+            number are listed.
+          </p>
+          <GameDayContactForm
+            personId={contactId}
+            options={staff
+              .filter((p) => p.active && !p.removedAt && p.phone?.trim())
+              .map((p) => ({ value: String(p.id), label: `${p.lastName}, ${p.firstName}`, hint: p.phone! }))}
+          />
         </section>
       )}
 

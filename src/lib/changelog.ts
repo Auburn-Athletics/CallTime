@@ -8,6 +8,16 @@ export type ChangeAudience = "all" | "admin" | "scheduler" | "employee";
 export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
+  { date: "2026-11-17", for: "employee", text: "When an administrator approves or turns down your leave, you now get a notification saying so." },
+  { date: "2026-11-17", for: "employee", text: "Your Dashboard shows your hours this week against your weekly limit, like \"8 of 20 hours this week\", so you know why a pickup isn't offered." },
+  { date: "2026-11-17", for: "employee", text: "Game day: from 3 hours before your shift, Running Late on your Dashboard tells the producers how late you'll be, and Call puts you through to your department's game day contact." },
+  { date: "2026-11-17", for: "admin", text: "Running Late shows on the Game Day Board with the time the person expects to arrive, and admins are told. Pick who crew call on game day in Admin settings › Scheduling › Game Day Contact." },
+  { date: "2026-11-17", for: "all", text: "Availability: Import Classes reads a calendar file from Outlook, Google Calendar or Canvas and adds each weekly class as a repeating time through the end of the semester." },
+  { date: "2026-11-17", for: "all", text: "Profile: Download My Work History makes a one-page PDF of your games, hours, positions, certifications and achievements for a résumé, with a link an employer can open to confirm it." },
+  { date: "2026-11-17", for: "all", text: "Semester Wrap: near the end of each semester, see your games, hours, top sport and position and your crewmate as cards you can share. It's on your Dashboard and Profile." },
+  { date: "2026-11-17", for: "scheduler", text: "On a game's page, Use Crew From… fills the empty spots with the crew from an earlier game of the same sport, as far as each person is free and qualified. Nothing is published." },
+  { date: "2026-11-17", for: "all", text: "Search: the search button at the top (or Ctrl+K) finds pages and help, and for schedulers and admins people, games and settings too." },
+  { date: "2026-11-17", for: "all", text: "Quiet Hours in Profile › Notifications: no push overnight. Shift reminders still come through, and anything else is emailed instead." },
   { date: "2026-11-14", for: "employee", text: "Your Profile shows your employee type and Banner ID, but only an administrator can change them, since they decide how you're paid." },
   { date: "2026-11-14", for: "employee", text: "Simpler shifts: each shift shows Release Shift and Swap Shift, with Crew List, Matchup Preview and Shift Details under More. On game day, Clock In comes first on your phone and sits beside your pass on a computer." },
   { date: "2026-11-14", for: "employee", text: "My Schedule is just your schedule now, with your past shifts. Leave has its own tab, and Availability uses your phone's time picker and repeats until the end of the semester unless you pick another date." },

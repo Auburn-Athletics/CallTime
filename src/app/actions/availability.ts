@@ -7,7 +7,8 @@ import { getDb } from "@/db";
 import { availabilitySlots } from "@/db/schema";
 import { personByScheduleToken } from "@/lib/data";
 import { requireRole } from "@/lib/permissions";
-import { nowLocal } from "@/lib/time";
+import { nowLocal, today } from "@/lib/time";
+import { parseClassCalendar } from "@/lib/class-import";
 
 import { id } from "./shared";
 
@@ -73,4 +74,56 @@ export async function deleteAvailability(_prev: { error?: string; ok?: string } 
   await db.delete(availabilitySlots).where(and(eq(availabilitySlots.id, slotId), eq(availabilitySlots.personId, personId)));
   revalidatePath("/", "layout");
   return { ok: "Removed." };
+}
+
+/**
+ * Import Classes (Jake, 2026-11-17): a calendar file (.ics) from Outlook, Google Calendar or Canvas. Each class that
+ * repeats every week becomes a repeating "not available" time until the class (or the semester) ends. A class
+ * already there with the same days and times isn't added twice.
+ */
+export async function importClasses(_prev: { error?: string; ok?: string } | null, form: FormData) {
+  if (!features().availability) return { error: "Availability is turned off." };
+  const personId = await availabilityPerson(form);
+  if (!personId) return { error: "Pick the employee." };
+  const file = form.get("calendar");
+  if (!(file instanceof File) || file.size === 0) return { error: "Pick your calendar file (it ends in .ics)." };
+  if (file.size > 2_000_000) return { error: "That file is too big. Export just your class calendar." };
+  const textOf = await file.text();
+  if (!textOf.includes("BEGIN:VCALENDAR")) return { error: "That isn't a calendar file. Export your classes as an .ics file and try again." };
+  const { classes, skipped } = parseClassCalendar(textOf, today());
+  if (!classes.length)
+    return {
+      error: skipped
+        ? "No classes this semester were found in that file. Only classes that repeat every week come in."
+        : "No weekly classes were found in that file.",
+    };
+  const db = await getDb();
+  const existing = await db.select().from(availabilitySlots).where(eq(availabilitySlots.personId, personId));
+  const key = (v: { startTime: string | null; endTime: string | null; repeatDays: string; untilDay: string | null }) =>
+    `${v.startTime?.slice(0, 5)}|${v.endTime?.slice(0, 5)}|${v.repeatDays}|${v.untilDay}`;
+  const have = new Set(existing.map(key));
+  const now = nowLocal();
+  const rows = classes
+    .map((c) => ({
+      personId,
+      startDay: c.startDay,
+      startTime: c.startTime,
+      endTime: c.endTime,
+      repeatDays: c.repeatDays.join(","),
+      untilDay: c.untilDay,
+      notes: `Class: ${c.title}`.slice(0, 500),
+      createdAt: now,
+    }))
+    .filter((r) => !have.has(key(r)));
+  if (rows.length) await db.insert(availabilitySlots).values(rows);
+  revalidatePath("/", "layout");
+  const already = classes.length - rows.length;
+  const parts = [
+    rows.length ? `Added ${rows.length} ${rows.length === 1 ? "class" : "classes"}.` : "Those classes were already on your availability.",
+    already && rows.length ? `${already} ${already === 1 ? "was" : "were"} already there.` : "",
+    skipped
+      ? `${skipped} ${skipped === 1 ? "event" : "events"} didn't repeat weekly or had ended, so ${skipped === 1 ? "it was" : "they were"} left out.`
+      : "",
+  ];
+  return { ok: parts.filter(Boolean).join(" ") };
 }

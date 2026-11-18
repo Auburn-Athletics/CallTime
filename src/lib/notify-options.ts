@@ -42,6 +42,8 @@ export const EVENTS: { id: NotifyEvent; label: string; adminOnly?: boolean }[] =
   { id: "poll_results", label: "A poll closes (the results)", adminOnly: true },
   { id: "cert_expiring_admin", label: "Someone's certification is about to expire", adminOnly: true },
   { id: "tardy_admin", label: "Someone has been late 3 times this semester", adminOnly: true },
+  // Jake, 2026-11-17.
+  { id: "running_late", label: "Someone says they're running late on game day", adminOnly: true },
 ];
 
 /** The alerts someone can get: administrators also get the ones about requests waiting on them. */

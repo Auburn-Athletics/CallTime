@@ -26,7 +26,7 @@ import { SlackPanel } from "@/components/slack-panel";
 import { FoldOnPhone } from "@/components/fold-on-phone";
 import { slackFeeds } from "@/lib/slack";
 import { loadForecast, weatherAt } from "@/lib/weather";
-import { dashboardDepartment, getBranding, weatherEnabled } from "@/lib/settings";
+import { dashboardDepartment, gameDayContact, getBranding, weatherEnabled } from "@/lib/settings";
 import { features } from "@/lib/features";
 import { Avatar, Empty, PageHeader, SectionTitle } from "@/components/ui";
 import { showColor } from "@/lib/show-colors";
@@ -35,6 +35,7 @@ import {
   anniversariesWithin,
   coverage,
   birthdaysWithin,
+  hourLimitFor,
   clockState,
   type ClockState,
   listDocuments,
@@ -51,10 +52,14 @@ import {
 import { ADMIN_WIDGETS, parsePrefs, PREFS_COOKIE, WIDGETS, type WidgetId } from "@/lib/dashboard-prefs";
 import { closeToHourLimits, idleStaff } from "@/lib/data/staff-watch";
 import { CloseToLimitsPanel, IdlePanel } from "@/components/staff-watch";
+import { HoursThisWeek } from "@/components/hours-this-week";
+import { GameDayHelp } from "@/components/game-day-help";
+import { semesterWrap, wrapTerm } from "@/lib/semester-wrap";
+import { LATE_OPEN_AFTER, LATE_OPENS_BEFORE } from "@/lib/clock";
 import { tardiesInTerm } from "@/lib/data/attendance";
 import { TARDY_WARN_AT } from "@/lib/tardies";
 import { rules } from "@/lib/rules";
-import { addDays, formatDay, formatShortDay, formatTime, nowLocal, today, weekStart } from "@/lib/time";
+import { addDays, addMinutes, formatDay, formatShortDay, formatTime, nowLocal, today, weekStart } from "@/lib/time";
 import { isAdmin, requirePage, type Viewer } from "@/lib/permissions";
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ bmonth?: string }> }) {
@@ -681,7 +686,7 @@ async function EmployeeHome({
   // Panels an administrator hid for everyone (Admin settings › Customization, Jake 2026-11-01) are left out.
   const shown = (id: WidgetId) => !off.includes(id);
   const weatherOn = weatherSetting && shown("weather");
-  const [all, slack, forecast, weather, birthdays, files, swaps, detailTemplates] = await Promise.all([
+  const [all, slack, forecast, weather, birthdays, files, swaps, detailTemplates, hours, contact] = await Promise.all([
     upcomingShiftsFor(me.id, day, { publishedOnly: true }),
     features().slack && shown("slack") ? slackFeeds() : null,
     weatherSetting ? loadForecast() : null,
@@ -690,7 +695,12 @@ async function EmployeeHome({
     shown("files") ? SharedFiles(false) : null,
     swapItemsFor(me.id),
     listShiftDetailTemplates(),
+    hourLimitFor(me, day),
+    gameDayContact(),
   ]);
+  // Semester Wrap (Jake, 2026-11-17): from 3 weeks before a semester ends to 4 weeks after, once they've worked a game.
+  const wrapFor = wrapTerm(day);
+  const wrap = wrapFor ? await semesterWrap(me.id, wrapFor, nowLocal()) : null;
   const shifts = all.slice(0, 5);
   // Opening the Dashboard counts as seeing the shifts on it, so the scheduler gets the eye (Jake, 2026-11-13).
   // Before, only the My schedule link did this.
@@ -701,6 +711,10 @@ async function EmployeeHome({
   const now = nowLocal();
   // Their next shift that isn't over, as a credential at the top (Jake, 2026-11-02).
   const next = all.find((s) => s.endsAt > now);
+  // Game-day help (Jake, 2026-11-17): from 3 hours before their shift until they clock in for it.
+  const helpFor = features().clockIn ? all.find((s) => s.id === clock.shift?.id && !clock.open) : next;
+  const help =
+    helpFor && now >= addMinutes(helpFor.startsAt, -LATE_OPENS_BEFORE) && now <= addMinutes(helpFor.startsAt, LATE_OPEN_AFTER) ? helpFor : null;
   const { departmentName, logoUrl } = await getBranding();
   const panel = (id: string, title: string, body: React.ReactNode) =>
     body !== null && (
@@ -724,6 +738,24 @@ async function EmployeeHome({
           </div>
         )}
       </div>
+      {help && <GameDayHelp shift={help} contact={contact && { name: contact.firstName, phone: contact.phone }} />}
+      <HoursThisWeek scheduled={hours.scheduled} limit={hours.limit} />
+      {wrap && wrap.games > 0 && (
+        <Link
+          href={`/wrap?term=${wrap.term.from}`}
+          className="card mt-4 flex items-center justify-between gap-3 bg-gradient-to-r from-slate-900 to-brand px-4 py-3 text-white hover:opacity-95"
+        >
+          <span>
+            <span className="block font-display text-xl font-bold tracking-wide uppercase">Your {wrap.term.label} Wrap</span>
+            <span className="text-sm text-white/85">
+              {wrap.games} {wrap.games === 1 ? "game" : "games"} · {wrap.hours} hours. See your semester and share it.
+            </span>
+          </span>
+          <span aria-hidden className="text-2xl">
+            ›
+          </span>
+        </Link>
+      )}
       {banner}
       <OpenShifts offers={offers} />
       <SwapRequests items={swaps} />

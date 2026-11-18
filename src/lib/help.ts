@@ -48,6 +48,18 @@ export const HELP: HelpTopic[] = [
         a: "Under the shift, tap Swap Shift and pick the coworker and the shift of theirs you'd take. They accept, then an administrator approves it.",
       },
       {
+        q: "I'm running late. What do I do?",
+        a: "From 3 hours before your shift, tap Running Late on your Dashboard and pick how late you'll be. The producers see it on the Game Day Board. If your department set a game day contact, Call puts you straight through.",
+      },
+      {
+        q: "How many hours am I scheduled this week?",
+        a: "Your Dashboard shows your hours this week and your weekly limit. Open shifts that would put you over it aren't offered to you.",
+      },
+      {
+        q: "How do I get a record of my work for a résumé?",
+        a: "On Profile, tap Download My Work History. It's a one-page PDF with a link an employer can open to confirm it. Semester Wrap (Profile, and your Dashboard near the end of a semester) shows your semester as cards you can share.",
+      },
+      {
         q: "Can I pick up extra shifts?",
         a: "Open shifts you're qualified and free for show on the Dashboard. Ask for one and an administrator approves it.",
       },
@@ -71,6 +83,10 @@ export const HELP: HelpTopic[] = [
         a: "Tell an administrator. They can add or fix your time under Time Clock › Add Clock Time. Clock-ins more than a few minutes after the shift starts are counted as late.",
       },
       {
+        q: "Can I stop notifications at night?",
+        a: "Turn on Quiet Hours under Profile › Notifications. Push waits overnight except shift reminders, and anything else is emailed to you instead.",
+      },
+      {
         q: "What if I have no signal at the venue?",
         a: "CallTime saves your call sheet for the next two weeks on your phone, so you can still see your shifts, call times and crew offline.",
       },
@@ -83,7 +99,7 @@ export const HELP: HelpTopic[] = [
     items: [
       {
         q: "How do I mark when I can't work?",
-        a: "Open Availability, pick a day and add the times you can't work. For classes, pick the weekdays under Repeat on. It repeats until the end of the semester unless you change the Repeat until date.",
+        a: "Open Availability, pick a day and add the times you can't work. For classes, tap Import Classes and pick the calendar file from Outlook, Google Calendar or Canvas, or pick the weekdays under Repeat on. It repeats until the end of the semester unless you change the Repeat until date.",
       },
       {
         q: "How do I ask for a day off?",
@@ -103,6 +119,10 @@ export const HELP: HelpTopic[] = [
       {
         q: "How do I pick a crew?",
         a: "Tap a shift to open the crew picker. It only lists people who are approved for that show type and position and free at call time, with their hours so far.",
+      },
+      {
+        q: "Can I reuse the crew from another game?",
+        a: "On the game's page, tap Use Crew From… and pick an earlier game of the same sport. Its crew fills the empty spots, as far as each person is free and qualified. Check it, then publish.",
       },
       {
         q: "What's the difference between Update and Publish?",

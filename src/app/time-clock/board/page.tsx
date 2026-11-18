@@ -5,12 +5,12 @@ import { LiveRefresh } from "@/components/live-refresh";
 import { Empty, Tally } from "@/components/ui";
 import { listEvents, listPeople, listShowTypes, punchesFor, minutesLate } from "@/lib/data";
 import { requirePagePower } from "@/lib/permissions";
-import { addDays, formatTime, hoursBetween, nowLocal, today } from "@/lib/time";
+import { addDays, addMinutes, formatTime, hoursBetween, nowLocal, today } from "@/lib/time";
 import { FullScreenButton } from "./full-screen";
 
 export const metadata = { title: "Game Day Board" };
 
-type Status = "in" | "out" | "late-missing" | "due" | "no_show" | "excused" | "open";
+type Status = "in" | "out" | "late-missing" | "due" | "running-late" | "no_show" | "excused" | "open";
 
 /**
  * The Game Day Board (Jake, 2026-11-13): today's games on one live screen for the control room. Each crew
@@ -43,10 +43,17 @@ export default async function GameDayBoardPage({ searchParams }: { searchParams:
               ? punch.clockOut
                 ? "out"
                 : "in"
-              : s.startsAt <= now
-                ? "late-missing"
-                : "due";
-        return { shift: s, punch, status, late: punch ? minutesLate(punch.shiftStart, punch.clockIn) : 0 };
+              : s.runningLateMinutes && s.runningLateAt
+                ? "running-late"
+                : s.startsAt <= now
+                  ? "late-missing"
+                  : "due";
+        // When they said they'd get there (Running Late, Jake 2026-11-17).
+        const eta =
+          s.runningLateMinutes && s.runningLateAt
+            ? addMinutes(s.runningLateAt > s.startsAt ? s.runningLateAt : s.startsAt, s.runningLateMinutes)
+            : null;
+        return { shift: s, punch, status, eta, late: punch ? minutesLate(punch.shiftStart, punch.clockIn) : 0 };
       }),
   }));
   const crew = rows.flatMap((r) => r.crew).filter((c) => c.status !== "open");
@@ -75,7 +82,7 @@ export default async function GameDayBoardPage({ searchParams }: { searchParams:
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <BoardTile label="On the Clock" value={count("in")} tone="text-emerald-300" />
         <BoardTile label="Missing" value={count("late-missing")} tone={count("late-missing") ? "text-red-300" : "text-white"} />
-        <BoardTile label="Still Due" value={count("due")} tone="text-amber-300" />
+        <BoardTile label="Still Due" value={count("due", "running-late")} tone="text-amber-300" />
         <BoardTile label="No-Shows" value={count("no_show")} tone={count("no_show") ? "text-red-300" : "text-white"} />
       </div>
 
@@ -117,7 +124,7 @@ export default async function GameDayBoardPage({ searchParams }: { searchParams:
                   </div>
                 </header>
                 <ul className="divide-y divide-white/10">
-                  {crew.map(({ shift, punch, status, late }) => {
+                  {crew.map(({ shift, punch, status, late, eta }) => {
                     const phone = shift.personId ? phoneOf.get(shift.personId) : null;
                     return (
                       <li key={shift.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 text-sm">
@@ -125,8 +132,8 @@ export default async function GameDayBoardPage({ searchParams }: { searchParams:
                         <span className="min-w-32 flex-1 font-medium text-white">
                           {shift.personName ?? <span className="text-slate-400">Open spot</span>}
                         </span>
-                        <StatusText status={status} late={late} punchIn={punch?.clockIn} startsAt={shift.startsAt} />
-                        {(status === "late-missing" || status === "due") && phone && (
+                        <StatusText status={status} late={late} punchIn={punch?.clockIn} startsAt={shift.startsAt} eta={eta} />
+                        {(status === "late-missing" || status === "due" || status === "running-late") && phone && (
                           <a
                             href={`tel:${phone.replace(/[^\d+]/g, "")}`}
                             className="inline-flex min-h-9 items-center rounded-md border border-white/25 px-2.5 text-xs font-semibold text-white hover:bg-white/10"
@@ -134,7 +141,7 @@ export default async function GameDayBoardPage({ searchParams }: { searchParams:
                             Call {phone}
                           </a>
                         )}
-                        {status === "late-missing" && (
+                        {(status === "late-missing" || (status === "running-late" && shift.startsAt <= now)) && (
                           <form action={clockForPerson}>
                             <input type="hidden" name="personId" value={shift.personId!} />
                             <button className="min-h-9 rounded-md border border-white/25 px-2.5 text-xs font-semibold text-white hover:bg-white/10">
@@ -142,9 +149,10 @@ export default async function GameDayBoardPage({ searchParams }: { searchParams:
                             </button>
                           </form>
                         )}
-                        {(status === "late-missing" || status === "no_show" || status === "excused") && (
-                          <AttendanceActions shiftId={shift.id} attendance={shift.attendance} dark />
-                        )}
+                        {(status === "late-missing" ||
+                          (status === "running-late" && shift.startsAt <= now) ||
+                          status === "no_show" ||
+                          status === "excused") && <AttendanceActions shiftId={shift.id} attendance={shift.attendance} dark />}
                       </li>
                     );
                   })}
@@ -167,8 +175,26 @@ function BoardTile({ label, value, tone }: { label: string; value: number; tone:
   );
 }
 
-function StatusText({ status, late, punchIn, startsAt }: { status: Status; late: number; punchIn?: string; startsAt: string }) {
+function StatusText({
+  status,
+  late,
+  punchIn,
+  startsAt,
+  eta,
+}: {
+  status: Status;
+  late: number;
+  punchIn?: string;
+  startsAt: string;
+  eta: string | null;
+}) {
   switch (status) {
+    case "running-late":
+      return (
+        <Tally tone="wait" className="!text-amber-200">
+          Running late · ETA {formatTime(eta!)}
+        </Tally>
+      );
     case "in":
       return (
         <Tally tone={late ? "wait" : "ready"} className={late ? "!text-amber-200" : "!text-emerald-200"}>

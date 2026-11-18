@@ -11,7 +11,7 @@ import { people, leaveRequests, unavailability } from "@/db/schema";
 import { personByScheduleToken } from "@/lib/data";
 import { audit } from "@/lib/audit";
 import { requireRole, viewer, requirePower } from "@/lib/permissions";
-import { notifyAdmins } from "@/lib/notify";
+import { notify, notifyAdmins } from "@/lib/notify";
 import { addDays, formatDay, nowLocal } from "@/lib/time";
 
 import { id, personName } from "./shared";
@@ -72,6 +72,10 @@ export async function requestLeave(_prev: { error?: string; ok?: string } | null
   return { ok: "Leave request sent. An administrator will approve it." };
 }
 
+/** "Nov 20" or "Nov 20 – Nov 22", for leave messages. */
+const leaveDates = (l: { startDay: string; endDay: string }) =>
+  l.startDay === l.endDay ? formatDay(`${l.startDay} 00:00:00`) : `${formatDay(`${l.startDay} 00:00:00`)} – ${formatDay(`${l.endDay} 00:00:00`)}`;
+
 /** Approves leave: every day in it becomes unavailable for that person. */
 export async function approveLeave(form: FormData) {
   await requirePower("leave");
@@ -80,7 +84,13 @@ export async function approveLeave(form: FormData) {
   const [leave] = await db.select().from(leaveRequests).where(eq(leaveRequests.id, leaveId));
   if (!leave) return;
   await requirePeopleHere(leave.personId); // an administrator of any of their departments (Jake, 2026-11-01)
+  if (leave.status === "approved") return;
   await markLeaveApproved(leave);
+  // The person hears the answer, as with pickups and swaps (Jake, 2026-11-17).
+  await notify(leave.personId, "changed", {
+    subject: "Leave approved",
+    text: `Your leave for ${leaveDates(leave)} was approved. Those days are marked unavailable.`,
+  });
   await audit("leave.approved", `Approved ${await personName(leave.personId)}'s leave, ${leave.startDay} to ${leave.endDay}.`, {
     personId: leave.personId,
   });
@@ -108,16 +118,27 @@ export async function denyLeave(form: FormData) {
   await requirePower("leave");
   const leaveId = id.parse(form.get("id"));
   const db = await getDb();
-  const [asked] = await db.select({ personId: leaveRequests.personId }).from(leaveRequests).where(eq(leaveRequests.id, leaveId));
+  const [asked] = await db
+    .select({ personId: leaveRequests.personId, status: leaveRequests.status })
+    .from(leaveRequests)
+    .where(eq(leaveRequests.id, leaveId));
   if (asked) await requirePeopleHere(asked.personId);
   const leave = await db.transaction(async (tx) => {
     const [leave] = await tx.update(leaveRequests).set({ status: "denied", decidedAt: nowLocal() }).where(eq(leaveRequests.id, leaveId)).returning();
     await tx.delete(unavailability).where(eq(unavailability.leaveRequestId, leaveId));
     return leave;
   });
-  if (leave)
+  if (leave) {
+    const takenBack = asked?.status === "approved";
+    await notify(leave.personId, "changed", {
+      subject: takenBack ? "Leave approval taken back" : "Leave not approved",
+      text: takenBack
+        ? `Your approved leave for ${leaveDates(leave)} was taken back, so those days are open again. Talk to an administrator if you have questions.`
+        : `Your leave for ${leaveDates(leave)} wasn't approved. Talk to an administrator if you have questions.`,
+    });
     await audit("leave.denied", `Denied ${await personName(leave.personId)}'s leave, ${leave.startDay} to ${leave.endDay}.`, {
       personId: leave.personId,
     });
+  }
   revalidatePath("/", "layout");
 }

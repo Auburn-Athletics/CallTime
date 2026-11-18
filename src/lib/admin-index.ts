@@ -41,6 +41,12 @@ const ENTRIES: SettingEntry[] = [
     words: "distance location backup clock out venue office miles",
   },
   {
+    title: "Game Day Contact",
+    where: "Admin settings › Scheduling",
+    href: A("scheduling", "game-day-contact"),
+    words: "producer call phone running late game day contact",
+  },
+  {
     title: "Forgotten Clock-Outs",
     where: "Admin settings › Scheduling",
     href: A("scheduling", "forgotten-clock-outs"),

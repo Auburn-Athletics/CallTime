@@ -1,7 +1,16 @@
 "use client";
 
 import { useActionState } from "react";
-import { saveClockInEarly, saveEmailSender, saveFeedbackCopy, saveLateRules, saveReminderTimes, saveWeekAheadTime } from "./actions";
+import {
+  saveClockInEarly,
+  saveEmailSender,
+  saveFeedbackCopy,
+  saveGameDayContact,
+  saveLateRules,
+  saveReminderTimes,
+  saveWeekAheadTime,
+} from "./actions";
+import { PersonSelect, type PersonOption } from "@/components/person-select";
 import { formatTime, WEEKDAY_LONG } from "@/lib/time";
 import { CLOCK_IN_EARLY_CHOICES, duration, FIRST_REMINDER_CHOICES, LATE_CHOICES, SECOND_REMINDER_CHOICES } from "@/lib/rules";
 
@@ -211,6 +220,29 @@ export function FeedbackCopyForm({ to }: { to: string | null }) {
         <span className="label">Also send a copy to</span>
         <input name="to" type="email" maxLength={200} defaultValue={to ?? ""} placeholder="you@school.edu" className="input" />
       </label>
+      <button className="btn-secondary" disabled={pending}>
+        {pending ? "Saving…" : "Save"}
+      </button>
+      <Saved state={state} />
+    </form>
+  );
+}
+
+/** Admin settings › Scheduling › Game Day Contact (Jake, 2026-11-17). Only people with a phone number are listed. */
+export function GameDayContactForm({ personId, options }: { personId: number | null; options: PersonOption[] }) {
+  const [state, action, pending] = useActionState(saveGameDayContact, null);
+  return (
+    <form action={action} className="flex flex-wrap items-end gap-2">
+      <div className="min-w-0 flex-1 text-sm sm:max-w-sm">
+        <span className="label">Crew call</span>
+        <PersonSelect
+          key={personId ?? "none"}
+          name="personId"
+          label="Game Day Contact"
+          options={[{ value: "", label: "No one (no Call button)" }, ...options]}
+          defaultValue={personId ? String(personId) : ""}
+        />
+      </div>
       <button className="btn-secondary" disabled={pending}>
         {pending ? "Saving…" : "Save"}
       </button>

@@ -140,8 +140,10 @@ export default function PrivacyPage() {
       <p>
         CallTime is served over an encrypted connection, stores passwords only as salted hashes, supports Face ID and fingerprint sign-in that never
         sends your face or fingerprint to us, and limits what each role can see and change. Your personal My schedule link and calendar feed show your
-        schedule to anyone who has the link, so keep them to yourself. No system is perfectly secure. If a breach affects your information, we will
-        tell you and your department as the law requires.
+        schedule to anyone who has the link, so keep them to yourself. The check link on a Work History PDF you download shows anyone who has it your
+        name, your department, your games, shifts, hours, positions and certifications (never pay or contact details), so share it only with people
+        you want to confirm your record. No system is perfectly secure. If a breach affects your information, we will tell you and your department as
+        the law requires.
       </p>
 
       <h2>Children</h2>

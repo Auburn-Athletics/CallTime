@@ -8,8 +8,8 @@ export const ADMIN_GROUPS: Record<string, AdminGroup[]> = {
     {
       id: "clock",
       label: "Clock-In/Clock Out",
-      about: "Employees Clock In, late clock-ins, Auto Clock-Out, forgotten clock-outs, and the Crew Picker.",
-      cards: ["clock-in", "crew-picker"],
+      about: "Employees Clock In, late clock-ins, Auto Clock-Out, forgotten clock-outs, the Game Day Contact, and the Crew Picker.",
+      cards: ["clock-in", "game-day-contact", "crew-picker"],
     },
     {
       id: "releases",

@@ -34,6 +34,7 @@ import {
   saveDashboardOff,
   saveDashboardStart,
   saveTabNames,
+  GAME_DAY_CONTACT_KEY,
 } from "@/lib/settings";
 import { WIDGETS, type WidgetId } from "@/lib/dashboard-prefs";
 import { MAX_TAB_NAME, TABS } from "@/lib/tab-names";
@@ -906,4 +907,25 @@ export async function saveTabNamesForm(_prev: Result, form: FormData): Promise<R
   );
   revalidatePath("/", "layout");
   return { ok: "Saved." };
+}
+
+/** Admin settings › Scheduling › Game Day Contact (Jake, 2026-11-17): who crew call from Call on game day. */
+export async function saveGameDayContact(_prev: Result, form: FormData): Promise<Result> {
+  await requireRole("admin");
+  const raw = String(form.get("personId") ?? "").trim();
+  if (!raw) {
+    await setSettings({ [GAME_DAY_CONTACT_KEY]: null });
+    await audit("settings.game_day_contact", "No Game Day Contact: crew no longer see a Call button on game day.");
+    revalidatePath("/", "layout");
+    return { ok: "Saved. No Call button on game day." };
+  }
+  const personId = Number(raw);
+  const db = await getDb();
+  const [p] = Number.isInteger(personId) ? await db.select().from(people).where(eq(people.id, personId)) : [];
+  if (!p || !p.active) return { error: "Pick someone on the staff." };
+  if (!p.phone?.trim()) return { error: `${p.firstName} has no phone number. Add one on their Staff page first.` };
+  await setSettings({ [GAME_DAY_CONTACT_KEY]: String(p.id) });
+  await audit("settings.game_day_contact", `${p.firstName} ${p.lastName} is now the Game Day Contact.`, { personId: p.id });
+  revalidatePath("/", "layout");
+  return { ok: `Saved. Crew see Call ${p.firstName} on game day.` };
 }

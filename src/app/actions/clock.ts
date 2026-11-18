@@ -10,9 +10,9 @@ import { getDb } from "@/db";
 import { events, shifts, timePunches } from "@/db/schema";
 import { clockState, openPunch } from "@/lib/data";
 import { audit } from "@/lib/audit";
-import { notify } from "@/lib/notify";
-import { formatDay, formatTime, nowLocal } from "@/lib/time";
-import { endBreakAt } from "@/lib/clock";
+import { notify, notifyAdmins } from "@/lib/notify";
+import { addMinutes, formatDay, formatTime, nowLocal } from "@/lib/time";
+import { endBreakAt, LATE_OPEN_AFTER, LATE_OPENS_BEFORE, RUNNING_LATE_CHOICES } from "@/lib/clock";
 import { nearestPlace } from "@/lib/geo";
 import { autoClockOut } from "@/lib/settings";
 
@@ -164,4 +164,57 @@ export async function takeBreak(_prev: ClockResult, form: FormData): Promise<Clo
     .where(and(eq(timePunches.id, open.id), isNull(timePunches.clockOut), isNull(timePunches.breakStartedAt)));
   revalidatePath("/", "layout");
   return { ok: "You're on a break. Your time is paused until you clock back in." };
+}
+
+/**
+ * Running Late (Jake, 2026-11-17): on game day, the person on a published shift says they'll be N minutes late. It
+ * shows on the Game Day Board instead of "missing", and administrators are told. Saying it again replaces the time.
+ */
+export async function reportRunningLate(_prev: ClockResult, form: FormData): Promise<ClockResult> {
+  const person = await clockPerson(form);
+  if (!person) return { error: "Sign in again, then try again." };
+  const shiftId = id.safeParse(form.get("shiftId")).data;
+  const minutes = Number(form.get("minutes"));
+  if (!shiftId || !(RUNNING_LATE_CHOICES as readonly number[]).includes(minutes)) return { error: "Pick how late you'll be." };
+  const db = await getDb();
+  const [shift] = await db
+    .select({
+      id: shifts.id,
+      personId: shifts.personId,
+      startsAt: shifts.startsAt,
+      publishedAt: shifts.publishedAt,
+      title: events.title,
+      attendance: shifts.attendance,
+    })
+    .from(shifts)
+    .innerJoin(events, eq(events.id, shifts.eventId))
+    .where(eq(shifts.id, shiftId));
+  if (!shift || shift.personId !== person.id || !shift.publishedAt) return { error: "That isn't one of your shifts." };
+  const now = nowLocal();
+  if (now < addMinutes(shift.startsAt, -LATE_OPENS_BEFORE) || now > addMinutes(shift.startsAt, LATE_OPEN_AFTER))
+    return { error: "Running Late opens 3 hours before your shift." };
+  if (shift.attendance) return { error: "An administrator has already marked this shift." };
+  const [punched] = await db
+    .select({ id: timePunches.id })
+    .from(timePunches)
+    .where(and(eq(timePunches.shiftId, shiftId), eq(timePunches.personId, person.id)))
+    .limit(1);
+  if (punched) return { error: "You're already clocked in for this shift." };
+  await db.update(shifts).set({ runningLateMinutes: minutes, runningLateAt: now }).where(eq(shifts.id, shiftId));
+  // Arriving at: the later of now and the shift start, plus the minutes.
+  const eta = addMinutes(now > shift.startsAt ? now : shift.startsAt, minutes);
+  const name = `${person.firstName} ${person.lastName}`;
+  await notifyAdmins(
+    "running_late",
+    {
+      subject: `${name} is running ${minutes} min late`,
+      text: `${name} is running about ${minutes} minutes late for ${shift.title ?? "their shift"} (call ${formatTime(shift.startsAt)}). They expect to arrive around ${formatTime(eta)}.`,
+      path: "/time-clock/board",
+      sender: name,
+    },
+    person.id,
+  );
+  await audit("shift.running_late", `${name} said they're running ${minutes} minutes late for ${shift.title ?? "a shift"}.`, { personId: person.id });
+  revalidatePath("/", "layout");
+  return { ok: `Thanks. Your producers know you'll be there around ${formatTime(eta)}.` };
 }
