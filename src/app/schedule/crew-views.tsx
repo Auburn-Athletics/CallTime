@@ -168,8 +168,8 @@ export function PositionView({
   /** Show types the viewer can add games for, for New game from Add shift and each cell's +. */
   newGameTypes: ShowTypeWithPositions[];
   canPick: CanPick;
-  /** The rate for a person (or an open spot) in a position and show type: theirs, else the position's. */
-  rateOf: (personId: number | null, positionId: number, showTypeName: string | null | undefined, eventId?: number | null) => Rate | null;
+  /** The rate for a person (or an open spot) in a position and show type: theirs, else the position's. Null hides pay. */
+  rateOf: ((personId: number | null, positionId: number, showTypeName: string | null | undefined, eventId?: number | null) => Rate | null) | null;
 }) {
   const placed = placeShifts(events, typeById);
   const positionList = positions.map((p) => ({ id: p.id, name: p.name }));
@@ -180,7 +180,9 @@ export function PositionView({
       </>
     );
   // Budget: each shift's pay at the rate of whoever works it (Linear or Football per game, or hourly, by show type); open shifts use the position's rate.
+  const showPay = rateOf != null;
   const cost = (p: Placed) => {
+    if (!rateOf) return null;
     const rate = rateOf(p.shift.personId, p.shift.positionId, p.type?.name, p.event.id);
     return rate == null ? null : payFor(rate, hoursBetween(p.shift.startsAt, p.shift.endsAt));
   };
@@ -198,7 +200,7 @@ export function PositionView({
           return (
             <Fragment key={showTypeId ?? "none"}>
               <GridSection type={type}>
-                {totals.hours.toFixed(2)} hrs · {money(totals.budget)}
+                {totals.hours.toFixed(2)} hrs{showPay && <> · {money(totals.budget)}</>}
               </GridSection>
               {positions
                 .filter((pos) => inGroup.some((p) => p.shift.positionId === pos.id))
@@ -224,9 +226,9 @@ export function PositionView({
                     >
                       <div className="min-w-0">
                         <p className="font-medium">{pos.name}</p>
-                        <PositionTotals hours={total} people={people} budget={unpriced && !budget ? null : budget} />
+                        <PositionTotals hours={total} people={people} budget={!showPay || (unpriced && !budget) ? null : budget} />
                         {open > 0 && <p className="text-xs font-semibold text-amber-700">{open} open</p>}
-                        {unpriced && <p className="text-[11px] text-slate-500">{budget > 0 ? "Some shifts have no pay rate" : "No pay rate set"}</p>}
+                        {showPay && unpriced && <p className="text-[11px] text-slate-500">{budget > 0 ? "Some shifts have no pay rate" : "No pay rate set"}</p>}
                       </div>
                     </PositionRow>
                   );
@@ -237,7 +239,7 @@ export function PositionView({
         <RowLabel>
           <div className="min-w-0">
             <p className="font-semibold">Week total</p>
-            <PositionTotals hours={weekHours} people={new Set(placed.map((p) => p.shift.personId).filter(Boolean)).size} budget={weekBudget} />
+            <PositionTotals hours={weekHours} people={new Set(placed.map((p) => p.shift.personId).filter(Boolean)).size} budget={showPay ? weekBudget : null} />
           </div>
         </RowLabel>
         {days.map((d) => {
@@ -249,7 +251,7 @@ export function PositionView({
               {dayShifts.length > 0 && (
                 <>
                   <p>{dayHours.toFixed(2)} hrs</p>
-                  <p className="font-medium text-slate-800">{money(dayBudget)}</p>
+                  {showPay && <p className="font-medium text-slate-800">{money(dayBudget)}</p>}
                 </>
               )}
             </div>

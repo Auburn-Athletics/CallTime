@@ -1,7 +1,5 @@
-import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { getDb } from "@/db";
-import { appSettings } from "@/db/schema";
+import { allowHit, clientIp } from "@/lib/rate-limit";
 import { sendEmail } from "@/lib/email";
 import { inbox } from "@/lib/inbox";
 import { formatDay, formatTime, nowLocal } from "@/lib/time";
@@ -9,27 +7,21 @@ import { formatDay, formatTime, nowLocal } from "@/lib/time";
 // Request a Demo on the CallTime website (/calltime, Jake 2026-10-15) emails
 // Jake. Anyone can send it, so it checks the fields, ignores bots that fill
 // the hidden "website" box, and takes at most 5 requests an hour per address and
-// 30 a day in all. The counts are kept in the database (2026-10-22): Vercel restarts
-// servers often, and a count kept in memory started over each time.
+// 30 a day in all (see allow below).
 // Sent to FEEDBACK_EMAIL, else ADMIN_EMAIL (src/lib/inbox.ts).
-const HOUR = 60 * 60 * 1000;
-const DAY = 24 * HOUR;
 const PER_ADDRESS_PER_HOUR = 5;
 const PER_DAY = 30;
-const LOG_KEY = "demoRequestLog";
 
-/** Records this request, unless it's over a limit. Returns whether it may go out. */
-async function allow(ip: string, now: number) {
-  const db = await getDb();
-  const [row] = await db.select().from(appSettings).where(eq(appSettings.key, LOG_KEY));
-  let log: { ip: string; t: number }[] = [];
-  try {
-    log = (JSON.parse(row?.value ?? "[]") as typeof log).filter((r) => now - r.t < DAY);
-  } catch {}
-  if (log.length >= PER_DAY || log.filter((r) => r.ip === ip && now - r.t < HOUR).length >= PER_ADDRESS_PER_HOUR) return false;
-  const value = JSON.stringify([...log, { ip, t: now }]);
-  await db.insert(appSettings).values({ key: LOG_KEY, value }).onConflictDoUpdate({ target: appSettings.key, set: { value } });
-  return true;
+/**
+ * Whether this request may go out. The counts are kept with the database's atomic rate limits (security review,
+ * 2026-11-18): the old list in app_settings was read and written back, so requests at the same moment could slip
+ * past it, and it trusted the first X-Forwarded-For address, which anyone can set. clientIp() only trusts the
+ * address the platform (or TRUST_PROXY) vouches for. Fails closed: with the database down nothing is sent.
+ */
+async function allow() {
+  const ip = await clientIp();
+  if (ip !== "unknown" && !(await allowHit(`demo-request:${ip}`, PER_ADDRESS_PER_HOUR, 60 * 60, { failClosed: true }))) return false;
+  return allowHit("demo-request:all", PER_DAY, 24 * 60 * 60, { failClosed: true });
 }
 
 const input = z.object({
@@ -48,8 +40,7 @@ export async function POST(req: Request) {
   const { name, email, organization, phone, message, website } = parsed.data;
   if (website) return Response.json({ ok: true });
 
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-  if (!(await allow(ip, Date.now()))) return Response.json({ error: "We already have your request. We'll be in touch soon." }, { status: 429 });
+  if (!(await allow())) return Response.json({ error: "We already have your request. We'll be in touch soon." }, { status: 429 });
 
   const at = nowLocal();
   const text = [

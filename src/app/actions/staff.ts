@@ -478,10 +478,25 @@ export async function setPersonActive(form: FormData) {
   // Administrators can't lock themselves out.
   if (!active && personId === me.id) return;
   const db = await getDb();
-  await db
-    .update(people)
-    .set(active ? { active, removedAt: null } : { active })
-    .where(eq(people.id, personId));
+  const refused = await db.transaction(async (tx) => {
+    // The last active administrator can't be disabled (security review, 2026-11-18). The administrators' rows are
+    // locked so two administrators disabling each other at the same moment can't both pass and leave nobody.
+    if (!active) {
+      const admins = await tx
+        .select({ id: people.id })
+        .from(people)
+        .where(and(eq(people.role, "admin"), eq(people.active, true)))
+        .orderBy(people.id)
+        .for("update");
+      if (admins.some((a) => a.id === personId) && !admins.some((a) => a.id !== personId)) return true;
+    }
+    await tx
+      .update(people)
+      .set(active ? { active, removedAt: null } : { active })
+      .where(eq(people.id, personId));
+    return false;
+  });
+  if (refused) return;
   await audit(active ? "person.enabled" : "person.disabled", `${active ? "Enabled" : "Disabled"} ${await personName(personId)}'s account.`, {
     personId,
   });

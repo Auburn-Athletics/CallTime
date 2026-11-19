@@ -24,7 +24,7 @@ import { showColor } from "@/lib/show-colors";
 import { addDays, dateLocale, dayKey, formatDay, formatShortDay, formatTime, toDate, today, weekdayHeaders, weekStart } from "@/lib/time";
 import { Suspense } from "react";
 import { PhoneDefaultView } from "./phone-view";
-import { canManageGames, canSchedule, isAdmin, publishCheck, requirePage } from "@/lib/permissions";
+import { can, canManageGames, canSchedule, isAdmin, publishCheck, requirePage } from "@/lib/permissions";
 
 export const metadata = { title: "Schedule" };
 
@@ -404,7 +404,9 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
                     events={inWeek}
                     positions={crew[0]}
                     typeById={typeById}
-                    rateOf={crew[2]}
+                    // Pay totals only for people who handle payroll (security review, 2026-11-18): with one person in a
+                    // position, its budget is that person's pay.
+                    rateOf={can(viewer, "payroll") ? crew[2] : null}
                     canPick={canPick}
                     newGameTypes={newGameTypes}
                     games={inWeek.flatMap((e) => {
