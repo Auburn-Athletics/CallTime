@@ -182,6 +182,8 @@ describe("birthdays", () => {
 
 describe("Banner ID and pay", () => {
   it("are shown on a staff profile only to administrators and the Payroll role", async () => {
+    // Vitest compiles JSX the classic way, so React has to be in scope for the page.
+    (globalThis as { React?: unknown }).React = await import("react");
     const { renderToStaticMarkup } = await import("react-dom/server");
     const { default: PersonPage } = await import("@/app/staff/[id]/page");
     const { db, s } = d;
@@ -250,7 +252,7 @@ describe("app emails", () => {
 describe("calendar feed", () => {
   it("escapes semicolons, commas, backslashes and line breaks", async () => {
     const { buildCalendar } = await import("@/lib/ical");
-    const ics = buildCalendar("x", [{ id: 1, title: "A;B", positionName: "C,D", startsAt: "2026-10-17 17:00:00", endsAt: "2026-10-17 18:00:00", notes: "x\\y\rz" }], {
+    const ics = buildCalendar("x", [{ id: 1, title: "A;B", positionName: "C,D", startsAt: "2026-10-17 17:00:00", endsAt: "2026-10-17 18:00:00", venue: null, notes: "x\\y\rz" }], {
       host: "h",
     });
     expect(ics).toContain("SUMMARY:A\\;B · C\\,D");
@@ -331,16 +333,17 @@ describe("location for automatic clock-out", () => {
         { key: "autoClockOutMiles", value: "1" },
       ])
       .onConflictDoNothing();
-    await signInAs(d.ben.id);
-    await db.update(s.people).set({ locationConsentAt: null }).where(eq(s.people.id, d.ben.id));
-    expect((await actions.clockIn(null, form({ positionId: d.office.id, anytime: "1" })))?.ok ?? "").toBeTruthy();
+    await signInAs(d.sched.id);
+    await db.update(s.people).set({ locationConsentAt: null }).where(eq(s.people.id, d.sched.id));
+    const clocked = await actions.clockIn(null, form({ positionId: d.office.id, anytime: "1" }));
+    expect(clocked?.ok, JSON.stringify(clocked)).toBeTruthy();
     expect(await actions.reportLocation(32.3668, -86.3, 30)).toBeNull();
     await actions.setLocationConsent(true);
-    const [ben] = await db.select().from(s.people).where(eq(s.people.id, d.ben.id));
-    expect(ben.locationConsentAt).not.toBeNull();
+    const [sam] = await db.select().from(s.people).where(eq(s.people.id, d.sched.id));
+    expect(sam.locationConsentAt).not.toBeNull();
     expect((await actions.reportLocation(32.3668, -86.3, 30))?.clockedOut).toMatch(/clocked out automatically/);
     await actions.saveLocationConsent(form({ on: "0" }));
-    expect((await db.select().from(s.people).where(eq(s.people.id, d.ben.id)))[0].locationConsentAt).toBeNull();
+    expect((await db.select().from(s.people).where(eq(s.people.id, d.sched.id)))[0].locationConsentAt).toBeNull();
   });
 
   it("class import keeps no course titles", async () => {

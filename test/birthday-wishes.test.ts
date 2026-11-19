@@ -12,7 +12,8 @@ beforeAll(async () => {
   time = await import("@/lib/time");
   await d.db
     .update(d.s.people)
-    .set({ birthday: `2001-${time.today().slice(5)}` })
+    // Month and day only, and shown to coworkers only when Ann turns it on (security review, 2026-11-18).
+    .set({ birthday: `2000-${time.today().slice(5)}`, showBirthday: true })
     .where(eq(d.s.people.id, d.ann.id));
 });
 

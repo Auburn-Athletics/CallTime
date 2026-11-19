@@ -1,7 +1,7 @@
 "use server";
 
 import { currentDepartmentId, requireHere, requirePeopleHere, tagTransaction } from "@/lib/department";
-import { and, eq, gt, inArray, isNull, ne } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -314,7 +314,7 @@ async function scrubPeople(tx: Tx, ids: number[], now: string) {
       quietTo: null,
       locationConsentAt: null,
       // A new random link, so an old My schedule link or calendar feed stops working.
-      scheduleToken: randomBytes(16).toString("hex"),
+      scheduleToken: sql`replace(gen_random_uuid()::text, '-', '')`, // one each
     })
     .where(inArray(people.id, ids));
   for (const table of [personPhotos, passwords, passkeys, loginCodes, pushSubscriptions, notificationOptOuts, availabilitySlots, notifications, unavailability])
