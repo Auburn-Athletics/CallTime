@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { approvePunches, deletePunch, unapprovePunch, updatePunch } from "@/app/actions";
 import { ConfirmButton } from "@/components/confirm-button";
+import { PunchTimeField } from "../punch-time-field";
 import { PunchForm } from "../punch-form";
 import type { Punch } from "@/lib/data";
 import { dateLocale, formatTime } from "@/lib/time";
@@ -173,14 +174,8 @@ function FixPunch({ punch: p }: { punch: Punch }) {
       <div className="absolute right-0 z-10 mt-1 w-64 space-y-2 rounded-xl border border-slate-200 bg-white p-3 text-left whitespace-normal shadow-lg">
         <PunchForm action={updatePunch} className="space-y-2">
           <input type="hidden" name="punchId" value={p.id} />
-          <label className="block text-xs">
-            <span className="label">Clock in</span>
-            <input type="datetime-local" name="clockIn" defaultValue={input(p.clockIn)} className="input" required />
-          </label>
-          <label className="block text-xs">
-            <span className="label">Clock out</span>
-            <input type="datetime-local" name="clockOut" defaultValue={p.clockOut ? input(p.clockOut) : ""} className="input" />
-          </label>
+          <PunchTimeField name="clockIn" label="Clock in" defaultValue={input(p.clockIn)} offset={p.clockInOffset ?? null} required />
+          <PunchTimeField name="clockOut" label="Clock out" defaultValue={p.clockOut ? input(p.clockOut) : ""} offset={p.clockOutOffset ?? null} />
           <label className="block text-xs">
             <span className="label">Notes</span>
             <textarea name="notes" defaultValue={p.notes ?? ""} rows={2} className="input" />

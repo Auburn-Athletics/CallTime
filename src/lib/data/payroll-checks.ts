@@ -156,8 +156,10 @@ export async function payrollChecks(from: string, end: string): Promise<PayrollC
       detail: `${what(p)}, ${formatTime(p.clockIn)} – ${p.clockOut ? formatTime(p.clockOut) : "now"}`,
     }));
 
+  // Whole weeks (security review, 2026-11-18): a week that started in the period before counts its earlier days too.
+  const weekPunches = weekStart(from) < from ? await punchesBetween(weekStart(from), end) : punches;
   const overtime = hoursOver40(
-    punches.filter((p) => p.clockOut),
+    weekPunches.filter((p) => p.clockOut),
     now,
   ).map((w) => {
     const p = person.get(w.personId);

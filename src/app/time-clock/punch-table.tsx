@@ -2,6 +2,7 @@ import { breakSecondsOf, workedHours } from "@/lib/clock";
 import Link from "next/link";
 import { deletePunch, updatePunch } from "@/app/actions";
 import { ConfirmButton } from "@/components/confirm-button";
+import { PunchTimeField } from "./punch-time-field";
 import { PunchForm } from "./punch-form";
 import type { Punch } from "@/lib/data";
 import { formatDay, formatTime, hoursBetween, toInputValue } from "@/lib/time";
@@ -97,14 +98,8 @@ export function PunchTable({ punches, day, now, showDate }: { punches: Punch[]; 
                   <div className="absolute right-0 z-10 mt-1 w-64 space-y-2 rounded-xl border border-slate-200 bg-white p-3 shadow-lg">
                     <PunchForm action={updatePunch} className="space-y-2">
                       <input type="hidden" name="punchId" value={p.id} />
-                      <label className="block text-xs">
-                        <span className="label">Clock in</span>
-                        <input type="datetime-local" name="clockIn" defaultValue={toInputValue(p.clockIn)} className="input" required />
-                      </label>
-                      <label className="block text-xs">
-                        <span className="label">Clock out</span>
-                        <input type="datetime-local" name="clockOut" defaultValue={p.clockOut ? toInputValue(p.clockOut) : ""} className="input" />
-                      </label>
+                      <PunchTimeField name="clockIn" label="Clock in" defaultValue={toInputValue(p.clockIn)} offset={p.clockInOffset ?? null} required />
+                      <PunchTimeField name="clockOut" label="Clock out" defaultValue={p.clockOut ? toInputValue(p.clockOut) : ""} offset={p.clockOutOffset ?? null} />
                       <label className="block text-xs">
                         <span className="label">Notes</span>
                         <textarea name="notes" defaultValue={p.notes ?? ""} rows={2} className="input" />

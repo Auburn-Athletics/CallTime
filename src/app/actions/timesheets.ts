@@ -69,9 +69,15 @@ export async function updatePunch(form: FormData): Promise<Result> {
   if (isLocked(before.clockIn, through) || isLocked(clockIn, through)) return { error: lockedMessage(through!) };
   // A time left as it was keeps the offset recorded when it was punched; a changed one was typed, so it has none
   // unless the repeated hour's second pass was checked.
-  const clockInOffset = clockIn === before.clockIn ? before.clockInOffset : typedOffset(clockIn, form.get("clockInSecondPass") === "on");
-  const clockOutOffset =
-    clockOut == null ? null : clockOut === before.clockOut ? before.clockOutOffset : typedOffset(clockOut, form.get("clockOutSecondPass") === "on");
+  // When the Fix form showed the "second time" box (the time is in the repeated hour), what it says wins.
+  const offsetFor = (field: "clockIn" | "clockOut", local: string, was: string | null, wasOffset: number | null) =>
+    form.has(`${field}SecondPassShown`)
+      ? typedOffset(local, form.get(`${field}SecondPass`) === "on")
+      : local === was
+        ? wasOffset
+        : typedOffset(local, form.get(`${field}SecondPass`) === "on");
+  const clockInOffset = offsetFor("clockIn", clockIn, before.clockIn, before.clockInOffset);
+  const clockOutOffset = clockOut == null ? null : offsetFor("clockOut", clockOut, before.clockOut, before.clockOutOffset);
   if (clockOut && !outAfterIn(clockIn, clockInOffset, clockOut, clockOutOffset)) return { error: "Clock out has to be after clock in." };
   // Changed times need a fresh approval; a notes-only edit keeps it.
   const timesChanged =

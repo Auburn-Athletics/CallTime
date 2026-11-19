@@ -1,6 +1,7 @@
 import "server-only";
 import { workedHours } from "@/lib/clock";
 import { listPeople, listShowTypes, payRateLookup, punchesBetween, scheduledHours } from "@/lib/data";
+import { addDays, weekStart } from "@/lib/time";
 import { kronosIdKind } from "@/lib/employee-types";
 import { hourlyType, payBasis, payFor, paysNothing, rateName, type Rate, type RateKind } from "@/lib/pay";
 import type { PersonType } from "@/db/schema";
@@ -212,9 +213,13 @@ export async function periodTotals(from: string, end: string) {
       o.adjustedUnits = adjustUnits(o.units);
     }
   }
-  // Hours over 40 a week (security review, 2026-11-18), from the approved clock time in this period, whatever it paid.
-  // Informational: whether overtime is paid, and how, is HR's policy, so pay amounts above aren't changed.
-  for (const w of hoursOver40(punches, "")) {
+  // Hours over 40 a week (security review, 2026-11-18), from approved clock time, whatever it paid. A week belongs to
+  // the pay period it ends in and counts all of its days, even ones in the period before, so a week split across two
+  // periods is counted once, whole. Informational: whether overtime is paid, and how, is HR's policy, so pay amounts
+  // above aren't changed.
+  const weekPunches = clockIn ? await punchesBetween(weekStart(from), end, { finishedOnly: true, approved: true }) : [];
+  for (const w of hoursOver40(weekPunches, "")) {
+    if (addDays(w.week, 6) >= end) continue; // ends in the next period: counted there
     const t = people.get(w.personId);
     if (t) t.hoursOver40 += w.over;
   }

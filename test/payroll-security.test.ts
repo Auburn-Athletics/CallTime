@@ -323,9 +323,35 @@ describe("the night clocks fall back", () => {
     expect(dst.fix).toMatch(/Time falls in the repeated daylight-saving hour; check it/);
     expect(dst.items.map((i) => i.personId)).toEqual([d.ben.id]);
   });
+
+  it("lets the Fix form say an edited time was the second pass, or take that back", async () => {
+    await signInAs(d.admin.id);
+    const p = await punch(d.ann.id, "2026-11-01 01:40:00", "2026-11-01 03:00:00");
+    const fix = (extra: Record<string, string>) =>
+      actions.updatePunch(form({ punchId: p.id, clockIn: "2026-11-01T01:40", clockOut: "2026-11-01T03:00", notes: "", ...extra }));
+    const offset = async () => (await d.db.select().from(d.s.timePunches).where(eq(d.s.timePunches.id, p.id)))[0].clockInOffset;
+    expect((await fix({ clockInSecondPassShown: "1", clockInSecondPass: "on" }))?.ok).toBeTruthy();
+    expect(await offset()).toBe(-360);
+    // The box shown and left unchecked means the first time through.
+    expect((await fix({ clockInSecondPassShown: "1" }))?.ok).toBeTruthy();
+    expect(await offset()).toBeNull();
+  });
 });
 
 describe("hours over 40 a week", () => {
+  it("counts a week split across two pay periods once, whole, in the period it ends in", async () => {
+    await signInAs(d.admin.id);
+    const { periodTotals } = await import("@/app/payroll/pay-period/totals");
+    // Sunday Dec 6 to Saturday Dec 12, 2026: Ben works 3 x 9 h before Dec 9 and 2 x 9 h from Dec 9 on (45 h).
+    const ids: number[] = [];
+    for (const day of ["2026-12-06", "2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10"])
+      ids.push((await punch(d.ben.id, `${day} 08:00:00`, `${day} 17:00:00`, { positionId: d.camera.id, showTypeId: d.show.id })).id);
+    expect((await actions.approvePunches(form({ punchIds: ids })))?.ok).toMatch(/Approved 5/);
+    const ben = async (from: string, end: string) => (await periodTotals(from, end)).rows.find((r) => r.personId === d.ben.id);
+    expect((await ben("2026-11-25", "2026-12-09"))?.hoursOver40 ?? 0).toBe(0); // the week ends in the next period
+    expect((await ben("2026-12-09", "2026-12-23"))?.hoursOver40).toBeCloseTo(5);
+  });
+
   it("shows in the pay period download and on Fix Before Payroll, without changing pay", async () => {
     await signInAs(d.admin.id);
     const { hoursOver40 } = await import("@/lib/pay-period");
