@@ -36,7 +36,10 @@ export async function saveGamePay(_prev: Result, form: FormData): Promise<NonNul
   // Someone with Payroll and Reports but not an administrator doesn't set the pay for a position they work
   // (security review, 2026-11-18).
   if (!isAdmin(me)) {
-    const mine = await heldPositions(me.id, changes.map((c) => c.positionId));
+    const mine = await heldPositions(
+      me.id,
+      changes.map((c) => c.positionId),
+    );
     if (mine.length) return { error: `${OWN_RATE} (${mine.map((p) => names.get(p)).join(", ")})` };
   }
   const said: string[] = [];

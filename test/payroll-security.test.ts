@@ -23,7 +23,12 @@ async function makeSamACrewChief() {
 }
 
 const punch = async (personId: number, clockIn: string, clockOut: string | null, extra: Partial<typeof d.s.timePunches.$inferInsert> = {}) =>
-  (await d.db.insert(d.s.timePunches).values({ personId, clockIn, clockOut, ...extra }).returning())[0];
+  (
+    await d.db
+      .insert(d.s.timePunches)
+      .values({ personId, clockIn, clockOut, ...extra })
+      .returning()
+  )[0];
 
 const punchById = async (id: number) => (await d.db.select().from(d.s.timePunches).where(eq(d.s.timePunches.id, id)))[0];
 
@@ -102,7 +107,13 @@ describe("own time and approvals", () => {
 
     const [game] = await d.db
       .insert(d.s.events)
-      .values({ title: "Future game", showTypeId: d.show.id, callTime: "2026-12-05 17:00:00", startsAt: "2026-12-05 18:00:00", endsAt: "2026-12-05 21:00:00" })
+      .values({
+        title: "Future game",
+        showTypeId: d.show.id,
+        callTime: "2026-12-05 17:00:00",
+        startsAt: "2026-12-05 18:00:00",
+        endsAt: "2026-12-05 21:00:00",
+      })
       .returning();
     const [own, outside] = await d.db
       .insert(d.s.pickupRequests)
@@ -126,7 +137,14 @@ describe("own time and approvals", () => {
     const swaps = await import("@/app/swap-actions");
     const [swap] = await d.db
       .insert(d.s.shiftSwaps)
-      .values({ requesterId: d.ann.id, partnerId: d.sched.id, fromShiftId: b.id, toShiftId: a.id, status: "accepted", createdAt: "2026-11-01 08:00:00" })
+      .values({
+        requesterId: d.ann.id,
+        partnerId: d.sched.id,
+        fromShiftId: b.id,
+        toShiftId: a.id,
+        status: "accepted",
+        createdAt: "2026-11-01 08:00:00",
+      })
       .returning();
     expect((await swaps.approveSwap(null, form({ id: swap.id })))?.error).toMatch(/part of/);
   });
@@ -144,7 +162,13 @@ describe("pay rates", () => {
     const { saveGamePay } = await import("@/app/events/[id]/game-pay-actions");
     const [game] = await d.db
       .insert(d.s.events)
-      .values({ title: "Rate game", showTypeId: d.show.id, callTime: "2026-12-06 17:00:00", startsAt: "2026-12-06 18:00:00", endsAt: "2026-12-06 21:00:00" })
+      .values({
+        title: "Rate game",
+        showTypeId: d.show.id,
+        callTime: "2026-12-06 17:00:00",
+        startsAt: "2026-12-06 18:00:00",
+        endsAt: "2026-12-06 21:00:00",
+      })
       .returning();
     expect((await saveGamePay(null, form({ eventId: game.id, positionId: [d.office.id], [`rate_${d.office.id}`]: "50" }))).error).toMatch(
       /position you work/,
@@ -156,7 +180,9 @@ describe("pay rates", () => {
     await signInAs(d.admin.id);
     const r = await actions.setPositionRate(null, form({ positionId: d.camera.id, rate: "15", applyToStaff: "on" }));
     expect(r?.ok).toMatch(/updated 3 people/);
-    expect(await lastAudit("rates.changed")).toBe("Changed Camera's pay rates: Digital from $14.00 to $15.00, and gave them to 3 people with the position.");
+    expect(await lastAudit("rates.changed")).toBe(
+      "Changed Camera's pay rates: Digital from $14.00 to $15.00, and gave them to 3 people with the position.",
+    );
   });
 });
 
@@ -171,7 +197,9 @@ describe("overlapping clock times", () => {
     // Back to back is fine.
     expect((await add("2026-10-12T12:00", "2026-10-12T14:00")).ok).toBe("Clock time added.");
     const [later] = await d.db.select().from(d.s.timePunches).where(eq(d.s.timePunches.clockIn, "2026-10-12 12:00:00"));
-    expect((await actions.updatePunch(form({ punchId: later.id, clockIn: "2026-10-12T11:30", clockOut: "2026-10-12T14:00" })))?.error).toMatch(/overlap/);
+    expect((await actions.updatePunch(form({ punchId: later.id, clockIn: "2026-10-12T11:30", clockOut: "2026-10-12T14:00" })))?.error).toMatch(
+      /overlap/,
+    );
     expect((await punchById(later.id)).clockIn).toBe("2026-10-12 12:00:00");
 
     // Clocking in now when they have time typed in that runs past now.
@@ -225,9 +253,9 @@ describe("errors the admin sees", () => {
     );
     expect((await actions.updatePunch(form({ punchId: p.id, clockIn: "yesterday", clockOut: "2026-10-14T12:00" })))?.error).toMatch(/date and time/);
     expect((await actions.updatePunch(form({ punchId: p.id, clockIn: "2026-02-31T09:00" })))?.error).toMatch(/date and time/);
-    // Emptying the clock-out while they're on the clock elsewhere.
+    // Emptying the clock-out while they're on the clock elsewhere: open time runs until now, so it overlaps.
     const open = await punch(d.ben.id, "2026-10-15 09:00:00", null);
-    expect((await actions.updatePunch(form({ punchId: p.id, clockIn: "2026-10-14T09:00", clockOut: "" })))?.error).toMatch(/another clock-in/);
+    expect((await actions.updatePunch(form({ punchId: p.id, clockIn: "2026-10-14T09:00", clockOut: "" })))?.error).toMatch(/overlap/);
     await d.db.delete(d.s.timePunches).where(eq(d.s.timePunches.id, open.id));
     expect((await actions.updatePunch(form({ punchId: p.id, clockIn: "2026-10-14T08:30", clockOut: "2026-10-14T12:00" })))?.ok).toBe("Saved.");
     expect(await lastAudit("punch.edited")).toBe(
@@ -310,16 +338,19 @@ describe("hours over 40 a week", () => {
     expect((await actions.approvePunches(form({ punchIds: ids })))?.ok).toMatch(/Approved 6/);
 
     const punches = await d.db.select().from(d.s.timePunches).where(eq(d.s.timePunches.personId, d.ann.id));
-    expect(hoursOver40(punches.filter((p) => p.clockIn >= "2026-10-18"), "")).toEqual([
-      { personId: d.ann.id, week: "2026-10-18", hours: 45, over: 5 },
-    ]);
+    expect(
+      hoursOver40(
+        punches.filter((p) => p.clockIn >= "2026-10-18"),
+        "",
+      ),
+    ).toEqual([{ personId: d.ann.id, week: "2026-10-18", hours: 45, over: 5 }]);
     const { periodTotals } = await import("@/app/payroll/pay-period/totals");
     const { rows } = await periodTotals("2026-10-18", "2026-11-01");
     const ann = rows.find((r) => r.personId === d.ann.id)!;
     expect(ann.hoursOver40).toBeCloseTo(5);
-    // Pay is still hours × rate for all 54 hours.
+    // Pay is still hours × her rate ($15.00, given to Camera staff above) for all 54 hours.
     expect(ann.timesheets.hours).toBeCloseTo(54);
-    expect(ann.timesheets.pay).toBe(54 * 1250);
+    expect(ann.timesheets.pay).toBe(54 * 1500);
 
     const { payrollChecks } = await import("@/lib/data/payroll-checks");
     const overtime = (await payrollChecks("2026-10-18", "2026-11-01")).find((c) => c.id === "overtime")!;

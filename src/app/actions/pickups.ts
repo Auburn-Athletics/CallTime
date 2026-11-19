@@ -286,7 +286,8 @@ async function cantDecide(me: Viewer, requestId: number): Promise<string | null>
     .leftJoin(shifts, eq(shifts.id, pickupRequests.shiftId))
     .where(eq(pickupRequests.id, requestId));
   if (!req) return null; // already gone: the claim below says so
-  if (!(await mayActOnOwn(me, [req.personId, req.releasedBy]))) return "You can't approve a pickup of your own shift or for yourself. Ask another administrator.";
+  if (!(await mayActOnOwn(me, [req.personId, req.releasedBy])))
+    return "You can't approve a pickup of your own shift or for yourself. Ask another administrator.";
   if (!isAdmin(me) && !canSchedule(me, req.showTypeId, req.positionId)) return "That show type or position isn't in your scheduler permissions.";
   return null;
 }

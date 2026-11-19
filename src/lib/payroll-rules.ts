@@ -32,14 +32,7 @@ async function anotherAdmin(v: Pick<Viewer, "id">) {
     .select({ id: people.id })
     .from(departmentMembers)
     .innerJoin(people, eq(people.id, departmentMembers.personId))
-    .where(
-      and(
-        eq(departmentMembers.departmentId, departmentId),
-        eq(departmentMembers.role, "admin"),
-        eq(people.active, true),
-        ne(people.id, v.id),
-      ),
-    )
+    .where(and(eq(departmentMembers.departmentId, departmentId), eq(departmentMembers.role, "admin"), eq(people.active, true), ne(people.id, v.id)))
     .limit(1);
   return !!row;
 }
@@ -100,7 +93,10 @@ const lockKey = (departmentId: number) => `payrollLockedThrough:${departmentId}`
 /** The last day of the latest closed pay period in a department (YYYY-MM-DD), or null when none is closed. */
 export async function lockedThrough(departmentId: number): Promise<string | null> {
   const db = await getDb();
-  const [row] = await db.select().from(appSettings).where(eq(appSettings.key, lockKey(departmentId)));
+  const [row] = await db
+    .select()
+    .from(appSettings)
+    .where(eq(appSettings.key, lockKey(departmentId)));
   return row && /^\d{4}-\d{2}-\d{2}$/.test(row.value) ? row.value : null;
 }
 
@@ -109,7 +105,11 @@ export async function setLockedThrough(departmentId: number, day: string | null)
   const db = await getDb();
   const key = lockKey(departmentId);
   if (day == null) await db.delete(appSettings).where(eq(appSettings.key, key));
-  else await db.insert(appSettings).values({ key, value: day }).onConflictDoUpdate({ target: appSettings.key, set: { value: day } });
+  else
+    await db
+      .insert(appSettings)
+      .values({ key, value: day })
+      .onConflictDoUpdate({ target: appSettings.key, set: { value: day } });
 }
 
 /** Whether a clock-in at `clockIn` falls in a closed pay period. */

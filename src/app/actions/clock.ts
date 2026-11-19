@@ -37,7 +37,15 @@ export async function clockIn(_prev: ClockResult, form: FormData): Promise<Clock
   // Office Hours and training: schedulers clock in any time, with no shift.
   if (form.get("anytime") === "1") {
     if (!state.anytime.some((p) => p.id === positionId)) return { error: "You can't clock in for that without a shift." };
-    const saved = await insertPunch({ personId: person.id, shiftId: null, positionId, showTypeId: null, clockIn: now, clockInOffset: offset, source: "self" });
+    const saved = await insertPunch({
+      personId: person.id,
+      shiftId: null,
+      positionId,
+      showTypeId: null,
+      clockIn: now,
+      clockInOffset: offset,
+      source: "self",
+    });
     if (saved !== "ok") return { error: saved === "open" ? "You're already clocked in." : OVERLAP };
     revalidatePath("/", "layout");
     return { ok: "You're clocked in." };
@@ -92,7 +100,12 @@ export async function clockOut(_prev: ClockResult, form: FormData): Promise<Cloc
   // Clocking out during a break ends the break then.
   const [done] = await db
     .update(timePunches)
-    .set({ clockOut: at, clockOutOffset: offset, notes: open.notes ? `${open.notes}\n${note}` : note, ...(open.breakStartedAt ? endBreakAt(open, at) : {}) })
+    .set({
+      clockOut: at,
+      clockOutOffset: offset,
+      notes: open.notes ? `${open.notes}\n${note}` : note,
+      ...(open.breakStartedAt ? endBreakAt(open, at) : {}),
+    })
     .where(and(eq(timePunches.id, open.id), isNull(timePunches.clockOut)))
     .returning({ id: timePunches.id });
   revalidatePath("/", "layout");
@@ -126,7 +139,12 @@ export async function reportLocation(lat: number, lng: number, accuracyMeters: n
   const db = await getDb();
   const [done] = await db
     .update(timePunches)
-    .set({ clockOut: at, clockOutOffset: offset, notes: open.notes ? `${open.notes}\n${note}` : note, ...(open.breakStartedAt ? endBreakAt(open, at) : {}) })
+    .set({
+      clockOut: at,
+      clockOutOffset: offset,
+      notes: open.notes ? `${open.notes}\n${note}` : note,
+      ...(open.breakStartedAt ? endBreakAt(open, at) : {}),
+    })
     .where(and(eq(timePunches.id, open.id), isNull(timePunches.clockOut)))
     .returning({ id: timePunches.id });
   if (!done) return null;

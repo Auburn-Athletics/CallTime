@@ -22,7 +22,7 @@ type Result = { error?: string; ok?: string } | null;
 const DATETIME = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/)
-  .refine((v) => toLocal(toDate(v)) === fromInputValue(v));
+  .refine((v) => !Number.isNaN(toDate(v).getTime()) && toLocal(toDate(v)) === fromInputValue(v));
 
 /**
  * The offset to save with a time typed by hand: on the night clocks fall back, the repeated hour's second pass when
@@ -205,9 +205,13 @@ export async function addClockTime(_prev: { error?: string; ok?: string } | null
   });
   if (saved === "open") return { error: "They're already on the clock. Clock them out first." };
   if (saved === "overlap") return { error: "That time overlaps clock time they already have. Fix or delete that one first." };
-  await audit("punch.added", `Added clock time for ${await personName(personId)}: ${punchWithHours({ clockIn, clockOut, clockInOffset, clockOutOffset })}.`, {
-    personId,
-  });
+  await audit(
+    "punch.added",
+    `Added clock time for ${await personName(personId)}: ${punchWithHours({ clockIn, clockOut, clockInOffset, clockOutOffset })}.`,
+    {
+      personId,
+    },
+  );
   revalidatePath("/time-clock", "layout");
   return { ok: clockOut ? "Clock time added." : "Clocked in. They're on the clock now." };
 }
@@ -243,7 +247,8 @@ export async function approvePunches(form: FormData): Promise<Result> {
         .returning()
     : [];
   // One entry each, with the hours, so each person's activity shows exactly what was approved.
-  for (const p of done) await audit("punch.approved", `Approved ${await personName(p.personId)}'s clock time, ${punchWithHours(p)}.`, { personId: p.personId });
+  for (const p of done)
+    await audit("punch.approved", `Approved ${await personName(p.personId)}'s clock time, ${punchWithHours(p)}.`, { personId: p.personId });
   revalidatePath("/time-clock", "layout");
   const skipped = [
     own.length && `${own.length} of your own (another administrator has to approve ${own.length === 1 ? "it" : "them"})`,

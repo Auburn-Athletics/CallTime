@@ -177,7 +177,8 @@ export async function approveSwap(_prev: Result, form: FormData): Promise<Result
   await requireHere(shifts, swap.fromShiftId);
   // Nobody approves a swap they're in (security review, 2026-11-18), unless they're the department's only administrator;
   // and someone approving with Approve Shift Requests only approves swaps between shifts they schedule.
-  if (!(await mayActOnOwn(admin, [swap.requesterId, swap.partnerId]))) return { error: "You can't approve a swap you're part of. Ask another administrator." };
+  if (!(await mayActOnOwn(admin, [swap.requesterId, swap.partnerId])))
+    return { error: "You can't approve a swap you're part of. Ask another administrator." };
   if (!isAdmin(admin)) {
     const both = await Promise.all([swapShift(swap.fromShiftId), swapShift(swap.toShiftId)]);
     if (both.some((s) => s && !canSchedule(admin, s.showTypeId, s.positionId)))
