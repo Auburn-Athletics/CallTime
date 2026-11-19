@@ -14,6 +14,7 @@ import { audit } from "@/lib/audit";
 import { requirePower } from "@/lib/permissions";
 import { notify, notifyAdmins } from "@/lib/notify";
 import { notifySchedulers } from "@/lib/scheduler-alerts";
+import { viewingPerson } from "@/lib/schedule-link";
 import { formatDay, formatTime, hoursBetween, nowLocal } from "@/lib/time";
 
 import { id, personName, ClockResult, clockPerson, NOT_RELEASED } from "./shared";
@@ -354,9 +355,8 @@ export type CrewListResult = { error?: string; crews?: { label: string | null; m
  * game with two show types. Only for someone on the shift.
  */
 export async function crewList(shiftId: number, token?: string): Promise<CrewListResult> {
-  const form = new FormData();
-  if (token) form.set("token", token);
-  const person = await clockPerson(form);
+  // Only looks, so a My schedule link alone is enough.
+  const person = await viewingPerson(token);
   if (!person) return { error: "Sign in again to see the crew." };
   const db = await getDb();
   const [mine] = await db
@@ -403,9 +403,7 @@ export async function crewList(shiftId: number, token?: string): Promise<CrewLis
  * ESPN and NCAA.com (src/lib/matchup.ts). Only for someone on the shift.
  */
 export async function matchupPreview(shiftId: number, token?: string): Promise<MatchupResult> {
-  const form = new FormData();
-  if (token) form.set("token", token);
-  const person = await clockPerson(form);
+  const person = await viewingPerson(token);
   if (!person) return { error: "Sign in again to see the matchup." };
   if (!features().matchup) return { error: "Matchup Preview is turned off." };
   const db = await getDb();

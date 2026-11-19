@@ -1,7 +1,8 @@
 import "server-only";
 import { EventWithShifts, listEvents, listPeople, positionOrder } from "./catalog";
 import { inDepartment } from "@/lib/department";
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, or } from "drizzle-orm";
+import { createHash } from "node:crypto";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import {
   documents,
@@ -311,14 +312,32 @@ export async function blockedDuring(startsAt: string, endsAt: string, personId?:
   return new Set(slots.filter((s) => blocks(s, startsAt, endsAt)).map((s) => s.personId));
 }
 
-/** The person a "My schedule" link belongs to. */
+/** How long a My schedule link works before it's replaced (security review, 2026-11-18). */
+export const SCHEDULE_LINK_DAYS = 365;
+
+/** What's stored to look a My schedule link up by: the SHA-256 of its token, in hex (matches drizzle/0062). */
+export const hashScheduleToken = (token: string) => createHash("sha256").update(token, "utf8").digest("hex");
+
+/**
+ * The person a "My schedule" link belongs to: approved, active, not removed, and the link less than a year old.
+ * It's looked up by hash, so the plaintext token never goes into a comparison. The link only shows things;
+ * changing anything needs a sign-in (src/lib/schedule-link.ts).
+ */
 export async function personByScheduleToken(token: string) {
   if (!/^[0-9a-f]{32}$/.test(token)) return null;
   const db = await getDb();
   const [person] = await db
     .select()
     .from(people)
-    .where(and(eq(people.scheduleToken, token), eq(people.approved, true)));
+    .where(
+      and(
+        eq(people.scheduleTokenHash, hashScheduleToken(token)),
+        eq(people.approved, true),
+        eq(people.active, true),
+        isNull(people.removedAt),
+        sql`${people.scheduleTokenCreatedAt} > localtimestamp - make_interval(days => ${SCHEDULE_LINK_DAYS})`,
+      ),
+    );
   return person ?? null;
 }
 

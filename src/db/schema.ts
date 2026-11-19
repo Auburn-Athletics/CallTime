@@ -153,9 +153,14 @@ export const people = pgTable(
       .notNull()
       .unique()
       .default(sql`replace(gen_random_uuid()::text, '-', '')`),
+    // Security review (2026-11-18): links are looked up by this SHA-256 hash of the token and stop working a year
+    // after scheduleTokenCreatedAt. A database trigger keeps both in step with the token, and gives a new token
+    // when someone is turned off or removed (drizzle/0062). The plaintext token stays for building links in emails.
+    scheduleTokenHash: text("schedule_token_hash").notNull().default(""),
+    scheduleTokenCreatedAt: localTime("schedule_token_created_at").notNull().default(sql`localtimestamp`),
   },
   // Sign-in looks people up by email, ignoring capitals.
-  (t) => [index("people_email_lower").on(sql`lower(${t.email})`)],
+  (t) => [index("people_email_lower").on(sql`lower(${t.email})`), uniqueIndex("people_schedule_token_hash").on(t.scheduleTokenHash)],
 );
 
 export const personPhotos = pgTable("person_photos", {

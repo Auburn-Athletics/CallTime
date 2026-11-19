@@ -9,7 +9,7 @@ import { today } from "@/lib/time";
 /** Sign-in secrets and device addresses: never in the export. */
 const LEFT_OUT_TABLES = new Set(["passwords", "passkeys", "login_codes", "push_subscriptions"]);
 /** Columns that are secret links or codes. Files (photos, documents, certification cards) are left out too. */
-const LEFT_OUT_COLUMNS = new Set(["schedule_token", "code_hash"]);
+const LEFT_OUT_COLUMNS = new Set(["schedule_token", "schedule_token_hash", "code_hash"]);
 /** Settings that hold keys and passwords for other services. */
 const SECRET_SETTING = /token|secret|vapid|password|key$/i;
 

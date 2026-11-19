@@ -24,7 +24,7 @@ import { id, ClockResult, clockPerson, insertPunch } from "./shared";
  */
 export async function clockIn(_prev: ClockResult, form: FormData): Promise<ClockResult> {
   const person = await clockPerson(form);
-  if (!person) return { error: "Sign in again, then clock in." };
+  if (!person) return { error: "Sign in to clock in." };
   if (!features().clockIn) return { error: "Your department doesn't use the time clock." };
   const positionId = id.safeParse(form.get("positionId")).data;
   if (!positionId) return { error: "Pick the position you're working." };
@@ -75,7 +75,7 @@ export async function clockIn(_prev: ClockResult, form: FormData): Promise<Clock
 /** Ends the open clock-in. The time then waits on Time Clock › Manage time sheets for approval. */
 export async function clockOut(_prev: ClockResult, form: FormData): Promise<ClockResult> {
   const person = await clockPerson(form);
-  if (!person) return { error: "Sign in again, then clock out." };
+  if (!person) return { error: "Sign in to clock out." };
   // A note is required, usually the event and position worked (Jake, 2026-10-16).
   const note = z
     .string()

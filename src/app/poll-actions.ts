@@ -7,10 +7,9 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { pollChoices, polls, pollVotes, positions } from "@/db/schema";
 import { audit } from "@/lib/audit";
-import { personByScheduleToken } from "@/lib/data";
+import { actingPerson } from "@/lib/schedule-link";
 import { isAdmin, requireRole } from "@/lib/permissions";
 import { canVoteIn, sendPollResults } from "@/lib/polls";
-import { currentPerson } from "@/lib/session";
 import { fromInputValue, nowLocal } from "@/lib/time";
 
 type Result = { error?: string; ok?: string };
@@ -71,10 +70,10 @@ export async function createPoll(input: unknown): Promise<Result> {
   return { ok: "Poll started." };
 }
 
-/** Voting, or changing a vote, while the poll is open. Signed in, or from a My schedule link. */
+/** Voting, or changing a vote, while the poll is open. Signed in (from a My schedule page, as the link's owner). */
 export async function votePoll(input: { pollId: number; choiceId: number; token?: string }): Promise<Result> {
-  const person = input.token ? await personByScheduleToken(input.token) : await currentPerson();
-  if (!person?.active || !person.approved) return { error: "Sign in again, then vote." };
+  const person = await actingPerson(input.token);
+  if (!person) return { error: "Sign in to vote." };
   const now = nowLocal();
   if (!(await canVoteIn(input.pollId, person.id, now))) return { error: "This poll has closed." };
   const db = await getDb();

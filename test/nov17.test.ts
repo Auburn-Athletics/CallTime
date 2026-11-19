@@ -81,6 +81,7 @@ describe("Import Classes", () => {
     ].join("\r\n");
     const { importClasses } = await import("@/app/actions/availability");
     const [ann] = await d.db.select().from(d.s.people).where(eq(d.s.people.id, d.ann.id));
+    await signInAs(d.ann.id);
     const send = () => {
       const f = form({ token: ann.scheduleToken });
       f.set("calendar", new File([ics], "classes.ics", { type: "text/calendar" }));

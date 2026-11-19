@@ -18,7 +18,8 @@ export function OfflineSaver({ token }: { token?: string }) {
       saved = JSON.parse(localStorage.getItem(CALL_SHEET_KEY) ?? "{}");
     } catch {}
     if (saved.at && Date.now() - saved.at < EVERY_MINUTES * 60_000 && (saved.token ?? "") === (token ?? "")) return;
-    fetch(`/api/call-sheet${token ? `?token=${token}` : ""}`, { cache: "no-store" })
+    // The link's token goes in a header, not the address, so it stays out of server logs (security review, 2026-11-18).
+    fetch("/api/call-sheet", { cache: "no-store", headers: token ? { "x-schedule-token": token } : {} })
       .then((r) => (r.ok ? r.json() : null))
       .then((sheet) => {
         if (sheet) localStorage.setItem(CALL_SHEET_KEY, JSON.stringify({ ...sheet, at: Date.now(), token: token ?? "" }));

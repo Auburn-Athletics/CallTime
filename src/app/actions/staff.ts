@@ -398,6 +398,7 @@ export async function resetScheduleLink(form: FormData) {
   const db = await getDb();
   const [person] = await db
     .update(people)
+    // The people_schedule_link trigger (drizzle/0062) updates its hash and starts its year over.
     .set({ scheduleToken: randomBytes(16).toString("hex") })
     .where(eq(people.id, personId))
     .returning({ firstName: people.firstName, lastName: people.lastName });

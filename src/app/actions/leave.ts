@@ -8,7 +8,7 @@ import { features } from "@/lib/features";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { people, leaveRequests, unavailability } from "@/db/schema";
-import { personByScheduleToken } from "@/lib/data";
+import { actingPerson, signInFirst } from "@/lib/schedule-link";
 import { audit } from "@/lib/audit";
 import { requireRole, viewer, requirePower } from "@/lib/permissions";
 import { notify, notifyAdmins } from "@/lib/notify";
@@ -20,7 +20,7 @@ import { id, personName } from "./shared";
 
 /**
  * A leave request from the Leave tab (person picked) or a crew member's My
- * schedule page (person from their link). It waits for an admin to approve.
+ * schedule page (the signed-in person, whose link it is). It waits for an admin to approve.
  */
 export async function requestLeave(_prev: { error?: string; ok?: string } | null, form: FormData) {
   if (!features().leave) return { error: "Leave requests are turned off." };
@@ -36,8 +36,9 @@ export async function requestLeave(_prev: { error?: string; ok?: string } | null
   if (!parsed.success) return { error: "Pick the employee and the dates of leave." };
   const { startDay, endDay, notes, token } = parsed.data;
   if (!token) await requireRole("scheduler");
-  const personId = token ? (await personByScheduleToken(token))?.id : parsed.data.personId;
-  if (!personId) return { error: "Pick the employee." };
+  // From a My schedule page it must be the signed-in person's own (security review, 2026-11-18).
+  const personId = token ? (await actingPerson(token))?.id : parsed.data.personId;
+  if (!personId) return { error: token ? signInFirst("request leave") : "Pick the employee." };
   if (endDay < startDay) return { error: "The last day can't be before the first day." };
   if (addDays(startDay, rules().leaveMaxDays) <= endDay)
     return { error: `Leave can be at most ${rules().leaveMaxDays} days. Split longer leave into parts.` };

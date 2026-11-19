@@ -5,6 +5,7 @@ import { checkAchievements } from "@/lib/achievements";
 import { sendBirthdayGreetings } from "@/lib/birthday-wishes";
 import { sendChangesEmail } from "@/lib/changes-email";
 import { sendPollResults } from "@/lib/polls";
+import { rotateExpiredScheduleLinks } from "@/lib/schedule-link";
 import { sendShiftReminders } from "@/lib/reminders";
 import { markReminderRun } from "@/lib/status";
 import { sendWeekAhead } from "@/lib/week-ahead";
@@ -42,6 +43,8 @@ export async function GET(req: Request) {
     birthdays: () => sendBirthdayGreetings(),
     availability: () => sendAvailabilityReminders(),
     changesEmail: sendChangesEmail,
+    // My schedule links older than a year get a new token (security review, 2026-11-18).
+    scheduleLinks: rotateExpiredScheduleLinks,
   };
   const results: Record<string, number | string> = {};
   let failed = false;
