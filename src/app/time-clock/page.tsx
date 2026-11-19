@@ -2,6 +2,7 @@ import { workedHours } from "@/lib/clock";
 import { CountUpText } from "@/components/count-up";
 import Link from "next/link";
 import { clockForPerson } from "@/app/actions";
+import { PunchForm } from "./punch-form";
 import { LiveRefresh } from "@/components/live-refresh";
 import { Avatar, Empty } from "@/components/ui";
 import { clockOutsWaiting, listEvents, listPeople, punchesFor } from "@/lib/data";
@@ -107,10 +108,11 @@ export default async function TimeClockPage({ searchParams }: { searchParams: Pr
                       )}
                     </div>
                     <span className="font-semibold time text-emerald-700">{hours(workedHours(p, now))}</span>
-                    <form action={clockForPerson}>
+                    <PunchForm action={clockForPerson}>
                       <input type="hidden" name="personId" value={p.personId} />
+                      <input type="hidden" name="intent" value="out" />
                       <button className="btn-secondary">Clock Out</button>
-                    </form>
+                    </PunchForm>
                   </li>
                 ))}
               </ul>
@@ -144,10 +146,11 @@ export default async function TimeClockPage({ searchParams }: { searchParams: Pr
                     </div>
                     <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
                       {isToday && !onClockIds.has(s.personId!) && !s.attendance && (
-                        <form action={clockForPerson}>
+                        <PunchForm action={clockForPerson}>
                           <input type="hidden" name="personId" value={s.personId!} />
+                          <input type="hidden" name="intent" value="in" />
                           <button className="btn-secondary btn-sm shrink-0">Clock In</button>
-                        </form>
+                        </PunchForm>
                       )}
                       {/* No-show or excused, once the shift has started (Jake, 2026-11-13). */}
                       {s.startsAt <= now && <AttendanceActions shiftId={s.id} attendance={s.attendance} />}
@@ -170,7 +173,8 @@ export default async function TimeClockPage({ searchParams }: { searchParams: Pr
                 </Link>
                 .
               </p>
-              <form action={clockForPerson} className="flex gap-2">
+              <PunchForm action={clockForPerson} className="flex flex-wrap gap-2">
+                <input type="hidden" name="intent" value="in" />
                 <div className="min-w-0 flex-1">
                   <PersonSelect
                     name="personId"
@@ -183,7 +187,7 @@ export default async function TimeClockPage({ searchParams }: { searchParams: Pr
                   />
                 </div>
                 <button className="btn-primary shrink-0">Clock In</button>
-              </form>
+              </PunchForm>
             </section>
           )}
         </div>

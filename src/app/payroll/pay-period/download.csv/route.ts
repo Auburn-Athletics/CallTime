@@ -27,6 +27,8 @@ export async function GET(req: Request) {
         "Units",
         "Adjusted Unit",
         ...ownTypes.flatMap((t) => [`${t} hours`, `${t} pay`, `${t} Unit`, `${t} Adjusted Unit`]),
+        // For payroll to see; pay isn't changed (security review, 2026-11-18).
+        "Hours over 40",
       ],
       ...rows.map((r) => [
         r.employeeId,
@@ -44,6 +46,7 @@ export async function GET(req: Request) {
         r.units.toFixed(2),
         r.adjustedUnits.toFixed(2),
         ...ownTypes.flatMap((t) => [r.own[t].hours.toFixed(2), dollars(r.own[t].pay), r.own[t].units.toFixed(2), r.own[t].adjustedUnits.toFixed(2)]),
+        r.hoursOver40.toFixed(2),
       ]),
       [
         null,
@@ -66,6 +69,7 @@ export async function GET(req: Request) {
           totals.own[t].units.toFixed(2),
           totals.own[t].adjustedUnits.toFixed(2),
         ]),
+        null,
       ],
     ],
     `pay-period-${from}-to-${to}.csv`,

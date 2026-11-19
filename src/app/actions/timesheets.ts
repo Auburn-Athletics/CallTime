@@ -1,6 +1,6 @@
 "use server";
 
-import { requireHere, requirePeopleHere } from "@/lib/department";
+import { departmentForNew, requireHere, requirePeopleHere } from "@/lib/department";
 import { and, eq, gt, inArray, isNotNull, isNull, lt } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -9,72 +9,136 @@ import { events, positions, shifts, showTypes, timePunches } from "@/db/schema";
 import { openPunch } from "@/lib/data";
 import { audit } from "@/lib/audit";
 import { isUniqueViolation } from "@/lib/db-errors";
-import { requirePower } from "@/lib/permissions";
-import { formatDay, formatTime, fromInputValue, nowLocal } from "@/lib/time";
+import { requirePower, type Viewer } from "@/lib/permissions";
+import { workedHours } from "@/lib/clock";
+import { isLocked, lockedMessage, lockedThrough, mayActOnOwn, overlappingPunch, OWN_TIME, withPunchLock } from "@/lib/payroll-rules";
+import { formatDay, formatTime, fromInputValue, instantAt, nowLocal, repeatedOffsets, toDate, toLocal } from "@/lib/time";
 
-import { id, needPunches, personName, togglePunch, insertPunch } from "./shared";
+import { id, needPunches, personName, clockInOrOut, insertPunch } from "./shared";
 
-/** A scheduler clocking someone in or out by hand from the Time Clock tab. */
-export async function clockForPerson(form: FormData) {
+type Result = { error?: string; ok?: string } | null;
+
+/** An <input type="datetime-local"> value: "2026-11-01T01:30", seconds optional, and a real date. */
+const DATETIME = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/)
+  .refine((v) => !Number.isNaN(toDate(v).getTime()) && toLocal(toDate(v)) === fromInputValue(v));
+
+/**
+ * The offset to save with a time typed by hand: on the night clocks fall back, the repeated hour's second pass when
+ * that box was checked; otherwise none, which reads as the first pass (migration 0063).
+ */
+const typedOffset = (local: string, secondPass: boolean) => (secondPass ? (repeatedOffsets(local)?.second ?? null) : null);
+
+/** Whether clock-out is after clock-in, counting which pass of the repeated hour each is on. */
+const outAfterIn = (clockIn: string, inOffset: number | null, clockOut: string, outOffset: number | null) =>
+  instantAt(clockOut, outOffset) > instantAt(clockIn, inOffset);
+
+/**
+ * An administrator clocking someone in or out by hand from the Time Clock tab. The button says which (security
+ * review, 2026-11-18), so a double tap or an old page can't do the opposite.
+ */
+export async function clockForPerson(form: FormData): Promise<Result> {
   // Clocking someone else in or out is for administrators only.
-  await requirePower("timeClock");
-  await togglePunch(id.parse(form.get("personId")), "scheduler");
+  const me = await requirePower("timeClock");
+  const personId = id.parse(form.get("personId"));
+  await requirePeopleHere(personId);
+  const intent = z.enum(["in", "out"]).safeParse(form.get("intent")).data;
+  if (!intent) return { error: "Pick Clock In or Clock Out." };
+  if (!(await mayActOnOwn(me, [personId]))) return { error: OWN_TIME };
+  return clockInOrOut(personId, intent, "scheduler");
 }
 
 /** A scheduler correcting a punch's times. */
-export async function updatePunch(form: FormData) {
+export async function updatePunch(form: FormData): Promise<Result> {
   const punchId = id.parse(form.get("punchId"));
   await requireHere(timePunches, punchId);
-  await needPunches();
-  const clockIn = fromInputValue(z.string().min(1).parse(form.get("clockIn")));
-  const out = z.string().parse(form.get("clockOut") ?? "");
-  const clockOut = out ? fromInputValue(out) : null;
-  if (clockOut && clockOut <= clockIn) return;
-  const notes =
-    z
-      .string()
-      .trim()
-      .max(2000)
-      .parse(form.get("notes") ?? "") || null;
+  const me = await needPunches();
+  const parsed = z
+    .object({ clockIn: DATETIME, clockOut: DATETIME.optional(), notes: z.string().trim().max(2000).optional() })
+    .safeParse(Object.fromEntries([...form.entries()].filter(([k, v]) => v !== "" && k !== "punchId")));
+  if (!parsed.success) return { error: "Enter the clock in (and clock out, if they've left) as a date and time." };
+  const clockIn = fromInputValue(parsed.data.clockIn);
+  const clockOut = parsed.data.clockOut ? fromInputValue(parsed.data.clockOut) : null;
+  const notes = parsed.data.notes || null;
   const db = await getDb();
   const [before] = await db.select().from(timePunches).where(eq(timePunches.id, punchId));
-  if (!before) return;
+  if (!before) return { error: "That clock-in was deleted." };
+  if (!(await mayActOnOwn(me, [before.personId]))) return { error: OWN_TIME };
+  const through = await lockedThrough(before.departmentId);
+  if (isLocked(before.clockIn, through) || isLocked(clockIn, through)) return { error: lockedMessage(through!) };
+  // A time left as it was keeps the offset recorded when it was punched; a changed one was typed, so it has none
+  // unless the repeated hour's second pass was checked.
+  const clockInOffset = clockIn === before.clockIn ? before.clockInOffset : typedOffset(clockIn, form.get("clockInSecondPass") === "on");
+  const clockOutOffset =
+    clockOut == null ? null : clockOut === before.clockOut ? before.clockOutOffset : typedOffset(clockOut, form.get("clockOutSecondPass") === "on");
+  if (clockOut && !outAfterIn(clockIn, clockInOffset, clockOut, clockOutOffset)) return { error: "Clock out has to be after clock in." };
   // Changed times need a fresh approval; a notes-only edit keeps it.
-  const timesChanged = before.clockIn !== clockIn || before.clockOut !== clockOut;
+  const timesChanged =
+    before.clockIn !== clockIn || before.clockOut !== clockOut || before.clockInOffset !== clockInOffset || before.clockOutOffset !== clockOutOffset;
+  let saved: "ok" | "open" | "overlap";
   try {
-    await db
-      .update(timePunches)
-      .set({ clockIn, clockOut, notes, ...(timesChanged ? { approvedAt: null } : {}) })
-      .where(eq(timePunches.id, punchId));
+    saved = await withPunchLock(before.personId, async (tx) => {
+      if (timesChanged && (await overlappingPunch(tx, { personId: before.personId, clockIn, clockOut, exceptId: punchId }))) return "overlap";
+      await tx
+        .update(timePunches)
+        .set({ clockIn, clockOut, clockInOffset, clockOutOffset, notes, ...(timesChanged ? { approvedAt: null } : {}) })
+        .where(eq(timePunches.id, punchId));
+      return "ok";
+    });
   } catch (error) {
     // Emptying the clock-out while they have another clock-in open would put them on the clock twice.
-    if (isUniqueViolation(error)) return;
-    throw error;
+    if (!isUniqueViolation(error)) throw error;
+    saved = "open";
   }
+  if (saved === "open") return { error: "They're on the clock with another clock-in. Clock them out of that one first, or add a clock-out here." };
+  if (saved === "overlap") return { error: "Those times overlap another of their clock-ins. Fix or delete that one first." };
+  const who = await personName(before.personId);
   if (timesChanged)
     await audit(
       "punch.edited",
-      `Changed ${await personName(before.personId)}'s clock time from ${punchText(before.clockIn, before.clockOut)} to ${punchText(clockIn, clockOut)}.`,
+      `Changed ${who}'s clock time from ${punchWithHours(before)} to ${punchWithHours({ clockIn, clockOut, clockInOffset, clockOutOffset, breakSeconds: before.breakSeconds })}${before.approvedAt ? ", taking back its approval" : ""}.`,
       { personId: before.personId },
     );
+  else if ((before.notes ?? null) !== notes)
+    await audit("punch.notes", `Changed the notes on ${who}'s clock time, ${punchText(clockIn, clockOut)}.`, { personId: before.personId });
   revalidatePath("/time-clock", "layout");
+  return { ok: "Saved." };
 }
 
-export async function deletePunch(form: FormData) {
+/** What every change to an existing punch checks: it's someone else's (or the only administrator's), and its pay period is open. */
+async function punchProblem(me: Viewer, punch: { personId: number; clockIn: string; departmentId: number }): Promise<string | null> {
+  if (!(await mayActOnOwn(me, [punch.personId]))) return OWN_TIME;
+  const through = await lockedThrough(punch.departmentId);
+  return isLocked(punch.clockIn, through) ? lockedMessage(through!) : null;
+}
+
+export async function deletePunch(form: FormData): Promise<Result> {
   const punchId = id.parse(form.get("punchId"));
   await requireHere(timePunches, punchId);
-  await needPunches();
+  const me = await needPunches();
   const db = await getDb();
+  const [punch] = await db.select().from(timePunches).where(eq(timePunches.id, punchId));
+  if (!punch) return { error: "That clock-in was already deleted." };
+  const problem = await punchProblem(me, punch);
+  if (problem) return { error: problem };
   const [gone] = await db.delete(timePunches).where(eq(timePunches.id, punchId)).returning();
   if (gone)
-    await audit("punch.deleted", `Deleted ${await personName(gone.personId)}'s clock time, ${punchText(gone.clockIn, gone.clockOut)}.`, {
-      personId: gone.personId,
-    });
+    await audit(
+      "punch.deleted",
+      `Deleted ${await personName(gone.personId)}'s clock time, ${punchWithHours(gone)}${gone.approvedAt ? ", which was approved" : ""}.`,
+      { personId: gone.personId },
+    );
   revalidatePath("/time-clock", "layout");
+  return { ok: "Deleted." };
 }
 
 const punchText = (clockIn: string, clockOut: string | null) =>
   `${formatDay(clockIn)} ${formatTime(clockIn)} – ${clockOut ? formatTime(clockOut) : "still on the clock"}`;
+
+/** "Mon, Nov 16 9a – 1p (4.00 hrs)", for activity entries about clock time. */
+const punchWithHours = (p: Parameters<typeof workedHours>[0]) =>
+  `${punchText(p.clockIn, p.clockOut)}${p.clockOut ? ` (${workedHours(p, p.clockOut).toFixed(2)} hrs)` : ""}`;
 
 /**
  * An admin adding time by hand for someone who forgot to clock in: the
@@ -87,27 +151,29 @@ export async function addClockTime(_prev: { error?: string; ok?: string } | null
       personId: id,
       showTypeId: id,
       positionId: id,
-      clockIn: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),
-      clockOut: z
-        .string()
-        .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)
-        .optional(),
+      clockIn: DATETIME,
+      clockOut: DATETIME.optional(),
       onlyClockIn: z.literal("on").optional(),
       notes: z.string().trim().max(2000).optional(),
     })
     .safeParse(Object.fromEntries([...form.entries()].filter(([, v]) => v !== "")));
   if (!parsed.success) return { error: "Pick the employee, show type, position, and times." };
   const { personId, showTypeId, positionId, notes, onlyClockIn } = parsed.data;
-  await requirePower("timeClock");
+  const me = await requirePower("timeClock");
   await requirePeopleHere(personId);
   // Any show type and position can be picked (Jake, 2026-11-03: Linear and Football Videoboard crews clock in to
   // track hours even when they aren't set up for that show type), as long as they're this department's.
   await requireHere(showTypes, showTypeId);
   await requireHere(positions, positionId);
+  if (!(await mayActOnOwn(me, [personId]))) return { error: OWN_TIME };
   const clockIn = fromInputValue(parsed.data.clockIn);
   const clockOut = onlyClockIn || !parsed.data.clockOut ? null : fromInputValue(parsed.data.clockOut);
   if (!onlyClockIn && !clockOut) return { error: "Pick the clock-out time, or check Only clock in." };
-  if (clockOut && clockOut <= clockIn) return { error: "Clock out has to be after clock in." };
+  const clockInOffset = typedOffset(clockIn, form.get("clockInSecondPass") === "on");
+  const clockOutOffset = clockOut ? typedOffset(clockOut, form.get("clockOutSecondPass") === "on") : null;
+  if (clockOut && !outAfterIn(clockIn, clockInOffset, clockOut, clockOutOffset)) return { error: "Clock out has to be after clock in." };
+  const through = await lockedThrough(await departmentForNew());
+  if (isLocked(clockIn, through)) return { error: lockedMessage(through!) };
 
   const db = await getDb();
   if (!clockOut && (await openPunch(personId))) return { error: "They're already on the clock. Clock them out first." };
@@ -125,20 +191,27 @@ export async function addClockTime(_prev: { error?: string; ok?: string } | null
       ),
     )
     .limit(1);
-  if (
-    !(await insertPunch({
+  const saved = await insertPunch({
+    personId,
+    showTypeId,
+    positionId,
+    shiftId: shift?.id ?? null,
+    clockIn,
+    clockOut,
+    clockInOffset,
+    clockOutOffset,
+    notes: notes || null,
+    source: "scheduler",
+  });
+  if (saved === "open") return { error: "They're already on the clock. Clock them out first." };
+  if (saved === "overlap") return { error: "That time overlaps clock time they already have. Fix or delete that one first." };
+  await audit(
+    "punch.added",
+    `Added clock time for ${await personName(personId)}: ${punchWithHours({ clockIn, clockOut, clockInOffset, clockOutOffset })}.`,
+    {
       personId,
-      showTypeId,
-      positionId,
-      shiftId: shift?.id ?? null,
-      clockIn,
-      clockOut,
-      notes: notes || null,
-      source: "scheduler",
-    }))
-  )
-    return { error: "They're already on the clock. Clock them out first." };
-  await audit("punch.added", `Added clock time for ${await personName(personId)}: ${punchText(clockIn, clockOut)}.`, { personId });
+    },
+  );
   revalidatePath("/time-clock", "layout");
   return { ok: clockOut ? "Clock time added." : "Clocked in. They're on the clock now." };
 }
@@ -149,38 +222,64 @@ const addHours = (local: string, n: number) => {
   return d.toISOString().slice(0, 19).replace("T", " ");
 };
 
-/** Approves finished clock-ins for payroll (one, or every checked row). */
-export async function approvePunches(form: FormData) {
-  await needPunches();
+/**
+ * Approves finished clock-ins for payroll (one, or every checked row). Nobody approves their own time (the only
+ * administrator excepted), nor time in a closed pay period: those are left out, and the reply says how many.
+ */
+export async function approvePunches(form: FormData): Promise<Result> {
+  const me = await needPunches();
   const punchIds = [...new Set(form.getAll("punchIds").map((v) => id.parse(v)))];
-  if (!punchIds.length) return;
+  if (!punchIds.length) return { error: "Pick the clock times to approve." };
+  await requireHere(timePunches, ...punchIds);
   const db = await getDb();
-  const done = await db
-    .update(timePunches)
-    .set({ approvedAt: nowLocal() })
-    .where(and(inArray(timePunches.id, punchIds), isNotNull(timePunches.clockOut), isNull(timePunches.approvedAt)))
-    .returning({ personId: timePunches.personId });
-  if (done.length === 1)
-    await audit("punch.approved", `Approved ${await personName(done[0].personId)}'s clock time.`, { personId: done[0].personId });
-  else if (done.length) await audit("punch.approved", `Approved ${done.length} clock times.`);
+  const rows = await db.select().from(timePunches).where(inArray(timePunches.id, punchIds));
+  const ownOk = await mayActOnOwn(me, [me.id]);
+  const through = new Map<number, string | null>();
+  for (const d of new Set(rows.map((r) => r.departmentId))) through.set(d, await lockedThrough(d));
+  const own = rows.filter((r) => r.personId === me.id && !ownOk);
+  const closed = rows.filter((r) => !own.includes(r) && isLocked(r.clockIn, through.get(r.departmentId) ?? null));
+  const allowed = rows.filter((r) => !own.includes(r) && !closed.includes(r)).map((r) => r.id);
+  const done = allowed.length
+    ? await db
+        .update(timePunches)
+        .set({ approvedAt: nowLocal() })
+        .where(and(inArray(timePunches.id, allowed), isNotNull(timePunches.clockOut), isNull(timePunches.approvedAt)))
+        .returning()
+    : [];
+  // One entry each, with the hours, so each person's activity shows exactly what was approved.
+  for (const p of done)
+    await audit("punch.approved", `Approved ${await personName(p.personId)}'s clock time, ${punchWithHours(p)}.`, { personId: p.personId });
   revalidatePath("/time-clock", "layout");
+  const skipped = [
+    own.length && `${own.length} of your own (another administrator has to approve ${own.length === 1 ? "it" : "them"})`,
+    closed.length && `${closed.length} in a closed pay period`,
+  ].filter(Boolean);
+  const approved = `Approved ${done.length} clock ${done.length === 1 ? "time" : "times"}.`;
+  if (!skipped.length) return { ok: approved };
+  const note = `Skipped ${skipped.join(" and ")}.`;
+  return done.length ? { ok: `${approved} ${note}` } : { error: note };
 }
 
-export async function unapprovePunch(form: FormData) {
+export async function unapprovePunch(form: FormData): Promise<Result> {
   const punchId = id.parse(form.get("punchId"));
   await requireHere(timePunches, punchId);
-  await needPunches();
+  const me = await needPunches();
   const db = await getDb();
-  const [undone] = await db.update(timePunches).set({ approvedAt: null }).where(eq(timePunches.id, punchId)).returning();
+  const [punch] = await db.select().from(timePunches).where(eq(timePunches.id, punchId));
+  if (!punch) return { error: "That clock-in was deleted." };
+  const problem = await punchProblem(me, punch);
+  if (problem) return { error: problem };
+  const [undone] = await db
+    .update(timePunches)
+    .set({ approvedAt: null })
+    .where(and(eq(timePunches.id, punchId), isNotNull(timePunches.approvedAt)))
+    .returning();
   if (undone)
-    await audit(
-      "punch.unapproved",
-      `Took back approval of ${await personName(undone.personId)}'s clock time, ${punchText(undone.clockIn, undone.clockOut)}.`,
-      {
-        personId: undone.personId,
-      },
-    );
+    await audit("punch.unapproved", `Took back approval of ${await personName(undone.personId)}'s clock time, ${punchWithHours(undone)}.`, {
+      personId: undone.personId,
+    });
   revalidatePath("/time-clock", "layout");
+  return { ok: "Approval taken back." };
 }
 
 const ATTENDANCE_LABEL = { no_show: "a no-show", excused: "excused" } as const;

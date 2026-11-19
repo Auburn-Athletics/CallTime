@@ -7,7 +7,8 @@ import { features } from "@/lib/features";
 import { workedHours } from "@/lib/clock";
 import { personLimit, weeklyLimits } from "@/lib/settings";
 import { rules } from "@/lib/rules";
-import { addDays, dayKey, hoursBetween, nowLocal, today, weekStart } from "@/lib/time";
+import { addDays, dayKey, formatTime, hoursBetween, isRepeatedTime, nowLocal, today, weekStart } from "@/lib/time";
+import { hoursOver40, OVERTIME_AFTER } from "@/lib/pay-period";
 import { listPeople } from "./catalog";
 import { punchesBetween } from "./punches";
 
@@ -16,7 +17,7 @@ export type PayrollIssue = { personId: number; name: string; day: string; detail
 
 /** A kind of problem, with every case of it in the pay period and where to fix it. */
 export type PayrollCheck = {
-  id: "open" | "unapproved" | "noclock" | "over" | "late";
+  id: "open" | "unapproved" | "noclock" | "over" | "late" | "overlap" | "dst" | "overtime";
   title: string;
   /** What to do about it, one short sentence. */
   fix: string;
@@ -36,6 +37,10 @@ const nameOf = (p: { firstName: string; lastName: string }) => `${p.lastName}, $
  *   no-show or excused (linear and football pay from the schedule, so a missed game would still be paid).
  * - Over the weekly hour limit: hours actually worked in a week above the person's limit.
  * - Clocked in late: in the Late Clock-Ins range, so the hours may need a look.
+ * - Overlapping time: two of one person's clock-ins that overlap (one still open runs until now), so hours count twice.
+ * - Repeated daylight-saving hour: a time typed by hand between 1 and 2 AM on the night clocks fall back, which
+ *   is read as the first time through; it may have been the second.
+ * - Over 40 hours a week: shown for payroll to look at; pay isn't changed (security review, 2026-11-18).
  * `from` is the first day, `end` the day after the last.
  */
 export async function payrollChecks(from: string, end: string): Promise<PayrollCheck[]> {
@@ -124,6 +129,46 @@ export async function payrollChecks(from: string, end: string): Promise<PayrollC
     .filter(({ minutes }) => minutes >= lo && (hi === null || minutes <= hi))
     .map(({ p, minutes }) => ({ personId: p.personId, name: nameOf(p), day: dayKey(p.clockIn), detail: `${what(p)}, ${minutes} min late` }));
 
+  // Overlapping clock time (security review, 2026-11-18): new saves can't overlap, but older ones may.
+  const all = [...new Map([...punches, ...open].map((p) => [p.id, p])).values()].sort(
+    (a, b) => a.personId - b.personId || a.clockIn.localeCompare(b.clockIn),
+  );
+  const overlaps: PayrollIssue[] = [];
+  for (let i = 1; i < all.length; i++) {
+    const [a, b] = [all[i - 1], all[i]];
+    if (a.personId === b.personId && (a.clockOut ?? now) > b.clockIn)
+      overlaps.push({
+        personId: b.personId,
+        name: nameOf(b),
+        day: dayKey(b.clockIn),
+        detail: `${formatTime(b.clockIn)} clock-in overlaps the one from ${formatTime(a.clockIn)} to ${a.clockOut ? formatTime(a.clockOut) : "now"}`,
+      });
+  }
+
+  // A time in the repeated hour with no recorded offset was typed by hand (or is from before 0063), so it reads as the first pass.
+  const repeatedHour = (t: string | null, offset: number | null) => !!t && offset == null && isRepeatedTime(t);
+  const repeated = punches
+    .filter((p) => repeatedHour(p.clockIn, p.clockInOffset) || repeatedHour(p.clockOut, p.clockOutOffset))
+    .map((p) => ({
+      personId: p.personId,
+      name: nameOf(p),
+      day: dayKey(p.clockIn),
+      detail: `${what(p)}, ${formatTime(p.clockIn)} – ${p.clockOut ? formatTime(p.clockOut) : "now"}`,
+    }));
+
+  const overtime = hoursOver40(
+    punches.filter((p) => p.clockOut),
+    now,
+  ).map((w) => {
+    const p = person.get(w.personId);
+    return {
+      personId: w.personId,
+      name: p ? nameOf(p) : "Someone",
+      day: w.week,
+      detail: `Week of this day: ${+w.hours.toFixed(2)} hrs worked, ${+w.over.toFixed(2)} over ${OVERTIME_AFTER}`,
+    };
+  });
+
   const byDay = (a: PayrollIssue, b: PayrollIssue) => a.day.localeCompare(b.day) || a.name.localeCompare(b.name);
   const last = addDays(end, -1);
   const manage = `/time-clock/manage?from=${from}&to=${last}&status=unapproved`;
@@ -167,6 +212,30 @@ export async function payrollChecks(from: string, end: string): Promise<PayrollC
       href: `/reports?report=lateclock&from=${from}&to=${last}`,
       linkLabel: "Late Clock-Ins Report",
       items: late.sort(byDay),
+    },
+    {
+      id: "overlap",
+      title: "Overlapping Time",
+      fix: "The same hours are counted twice. Fix or delete one of the clock-ins.",
+      href: manage.replace("status=unapproved", "status=all"),
+      linkLabel: "Review Time Sheets",
+      items: overlaps.sort(byDay),
+    },
+    {
+      id: "dst",
+      title: "Time in the Repeated Daylight-Saving Hour",
+      fix: "Time falls in the repeated daylight-saving hour; check it. Clocks fell back, so 1:00 to 2:00 AM happened twice, and a time typed by hand counts as the first time through.",
+      href: manage.replace("status=unapproved", "status=all"),
+      linkLabel: "Review Time Sheets",
+      items: repeated.sort(byDay),
+    },
+    {
+      id: "overtime",
+      title: `Over ${OVERTIME_AFTER} Hours in a Week`,
+      fix: `Hours over ${OVERTIME_AFTER} are in the download's "Hours over 40" column. CallTime doesn't change the pay: check with HR how they're paid.`,
+      href: manage.replace("status=unapproved", "status=all"),
+      linkLabel: "Review Time Sheets",
+      items: overtime.sort(byDay),
     },
   ];
   return checks;

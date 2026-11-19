@@ -5,7 +5,7 @@ import { addClockTime } from "@/app/actions";
 import { PickCalendar } from "@/components/schedule-tools";
 import { TimePicker } from "@/components/time-picker";
 import { PersonSelect } from "@/components/person-select";
-import { formatTime } from "@/lib/time";
+import { formatTime, isRepeatedTime } from "@/lib/time";
 
 export type AddPerson = {
   id: number;
@@ -81,6 +81,7 @@ export function AddClockTimeForm({ people, scheduled, today }: { people: AddPers
         <div className="space-y-2">
           <p className="label">Clock in</p>
           <TimePicker value={inTime} onChange={setInTime} label="Clock in time" />
+          <SecondPass name="clockInSecondPass" local={`${inDay} ${inTime}:00`} />
           <PickCalendar
             mode="day"
             value={inDay}
@@ -94,6 +95,7 @@ export function AddClockTimeForm({ people, scheduled, today }: { people: AddPers
         <div className={`space-y-2 ${onlyIn ? "hidden" : ""}`}>
           <p className="label">Clock out</p>
           <TimePicker value={outTime} onChange={setOutTime} label="Clock out time" />
+          {!onlyIn && <SecondPass name="clockOutSecondPass" local={`${outDay} ${outTime}:00`} />}
           <PickCalendar key={outDay} mode="day" value={outDay} onChange={setOutDay} label="Clock out date" />
         </div>
         <label className="flex items-start gap-2 text-sm font-medium md:pt-6">
@@ -175,5 +177,19 @@ export function AddClockTimeForm({ people, scheduled, today }: { people: AddPers
         {pending ? "Adding…" : "Add Clock Time"}
       </button>
     </form>
+  );
+}
+
+/**
+ * On the night clocks fall back, 1:00 to 2:00 AM happens twice (security review, 2026-11-18). A time in that hour is
+ * read as the first time through unless this is checked.
+ */
+function SecondPass({ name, local }: { name: string; local: string }) {
+  if (!isRepeatedTime(local)) return null;
+  return (
+    <label className="flex items-start gap-2 text-xs text-amber-800">
+      <input type="checkbox" name={name} className="mt-0.5 h-4 w-4 accent-brand" />
+      Clocks fell back this night, so this time happened twice. Check if it was the second time, after the change.
+    </label>
   );
 }

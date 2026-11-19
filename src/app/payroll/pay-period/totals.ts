@@ -13,7 +13,7 @@ import { features } from "@/lib/features";
  */
 export const otherLabel = () => (features().clockIn ? { one: "Time sheet", many: "Time sheets" } : { one: "Shift", many: "Other shifts" });
 
-import { adjustUnits } from "@/lib/pay-period";
+import { adjustUnits, hoursOver40 } from "@/lib/pay-period";
 
 /** The pay code for a rate type: "Linear", "Football", "Digital hourly", "VB hourly", "WEP-AV hourly", or the department's own. */
 export const payCode = (kind: RateKind) => `${rateName(kind)}${hourlyType(kind) ? " hourly" : ""}`;
@@ -76,6 +76,8 @@ export type PeriodPerson = {
   /** Units by pay code, own-units show types included. */
   codes: Record<string, number>;
   unpriced: number;
+  /** Approved clock time over 40 hours in a week, added up over the weeks in the period. For payroll to see only: pay isn't changed. */
+  hoursOver40: number;
 };
 
 /** "Linear 2.40 · Digital hourly 1.20" */
@@ -180,6 +182,7 @@ export async function periodTotals(from: string, end: string) {
       own: Object.fromEntries(ownTypes.map((n) => [n, { hours: 0, pay: 0, units: 0, adjustedUnits: 0 }])),
       codes: {},
       unpriced: 0,
+      hoursOver40: 0,
     };
     const pay = l.payCents ?? 0;
     codePay.set(l.personId, { ...codePay.get(l.personId), [l.payCode]: (codePay.get(l.personId)?.[l.payCode] ?? 0) + pay });
@@ -208,6 +211,12 @@ export async function periodTotals(from: string, end: string) {
       o.units = toUnits(o.pay);
       o.adjustedUnits = adjustUnits(o.units);
     }
+  }
+  // Hours over 40 a week (security review, 2026-11-18), from the approved clock time in this period, whatever it paid.
+  // Informational: whether overtime is paid, and how, is HR's policy, so pay amounts above aren't changed.
+  for (const w of hoursOver40(punches, "")) {
+    const t = people.get(w.personId);
+    if (t) t.hoursOver40 += w.over;
   }
   const rows = [...people.values()].sort((a, b) => `${a.lastName}${a.firstName}`.localeCompare(`${b.lastName}${b.firstName}`));
   const sum = (f: (r: PeriodPerson) => number) => rows.reduce((n, r) => n + f(r), 0);

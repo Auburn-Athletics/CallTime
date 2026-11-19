@@ -35,8 +35,13 @@ export async function GET(req: Request) {
       { header: `${t} Adjusted Unit`, key: `ownAdjusted${i}`, width: 16, style: { numFmt: "0.00" } },
     ]),
   ];
-  // Pay codes go last so the formula columns keep their letters.
-  sheet.columns = [...sheet.columns, { header: "Pay codes", key: "payCodes", width: 40 }];
+  // Pay codes go last so the formula columns keep their letters; then hours over 40 a week, for payroll to see only
+  // (security review, 2026-11-18: pay isn't changed, as how overtime is paid is HR's policy).
+  sheet.columns = [
+    ...sheet.columns,
+    { header: "Pay codes", key: "payCodes", width: 40 },
+    { header: "Hours over 40", key: "over40", width: 13, style: { numFmt: "0.00" } },
+  ];
   const col = (key: string) => sheet.getColumn(key).letter;
   // Rounds units up to the next quarter, as adjustUnits does.
   const adjusted = (cell: string) => `CEILING(ROUND(${cell}*100,0)/25,1)/4`;
@@ -48,6 +53,7 @@ export async function GET(req: Request) {
       employeeId: r.employeeId,
       bannerId: r.bannerId,
       payCodes: codesText(r.codes, "; "),
+      over40: Math.round(r.hoursOver40 * 100) / 100,
       linearGames: r.linear.games,
       linear: r.linear.pay / 100,
       footballGames: r.football.games,

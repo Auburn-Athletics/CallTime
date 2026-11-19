@@ -2,7 +2,7 @@
 import "server-only";
 
 import { homeDepartment, requireHere } from "@/lib/department";
-import { and, asc, eq, inArray, notInArray } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, notInArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb, type Queryable } from "@/db";
@@ -25,8 +25,9 @@ import { rateField, rateKinds, startingHourly, type RateKind, BUILT_IN_RATES, is
 import { audit } from "@/lib/audit";
 import { isUniqueViolation } from "@/lib/db-errors";
 import { canManageGames, canSchedule, PermissionError, requireRole, requirePower } from "@/lib/permissions";
-import { nowLocal } from "@/lib/time";
+import { nowWithOffset } from "@/lib/time";
 import { endBreakAt } from "@/lib/clock";
+import { isLocked, lockedMessage, lockedThrough, overlappingPunch, withPunchLock } from "@/lib/payroll-rules";
 
 export const optional = z
   .string()
@@ -65,7 +66,7 @@ export async function needShift(shiftId: number) {
 
 /** Timesheets (approving, changing or deleting clock-ins) are for administrators only (Jake, 2026-10-13). */
 export async function needPunches() {
-  await requirePower("timeClock");
+  return requirePower("timeClock");
 }
 export function fields(form: FormData) {
   return Object.fromEntries([...form.entries()].filter(([, v]) => typeof v === "string"));
@@ -165,29 +166,51 @@ export type RateColumns = {
   extraRates: Record<string, number> | null;
 };
 
-/** Clocks a person in (linking the shift they are working) or, if they are on the clock, out. */
-export async function togglePunch(personId: number, source: "self" | "scheduler") {
+/**
+ * An administrator clocking a person in (linking the shift they are working, with its position and show type) or out
+ * by hand. Which one is said by the button pressed (security review, 2026-11-18): a second tap, or a page opened before
+ * someone else clocked them, used to do the opposite of what was meant.
+ */
+export async function clockInOrOut(personId: number, intent: "in" | "out", source: "self" | "scheduler"): Promise<ClockResult> {
   const db = await getDb();
-  const at = nowLocal();
-  const open = await openPunch(personId);
-  if (open) {
-    await db
+  const { at, offset } = nowWithOffset();
+  const name = await personName(personId);
+  if (intent === "out") {
+    const open = await openPunch(personId);
+    if (!open) return { error: `${name} isn't on the clock.` };
+    const through = await lockedThrough(open.departmentId);
+    if (isLocked(open.clockIn, through)) return { error: lockedMessage(through!) };
+    const [done] = await db
       .update(timePunches)
-      .set({ clockOut: at, ...(open.breakStartedAt ? endBreakAt(open, at) : {}) })
-      .where(eq(timePunches.id, open.id));
+      .set({ clockOut: at, clockOutOffset: offset, ...(open.breakStartedAt ? endBreakAt(open, at) : {}) })
+      .where(and(eq(timePunches.id, open.id), isNull(timePunches.clockOut)))
+      .returning({ id: timePunches.id });
+    if (!done) return { error: `${name} was already clocked out.` };
   } else {
-    try {
-      // Clocked time with a shift takes the shift's department (migration 0056); without one, the person's.
-      const shiftId = await shiftToClockInto(personId, at);
-      await db.insert(timePunches).values({ personId, shiftId, clockIn: at, source, departmentId: await homeDepartment(personId) });
-    } catch (error) {
-      // Someone else clocked them in a moment ago; they stay clocked in once.
-      if (!isUniqueViolation(error)) throw error;
-    }
+    // Like crew clocking in: the shift under way or starting soon, and what they're working on it.
+    const shiftId = await shiftToClockInto(personId, at);
+    const [shift] = shiftId
+      ? await db
+          .select({ positionId: shifts.positionId, showTypeId: events.showTypeId })
+          .from(shifts)
+          .innerJoin(events, eq(events.id, shifts.eventId))
+          .where(eq(shifts.id, shiftId))
+      : [];
+    const saved = await insertPunch({
+      personId,
+      shiftId,
+      positionId: shift?.positionId ?? null,
+      showTypeId: shift?.showTypeId ?? null,
+      clockIn: at,
+      clockInOffset: offset,
+      source,
+    });
+    if (saved === "open") return { error: `${name} is already on the clock.` };
+    if (saved === "overlap") return { error: `${name} already has clock time that runs past now. Fix that first.` };
   }
-  if (source === "scheduler")
-    await audit(open ? "punch.out" : "punch.in", `Clocked ${await personName(personId)} ${open ? "out" : "in"} by hand.`, { personId });
+  if (source === "scheduler") await audit(`punch.${intent}`, `Clocked ${name} ${intent} by hand.`, { personId });
   revalidatePath("/time-clock", "layout");
+  return { ok: intent === "in" ? `Clocked ${name} in.` : `Clocked ${name} out.` };
 }
 
 export async function savePhoto(personId: number, form: FormData) {
@@ -218,15 +241,22 @@ export async function personFields(form: FormData) {
   return { ...personInput.parse(raw), employeeTypeId: picked?.id ?? null };
 }
 
-/** Saves a clock-in; false when the person already has one open (two taps, or two phones, at once). */
-export async function insertPunch(values: typeof timePunches.$inferInsert) {
-  const db = await getDb();
+/**
+ * Saves a clock-in: "open" when the person already has one open (two taps, or two phones, at once), "overlap" when
+ * it would overlap clock time they already have (security review, 2026-11-18). Checked under a lock on the person.
+ */
+export async function insertPunch(values: typeof timePunches.$inferInsert): Promise<"ok" | "open" | "overlap"> {
+  // Looked up first: a query outside the transaction below can wait on it.
+  const departmentId = values.departmentId ?? (await homeDepartment(values.personId));
   try {
-    // With a shift, show type or position the database uses theirs instead (migration 0056).
-    await db.insert(timePunches).values({ departmentId: await homeDepartment(values.personId), ...values });
-    return true;
+    return await withPunchLock(values.personId, async (tx) => {
+      if (await overlappingPunch(tx, { personId: values.personId, clockIn: values.clockIn, clockOut: values.clockOut ?? null })) return "overlap";
+      // With a shift, show type or position the database uses theirs instead (migration 0056).
+      await tx.insert(timePunches).values({ ...values, departmentId });
+      return "ok";
+    });
   } catch (error) {
-    if (isUniqueViolation(error)) return false;
+    if (isUniqueViolation(error)) return "open";
     throw error;
   }
 }

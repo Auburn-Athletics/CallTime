@@ -10,7 +10,8 @@ import { getDb } from "@/db";
 import { people, leaveRequests, unavailability } from "@/db/schema";
 import { actingPerson, signInFirst } from "@/lib/schedule-link";
 import { audit } from "@/lib/audit";
-import { requireRole, viewer, requirePower } from "@/lib/permissions";
+import { PermissionError, requireRole, viewer, requirePower } from "@/lib/permissions";
+import { mayActOnOwn } from "@/lib/payroll-rules";
 import { notify, notifyAdmins } from "@/lib/notify";
 import { addDays, formatDay, nowLocal } from "@/lib/time";
 
@@ -77,14 +78,18 @@ export async function requestLeave(_prev: { error?: string; ok?: string } | null
 const leaveDates = (l: { startDay: string; endDay: string }) =>
   l.startDay === l.endDay ? formatDay(`${l.startDay} 00:00:00`) : `${formatDay(`${l.startDay} 00:00:00`)} – ${formatDay(`${l.endDay} 00:00:00`)}`;
 
+/** Nobody decides their own leave (security review, 2026-11-18), unless they're the department's only administrator. */
+const OWN_LEAVE = "You can't approve or deny your own leave. Ask another administrator.";
+
 /** Approves leave: every day in it becomes unavailable for that person. */
 export async function approveLeave(form: FormData) {
-  await requirePower("leave");
+  const me = await requirePower("leave");
   const leaveId = id.parse(form.get("id"));
   const db = await getDb();
   const [leave] = await db.select().from(leaveRequests).where(eq(leaveRequests.id, leaveId));
   if (!leave) return;
   await requirePeopleHere(leave.personId); // an administrator of any of their departments (Jake, 2026-11-01)
+  if (!(await mayActOnOwn(me, [leave.personId]))) throw new PermissionError(OWN_LEAVE);
   if (leave.status === "approved") return;
   await markLeaveApproved(leave);
   // The person hears the answer, as with pickups and swaps (Jake, 2026-11-17).
@@ -116,7 +121,7 @@ async function markLeaveApproved(leave: typeof leaveRequests.$inferSelect) {
 
 /** Denies leave, or takes back an approval (freeing the days it marked unavailable). */
 export async function denyLeave(form: FormData) {
-  await requirePower("leave");
+  const me = await requirePower("leave");
   const leaveId = id.parse(form.get("id"));
   const db = await getDb();
   const [asked] = await db
@@ -124,6 +129,7 @@ export async function denyLeave(form: FormData) {
     .from(leaveRequests)
     .where(eq(leaveRequests.id, leaveId));
   if (asked) await requirePeopleHere(asked.personId);
+  if (asked && !(await mayActOnOwn(me, [asked.personId]))) throw new PermissionError(OWN_LEAVE);
   const leave = await db.transaction(async (tx) => {
     const [leave] = await tx.update(leaveRequests).set({ status: "denied", decidedAt: nowLocal() }).where(eq(leaveRequests.id, leaveId)).returning();
     await tx.delete(unavailability).where(eq(unavailability.leaveRequestId, leaveId));

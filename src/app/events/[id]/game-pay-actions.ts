@@ -7,7 +7,8 @@ import { eventPayRates, events, positions } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import { inDepartment } from "@/lib/department";
 import { money, parseRate } from "@/lib/money";
-import { requirePower } from "@/lib/permissions";
+import { isAdmin, requirePower } from "@/lib/permissions";
+import { heldPositions, OWN_RATE } from "@/lib/payroll-rules";
 
 // Pay for This Game (Jake, 2026-10-29): a different rate for a position on one game,
 // such as extra pay over a holiday or school break. Blank goes back to the usual rate.
@@ -15,7 +16,7 @@ import { requirePower } from "@/lib/permissions";
 type Result = { error?: string; ok?: string } | null;
 
 export async function saveGamePay(_prev: Result, form: FormData): Promise<NonNullable<Result>> {
-  await requirePower("payroll");
+  const me = await requirePower("payroll");
   const eventId = Number(form.get("eventId"));
   const db = await getDb();
   const [game] = await db
@@ -32,6 +33,15 @@ export async function saveGamePay(_prev: Result, form: FormData): Promise<NonNul
     if (cents === undefined) return { error: `Enter the ${names.get(positionId)} rate as dollars and cents, like 20.00.` };
     changes.push({ positionId, cents });
   }
+  // Someone with Payroll and Reports but not an administrator doesn't set the pay for a position they work
+  // (security review, 2026-11-18).
+  if (!isAdmin(me)) {
+    const mine = await heldPositions(
+      me.id,
+      changes.map((c) => c.positionId),
+    );
+    if (mine.length) return { error: `${OWN_RATE} (${mine.map((p) => names.get(p)).join(", ")})` };
+  }
   const said: string[] = [];
   for (const { positionId, cents } of changes) {
     const [had] = await db
@@ -41,13 +51,13 @@ export async function saveGamePay(_prev: Result, form: FormData): Promise<NonNul
     if ((had?.rateCents ?? null) === cents) continue;
     if (cents == null) {
       await db.delete(eventPayRates).where(and(eq(eventPayRates.eventId, eventId), eq(eventPayRates.positionId, positionId)));
-      said.push(`${names.get(positionId)} back to the usual rate`);
+      said.push(`${names.get(positionId)} from ${money(had!.rateCents)} back to the usual rate`);
     } else {
       await db
         .insert(eventPayRates)
         .values({ eventId, positionId, rateCents: cents })
         .onConflictDoUpdate({ target: [eventPayRates.eventId, eventPayRates.positionId], set: { rateCents: cents } });
-      said.push(`${names.get(positionId)} ${money(cents)}`);
+      said.push(`${names.get(positionId)} from ${had ? money(had.rateCents) : "the usual rate"} to ${money(cents)}`);
     }
   }
   if (!said.length) return { ok: "Nothing changed." };
