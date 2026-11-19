@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { approvePunches, deletePunch, unapprovePunch, updatePunch } from "@/app/actions";
 import { ConfirmButton } from "@/components/confirm-button";
+import { PunchForm } from "../punch-form";
 import type { Punch } from "@/lib/data";
 import { dateLocale, formatTime } from "@/lib/time";
 import { workedHours } from "@/lib/clock";
@@ -26,6 +27,8 @@ const worked = (p: Punch) => {
 export function TimeSheet({ punches }: { punches: Punch[] }) {
   const [checked, setChecked] = useState<Set<number>>(new Set());
   const [pending, startTransition] = useTransition();
+  // What the last Approve said: how many were approved, and any left out (your own, or a closed pay period).
+  const [said, setSaid] = useState<{ error?: string; ok?: string } | null>(null);
   const approvable = punches.filter((p) => !p.approvedAt).map((p) => p.id);
   const allChecked = approvable.length > 0 && approvable.every((id) => checked.has(id));
 
@@ -33,7 +36,7 @@ export function TimeSheet({ punches }: { punches: Punch[] }) {
     startTransition(async () => {
       const form = new FormData();
       ids.forEach((id) => form.append("punchIds", String(id)));
-      await approvePunches(form);
+      setSaid(await approvePunches(form));
       setChecked((c) => new Set([...c].filter((id) => !ids.includes(id))));
     });
   const toggle = (id: number) =>
@@ -63,6 +66,11 @@ export function TimeSheet({ punches }: { punches: Punch[] }) {
         <button type="button" className="btn-primary" disabled={!checked.size || pending} onClick={() => approve([...checked])}>
           {pending ? "Approving…" : `Approve selected${checked.size ? ` (${checked.size})` : ""}`}
         </button>
+        {said && (
+          <p role={said.error ? "alert" : "status"} className={`text-sm ${said.error ? "text-red-700" : "text-emerald-800"}`}>
+            {said.error ?? said.ok}
+          </p>
+        )}
       </div>
 
       <div className="overflow-x-auto">
@@ -133,13 +141,13 @@ export function TimeSheet({ punches }: { punches: Punch[] }) {
                       <div className="flex items-center justify-end gap-3">
                         <FixPunch punch={p} />
                         {p.approvedAt ? (
-                          <form action={unapprovePunch} className="inline-flex items-center gap-2">
+                          <PunchForm action={unapprovePunch} className="inline-flex flex-wrap items-center justify-end gap-2">
                             <input type="hidden" name="punchId" value={p.id} />
                             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800 ring-1 ring-emerald-200 ring-inset">
                               <CheckIcon className="h-3.5 w-3.5" /> Approved
                             </span>
                             <button className="text-xs text-slate-500 hover:underline">Undo</button>
-                          </form>
+                          </PunchForm>
                         ) : (
                           <button type="button" className="btn-secondary btn-sm" disabled={pending} onClick={() => approve([p.id])}>
                             Approve
@@ -163,7 +171,7 @@ function FixPunch({ punch: p }: { punch: Punch }) {
     <details className="relative inline-block text-left">
       <summary className="cursor-pointer text-xs font-medium text-brand">Fix</summary>
       <div className="absolute right-0 z-10 mt-1 w-64 space-y-2 rounded-xl border border-slate-200 bg-white p-3 text-left whitespace-normal shadow-lg">
-        <form action={updatePunch} className="space-y-2">
+        <PunchForm action={updatePunch} className="space-y-2">
           <input type="hidden" name="punchId" value={p.id} />
           <label className="block text-xs">
             <span className="label">Clock in</span>
@@ -179,13 +187,13 @@ function FixPunch({ punch: p }: { punch: Punch }) {
           </label>
           {p.approvedAt && <p className="text-xs text-amber-700">Changing the times takes away the approval.</p>}
           <button className="btn-primary w-full">Save</button>
-        </form>
-        <form action={deletePunch}>
+        </PunchForm>
+        <PunchForm action={deletePunch}>
           <input type="hidden" name="punchId" value={p.id} />
           <ConfirmButton className="w-full text-xs font-medium text-red-700 hover:underline" message="Delete this clock-in?">
             Delete clock-in
           </ConfirmButton>
-        </form>
+        </PunchForm>
       </div>
     </details>
   );

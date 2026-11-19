@@ -1,4 +1,4 @@
-import { hoursBetween } from "@/lib/time";
+import { hoursBetween, instantAt } from "@/lib/time";
 import { rules } from "@/lib/rules";
 
 // When someone has probably forgotten to clock out: still on the clock a while after their shift ended
@@ -11,8 +11,18 @@ export function forgotClockOut(p: { clockIn: string; clockOut: string | null; sh
   return hoursBetween(p.clockIn, now) >= rules().noShiftLimit;
 }
 
-/** A clock-in's breaks (Jake, 2026-10-15): finished ones, and one going on now. */
-type WithBreaks = { clockIn: string; clockOut: string | null; breakSeconds?: number | null; breakStartedAt?: string | null };
+/**
+ * A clock-in's breaks (Jake, 2026-10-15): finished ones, and one going on now. The offsets, when recorded, say which
+ * pass of the repeated hour the times were on the night clocks fall back (migration 0063).
+ */
+type WithBreaks = {
+  clockIn: string;
+  clockOut: string | null;
+  breakSeconds?: number | null;
+  breakStartedAt?: string | null;
+  clockInOffset?: number | null;
+  clockOutOffset?: number | null;
+};
 
 /** Seconds of break up to `now`, counting a break still going on. */
 export function breakSecondsOf(p: WithBreaks, now: string) {
@@ -23,7 +33,8 @@ export function breakSecondsOf(p: WithBreaks, now: string) {
 /** Hours worked: clock in to clock out (or `now` while on the clock), minus breaks. */
 export function workedHours(p: WithBreaks, now: string) {
   const end = p.clockOut ?? now;
-  return Math.max(0, hoursBetween(p.clockIn, end) - breakSecondsOf(p, end) / 3600);
+  const span = (instantAt(end, p.clockOut ? p.clockOutOffset : null) - instantAt(p.clockIn, p.clockInOffset)) / 3_600_000;
+  return Math.max(0, span - breakSecondsOf(p, end) / 3600);
 }
 
 /** What ending a break at `at` saves: its seconds added to the total, and no break going on. */

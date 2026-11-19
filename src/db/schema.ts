@@ -11,6 +11,7 @@ import {
   pgTable,
   primaryKey,
   serial,
+  smallint,
   text,
   timestamp,
   unique,
@@ -547,6 +548,10 @@ export const timePunches = pgTable(
     // Worked time is clock in to clock out minus breaks.
     breakSeconds: integer("break_seconds").notNull().default(0),
     breakStartedAt: localTime("break_started_at"),
+    // Minutes east of UTC when a live clock-in or clock-out happened (security review, 2026-11-18; migration 0063), so
+    // the repeated hour when clocks fall back is read right. Empty for times typed by hand: those read the first pass.
+    clockInOffset: smallint("clock_in_offset"),
+    clockOutOffset: smallint("clock_out_offset"),
   },
   (t) => [
     index("time_punches_person_clock_in").on(t.personId, t.clockIn),

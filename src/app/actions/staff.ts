@@ -10,6 +10,7 @@ import { people, personPositions, personPositionShowTypes, positions, shifts, sh
 import { startingHourly } from "@/lib/pay";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/permissions";
+import { rateChanges } from "@/lib/payroll-rules";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { nowLocal, today } from "@/lib/time";
 import { joinCode, newJoinCode } from "@/lib/settings";
@@ -73,6 +74,8 @@ export async function savePositionAssignments(_prev: { error?: string; ok?: stri
   const db = await getDb();
   await requirePeopleHere(personId);
   const departmentId = await currentDepartmentId();
+  // Their rates before, so the activity log shows each change (security review, 2026-11-18).
+  const had = await db.select().from(personPositions).where(eq(personPositions.personId, personId));
   await db.transaction(async (tx) => {
     await saveQualifications(personId, form, tx, departmentId);
     for (const [positionId, r] of rates) {
@@ -82,7 +85,22 @@ export async function savePositionAssignments(_prev: { error?: string; ok?: stri
         .where(and(eq(personPositions.personId, personId), eq(personPositions.positionId, positionId)));
     }
   });
-  await audit("person.positions", `Changed ${await personName(personId)}'s positions and pay rates (${positionIds.length} positions).`, { personId });
+  const names = new Map((await db.select({ id: positions.id, name: positions.name }).from(positions)).map((p) => [p.id, p.name]));
+  const kept = new Set((await db.select().from(personPositions).where(eq(personPositions.personId, personId))).map((r) => r.positionId));
+  const changes = [
+    ...[...rates].flatMap(([pid, r]) => {
+      const before = had.find((h) => h.positionId === pid);
+      const changed = before && rateChanges(before, r);
+      return changed ? [`${names.get(pid)} ${changed}`] : [];
+    }),
+    ...positionIds.filter((pid) => !had.some((h) => h.positionId === pid)).map((pid) => `added ${names.get(pid)}`),
+    ...had.filter((h) => !kept.has(h.positionId)).map((h) => `removed ${names.get(h.positionId)}`),
+  ];
+  await audit(
+    "person.positions",
+    `Changed ${await personName(personId)}'s positions and pay rates (${positionIds.length} positions)${changes.length ? `: ${changes.join("; ")}` : ""}.`,
+    { personId },
+  );
   revalidatePath("/", "layout");
   return { ok: "Saved." };
 }

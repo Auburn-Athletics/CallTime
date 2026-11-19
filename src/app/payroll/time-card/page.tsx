@@ -5,7 +5,7 @@ import { positionRatesLabel, rateKinds, rateLabel, ratesLabel, ratesOf, starting
 import { showColor } from "@/lib/show-colors";
 import { PayrollHeader } from "../window";
 import { PositionRateForm } from "./rate-form";
-import { requirePagePower } from "@/lib/permissions";
+import { isAdmin, requirePagePower } from "@/lib/permissions";
 
 export const metadata = { title: "Payroll · Time Card" };
 
@@ -14,7 +14,7 @@ export const metadata = { title: "Payroll · Time Card" };
  * approved for a position, they start at that position's rate.
  */
 export default async function TimeCardPage() {
-  await requirePagePower("payroll");
+  const me = await requirePagePower("payroll");
   const rows = await positionRates();
   const missing = rows.filter((p) => rateKinds().every((k) => ratesOf(p)[k] == null) && p.tesRateCents == null).length;
   type Row = (typeof rows)[number];
@@ -92,7 +92,8 @@ export default async function TimeCardPage() {
                   positionId={p.id}
                   name={p.name}
                   rates={ratesOf(p)}
-                  staffCount={p.staff.length}
+                  // Giving a rate to everyone in the position is for administrators (security review, 2026-11-18).
+                  staffCount={isAdmin(me) ? p.staff.length : 0}
                   differ={differ}
                   hourlyOnly={p.hourlyOnly}
                   tesCents={p.tesRateCents}

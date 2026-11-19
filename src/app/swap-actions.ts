@@ -11,7 +11,8 @@ import { shifts, shiftSwaps } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import { personByScheduleToken } from "@/lib/data";
 import { notify } from "@/lib/notify";
-import { requirePower } from "@/lib/permissions";
+import { canSchedule, isAdmin, requirePower } from "@/lib/permissions";
+import { mayActOnOwn } from "@/lib/payroll-rules";
 import { currentPerson } from "@/lib/session";
 import { canSwap, cancelSwapsFor, swapOptions, swapShift, type SwapShift } from "@/lib/swaps";
 import { formatDay, formatTime, nowLocal } from "@/lib/time";
@@ -174,6 +175,14 @@ export async function approveSwap(_prev: Result, form: FormData): Promise<Result
   const swap = await loadSwap(id.safeParse(form.get("id")).data ?? 0);
   if (!swap || swap.status !== "accepted") return { error: "That swap was already handled." };
   await requireHere(shifts, swap.fromShiftId);
+  // Nobody approves a swap they're in (security review, 2026-11-18), unless they're the department's only administrator;
+  // and someone approving with Approve Shift Requests only approves swaps between shifts they schedule.
+  if (!(await mayActOnOwn(admin, [swap.requesterId, swap.partnerId]))) return { error: "You can't approve a swap you're part of. Ask another administrator." };
+  if (!isAdmin(admin)) {
+    const both = await Promise.all([swapShift(swap.fromShiftId), swapShift(swap.toShiftId)]);
+    if (both.some((s) => s && !canSchedule(admin, s.showTypeId, s.positionId)))
+      return { error: "One of those shifts isn't in your scheduler permissions." };
+  }
   return tradeAccepted(swap, admin);
 }
 

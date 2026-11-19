@@ -11,7 +11,8 @@ import { getDb } from "@/db";
 import { events, people, personPhotos, positions, shifts, showTypes, pickupRequests, shiftReleases, availabilitySlots } from "@/db/schema";
 import { openShiftsFor, pickupCandidates, sentTo, releasedShifts, getEvent, getEventGroup, openPunch } from "@/lib/data";
 import { audit } from "@/lib/audit";
-import { requirePower } from "@/lib/permissions";
+import { canSchedule, isAdmin, requirePower, type Viewer } from "@/lib/permissions";
+import { mayActOnOwn } from "@/lib/payroll-rules";
 import { notify, notifyAdmins } from "@/lib/notify";
 import { notifySchedulers } from "@/lib/scheduler-alerts";
 import { formatDay, formatTime, hoursBetween, nowLocal } from "@/lib/time";
@@ -156,9 +157,11 @@ async function declineRequests(reqs: PickupRequest[], why: string) {
  * Anyone else asking for that shift is told it went to someone else.
  */
 export async function approvePickup(_prev: ClockResult, form: FormData): Promise<ClockResult> {
-  await requirePower("requests");
+  const me = await requirePower("requests");
   const db = await getDb();
   await requireRequestHere(form);
+  const cant = await cantDecide(me, id.safeParse(form.get("id")).data ?? 0);
+  if (cant) return { error: cant };
   // Claimed first, so two approvals at once (a double tap, or two admins) can't both fill a spot.
   // It goes back to pending if it can't be approved after all.
   const [req] = await db
@@ -267,6 +270,25 @@ async function approveClaimedPickup(req: PickupRequest, auto = false): Promise<N
   await declineRequests(others, "someone else was approved for it.");
   revalidatePath("/", "layout");
   return { ok: `Approved. ${person.firstName} ${person.lastName} is on ${line}.` };
+}
+
+/**
+ * Why `me` can't approve this pickup request, if they can't (security review, 2026-11-18): it's their own, or for a
+ * shift they released (unless they're the department's only administrator), or, without being an administrator,
+ * for a show type and position they don't schedule.
+ */
+async function cantDecide(me: Viewer, requestId: number): Promise<string | null> {
+  const db = await getDb();
+  const [req] = await db
+    .select({ personId: pickupRequests.personId, positionId: pickupRequests.positionId, showTypeId: events.showTypeId, releasedBy: shifts.personId })
+    .from(pickupRequests)
+    .innerJoin(events, eq(events.id, pickupRequests.eventId))
+    .leftJoin(shifts, eq(shifts.id, pickupRequests.shiftId))
+    .where(eq(pickupRequests.id, requestId));
+  if (!req) return null; // already gone: the claim below says so
+  if (!(await mayActOnOwn(me, [req.personId, req.releasedBy]))) return "You can't approve a pickup of your own shift or for yourself. Ask another administrator.";
+  if (!isAdmin(me) && !canSchedule(me, req.showTypeId, req.positionId)) return "That show type or position isn't in your scheduler permissions.";
+  return null;
 }
 
 /** Pickup requests are handled by an administrator of the game's department. */

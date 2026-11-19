@@ -43,6 +43,9 @@ export type Punch = {
   /** Finished breaks in seconds, and a break going on now (Jake, 2026-10-15). */
   breakSeconds: number;
   breakStartedAt: string | null;
+  /** Minutes east of UTC when clocked in and out live (migration 0063); empty for times typed by hand. */
+  clockInOffset: number | null;
+  clockOutOffset: number | null;
 };
 
 /**
@@ -69,6 +72,8 @@ export async function punchesBetween(
       approvedAt: timePunches.approvedAt,
       breakSeconds: timePunches.breakSeconds,
       breakStartedAt: timePunches.breakStartedAt,
+      clockInOffset: timePunches.clockInOffset,
+      clockOutOffset: timePunches.clockOutOffset,
       punchShowTypeId: timePunches.showTypeId,
       punchPositionId: timePunches.positionId,
       shiftId: timePunches.shiftId,
