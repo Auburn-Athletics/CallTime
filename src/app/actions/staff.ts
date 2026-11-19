@@ -37,12 +37,24 @@ import { nowLocal, today } from "@/lib/time";
 import { joinCode, newJoinCode } from "@/lib/settings";
 import { allowFromAddress } from "@/lib/rate-limit";
 
-import { optional, id, personName, formRates, RateColumns, savePhoto, personFields, saveQualifications, NOT_RELEASED } from "./shared";
+import {
+  optional,
+  id,
+  personName,
+  formRates,
+  RateColumns,
+  savePhoto,
+  personFields,
+  saveQualifications,
+  NOT_RELEASED,
+  emailTaken,
+} from "./shared";
 
 export async function createPerson(form: FormData) {
   await requireRole("admin");
   const data = await personFields(form);
   if (!form.getAll("positionIds").length) throw new Error("Pick at least one position.");
+  if (await emailTaken(data.email)) redirect("/staff/new?error=email");
   const db = await getDb();
   const departmentId = await currentDepartmentId();
   const person = await db.transaction(async (tx) => {
@@ -65,6 +77,8 @@ export async function updatePerson(form: FormData) {
   const personId = id.parse(form.get("id"));
   await requirePeopleHere(personId);
   const data = await personFields(form);
+  // An administrator changes someone's email directly, but one email belongs to one person (security review, 2026-11-18).
+  if (await emailTaken(data.email, personId)) redirect(`/staff/${personId}/edit?error=email`);
   const db = await getDb();
   const departmentId = await currentDepartmentId();
   await db.transaction(async (tx) => {
@@ -146,7 +160,7 @@ export async function submitProfile(form: FormData) {
   const current = await joinCode();
   if (code.length !== current.length || !timingSafeEqual(Buffer.from(code), Buffer.from(current)))
     throw new Error("This sign-up link is out of date. Ask your scheduler for the new one.");
-  if (!(await allowFromAddress("join", 5, 3600))) throw new Error("Too many sign-ups from here. Try again in an hour.");
+  if (!(await allowFromAddress("join", 5, 3600, { failClosed: true }))) throw new Error("Too many sign-ups from here. Try again in an hour.");
   const db = await getDb();
   const waiting = await db
     .select({ id: people.id })
@@ -159,6 +173,7 @@ export async function submitProfile(form: FormData) {
   if ((data.phone ?? "").replace(/\D/g, "").length < 10) throw new Error("Enter your phone number");
   const photo = form.get("photo");
   if (!(photo instanceof File) || photo.size === 0) throw new Error("Add a profile picture");
+  if (await emailTaken(data.email)) throw new Error("That email is already on a CallTime profile. Ask your scheduler to help you sign in.");
   const [person] = await db
     .insert(people)
     .values({ ...data, joinedOn: today(), notes: null, approved: false })

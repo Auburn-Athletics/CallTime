@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { indexable, siteUrl } from "@/lib/seo";
-import { LINK_COOKIE, readSessionToken, SESSION_COOKIE } from "@/lib/session-token";
+import { LINK_COOKIE, needsRefresh, readSession, refreshSessionToken, secondsLeft, secureCookies, SESSION_COOKIE } from "@/lib/session-token";
 
 // Pages anyone can open: signing in, new-hire sign-up, a crew member's private
 // My schedule link, and profile pictures those pages show.
@@ -53,15 +53,55 @@ function searchTags(res: NextResponse, pathname: string) {
   return res;
 }
 
-/** Everything else needs a signed-in staff member. */
-export function middleware(req: NextRequest) {
-  return searchTags(gate(req), req.nextUrl.pathname);
+// Pages served as plain files (and the demo's phone frame) carry their own small inline scripts with no nonce.
+const INLINE_SCRIPT_PAGES = [/^\/(calltime|tour|offline)\.html$/, /^\/calltime$/, /^\/phone-view$/];
+
+/**
+ * Content Security Policy (security review, 2026-11-18): scripts only from this site, and only those carrying
+ * this response's nonce (Next.js adds it to its own; layout.tsx to the inline ones), so injected HTML can't run
+ * script. Pictures may come from anywhere over HTTPS (team logos, Slack avatars); everything else from here.
+ * Other websites still can't frame CallTime (frame-ancestors, 2026-10-22).
+ */
+export function contentSecurityPolicy(nonce: string | null, dev = process.env.NODE_ENV === "development") {
+  const scripts = nonce ? `'self' 'nonce-${nonce}' 'strict-dynamic'` : "'self' 'unsafe-inline'";
+  return [
+    "default-src 'self'",
+    `script-src ${scripts}${dev ? " 'unsafe-eval'" : ""}`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https:",
+    "font-src 'self' data:",
+    `connect-src 'self'${dev ? " ws: wss:" : ""}`,
+    "frame-src 'self'",
+    "worker-src 'self'",
+    "manifest-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'self'",
+  ].join("; ");
 }
 
-function gate(req: NextRequest) {
+/** Everything else needs a signed-in staff member. */
+export function middleware(req: NextRequest) {
+  const { pathname } = req.nextUrl;
+  const nonce = INLINE_SCRIPT_PAGES.some((p) => p.test(pathname)) ? null : Buffer.from(crypto.randomUUID()).toString("base64");
+  const csp = contentSecurityPolicy(nonce);
+  // Next.js reads the nonce from the request's policy for its own scripts; layout.tsx reads x-nonce.
+  const headers = new Headers(req.headers);
+  if (nonce) headers.set("x-nonce", nonce);
+  headers.set("Content-Security-Policy", csp);
+  const res = searchTags(
+    gate(req, () => NextResponse.next({ request: { headers } })),
+    pathname,
+  );
+  res.headers.set("Content-Security-Policy", csp);
+  return res;
+}
+
+function gate(req: NextRequest, pass: () => NextResponse) {
   const { pathname, search } = req.nextUrl;
   if (PUBLIC.some((p) => p.test(pathname))) {
-    const res = NextResponse.next();
+    const res = pass();
     // A My schedule link remembers itself, so its crew photos show without signing in.
     const link = /^\/my\/([0-9a-f]{32})(\/|$)/.exec(pathname)?.[1];
     if (link && req.cookies.get(LINK_COOKIE)?.value !== link)
@@ -74,7 +114,21 @@ function gate(req: NextRequest) {
       });
     return res;
   }
-  if (readSessionToken(req.cookies.get(SESSION_COOKIE)?.value)) return NextResponse.next();
+  const session = readSession(req.cookies.get(SESSION_COOKIE)?.value);
+  if (session) {
+    const res = pass();
+    // A sign-in stops working after IDLE_DAYS unused, so using it moves its last-used time up (once a day).
+    // Only the signature and times are checked here; currentPerson() checks the person and their session version.
+    if (needsRefresh(session))
+      res.cookies.set(SESSION_COOKIE, refreshSessionToken(session), {
+        path: "/",
+        httpOnly: true,
+        sameSite: "lax",
+        secure: secureCookies(),
+        maxAge: secondsLeft(session),
+      });
+    return res;
+  }
   if (req.method !== "GET" && req.method !== "HEAD") return new NextResponse("Sign in first.", { status: 401 });
   const url = req.nextUrl.clone();
   url.pathname = "/sign-in";

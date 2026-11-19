@@ -2,13 +2,12 @@
 
 import { and, asc, eq, gt, isNotNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db";
 import { people, shifts } from "@/db/schema";
 import { ensureDemoData, isDemo, resetDemoNow } from "@/lib/demo";
 import { requireRole } from "@/lib/permissions";
-import { makeSessionToken, SESSION_COOKIE, SESSION_DAYS } from "@/lib/session-token";
+import { startSession } from "@/lib/auth";
 import { nowLocal } from "@/lib/time";
 
 export type DemoRole = "admin" | "scheduler" | "employee";
@@ -38,13 +37,8 @@ export async function demoSignIn(form: FormData) {
       : [];
   const [first] = withShift ? [withShift] : await db.select({ id: people.id }).from(people).where(active).orderBy(asc(people.id)).limit(1);
   if (!first) redirect("/sign-in");
-  (await cookies()).set(SESSION_COOKIE, makeSessionToken(first.id), {
-    path: "/",
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production" && !!process.env.APP_URL?.startsWith("https"),
-    maxAge: SESSION_DAYS * 86_400,
-  });
+  // The same sign-in cookie as everywhere else (HTTPS-only on a production server, security review 2026-11-18).
+  await startSession(first.id);
   redirect("/");
 }
 

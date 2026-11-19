@@ -17,17 +17,20 @@ function matches(given: string | null | undefined, secret: string) {
 }
 
 /**
- * For a scheduler such as cron-job.org or Vercel Cron. Send the CRON_SECRET either as
- * "Authorization: Bearer <CRON_SECRET>" or in the address as ?key=<CRON_SECRET>.
+ * For a scheduler such as cron-job.org or Vercel Cron. Send the CRON_SECRET as
+ * "Authorization: Bearer <CRON_SECRET>". A secret in the address (?key=) is no longer
+ * accepted (security review, 2026-11-18): addresses end up in logs and browser history.
  */
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET?.trim();
   const bearer = req.headers.get("authorization")?.replace(/^\s*bearer\s+/i, "");
-  const key = new URL(req.url).searchParams.get("key");
   // Plain-English reasons so whoever sets up the scheduler can tell what to fix; never echoes the secret.
   if (!secret) return new Response("CRON_SECRET is not set on the server. Add it in Vercel and redeploy.", { status: 401 });
-  if (!bearer && !key) return new Response("No key sent. Add ?key=<CRON_SECRET> to the address.", { status: 401 });
-  if (!(matches(bearer, secret) || matches(key, secret)))
+  if (!bearer)
+    return new Response("No key sent. Send the header Authorization: Bearer <CRON_SECRET> (a ?key= in the address no longer works).", {
+      status: 401,
+    });
+  if (!matches(bearer, secret))
     return new Response("Key does not match CRON_SECRET.", {
       status: 401,
     });

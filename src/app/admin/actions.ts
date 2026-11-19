@@ -217,7 +217,18 @@ export async function savePermissions(_prev: Result, form: FormData): Promise<Re
   }
 
   const departmentId = await currentDepartmentId();
-  await db.transaction(async (tx) => {
+  const lastAdmin = await db.transaction(async (tx) => {
+    // Checked again here with the administrators' rows locked (security review, 2026-11-18): two administrators
+    // demoting each other at the same moment can't both pass the check above and leave nobody.
+    if (person.role === "admin" && (role !== "admin" || !active)) {
+      const admins = await tx
+        .select({ id: people.id })
+        .from(people)
+        .where(and(eq(people.role, "admin"), eq(people.active, true)))
+        .orderBy(people.id)
+        .for("update");
+      if (!admins.some((a) => a.id !== personId)) return true;
+    }
     await tagTransaction(tx, departmentId); // the role is the one they have in this department
     await tx.update(people).set({ role, customRoleId, active }).where(eq(people.id, personId));
     // Their scheduler scope in other departments stays.
@@ -246,7 +257,9 @@ export async function savePermissions(_prev: Result, form: FormData): Promise<Re
       if (showTypeIds.length) await tx.insert(schedulerShowTypes).values(showTypeIds.map((showTypeId) => ({ personId, showTypeId })));
       if (positionIds.length) await tx.insert(schedulerPositions).values(positionIds.map((positionId) => ({ personId, positionId })));
     }
+    return false;
   });
+  if (lastAdmin) return { error: "There has to be at least one active administrator. Make someone else an administrator first." };
   const changes = [
     (person.role !== role || person.customRoleId !== customRoleId) && `role ${ROLE_LABEL[person.role]} → ${added?.[0]?.name ?? ROLE_LABEL[role]}`,
     person.active !== active && (active ? "account enabled" : "account disabled"),

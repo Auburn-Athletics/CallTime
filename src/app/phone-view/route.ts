@@ -1,3 +1,4 @@
+import { safeNext } from "@/lib/auth";
 import { isDemo } from "@/lib/demo-mode";
 
 /**
@@ -9,7 +10,7 @@ export async function GET(req: Request) {
   if (!isDemo()) return new Response("Not found", { status: 404 });
   const raw = new URL(req.url).searchParams.get("path") ?? "/";
   // Only pages on this site, never another site or this page inside itself.
-  const path = raw.startsWith("/") && !raw.startsWith("//") && !raw.startsWith("/phone-view") ? raw : "/";
+  const path = raw.startsWith("/phone-view") ? "/" : safeNext(raw);
   const src = JSON.stringify(path).replace(/</g, "\\u003c");
   return new Response(page(src), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
 }

@@ -1,14 +1,18 @@
 import { cookies } from "next/headers";
 import { getPhoto, personByScheduleToken } from "@/lib/data";
-import { LINK_COOKIE, readSessionToken, SESSION_COOKIE } from "@/lib/session-token";
+import { LINK_COOKIE } from "@/lib/session-token";
+import { sessionPerson } from "@/lib/session";
 
-/** Staff photos are for staff (2026-10-22): someone signed in, or a crew member's My schedule link. */
+/**
+ * Staff photos are for staff (2026-10-22): someone signed in, or a crew member's My schedule link.
+ * The sign-in has to be a current one (not signed out everywhere, not disabled), and the link's
+ * person still on staff (security review, 2026-11-18).
+ */
 async function allowed() {
-  const jar = await cookies();
-  if (readSessionToken(jar.get(SESSION_COOKIE)?.value)) return true;
-  const link = jar.get(LINK_COOKIE)?.value;
+  if (await sessionPerson()) return true;
+  const link = (await cookies()).get(LINK_COOKIE)?.value;
   const person = link ? await personByScheduleToken(link) : null;
-  return !!person?.active;
+  return !!person?.active && !person.removedAt;
 }
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {

@@ -2,7 +2,7 @@
 import "server-only";
 
 import { homeDepartment, requireHere } from "@/lib/department";
-import { and, asc, eq, inArray, isNull, notInArray } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne, notInArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb, type Queryable } from "@/db";
@@ -24,6 +24,7 @@ import { parseRate } from "@/lib/money";
 import { rateField, rateKinds, startingHourly, type RateKind, BUILT_IN_RATES, isBuiltInRate } from "@/lib/pay";
 import { audit } from "@/lib/audit";
 import { isUniqueViolation } from "@/lib/db-errors";
+import { EMAIL_TAKEN } from "@/lib/auth-rules";
 import { canManageGames, canSchedule, PermissionError, requireRole, requirePower } from "@/lib/permissions";
 import { nowWithOffset } from "@/lib/time";
 import { birthdayOf, birthdayWithoutYear } from "@/lib/people";
@@ -377,4 +378,17 @@ export async function saveQualifications(personId: number, form: FormData, db: Q
       .values(levels.map(([positionId, showTypeId]) => ({ personId, positionId, showTypeId })))
       .onConflictDoNothing();
   }
+}
+
+export { EMAIL_TAKEN };
+
+/** Whether someone else (not deleted) already uses this email, in any capitals: one email, one person (security review, 2026-11-18). */
+export async function emailTaken(email: string, exceptId?: number) {
+  const db = await getDb();
+  const [other] = await db
+    .select({ id: people.id })
+    .from(people)
+    .where(and(sql`lower(${people.email}) = ${email.trim().toLowerCase()}`, isNull(people.removedAt), exceptId ? ne(people.id, exceptId) : undefined))
+    .limit(1);
+  return !!other;
 }

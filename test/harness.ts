@@ -49,9 +49,14 @@ export function form(fields: Record<string, string | number | (string | number)[
 }
 
 export async function signInAs(personId: number | null) {
-  const { makeSessionToken, SESSION_COOKIE } = await import("@/lib/session-token");
-  if (personId == null) jar.delete(SESSION_COOKIE);
-  else jar.set(SESSION_COOKIE, makeSessionToken(personId));
+  const { makeSessionToken, SESSION_COOKIE, SESSION_DAYS } = await import("@/lib/session-token");
+  if (personId == null) return void jar.delete(SESSION_COOKIE);
+  // The sign-in carries the person's current session version (src/lib/session-token.ts).
+  const { getDb } = await import("@/db");
+  const { people } = await import("@/db/schema");
+  const { eq } = await import("drizzle-orm");
+  const [p] = await (await getDb()).select({ version: people.sessionVersion }).from(people).where(eq(people.id, personId));
+  jar.set(SESSION_COOKIE, makeSessionToken(personId, Date.now(), SESSION_DAYS, p?.version ?? 0));
 }
 
 /** A small department: one show type with Camera and Director, an administrator, a scheduler and three crew. */
