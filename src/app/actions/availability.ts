@@ -91,6 +91,8 @@ export async function importClasses(_prev: { error?: string; ok?: string } | nul
   const textOf = await file.text();
   if (!textOf.includes("BEGIN:VCALENDAR")) return { error: "That isn't a calendar file. Export your classes as an .ics file and try again." };
   const { classes, skipped } = parseClassCalendar(textOf, today());
+  // A class schedule is a few dozen rows at most (security review, 2026-11-18: import caps).
+  if (classes.length > 100) return { error: "That calendar has more than 100 weekly events. Export just your class calendar." };
   if (!classes.length)
     return {
       error: skipped
@@ -111,7 +113,8 @@ export async function importClasses(_prev: { error?: string; ok?: string } | nul
       endTime: c.endTime,
       repeatDays: c.repeatDays.join(","),
       untilDay: c.untilDay,
-      notes: `Class: ${c.title}`.slice(0, 500),
+      // Just "Class": course titles aren't kept (security review, 2026-11-18; see the privacy page).
+      notes: "Class",
       createdAt: now,
     }))
     .filter((r) => !have.has(key(r)));

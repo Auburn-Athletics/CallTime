@@ -2,7 +2,7 @@ import Link from "next/link";
 import { SeenEye, StatusBadge } from "@/components/ui";
 import { gamePayRates, getPerson, hourLimitFor, listPositions, listShowTypesWithPositions, recentShiftsFor, upcomingShiftsFor } from "@/lib/data";
 import { money } from "@/lib/money";
-import { gameRate, payBasis, payFor, paysNothing, personRate, rateLabel, ratesOf, startingHourly, type Rate } from "@/lib/pay";
+import { gameRate, payBasis, payFor, paysNothing, personRate, rateKinds, rateLabel, ratesOf, startingHourly, type Rate, type RateSet } from "@/lib/pay";
 import { formatTime, hoursBetween, toDate, weekSpan } from "@/lib/time";
 import { HourLimitPicker } from "./hour-limit";
 import { PscRateForm } from "./psc-rate";
@@ -106,7 +106,20 @@ function ShiftItem({ s, rateOf, link, aside }: { s: ShiftLine; rateOf: Data["rat
  * Upcoming and recent shifts. `own` is the person's own page: no links to the
  * game pages (those are for schedulers), and no pay or Confirmed (Jake, 2026-10-14).
  */
-export function ShiftSections({ data, day, scheduleHref, own }: { data: Data; day: string; scheduleHref: string; own?: boolean }) {
+export function ShiftSections({
+  data,
+  day,
+  scheduleHref,
+  own,
+  showPay = false,
+}: {
+  data: Data;
+  day: string;
+  scheduleHref: string;
+  own?: boolean;
+  /** Administrators and the Payroll role see what each shift pays (security review, 2026-11-18). */
+  showPay?: boolean;
+}) {
   return (
     <>
       <section className="card">
@@ -122,7 +135,7 @@ export function ShiftSections({ data, day, scheduleHref, own }: { data: Data; da
               <ShiftItem
                 key={s.id}
                 s={s}
-                rateOf={own ? null : data.rateOf}
+                rateOf={own || !showPay ? null : data.rateOf}
                 link={!own}
                 aside={
                   <>
@@ -150,7 +163,7 @@ export function ShiftSections({ data, day, scheduleHref, own }: { data: Data; da
         {data.recent.length ? (
           <ul className="divide-y divide-slate-100">
             {data.recent.map((s) => (
-              <ShiftItem key={s.id} s={s} rateOf={own ? null : data.rateOf} link={!own} />
+              <ShiftItem key={s.id} s={s} rateOf={own || !showPay ? null : data.rateOf} link={!own} />
             ))}
           </ul>
         ) : (
@@ -215,6 +228,8 @@ export function HourLimitSection({ personId, data, editable }: { personId: numbe
   );
 }
 
+const NO_RATES = (): RateSet => Object.fromEntries(rateKinds().map((k) => [k, null])) as RateSet;
+
 /** Position assignments: positions, each with its show levels. Read-only unless `editable`. */
 export function AssignmentsSection({ person, data, editable }: { person: Person; data: Data; editable: boolean }) {
   return (
@@ -227,13 +242,15 @@ export function AssignmentsSection({ person, data, editable }: { person: Person;
           Full-time staff are paid $0 for shifts, whatever the rates below.
         </p>
       )}
+      {/* Read-only shows no rates, so none are sent to the browser either (security review, 2026-11-18: pay is
+          for administrators and the Payroll role). */}
       <PositionAssignments
         readOnly={!editable}
         personId={person.id}
-        positions={data.positionRows}
+        positions={editable ? data.positionRows : data.positionRows.map((p) => ({ ...p, rates: NO_RATES() }))}
         showTypes={data.levels}
         levelKeys={person.levelKeys}
-        rates={person.positionRates.map((r) => ({ positionId: r.positionId, rates: ratesOf(r) }))}
+        rates={person.positionRates.map((r) => ({ positionId: r.positionId, rates: editable ? ratesOf(r) : NO_RATES() }))}
       />
     </section>
   );

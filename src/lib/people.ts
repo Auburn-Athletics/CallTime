@@ -70,3 +70,19 @@ export function certCurrent(p: { certUntil?: CertUntil }, positionId: number, da
   if (until === undefined || until === null) return true;
   return until !== "" && day.slice(0, 10) <= until;
 }
+
+// Birthdays are month and day only (security review, 2026-11-18): the year is never asked for. They're
+// stored as a date in the year 2000, a leap year so Feb 29 fits; only the month and day are ever read.
+export const BIRTHDAY_YEAR = 2000;
+
+/** "2000-MM-DD" from a month (1-12) and day, or null when either is missing or the day doesn't exist. */
+export function birthdayOf(month: unknown, day: unknown): string | null {
+  const m = Number(month);
+  const d = Number(day);
+  if (!Number.isInteger(m) || !Number.isInteger(d) || m < 1 || m > 12 || d < 1) return null;
+  if (d > new Date(Date.UTC(BIRTHDAY_YEAR, m, 0)).getUTCDate()) return null;
+  return `${BIRTHDAY_YEAR}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+
+/** Any "YYYY-MM-DD" birthday with its year dropped (moved into BIRTHDAY_YEAR). */
+export const birthdayWithoutYear = (date: string | null | undefined) => (date ? birthdayOf(date.slice(5, 7), date.slice(8, 10)) : null);

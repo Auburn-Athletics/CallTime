@@ -6,6 +6,8 @@ import { graduationTerms, graduationTerm } from "@/lib/people";
 import { employeeTypeFor, employeeTypeList } from "@/lib/employee-types";
 import { showColor } from "@/lib/show-colors";
 
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
 /** The profile a new hire fills in: name, contact, IDs, employment type, photo. */
 /**
  * `joining` is the new-hire link (Join): every field is required there, the
@@ -20,12 +22,17 @@ export function ProfileFields({
   photoUrl,
   joining = false,
   locked = false,
+  own = false,
 }: {
   person?: Person;
   photoUrl?: string | null;
   joining?: boolean;
   locked?: boolean;
+  /** Their own Profile: adds Show My Birthday, which only the person themselves turns on. */
+  own?: boolean;
 }) {
+  const birthMonth = person?.birthday ? String(Number(person.birthday.slice(5, 7))) : "";
+  const birthDay = person?.birthday ? String(Number(person.birthday.slice(8, 10))) : "";
   // Staff › Employee Types: the department's own names, each working like a built-in kind.
   const types = employeeTypeList();
   const [typeId, setTypeId] = useState<number | undefined>(
@@ -171,11 +178,41 @@ export function ProfileFields({
         <span className="label">
           Birthday <span className="font-normal text-slate-500">(optional)</span>
         </span>
-        <input type="date" name="birthday" defaultValue={person?.birthday ?? ""} className="input" aria-describedby="birthday-hint" />
+        {/* Month and day only (security review, 2026-11-18): the year isn't asked for. */}
+        <span className="flex gap-2">
+          <select name="birthdayMonth" defaultValue={birthMonth} className="input" aria-label="Birthday month" aria-describedby="birthday-hint">
+            <option value="">Month</option>
+            {MONTHS.map((m, i) => (
+              <option key={m} value={String(i + 1)}>
+                {m}
+              </option>
+            ))}
+          </select>
+          <select name="birthdayDay" defaultValue={birthDay} className="input w-24" aria-label="Birthday day" aria-describedby="birthday-hint">
+            <option value="">Day</option>
+            {Array.from({ length: 31 }, (_, i) => (
+              <option key={i} value={String(i + 1)}>
+                {i + 1}
+              </option>
+            ))}
+          </select>
+        </span>
         <span id="birthday-hint" className="mt-1 block text-xs text-slate-500">
-          Only used to show your first name on the crew&rsquo;s birthday calendar.
+          Month and day only. Coworkers see it only if you turn on Show My Birthday on your profile.
         </span>
       </label>
+      {own && (
+        <label className="flex items-start gap-2 text-sm sm:col-span-2">
+          <input type="checkbox" name="showBirthday" defaultChecked={person?.showBirthday ?? false} className="mt-0.5" />
+          <span>
+            <span className="font-medium">Show my birthday to coworkers</span>
+            <span className="block text-xs text-slate-500">
+              On your birthday, coworkers see your first name and last initial on their Dashboard and can wish you a happy birthday;
+              administrators and schedulers also see it on a birthday calendar. Off unless you turn it on.
+            </span>
+          </span>
+        </label>
+      )}
     </div>
   );
 }

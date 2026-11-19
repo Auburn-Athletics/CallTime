@@ -1,13 +1,10 @@
+import { csvText } from "@/lib/csv";
 import { shiftsWorked } from "@/lib/data";
 import { currentPerson } from "@/lib/session";
 import { addDays, hoursBetween, nowLocal, today } from "@/lib/time";
 
 const isDay = (v: string | null): v is string => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
-function cell(v: string | number) {
-  const s = String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
 
 /** The signed-in person's shifts worked between two dates, as a spreadsheet (My profile › Download Shifts Worked). */
 export async function GET(req: Request) {
@@ -35,7 +32,7 @@ export async function GET(req: Request) {
     ]),
     ["Total", `${list.length} shifts`, "", "", "", "", total.toFixed(2)],
   ];
-  const body = rows.map((r) => r.map(cell).join(",")).join("\n") + "\n";
+  const body = csvText(rows, "\n");
   return new Response(body, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",

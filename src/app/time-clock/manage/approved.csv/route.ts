@@ -1,10 +1,6 @@
 import { viewer, can } from "@/lib/permissions";
+import { csvText } from "@/lib/csv";
 import { approvedRows } from "../approved-rows";
-
-const cell = (v: string | number | null) => {
-  const s = v == null ? "" : String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
 
 /** Approved clock-ins as a spreadsheet for payroll (one row per clock-in). */
 export async function GET(req: Request) {
@@ -44,7 +40,7 @@ export async function GET(req: Request) {
       r.approved,
     ]),
   ];
-  return new Response(lines.map((l) => l.map(cell).join(",")).join("\n") + "\n", {
+  return new Response(csvText(lines, "\n"), {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": `attachment; filename="approved-hours-${from}-to-${to}.csv"`,

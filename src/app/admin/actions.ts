@@ -1,6 +1,6 @@
 "use server";
 
-import { currentDepartmentId, tagTransaction } from "@/lib/department";
+import { currentDepartmentId, requirePeopleHere, tagTransaction } from "@/lib/department";
 import { and, eq, inArray, isNull, ne } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -38,7 +38,7 @@ import {
 } from "@/lib/settings";
 import { WIDGETS, type WidgetId } from "@/lib/dashboard-prefs";
 import { MAX_TAB_NAME, TABS } from "@/lib/tab-names";
-import { checkSlack, clearSlackCache, savedSlackToken } from "@/lib/slack";
+import { checkSlack, removeSlackConnection, saveSlackConnection, savedSlackToken } from "@/lib/slack";
 import { notifyTemplates, saveNotifyTemplates } from "@/lib/notify";
 import { EVENTS } from "@/lib/notify-options";
 import { emailHtml, emailText, fillTemplate, pushText, sampleData, STARTER_TEMPLATES } from "@/lib/notify-templates";
@@ -171,6 +171,8 @@ export async function removeBackground(): Promise<void> {
 export async function savePermissions(_prev: Result, form: FormData): Promise<Result> {
   const me = await requireRole("admin");
   const personId = id.parse(form.get("personId"));
+  // Only people in this administrator's department (security review, 2026-11-18).
+  await requirePeopleHere(personId);
   // A role the department added comes as "custom:<id>" and gives them the role it starts from (Jake, 2026-10-21).
   const picked = String(form.get("role") ?? "");
   const added = picked.startsWith("custom:")
@@ -263,8 +265,9 @@ export async function savePermissions(_prev: Result, form: FormData): Promise<Re
 export async function saveSlack(_prev: Result, form: FormData): Promise<Result> {
   await requireRole("admin");
   if (form.get("remove") === "1") {
-    await setSettings({ slackToken: null, slackChannels: null, slackChannel: null, slackChannelName: null });
-    clearSlackCache();
+    await removeSlackConnection();
+    // Who connected or disconnected Slack is recorded; the token never is (security review, 2026-11-18).
+    await audit("settings.slack", "Disconnected Slack.");
     revalidatePath("/", "layout");
     return { ok: "Slack is disconnected." };
   }
@@ -287,8 +290,8 @@ export async function saveSlack(_prev: Result, form: FormData): Promise<Result> 
     if (check.error) return { error: ids.length > 1 ? `${id}: ${check.error}` : check.error };
     channels.push({ id, name: check.name ?? id });
   }
-  await setSettings({ slackToken: token, slackChannels: JSON.stringify(channels) });
-  clearSlackCache();
+  await saveSlackConnection(token, channels); // the token is encrypted (src/lib/secret-box.ts)
+  await audit("settings.slack", `Connected Slack to ${channels.map((c) => `#${c.name}`).join(", ")}.`);
   revalidatePath("/", "layout");
   return { ok: `Connected to ${channels.map((c) => `#${c.name}`).join(", ")}. Their newest messages are on the Dashboard.` };
 }

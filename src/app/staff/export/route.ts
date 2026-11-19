@@ -4,6 +4,7 @@ import ExcelJS from "exceljs";
 
 import { graduationLabel, staffList } from "@/lib/staff-list";
 import { today } from "@/lib/time";
+import { csvText, neutralize } from "@/lib/csv";
 
 const COLUMNS = [
   { header: "Last name", key: "lastName", width: 18 },
@@ -15,9 +16,8 @@ const COLUMNS = [
   { header: "Banner ID", key: "bannerId", width: 12 },
 ] as const;
 
-const csvCell = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-// Spreadsheet apps run cells that start with these as formulas; prefix them so they stay text.
-const safe = (v: string | null | undefined) => (v && /^[=+\-@\t\r]/.test(v) ? `'${v}` : (v ?? ""));
+// Spreadsheet apps run cells that start with = + - @ as formulas; neutralize keeps them text (in the XLSX too).
+const safe = (v: string | null | undefined) => neutralize(v ?? "");
 
 /** The staff list as filtered on the Staff tab, as CSV or XLSX. */
 export async function GET(req: Request) {
@@ -60,7 +60,7 @@ export async function GET(req: Request) {
   }
 
   const lines = [COLUMNS.map((c) => c.header), ...rows.map((r) => COLUMNS.map((c) => r[c.key]))];
-  return new Response(lines.map((l) => l.map(csvCell).join(",")).join("\r\n") + "\r\n", {
+  return new Response(csvText(lines), {
     headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${name}.csv"` },
   });
 }

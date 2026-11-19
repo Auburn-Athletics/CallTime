@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { feedback } from "@/db/schema";
 import { sendEmail } from "@/lib/email";
+import { inbox } from "@/lib/inbox";
 import { allowHit } from "@/lib/rate-limit";
 import { emailSender } from "@/lib/settings";
 import { isDemo } from "@/lib/demo-mode";
@@ -13,7 +14,7 @@ import { formatDay, formatTime, nowLocal } from "@/lib/time";
 
 // Leave Feedback and Request a Feature, from the photo menu, go to Jake by
 // email (Jake, 2026-10-15). FEEDBACK_EMAIL can send them somewhere else.
-const FEEDBACK_TO = process.env.FEEDBACK_EMAIL || "jrm0052@auburn.edu";
+// FEEDBACK_EMAIL, else ADMIN_EMAIL (src/lib/inbox.ts); with neither set only the department copy goes.
 
 export type FeedbackKind = "feedback" | "feature";
 export type FeedbackResult = { ok?: string; error?: string } | null;
@@ -49,11 +50,14 @@ export async function sendFeedback(_prev: FeedbackResult, form: FormData): Promi
       .then((db) => db.insert(feedback).values({ kind, name, message, personId: me.id, sentAt: at }))
       .catch((e) => console.error("Saving feedback failed:", e));
   const subject = `CallTime ${label.toLowerCase()} from ${name}`;
-  const sent = await sendEmail(FEEDBACK_TO, subject, text, { replyTo: me.email ?? undefined, evenInDemo: true });
+  const to = inbox("FEEDBACK_EMAIL");
+  const sentMain = to ? await sendEmail(to, subject, text, { replyTo: me.email ?? undefined, evenInDemo: true }) : false;
   // A copy for the department's own administrator, when one is set (Admin settings › Notifications, Jake 2026-10-21).
   const { feedbackCopy } = await emailSender();
-  if (feedbackCopy && feedbackCopy.toLowerCase() !== FEEDBACK_TO.toLowerCase())
-    await sendEmail(feedbackCopy, subject, text, { replyTo: me.email ?? undefined });
+  const sentCopy =
+    feedbackCopy && feedbackCopy.toLowerCase() !== to?.toLowerCase() ? await sendEmail(feedbackCopy, subject, text, { replyTo: me.email ?? undefined }) : false;
+  // With no address set at all it's still saved for the weekly email, so it isn't lost.
+  const sent = sentMain || sentCopy || (!to && !feedbackCopy && !isDemo());
   if (!sent && isDemo()) return { ok: "Thanks! This is the demo site, so it wasn't emailed. Tell the person showing you the demo." };
   if (!sent) return { error: "It didn't send. Check your connection and try again in a minute." };
   return { ok: kind === "feature" ? "Thanks! Your feature request was sent." : "Thanks! Your feedback was sent." };

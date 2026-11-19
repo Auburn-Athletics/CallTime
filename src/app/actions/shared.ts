@@ -26,6 +26,7 @@ import { isUniqueViolation } from "@/lib/db-errors";
 import { canManageGames, canSchedule, PermissionError, requireRole, requirePower } from "@/lib/permissions";
 import { currentPerson } from "@/lib/session";
 import { nowLocal } from "@/lib/time";
+import { birthdayOf, birthdayWithoutYear } from "@/lib/people";
 import { endBreakAt } from "@/lib/clock";
 
 export const optional = z
@@ -241,12 +242,15 @@ export const personInput = z
     email: z.string().trim().email("Enter a valid email"),
     phone: optional,
     bannerId: optional,
-    // Optional (2026-10-19, collect only what's needed): it only feeds the crew birthday calendar.
+    // Optional (2026-10-19, collect only what's needed). Month and day only (security review,
+    // 2026-11-18): any year that comes in is dropped (src/lib/people.ts BIRTHDAY_YEAR).
     birthday: z
       .string()
-      .regex(/^(\d{4}-\d{2}-\d{2})?$/, "Enter a date like 10/19/2004")
+      .regex(/^(\d{4}-\d{2}-\d{2})?$/, "Pick a month and day")
       .optional()
-      .transform((v) => v || null),
+      .transform((v) => birthdayWithoutYear(v)),
+    birthdayMonth: z.string().optional(),
+    birthdayDay: z.string().optional(),
     graduationMonth: z
       .string()
       .regex(/^(\d{4}-\d{2})?$/)
@@ -269,6 +273,12 @@ export const personInput = z
     path: ["graduationMonth"],
   })
   // Banner IDs and graduation dates are for students only (Jake, 2026-10-14).
+  // Both blank (no birthday), or a month and a day that exists.
+  .refine((p) => (!p.birthdayMonth && !p.birthdayDay) || !!birthdayOf(p.birthdayMonth, p.birthdayDay), {
+    message: "Pick both the month and the day of your birthday",
+    path: ["birthdayDay"],
+  })
+  .transform(({ birthdayMonth, birthdayDay, ...p }) => (birthdayMonth != null || birthdayDay != null ? { ...p, birthday: birthdayOf(birthdayMonth, birthdayDay) } : p))
   .transform(({ graduationMonth, ...p }) =>
     p.type === "student" ? { ...p, graduationDate: `${graduationMonth}-01` } : { ...p, bannerId: null, graduationDate: null },
   );

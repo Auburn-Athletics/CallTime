@@ -2,10 +2,12 @@ import "server-only";
 import { inArray } from "drizzle-orm";
 import { getDb } from "@/db";
 import { appSettings } from "@/db/schema";
+import { decryptSecret, encryptSecret, isEncrypted } from "@/lib/secret-box";
+import { setSettings } from "@/lib/settings";
 
 // The department's Slack channels, shown on the Dashboard. An administrator
 // pastes a Slack bot token and one or more channel IDs on Admin settings.
-// The token stays on the server.
+// The token stays on the server, encrypted in the database (src/lib/secret-box.ts).
 
 export type SlackChannel = { id: string; name: string };
 
@@ -20,7 +22,22 @@ async function read() {
   try {
     channels = JSON.parse(get("slackChannels") ?? "[]");
   } catch {}
-  return { token: get("slackToken") ?? null, channels };
+  return { token: await readToken(get("slackToken")), channels };
+}
+
+/** The saved token, decrypted (src/lib/secret-box.ts). One saved before encryption is encrypted now. */
+async function readToken(saved: string | undefined) {
+  if (!saved) return null;
+  if (!isEncrypted(saved)) {
+    await setSettings({ slackToken: encryptSecret(saved) }).catch((e) => console.error("Couldn't encrypt the Slack token:", e));
+    return saved;
+  }
+  try {
+    return decryptSecret(saved);
+  } catch {
+    console.error("The saved Slack token can't be decrypted (SETTINGS_ENCRYPTION_KEY or SESSION_SECRET changed?). Connect Slack again.");
+    return null;
+  }
 }
 
 /** What Admin settings shows: whether a token is saved and which channels, never the token. */
@@ -150,4 +167,16 @@ export async function slackFeeds(limit = 8): Promise<SlackChannelFeed[] | null> 
   const { token, channels } = await read();
   if (!token || !channels.length) return null;
   return Promise.all(channels.map((c) => channelFeed(token, c, limit)));
+}
+
+/** Saves the token (encrypted) and channels from Admin settings › Integration › Slack. */
+export async function saveSlackConnection(token: string, channels: SlackChannel[]) {
+  await setSettings({ slackToken: encryptSecret(token), slackChannels: JSON.stringify(channels) });
+  clearSlackCache();
+}
+
+/** Disconnects Slack: the token and channels are deleted. */
+export async function removeSlackConnection() {
+  await setSettings({ slackToken: null, slackChannels: null, slackChannel: null, slackChannelName: null });
+  clearSlackCache();
 }

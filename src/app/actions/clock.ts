@@ -7,7 +7,7 @@ import { warnAfterClockIn } from "@/lib/tardy-warning";
 import { features } from "@/lib/features";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { events, shifts, timePunches } from "@/db/schema";
+import { events, people, shifts, timePunches } from "@/db/schema";
 import { clockState, openPunch } from "@/lib/data";
 import { audit } from "@/lib/audit";
 import { notify, notifyAdmins } from "@/lib/notify";
@@ -109,7 +109,8 @@ export async function reportLocation(lat: number, lng: number, accuracyMeters: n
   const form = new FormData();
   if (token) form.set("token", token);
   const person = await clockPerson(form);
-  if (!person) return null;
+  // Only for someone who agreed to location checks (security review, 2026-11-18; setLocationConsent).
+  if (!person?.locationConsentAt) return null;
   const { places, miles } = await autoClockOut();
   if (miles == null || !places.length) return null;
   const near = nearestPlace(places, { lat, lng })!;
@@ -135,6 +136,25 @@ export async function reportLocation(lat: number, lng: number, accuracyMeters: n
   });
   revalidatePath("/", "layout");
   return { clockedOut: `You were clocked out automatically at ${formatTime(at)}, ${away}.` };
+}
+
+/**
+ * Agreeing to (or turning off) location checks for Auto Clock-Out (security review, 2026-11-18). Asked once,
+ * the first time someone is on the clock with it on; turned off or back on from Profile. Until they agree,
+ * their phone sends nothing and reportLocation ignores them.
+ */
+export async function setLocationConsent(on: boolean, token?: string) {
+  const form = new FormData();
+  if (token) form.set("token", token);
+  const person = await clockPerson(form);
+  if (!person) return;
+  const db = await getDb();
+  await db
+    .update(people)
+    .set({ locationConsentAt: on ? nowLocal() : null })
+    .where(eq(people.id, person.id));
+  await audit(on ? "person.location_on" : "person.location_off", `${person.firstName} ${person.lastName} turned ${on ? "on" : "off"} location checks for automatic clock-out.`, { personId: person.id }, person);
+  revalidatePath("/", "layout");
 }
 
 /**
@@ -217,4 +237,9 @@ export async function reportRunningLate(_prev: ClockResult, form: FormData): Pro
   await audit("shift.running_late", `${name} said they're running ${minutes} minutes late for ${shift.title ?? "a shift"}.`, { personId: person.id });
   revalidatePath("/", "layout");
   return { ok: `Thanks. Your producers know you'll be there around ${formatTime(eta)}.` };
+}
+
+/** Profile › Location checks: the On/Off button. */
+export async function saveLocationConsent(form: FormData) {
+  await setLocationConsent(form.get("on") === "1");
 }

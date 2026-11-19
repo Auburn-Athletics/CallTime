@@ -1,4 +1,5 @@
 import ExcelJS from "exceljs";
+import { csvText } from "@/lib/csv";
 import { atLeast, viewer } from "@/lib/permissions";
 import { GAME_COLUMNS } from "@/lib/game-import";
 import { SCHEDULE_COLUMNS } from "@/lib/schedule-import";
@@ -51,9 +52,8 @@ export async function GET(req: Request) {
       },
     });
   }
-  const cell = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
   const lines = [columns.map((c) => c.header), ...examples.map((e) => columns.map((c) => e[c.key] ?? ""))];
-  return new Response(lines.map((l) => l.map(cell).join(",")).join("\r\n") + "\r\n", {
+  return new Response(csvText(lines), {
     headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${name}.csv"` },
   });
 }

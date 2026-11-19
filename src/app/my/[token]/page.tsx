@@ -99,7 +99,7 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
       {features().clockIn && !signedInHere && <ClockCard state={clock} token={token} />}
       {/* Signed in as this person, the layout already watches; a My schedule link alone needs its own. */}
       {features().clockIn && (await viewer())?.id !== person.id && (await autoClockOutOn()) && (
-        <LocationWatcher token={token} active={!!clock.open} />
+        <LocationWatcher token={token} active={!!clock.open} consented={!!person.locationConsentAt} />
       )}
       {signedInHere ? (
         <p className="mb-4 text-sm text-slate-500">

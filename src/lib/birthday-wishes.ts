@@ -42,7 +42,8 @@ export async function wishHappyBirthday(
   if (!features().birthdays) return { error: "Birthdays are turned off." };
   if (toId === from.id) return { error: "You can't wish yourself a happy birthday here, but happy birthday!" };
   const day = today();
-  const person = (await birthdaysWithin(day, 1)).find((b) => b.id === toId);
+  // Only people who show their birthday to coworkers can be wished.
+  const person = (await birthdaysWithin(day, 1, { shownOnly: true })).find((b) => b.id === toId);
   if (!person) return { error: "It isn't their birthday today." };
   const db = await getDb();
   const [row] = await db

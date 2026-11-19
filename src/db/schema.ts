@@ -118,7 +118,13 @@ export const people = pgTable(
     phone: text("phone"),
     bannerId: text("banner_id"), // Auburn student ID
     employeeId: text("employee_id"),
+    // Month and day only (security review, 2026-11-18): stored in the year 2000 (BIRTHDAY_YEAR, a leap
+    // year so Feb 29 fits); the year is never asked for or shown.
     birthday: date("birthday", { mode: "string" }),
+    // Coworkers see the birthday only when the person turns this on, on their own profile.
+    showBirthday: boolean("show_birthday").notNull().default(false),
+    // When they agreed to location checks for automatic clock-out (null: never asked or said no).
+    locationConsentAt: localTime("location_consent_at"),
     // Students' expected graduation (stored as the first of that month).
     graduationDate: date("graduation_date", { mode: "string" }),
     // The day they signed up or were added; schedulers can correct it for people

@@ -2,7 +2,9 @@ import Link from "next/link";
 import { rules } from "@/lib/rules";
 import { typeLabel } from "@/lib/employee-types";
 import { redirect } from "next/navigation";
-import { updateMyProfile } from "@/app/actions";
+import { saveLocationConsent, updateMyProfile } from "@/app/actions";
+import { features } from "@/lib/features";
+import { autoClockOutOn } from "@/lib/settings";
 import { ProfileFields } from "@/components/person-form";
 import { Avatar } from "@/components/ui";
 import { NotificationSettings } from "@/components/notification-settings";
@@ -83,6 +85,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             <ProfileFields
               person={me}
               locked={me.role !== "admin"}
+              own
               photoUrl={me.photoVersion ? `/people/${me.id}/photo?v=${encodeURIComponent(me.photoVersion)}` : null}
             />
             <button className="btn-primary">Save</button>
@@ -99,6 +102,21 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             <NotificationSettings prefs={prefs} email={me.email} vapidKey={publicKey} admin={me.role === "admin"} />
             <QuietHoursForm from={me.quietFrom} to={me.quietTo} />
           </section>
+
+          {features().clockIn && (await autoClockOutOn()) && (
+            <section id="location" className="card scroll-mt-4 p-5">
+              <h2 className="font-semibold">Location for Automatic Clock-Out</h2>
+              <p className="mb-3 text-sm text-slate-500">
+                {me.locationConsentAt
+                  ? "On: while you're on the clock and CallTime is open, your phone sends its location so you can be clocked out if you leave. Only the distance is kept."
+                  : "Off: your location isn't used. You'll be asked again the next time you're on the clock."}
+              </p>
+              <form action={saveLocationConsent}>
+                <input type="hidden" name="on" value={me.locationConsentAt ? "0" : "1"} />
+                <button className="btn-secondary">{me.locationConsentAt ? "Turn Off" : "Turn On"}</button>
+              </form>
+            </section>
+          )}
 
           <section id="sign-in" className="card scroll-mt-4 p-5">
             <h2 className="mb-3 font-semibold">Sign-In</h2>

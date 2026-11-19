@@ -4,7 +4,7 @@ import Link from "next/link";
 import { startTransition, useActionState, useRef, useState } from "react";
 import { importGames, type GameImportResult } from "./actions";
 
-const UPLOAD_LIMIT = 4 * 1024 * 1024;
+const UPLOAD_LIMIT = 2 * 1024 * 1024; // the server takes imports up to 2 MB (src/lib/staff-import.ts)
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 function Notes({ title, notes, tone }: { title: string; notes: NonNullable<GameImportResult>["problems"]; tone: "red" | "slate" }) {
@@ -76,7 +76,7 @@ export function ImportGames() {
 
       {tooBig && (
         <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
-          That file is over 4 MB. Delete empty rows and extra columns, or split it into smaller files.
+          That file is over 2 MB. Delete empty rows and extra columns, or split it into smaller files.
         </p>
       )}
       {!tooBig && state?.error && (
