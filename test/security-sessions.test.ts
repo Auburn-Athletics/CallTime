@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { form, jar, redirectOf, seedDepartment, signInAs } from "./harness";
+import { form, jar, redirectOf, seedDepartment, signInAs, adminActions } from "./harness";
 
 // Security review (2026-11-18): sessions, sign-in, email and headers.
 
@@ -68,7 +68,7 @@ describe("no automatic administrator", () => {
 
   it("can't demote the last active administrator, even two at once", async () => {
     await signInAs(d.admin.id);
-    const admin = await import("@/app/admin/actions");
+    const admin = await adminActions();
     const r = await admin.savePermissions({}, form({ personId: d.admin.id, role: "employee", active: "on" }));
     expect(r?.error).toMatch(/at least one active administrator/);
     // A second administrator; each tries to demote the other at the same time.

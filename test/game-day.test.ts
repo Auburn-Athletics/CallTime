@@ -1,17 +1,17 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { form, redirectOf, seedDepartment, signInAs } from "./harness";
+import { form, redirectOf, seedDepartment, signInAs, adminActions, type AdminActions } from "./harness";
 
 // SEC buyer concerns (Jake, 2026-10-21): the 10-administrator cap, the offline call sheet,
 // the status check and Export All Data.
 
 let d: Awaited<ReturnType<typeof seedDepartment>>;
 let actions: typeof import("@/app/actions");
-let admin: typeof import("@/app/admin/actions");
+let admin: AdminActions;
 
 beforeAll(async () => {
   d = await seedDepartment();
   actions = await import("@/app/actions");
-  admin = await import("@/app/admin/actions");
+  admin = await adminActions();
 });
 
 describe("administrators", () => {

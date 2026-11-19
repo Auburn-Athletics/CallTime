@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { POWERS, powersLabel, type CustomRole, type Power } from "@/lib/role-powers";
-import { addRole, deleteRole, saveRole } from "./actions";
+import { addRole, deleteRole, saveRole } from "./role-actions";
 
 function Message({ state }: { state: { error?: string; ok?: string } | null }) {
   if (state?.error)

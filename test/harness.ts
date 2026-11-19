@@ -95,3 +95,9 @@ export async function seedDepartment() {
   await db.insert(s.personPositions).values({ personId: sched.id, positionId: office.id, hourlyRateCents: 1100 });
   return { db, s, show, camera, director, office, admin, sched, ann, ben, cal };
 }
+
+/** Every Admin settings action, from the files they're split across (src/app/admin/*actions.ts). */
+export async function adminActions() {
+  return { ...(await import("@/app/admin/actions")), ...(await import("@/app/admin/role-actions")), ...(await import("@/app/admin/branding-actions")) };
+}
+export type AdminActions = Awaited<ReturnType<typeof adminActions>>;

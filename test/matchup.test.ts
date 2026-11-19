@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { form, redirectOf, seedDepartment, signInAs } from "./harness";
+import { form, redirectOf, seedDepartment, signInAs, adminActions } from "./harness";
 
 // Matchup Preview (Jake, 2026-10-26): ESPN and NCAA.com answers stand in for the real sites.
 
@@ -162,7 +162,7 @@ describe("matchup preview", () => {
     await signInAs(d.ben.id);
     expect((await actions.matchupPreview(shiftId)).error).toBe("That shift isn't on your schedule anymore.");
     await signInAs(d.admin.id);
-    const admin = await import("@/app/admin/actions");
+    const admin = await adminActions();
     await admin.saveFeature(form({ feature: "matchup", on: "0" }));
     const { forgetTimePrefs } = await import("@/db");
     forgetTimePrefs();

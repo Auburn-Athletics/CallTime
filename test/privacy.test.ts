@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { and, eq } from "drizzle-orm";
 import ExcelJS from "exceljs";
-import { form, jar, redirectOf, seedDepartment, signInAs } from "./harness";
+import { form, jar, redirectOf, seedDepartment, signInAs, adminActions } from "./harness";
 
 // Security review, 2026-11-18: data protection, exports and privacy.
 
@@ -376,7 +376,7 @@ describe("Export All Data", () => {
 
   it("an administrator can't change the role of someone in another department", async () => {
     await signInAs(d.admin.id);
-    const admin = await import("@/app/admin/actions");
+    const admin = await adminActions();
     await expect(admin.savePermissions(null, form({ personId: otto.id, role: "employee", active: "on" }))).rejects.toThrow(/isn't in this department/);
   });
 });

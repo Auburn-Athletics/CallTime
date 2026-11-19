@@ -1,17 +1,17 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { form, redirectOf, seedDepartment, signInAs } from "./harness";
+import { form, redirectOf, seedDepartment, signInAs, adminActions, type AdminActions } from "./harness";
 
 // Scheduler Alerts (Jake, 2026-10-21): schedulers an administrator picks hear about releases and
 // pickup requests in what they schedule.
 
 let d: Awaited<ReturnType<typeof seedDepartment>>;
 let actions: typeof import("@/app/actions");
-let admin: typeof import("@/app/admin/actions");
+let admin: AdminActions;
 
 beforeAll(async () => {
   d = await seedDepartment();
   actions = await import("@/app/actions");
-  admin = await import("@/app/admin/actions");
+  admin = await adminActions();
 });
 
 async function alertsFor(personId: number) {

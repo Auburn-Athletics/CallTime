@@ -5,7 +5,7 @@ import { Avatar } from "@/components/ui";
 import { showColor } from "@/lib/show-colors";
 import type { Role } from "@/db/schema";
 import type { CustomRole } from "@/lib/role-powers";
-import { savePermissions } from "./actions";
+import { savePermissions } from "./role-actions";
 
 type Person = {
   id: number;
