@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { appSettings } from "@/db/schema";
 import { sendEmail } from "@/lib/email";
+import { inbox } from "@/lib/inbox";
 import { formatDay, formatTime, nowLocal } from "@/lib/time";
 
 // Request a Demo on the CallTime website (/calltime, Jake 2026-10-15) emails
@@ -10,7 +11,7 @@ import { formatDay, formatTime, nowLocal } from "@/lib/time";
 // the hidden "website" box, and takes at most 5 requests an hour per address and
 // 30 a day in all. The counts are kept in the database (2026-10-22): Vercel restarts
 // servers often, and a count kept in memory started over each time.
-const TO = process.env.FEEDBACK_EMAIL || "jrm0052@auburn.edu";
+// Sent to FEEDBACK_EMAIL, else ADMIN_EMAIL (src/lib/inbox.ts).
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 const PER_ADDRESS_PER_HOUR = 5;
@@ -62,7 +63,9 @@ export async function POST(req: Request) {
     "",
     message ? `Message:\n${message}` : "No message.",
   ].join("\n");
-  const sent = await sendEmail(TO, `CallTime demo request: ${name}, ${organization}`, text, { replyTo: email, evenInDemo: true });
-  if (!sent) return Response.json({ error: `It didn't send. Email ${TO} instead.` }, { status: 502 });
+  const to = inbox("FEEDBACK_EMAIL");
+  if (!to) return Response.json({ error: "Requests aren't being taken here right now. Please try again later." }, { status: 503 });
+  const sent = await sendEmail(to, `CallTime demo request: ${name}, ${organization}`, text, { replyTo: email, evenInDemo: true });
+  if (!sent) return Response.json({ error: `It didn't send. Email ${to} instead.` }, { status: 502 });
   return Response.json({ ok: true });
 }

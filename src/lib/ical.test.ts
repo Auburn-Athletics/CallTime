@@ -19,10 +19,16 @@ describe("buildCalendar", () => {
     expect(ics).toContain("DTSTART:20261017T220000Z");
     expect(ics).toContain("DTEND:20261018T020000Z");
     expect(ics).toContain("SUMMARY:Volleyball vs. LSU · Camera");
-    expect(ics).toContain("LOCATION:Neville Arena\; Court 1");
+    expect(ics).toContain("LOCATION:Neville Arena\\; Court 1");
     expect(ics).toContain("DESCRIPTION:Park in lot B\\,\\nbring a jacket");
     expect(ics).toContain("DTSTAMP:20261014T120000Z");
     expect(ics.endsWith("END:VCALENDAR\r\n")).toBe(true);
+  });
+
+  it("escapes backslashes, semicolons, commas and every kind of line break (RFC 5545)", () => {
+    const ics = buildCalendar("x", [{ ...shift, venue: "A\\B; C, D", notes: "one\r\ntwo\rthree\nfour" }], { host: "h" }).replace(/\r\n /g, "");
+    expect(ics).toContain("LOCATION:A\\\\B\\; C\\, D\r\n");
+    expect(ics).toContain("DESCRIPTION:one\\ntwo\\nthree\\nfour\r\n");
   });
 
   it("keeps lines within 75 bytes", () => {

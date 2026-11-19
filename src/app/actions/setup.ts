@@ -15,6 +15,7 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/permissions";
 import { nowLocal } from "@/lib/time";
 import { dashboardDepartment, saveDashboardStart } from "@/lib/settings";
+import { documentType } from "@/lib/uploads";
 
 import { id, formRates, applyHourlyOnly, formHourlyOnly, RateColumns } from "./shared";
 
@@ -417,13 +418,17 @@ export async function uploadDocument(form: FormData) {
       .string()
       .trim()
       .parse(form.get("title") ?? "") || file.name.replace(/\.[^.]+$/, "");
+  // The type comes from the file's name and first bytes, never the browser (src/lib/uploads.ts).
+  const data = new Uint8Array(await file.arrayBuffer());
+  const kind = documentType(file.name, data);
+  if ("error" in kind) throw new Error(kind.error);
   const db = await getDb();
   await db.insert(documents).values({
     title,
     fileName: file.name,
-    contentType: file.type || "application/octet-stream",
+    contentType: kind.type,
     size: file.size,
-    data: new Uint8Array(await file.arrayBuffer()),
+    data,
     uploadedAt: nowLocal(),
     departmentId: await departmentForNew(),
   });

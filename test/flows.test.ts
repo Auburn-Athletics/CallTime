@@ -270,6 +270,8 @@ describe("auto clock-out", () => {
       { key: "autoClockOutMiles", value: "1" },
     ]);
     await signInAs(d.sched.id);
+    // Location is only checked for someone who agreed (security review, 2026-11-18).
+    await actions.setLocationConsent(true);
     expect((await actions.clockIn(null, form({ positionId: d.office.id, anytime: "1" })))?.ok).toBeTruthy();
     // Half a mile away: still on the clock. Montgomery, about 50 miles: clocked out.
     expect(await actions.reportLocation(32.6097, -85.4897, 20)).toBeNull();

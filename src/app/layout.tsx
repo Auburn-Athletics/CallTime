@@ -115,7 +115,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         </a>
         {isDemo() && <DemoBanner admin={admin} signedIn={!!me} />}
         {me && branding.background && <BackgroundImage {...branding.background} />}
-        {watchLocation && <LocationWatcher active={onTheClock} />}
+        {watchLocation && <LocationWatcher active={onTheClock} consented={!!me!.locationConsentAt} />}
         {me && <OfflineSaver />}
         <SubmitGuard />
         <div className="md:flex md:min-h-screen">

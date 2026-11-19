@@ -21,8 +21,13 @@ const stamp = (ms: number) =>
     .replace(/[-:]/g, "")
     .replace(/\.\d{3}/, "");
 
-/** Escapes text for a property value. */
-const text = (v: string) => v.replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+/** Escapes text for a property value (RFC 5545 3.3.11): backslash, semicolon and comma get a backslash; any line break becomes \n. */
+const text = (v: string) =>
+  v
+    .replace(/\\/g, "\\\\")
+    .replace(/;/g, "\\;")
+    .replace(/,/g, "\\,")
+    .replace(/\r\n|\r|\n/g, "\\n");
 
 /** Lines longer than 75 bytes continue on the next line, starting with a space. */
 function fold(line: string) {

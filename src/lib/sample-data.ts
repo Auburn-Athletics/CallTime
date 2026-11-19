@@ -217,7 +217,9 @@ export async function seedSampleDepartment(db: Db) {
         phone: `(555) 555-01${String(10 + i)}`,
         email: `${r.name.toLowerCase().replace(/[^a-z]+/g, ".")}@example.edu`,
         // A few birthdays land in the coming week so the dashboard has some to show.
-        birthday: i % 5 === 0 ? `${1990 + i}-${addDays(start, i % 7).slice(5)}` : `${1995 + i}-0${(i % 9) + 1}-1${i % 9}`,
+        // Month and day only, in the year 2000 (src/lib/people.ts BIRTHDAY_YEAR); most show them to coworkers.
+        birthday: i % 5 === 0 ? `2000-${addDays(start, i % 7).slice(5)}` : `2000-0${(i % 9) + 1}-1${i % 9}`,
+        showBirthday: i % 4 !== 3,
       })),
     )
     .returning();
@@ -722,7 +724,7 @@ export async function seedSampleDepartment(db: Db) {
     type: "student",
     bannerId: "904099999",
     graduationDate: "2029-05-01",
-    birthday: "2005-04-18",
+    birthday: "2000-04-18",
     approved: false,
   });
 

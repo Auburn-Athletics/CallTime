@@ -180,12 +180,16 @@ export async function workingOn(day: string) {
   );
 }
 
-/** Active people whose birthday falls within `days` days from `fromDay`, soonest first. */
-export async function birthdaysWithin(fromDay: string, days: number) {
+/**
+ * Active people whose birthday falls within `days` days from `fromDay`, soonest first. Only the
+ * month and day of a birthday count (they're stored in the year 2000). `shownOnly` keeps people who
+ * turned on Show My Birthday (plus `alsoId`, so the birthday person still sees their own greeting).
+ */
+export async function birthdaysWithin(fromDay: string, days: number, opts: { shownOnly?: boolean; alsoId?: number } = {}) {
   const roster = await listPeople();
   const window = Array.from({ length: days }, (_, i) => addDays(fromDay, i));
   return roster
-    .filter((p) => p.birthday)
+    .filter((p) => p.birthday && (!opts.shownOnly || p.showBirthday || p.id === opts.alsoId))
     .map((p) => ({
       id: p.id,
       name: p.name,

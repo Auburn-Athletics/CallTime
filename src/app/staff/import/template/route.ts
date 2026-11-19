@@ -1,4 +1,5 @@
 import ExcelJS from "exceljs";
+import { csvText } from "@/lib/csv";
 import { isAdmin, viewer } from "@/lib/permissions";
 import { IMPORT_COLUMNS } from "@/lib/staff-import";
 
@@ -9,7 +10,7 @@ const EXAMPLE: Record<string, string> = {
   phone: "334-555-0142",
   type: "Student",
   bannerId: "903123456",
-  birthday: "5/17/2004",
+  birthday: "5/17",
   graduation: "Spring 2027",
   joinedOn: "8/15/2024",
   positions: "Camera; Utility",
@@ -35,9 +36,8 @@ export async function GET(req: Request) {
       },
     });
   }
-  const cell = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
   const lines = [IMPORT_COLUMNS.map((c) => c.header), IMPORT_COLUMNS.map((c) => EXAMPLE[c.key])];
-  return new Response(lines.map((l) => l.map(cell).join(",")).join("\r\n") + "\r\n", {
+  return new Response(csvText(lines), {
     headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": 'attachment; filename="staff-import-template.csv"' },
   });
 }

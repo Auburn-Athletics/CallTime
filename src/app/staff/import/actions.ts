@@ -9,8 +9,9 @@ import { audit } from "@/lib/audit";
 import { startingHourly } from "@/lib/pay";
 import { requireRole } from "@/lib/permissions";
 import { employeeTypeFor, employeeTypeList, typeLabel } from "@/lib/employee-types";
-import { listCell, nameKey, parseDay, parseGraduation, parseType, readStaffFile, splitName } from "@/lib/staff-import";
+import { listCell, MAX_IMPORT_BYTES, nameKey, parseDay, parseGraduation, parseType, readStaffFile, splitName } from "@/lib/staff-import";
 import { today } from "@/lib/time";
+import { birthdayOf, birthdayWithoutYear } from "@/lib/people";
 
 export type ImportNote = { line: number; name: string; message: string };
 export type ImportResult = {
@@ -27,7 +28,7 @@ export type ImportResult = {
   pending?: number;
 } | null;
 
-const MAX_BYTES = 5 * 1024 * 1024;
+const MAX_BYTES = MAX_IMPORT_BYTES; // 2 MB (security review, 2026-11-18)
 const MAX_ROWS = 2000;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -75,7 +76,7 @@ async function checkOrImport(_prev: ImportResult, form: FormData): Promise<Impor
   const empty = { adding: 0, updating: 0, problems: [], warnings: [], sample: [] };
   const file = form.get("file");
   if (!(file instanceof File) || !file.size) return { ...empty, error: "Choose a .xlsx or .csv file." };
-  if (file.size > MAX_BYTES) return { ...empty, error: "That file is over 5 MB. Split it into smaller files." };
+  if (file.size > MAX_BYTES) return { ...empty, error: "That file is over 2 MB. Split it into smaller files." };
   const read = await readStaffFile(file);
   if ("error" in read) return { ...empty, error: read.error };
   if (!read.rows.length) return { ...empty, error: "The file has a header row but no people under it." };
@@ -158,9 +159,12 @@ async function checkOrImport(_prev: ImportResult, form: FormData): Promise<Impor
       fail(`Banner ID "${cells.bannerId}" should be 9 digits.`);
       continue;
     }
-    const birthday = parseDay(cells.birthday);
+    // Month and day only: "5/17", or a full date whose year is dropped (security review, 2026-11-18).
+    const monthDay = typeof cells.birthday === "string" ? cells.birthday.trim().match(/^(\d{1,2})[/.-](\d{1,2})$/) : null;
+    const birthDate = monthDay ? birthdayOf(monthDay[1], monthDay[2]) : parseDay(cells.birthday);
+    const birthday = birthDate ? birthdayWithoutYear(birthDate) : birthDate;
     if (birthday === null) {
-      fail(`Couldn't read the birthday "${String(cells.birthday)}". Use a date like 5/17/2004.`);
+      fail(`Couldn't read the birthday "${String(cells.birthday)}". Use a month and day like 5/17.`);
       continue;
     }
     const joinedOn = parseDay(cells.joinedOn);

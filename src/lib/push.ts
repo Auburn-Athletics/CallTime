@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import webpush from "web-push";
 import { getDb } from "@/db";
 import { appSettings, pushSubscriptions } from "@/db/schema";
+import { decryptSecret, encryptSecret, isEncrypted } from "@/lib/secret-box";
 
 // Web push. The VAPID keys come from VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY, or
 // are made once and kept in app_settings so subscriptions keep working.
@@ -15,16 +16,31 @@ export async function vapidKeys() {
   if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
     return (keys = { publicKey: process.env.VAPID_PUBLIC_KEY, privateKey: process.env.VAPID_PRIVATE_KEY });
   }
+  // Kept encrypted (security review, 2026-11-18; src/lib/secret-box.ts). Keys saved before that are
+  // encrypted the first time they're read.
   const db = await getDb();
   const [row] = await db.select().from(appSettings).where(eq(appSettings.key, "vapidKeys"));
-  if (row) return (keys = JSON.parse(row.value));
+  if (row) {
+    if (!isEncrypted(row.value))
+      await db
+        .update(appSettings)
+        .set({ value: encryptSecret(row.value) })
+        .where(eq(appSettings.key, "vapidKeys"));
+    try {
+      return (keys = JSON.parse(decryptSecret(row.value)));
+    } catch {
+      // The encryption key changed: old devices have to turn push on again with new keys.
+      console.error("The saved push keys can't be decrypted (SETTINGS_ENCRYPTION_KEY or SESSION_SECRET changed?); making new ones.");
+      await db.delete(appSettings).where(eq(appSettings.key, "vapidKeys"));
+    }
+  }
   const made = webpush.generateVAPIDKeys();
   await db
     .insert(appSettings)
-    .values({ key: "vapidKeys", value: JSON.stringify(made) })
+    .values({ key: "vapidKeys", value: encryptSecret(JSON.stringify(made)) })
     .onConflictDoNothing();
   const [saved] = await db.select().from(appSettings).where(eq(appSettings.key, "vapidKeys"));
-  return (keys = JSON.parse(saved.value));
+  return (keys = JSON.parse(decryptSecret(saved.value)));
 }
 
 /** Sends to every device the person turned push on for. Returns how many got it; dead subscriptions are removed. */

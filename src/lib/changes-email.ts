@@ -5,6 +5,7 @@ import { appSettings, feedback } from "@/db/schema";
 import { CHANGES, type ChangeAudience } from "@/lib/changelog";
 import { isDemo } from "@/lib/demo-mode";
 import { sendEmail } from "@/lib/email";
+import { inbox } from "@/lib/inbox";
 import { addDays, formatShortDay, formatTime, nowLocal } from "@/lib/time";
 
 /**
@@ -13,7 +14,7 @@ import { addDays, formatShortDay, formatTime, nowLocal } from "@/lib/time";
  * then each permission, plus the feature requests and feedback sent that week. CHANGES_EMAIL sends
  * it somewhere else.
  */
-const TO = process.env.CHANGES_EMAIL || process.env.FEEDBACK_EMAIL || "jrm0052@auburn.edu";
+// Sent to CHANGES_EMAIL, else FEEDBACK_EMAIL, else ADMIN_EMAIL (src/lib/inbox.ts).
 const SEND_DAY = 3; // Wednesday
 const SEND_HOUR = 8;
 /** When the last one went out (claimed before sending), and the last change day it covered. */
@@ -93,6 +94,8 @@ export async function sendChangesEmail(now = nowLocal()) {
   const lastSent = saved.find((r) => r.key === SENT_KEY)?.value ?? null;
   const lastThrough = saved.find((r) => r.key === THROUGH_KEY)?.value ?? null;
   if (lastSent && lastSent >= day) return 0;
+  const to = inbox("CHANGES_EMAIL", "FEEDBACK_EMAIL");
+  if (!to) return 0;
   const [claimed] = await db
     .insert(appSettings)
     .values({ key: SENT_KEY, value: now })
@@ -103,7 +106,7 @@ export async function sendChangesEmail(now = nowLocal()) {
   const from = lastThrough ? addDays(lastThrough, 1) : addDays(day, -6);
   const since = lastSent ?? `${addDays(day, -7)} ${now.slice(11)}`;
   const email = await buildChangesEmail(from, through, since, now);
-  const sent = await sendEmail(TO, email.subject, email.text, { html: email.html });
+  const sent = await sendEmail(to, email.subject, email.text, { html: email.html });
   if (!sent) {
     // Let the next run try again.
     await db.delete(appSettings).where(eq(appSettings.key, SENT_KEY));

@@ -1,15 +1,36 @@
 "use server";
 
 import { currentDepartmentId, requireHere, requirePeopleHere, tagTransaction } from "@/lib/department";
-import { and, eq, gt, inArray, isNull, ne } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { people, personPositions, personPositionShowTypes, positions, shifts, showTypePositions, showTypes, unavailability } from "@/db/schema";
+import {
+  availabilitySlots,
+  birthdayWishes,
+  departmentMembers,
+  leaveRequests,
+  loginCodes,
+  notificationOptOuts,
+  notifications,
+  passkeys,
+  passwords,
+  people,
+  personCertifications,
+  personPhotos,
+  personPositions,
+  personPositionShowTypes,
+  positions,
+  pushSubscriptions,
+  shifts,
+  showTypePositions,
+  showTypes,
+  unavailability,
+} from "@/db/schema";
 import { startingHourly } from "@/lib/pay";
 import { audit } from "@/lib/audit";
-import { requireRole } from "@/lib/permissions";
+import { isAdmin, PermissionError, requireRole } from "@/lib/permissions";
 import { rateChanges } from "@/lib/payroll-rules";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { nowLocal, today } from "@/lib/time";
@@ -283,10 +304,55 @@ export async function rejectPerson(form: FormData) {
   redirect("/staff");
 }
 
+type Tx = Parameters<Parameters<Awaited<ReturnType<typeof getDb>>["transaction"]>[0]>[0];
+
 /**
- * Permanently deletes someone who was made inactive, with their profile,
- * availability, leave and clock-ins. Their past shifts stay on the games as
- * open spots. Only for inactive people, so it takes two steps.
+ * What Delete does to a person (security review, 2026-11-18). Their row stays, with first and last
+ * name, Banner ID and employee ID, so past shifts, clock-ins, time sheets and the Payroll › Pay Period
+ * downloads of past periods still add up and still match the university's payroll records (those
+ * downloads list both IDs; only administrators and the Payroll role see them). Everything else
+ * personal is erased: contact details, birthday, graduation, notes, photo, sign-in (password,
+ * passkeys, codes, push devices), notification settings, availability, leave notes, certification
+ * card files and messages. Shifts still to come become open spots. See README › Data retention.
+ */
+async function scrubPeople(tx: Tx, ids: number[], now: string) {
+  if (!ids.length) return;
+  await tx
+    .update(people)
+    .set({
+      active: false,
+      removedAt: now,
+      email: null,
+      phone: null,
+      birthday: null,
+      showBirthday: false,
+      graduationDate: null,
+      notes: null,
+      quietFrom: null,
+      quietTo: null,
+      locationConsentAt: null,
+      // A new random link, so an old My schedule link or calendar feed stops working.
+      scheduleToken: sql`replace(gen_random_uuid()::text, '-', '')`, // one each
+    })
+    .where(inArray(people.id, ids));
+  for (const table of [personPhotos, passwords, passkeys, loginCodes, pushSubscriptions, notificationOptOuts, availabilitySlots, notifications, unavailability])
+    await tx.delete(table).where(inArray(table.personId, ids));
+  await tx.delete(birthdayWishes).where(inArray(birthdayWishes.toPersonId, ids));
+  await tx.update(leaveRequests).set({ notes: null }).where(inArray(leaveRequests.personId, ids));
+  await tx
+    .update(personCertifications)
+    .set({ proof: null, proofName: null, proofType: null, note: null })
+    .where(inArray(personCertifications.personId, ids));
+  await tx
+    .update(shifts)
+    .set({ personId: null, status: "open", seenAt: null, publishedAt: null, ...NOT_RELEASED })
+    .where(and(inArray(shifts.personId, ids), gt(shifts.startsAt, now)));
+}
+
+/**
+ * Deletes someone who was made inactive: they leave the Staff lists and their personal details are
+ * erased (scrubPeople above), while their name and payroll IDs stay on past shifts and pay periods.
+ * Only for inactive people, so it takes two steps.
  */
 export async function deletePerson(form: FormData) {
   const me = await requireRole("admin");
@@ -299,16 +365,10 @@ export async function deletePerson(form: FormData) {
     .from(people)
     .where(eq(people.id, personId));
   if (!person || person.active) return;
-  // Kept for reports (Jake, 2026-10-15): they leave the Staff lists, and shifts still to come become open spots.
+  // Kept for reports (Jake, 2026-10-15): their name and payroll IDs stay; personal details are erased.
   const now = nowLocal();
-  await db.transaction(async (tx) => {
-    await tx.update(people).set({ removedAt: now }).where(eq(people.id, personId));
-    await tx
-      .update(shifts)
-      .set({ personId: null, status: "open", seenAt: null, publishedAt: null, ...NOT_RELEASED })
-      .where(and(eq(shifts.personId, personId), gt(shifts.startsAt, now)));
-  });
-  await audit("person.deleted", `Deleted ${person.firstName} ${person.lastName} from staff (kept in reports).`);
+  await db.transaction((tx) => scrubPeople(tx, [personId], now));
+  await audit("person.deleted", `Deleted ${person.firstName} ${person.lastName} from staff (name kept in reports, personal details erased).`);
   revalidatePath("/", "layout");
   if (form.get("from") === "profile") redirect("/staff?list=inactive");
 }
@@ -321,66 +381,74 @@ export async function deletePeople(form: FormData) {
   const me = await requireRole("admin");
   const ids = [...new Set(form.getAll("ids").map((v) => id.parse(v)))].filter((x) => x !== me.id);
   if (!ids.length) return;
+  await requirePeopleHere(...ids);
   const db = await getDb();
   const now = nowLocal();
   const gone = await db.transaction(async (tx) => {
     const rows = await tx
-      .update(people)
-      .set({ removedAt: now })
-      .where(and(inArray(people.id, ids), eq(people.active, false), isNull(people.removedAt)))
-      .returning({ id: people.id, firstName: people.firstName, lastName: people.lastName });
-    if (rows.length)
-      await tx
-        .update(shifts)
-        .set({ personId: null, status: "open", seenAt: null, publishedAt: null, ...NOT_RELEASED })
-        .where(
-          and(
-            inArray(
-              shifts.personId,
-              rows.map((r) => r.id),
-            ),
-            gt(shifts.startsAt, now),
-          ),
-        );
+      .select({ id: people.id, firstName: people.firstName, lastName: people.lastName })
+      .from(people)
+      .where(and(inArray(people.id, ids), eq(people.active, false), isNull(people.removedAt)));
+    await scrubPeople(
+      tx,
+      rows.map((r) => r.id),
+      now,
+    );
     return rows;
   });
   if (gone.length)
     await audit(
       "person.deleted",
-      `Deleted ${gone.length} inactive ${gone.length === 1 ? "person" : "people"} from staff (kept in reports): ${gone.map((p) => `${p.firstName} ${p.lastName}`).join(", ")}.`,
+      `Deleted ${gone.length} inactive ${gone.length === 1 ? "person" : "people"} from staff (names kept in reports, personal details erased): ${gone.map((p) => `${p.firstName} ${p.lastName}`).join(", ")}.`,
     );
   revalidatePath("/", "layout");
 }
 
 /**
  * Admin settings › Your Data › Clear Staff (Jake, 2026-10-29): before real sign-ups, deletes everyone
- * but the administrator doing it, the same way as Delete on Staff. Typing DELETE confirms it.
+ * in this department but the administrator doing it, the same way as Delete on Staff. Typing DELETE
+ * confirms it. Someone who also belongs to another department is only taken out of this one, and
+ * their shifts still to come here become open spots (security review, 2026-11-18: it used to
+ * reach every department).
  */
 export async function clearStaff(_prev: { error?: string; ok?: string } | null, form: FormData) {
   const me = await requireRole("admin");
   if (String(form.get("confirm") ?? "").trim() !== "DELETE") return { error: "Type DELETE to confirm." };
   const db = await getDb();
+  const departmentId = (await currentDepartmentId()) ?? 1;
   const now = nowLocal();
   const gone = await db.transaction(async (tx) => {
-    const rows = await tx
-      .update(people)
-      .set({ active: false, removedAt: now })
-      .where(and(ne(people.id, me.id), isNull(people.removedAt)))
-      .returning({ id: people.id });
-    if (rows.length)
+    const here = await tx
+      .select({ id: departmentMembers.personId })
+      .from(departmentMembers)
+      .innerJoin(people, eq(people.id, departmentMembers.personId))
+      .where(and(eq(departmentMembers.departmentId, departmentId), ne(people.id, me.id), isNull(people.removedAt)));
+    const ids = here.map((r) => r.id);
+    if (!ids.length) return [];
+    const elsewhere = new Set(
+      (
+        await tx
+          .select({ id: departmentMembers.personId })
+          .from(departmentMembers)
+          .where(and(inArray(departmentMembers.personId, ids), ne(departmentMembers.departmentId, departmentId)))
+      ).map((r) => r.id),
+    );
+    const leaveOnly = ids.filter((x) => elsewhere.has(x));
+    if (leaveOnly.length) {
+      await tx
+        .delete(departmentMembers)
+        .where(and(eq(departmentMembers.departmentId, departmentId), inArray(departmentMembers.personId, leaveOnly)));
       await tx
         .update(shifts)
         .set({ personId: null, status: "open", seenAt: null, publishedAt: null, ...NOT_RELEASED })
-        .where(
-          and(
-            inArray(
-              shifts.personId,
-              rows.map((r) => r.id),
-            ),
-            gt(shifts.startsAt, now),
-          ),
-        );
-    return rows;
+        .where(and(eq(shifts.departmentId, departmentId), inArray(shifts.personId, leaveOnly), gt(shifts.startsAt, now)));
+    }
+    await scrubPeople(
+      tx,
+      ids.filter((x) => !elsewhere.has(x)),
+      now,
+    );
+    return ids;
   });
   await audit("person.deleted", `Cleared staff: deleted ${gone.length} ${gone.length === 1 ? "person" : "people"}, everyone but ${me.name}.`);
   revalidatePath("/", "layout");
@@ -424,9 +492,37 @@ export async function resetScheduleLink(form: FormData) {
   revalidatePath(`/staff/${personId}`);
 }
 
+/**
+ * Whose unavailable days a scheduler may change (security review, 2026-11-18): people in this department,
+ * and for a scheduler only crew who work a show type or position they schedule. Administrators: anyone here.
+ */
+async function requireUnavailabilityScope(personId: number) {
+  const me = await requireRole("scheduler");
+  await requirePeopleHere(personId);
+  if (isAdmin(me)) return;
+  const db = await getDb();
+  const [byPosition, byShowType] = await Promise.all([
+    me.positionIds.size
+      ? db
+          .select({ id: personPositions.personId })
+          .from(personPositions)
+          .where(and(eq(personPositions.personId, personId), inArray(personPositions.positionId, [...me.positionIds])))
+          .limit(1)
+      : [],
+    me.showTypeIds.size
+      ? db
+          .select({ id: personPositionShowTypes.personId })
+          .from(personPositionShowTypes)
+          .where(and(eq(personPositionShowTypes.personId, personId), inArray(personPositionShowTypes.showTypeId, [...me.showTypeIds])))
+          .limit(1)
+      : [],
+  ]);
+  if (!byPosition.length && !byShowType.length) throw new PermissionError("You can only change days for crew in the show types and positions you schedule.");
+}
+
 export async function addUnavailable(form: FormData) {
-  await requireRole("scheduler");
   const personId = id.parse(form.get("personId"));
+  await requireUnavailabilityScope(personId);
   const day = z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -437,10 +533,15 @@ export async function addUnavailable(form: FormData) {
   revalidatePath(`/staff/${personId}`);
 }
 
+/** Days from approved leave stay until the leave itself is taken back (Leave › Take back approval). */
 export async function removeUnavailable(form: FormData) {
   await requireRole("scheduler");
   const rowId = id.parse(form.get("id"));
   const db = await getDb();
-  const [row] = await db.delete(unavailability).where(eq(unavailability.id, rowId)).returning();
-  revalidatePath(`/staff/${row?.personId ?? ""}`);
+  const [row] = await db.select().from(unavailability).where(eq(unavailability.id, rowId));
+  if (!row) return;
+  await requireUnavailabilityScope(row.personId);
+  if (row.leaveRequestId != null) throw new Error("That day is from approved leave. Use Take back approval on the Leave tab to free it.");
+  await db.delete(unavailability).where(and(eq(unavailability.id, rowId), isNull(unavailability.leaveRequestId)));
+  revalidatePath(`/staff/${row.personId}`);
 }

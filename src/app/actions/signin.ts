@@ -229,7 +229,11 @@ export async function updateMyProfile(form: FormData) {
   void notes;
   void joinedOn;
   const db = await getDb();
-  await db.update(people).set(data).where(eq(people.id, me.id));
+  // Show My Birthday is the person's own choice, made only here (privacy page, Birthdays).
+  await db
+    .update(people)
+    .set({ ...data, showBirthday: form.get("showBirthday") === "on" })
+    .where(eq(people.id, me.id));
   await savePhoto(me.id, form);
   revalidatePath("/", "layout");
   redirect("/profile?saved=1");

@@ -21,6 +21,8 @@ let d: Awaited<ReturnType<typeof seedDepartment>>;
 let ce: typeof import("@/lib/changes-email");
 
 beforeAll(async () => {
+  // No built-in address any more: it goes to CHANGES_EMAIL (security review, 2026-11-18).
+  process.env.CHANGES_EMAIL = "video-office@example.edu";
   d = await seedDepartment();
   ce = await import("@/lib/changes-email");
 });
@@ -55,7 +57,7 @@ describe("What Changed This Week", () => {
     expect(sent.length).toBe(before + 1);
     // The first one covers the last seven days, today included.
     expect(sent.at(-1)!.subject).toMatch(/Oct 22 – Oct 28\)$/);
-    expect(sent.at(-1)!.to).toBe("jrm0052@auburn.edu");
+    expect(sent.at(-1)!.to).toBe("video-office@example.edu");
     // The next week starts the day after and stops at Tuesday.
     await ce.sendChangesEmail("2026-11-04 08:00:00");
     expect(sent.at(-1)!.subject).toMatch(/Oct 29 – Nov 3\)$/);
