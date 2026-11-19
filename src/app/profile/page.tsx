@@ -37,6 +37,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const person = (await getPerson(me.id))!;
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
+  const linkUntil = addDays(me.scheduleTokenCreatedAt.slice(0, 10), SCHEDULE_LINK_DAYS);
   const [prefs, { publicKey }, data, signIn, certs, missingCerts, earned, season] = await Promise.all([
     notifyPrefs(me.id),
     vapidKeys(),
@@ -147,7 +148,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             <h2 className="font-semibold">My Schedule Link</h2>
             <p className="mb-3 text-sm text-slate-500">
               Shows your schedule without signing in, and your calendar feed uses it. Keep it private. It only shows things: to clock in or make
-              changes, sign in. It works until {formatDay(`${addDays(me.scheduleTokenCreatedAt.slice(0, 10), SCHEDULE_LINK_DAYS)} 00:00:00`)}, then
+              changes, sign in. It works until {formatDay(`${linkUntil} 00:00:00`)}, {linkUntil.slice(0, 4)}, then
               you get a new one here.
             </p>
             <code className="block rounded-lg bg-slate-100 px-3 py-2 text-xs break-all select-all">{`${origin}/my/${me.scheduleToken}`}</code>
