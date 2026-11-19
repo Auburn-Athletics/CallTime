@@ -1,44 +1,21 @@
 "use server";
-
-import { currentDepartmentId, tagTransaction } from "@/lib/department";
-import { and, eq, inArray, isNull, ne } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { customRoles, notifyEvent, people, personRole, positions, schedulerPositions, schedulerShowTypes, showTypes } from "@/db/schema";
-import { isPower, powersLabel } from "@/lib/role-powers";
+import { notifyEvent, people } from "@/db/schema";
 import { audit } from "@/lib/audit";
-import { MAX_ADMINS } from "@/lib/plan";
-import { requireRole, ROLE_LABEL, requirePower } from "@/lib/permissions";
-import { normalizeHex } from "@/lib/colors";
+import { requireRole, requirePower } from "@/lib/permissions";
 import { forgetTimePrefs } from "@/db";
 import { espnSchoolName } from "@/lib/matchup";
 import { FEATURE_KEYS, type Features } from "@/lib/features";
 import { geocode, parseCoords, type Place } from "@/lib/geo";
 import { DATE_FORMATS, isZone, TIME_FORMATS } from "@/lib/regions";
 import { formatTime, WEEKDAY_LONG } from "@/lib/time";
-import {
-  DEFAULT_MATCHUP_SCHOOL,
-  DEFAULT_WEATHER_PLACE,
-  AUTO_CLOCK_OUT_MILES,
-  autoClockOut,
-  BACKUP_CLOCK_OUT_MINUTES,
-  availabilityDueDates,
-  schedulerAlertIds,
-  setSchedulerAlertIds,
-  setSchedulerPublish,
-  setSettings,
-  setWeeklyLimits,
-  type WeeklyLimits,
-  dashboardDepartment,
-  saveDashboardOff,
-  saveDashboardStart,
-  saveTabNames,
-  GAME_DAY_CONTACT_KEY,
-} from "@/lib/settings";
+import { DEFAULT_MATCHUP_SCHOOL, DEFAULT_WEATHER_PLACE, AUTO_CLOCK_OUT_MILES, autoClockOut, BACKUP_CLOCK_OUT_MINUTES, availabilityDueDates, schedulerAlertIds, setSchedulerAlertIds, setSchedulerPublish, setSettings, setWeeklyLimits, type WeeklyLimits, dashboardDepartment, saveDashboardOff, saveDashboardStart, saveTabNames, GAME_DAY_CONTACT_KEY } from "@/lib/settings";
 import { WIDGETS, type WidgetId } from "@/lib/dashboard-prefs";
 import { MAX_TAB_NAME, TABS } from "@/lib/tab-names";
-import { checkSlack, clearSlackCache, savedSlackToken } from "@/lib/slack";
+import { checkSlack, removeSlackConnection, saveSlackConnection, savedSlackToken } from "@/lib/slack";
 import { notifyTemplates, saveNotifyTemplates } from "@/lib/notify";
 import { EVENTS } from "@/lib/notify-options";
 import { emailHtml, emailText, fillTemplate, pushText, sampleData, STARTER_TEMPLATES } from "@/lib/notify-templates";
@@ -47,213 +24,11 @@ import { sendPush } from "@/lib/push";
 import { listShowTypes } from "@/lib/data";
 import { sendWeekAheadPreview, setWeekAheadChoice, WEEK_AHEAD_CHOICES, type WeekAheadChoice } from "@/lib/week-ahead";
 import { isDemo } from "@/lib/demo-mode";
-import {
-  CLOCK_IN_EARLY_CHOICES,
-  duration,
-  FIRST_REMINDER_CHOICES,
-  LATE_CHOICES,
-  PERIOD_LENGTHS,
-  RULE_KEYS,
-  SECOND_REMINDER_CHOICES,
-  parseRules,
-  rules,
-  type Rules,
-} from "@/lib/rules";
+import { CLOCK_IN_EARLY_CHOICES, duration, FIRST_REMINDER_CHOICES, LATE_CHOICES, PERIOD_LENGTHS, RULE_KEYS, SECOND_REMINDER_CHOICES, parseRules, rules, type Rules } from "@/lib/rules";
+
 
 type Result = { error?: string; ok?: string } | null;
 
-const id = z.coerce.number().int().positive();
-
-/** The color of the tab bars: a preset or a typed hex code. */
-/** The department's name, shown with the logo and on the sign-in page. Empty clears it. */
-export async function saveDepartmentName(_prev: Result, form: FormData): Promise<Result> {
-  await requireRole("admin");
-  const name = String(form.get("name") ?? "")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (name.length > 60) return { error: "Keep the department name to 60 characters or fewer." };
-  await setSettings({ departmentName: name || null });
-  await audit("settings.department_name", name ? `Named the department ${name}.` : "Removed the department name.");
-  revalidatePath("/", "layout");
-  return { ok: name ? `Saved. Your department is now ${name}.` : "Removed. CallTime shows its own name instead." };
-}
-
-export async function saveNavColor(_prev: Result, form: FormData): Promise<Result> {
-  await requireRole("admin");
-  const hex = normalizeHex(String(form.get("color") ?? ""));
-  if (!hex) return { error: "Enter a hex color like #13294B." };
-  await setSettings({ navColor: hex });
-  revalidatePath("/", "layout");
-  return { ok: `Saved. The tab bars are now ${hex.toUpperCase()}.` };
-}
-
-/** The secondary color: the bar across the top of every page. An empty color removes it. */
-export async function saveTopColor(_prev: Result, form: FormData): Promise<Result> {
-  await requireRole("admin");
-  const raw = String(form.get("color") ?? "").trim();
-  if (!raw || form.get("clear") === "1") {
-    await setSettings({ topColor: null });
-    revalidatePath("/", "layout");
-    return { ok: "Removed. The top of each page is plain again." };
-  }
-  const hex = normalizeHex(raw);
-  if (!hex) return { error: "Enter a hex color like #DD550C." };
-  await setSettings({ topColor: hex });
-  revalidatePath("/", "layout");
-  return { ok: `Saved. The top bar is now ${hex.toUpperCase()}.` };
-}
-
-const LOGO_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml"];
-const MAX_LOGO_BYTES = 2 * 1024 * 1024;
-
-/** The department logo shown top left. */
-export async function saveLogo(_prev: Result, form: FormData): Promise<Result> {
-  await requireRole("admin");
-  const file = form.get("logo");
-  if (!(file instanceof File) || file.size === 0) return { error: "Choose a logo image." };
-  // Browsers can't draw EPS, and converting it needs Ghostscript, so point to SVG, which is vector like EPS.
-  if (/\.eps$/i.test(file.name) || /postscript|eps/i.test(file.type)) {
-    return {
-      error:
-        "Web browsers can't show EPS files. Save the logo as SVG (keeps it sharp at any size) or PNG and upload that. In Illustrator: File › Export › Export As.",
-    };
-  }
-  if (!LOGO_TYPES.includes(file.type)) return { error: "Logos must be SVG, PNG, JPEG, WebP, or GIF." };
-  if (file.size > MAX_LOGO_BYTES) return { error: "Logos must be under 2 MB." };
-  const data = Buffer.from(await file.arrayBuffer()).toString("base64");
-  await setSettings({ logo: data, logoType: file.type, logoVersion: String(Date.now()) });
-  revalidatePath("/", "layout");
-  return { ok: "Logo saved." };
-}
-
-export async function removeLogo(): Promise<void> {
-  await requireRole("admin");
-  await setSettings({ logo: null, logoType: null, logoVersion: null });
-  revalidatePath("/", "layout");
-}
-
-const BACKGROUND_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml"];
-const MAX_BACKGROUND_BYTES = 5 * 1024 * 1024;
-
-/** The picture or logo behind every signed-in page (Customization › Background Image). */
-export async function saveBackground(_prev: Result, form: FormData): Promise<Result> {
-  await requireRole("admin");
-  const file = form.get("background");
-  if (!(file instanceof File) || file.size === 0) return { error: "Choose a picture." };
-  if (!BACKGROUND_TYPES.includes(file.type)) return { error: "Pictures must be JPEG, PNG, WebP, GIF, or SVG." };
-  if (file.size > MAX_BACKGROUND_BYTES) return { error: "Pictures must be under 5 MB." };
-  const data = Buffer.from(await file.arrayBuffer()).toString("base64");
-  await setSettings({ bg: data, bgType: file.type, bgVersion: String(Date.now()) });
-  await audit("settings.background", "Changed the background image.");
-  revalidatePath("/", "layout");
-  return { ok: "Background saved." };
-}
-
-/** Fading on or off, and whether the picture fills the page or sits in the middle. */
-export async function saveBackgroundLook(form: FormData) {
-  await requireRole("admin");
-  if (form.get("look") === "fade") await setSettings({ bgFade: form.get("on") === "1" ? null : "off" });
-  if (form.has("fit")) await setSettings({ bgFit: form.get("fit") === "center" ? "center" : null });
-  revalidatePath("/", "layout");
-}
-
-export async function removeBackground(): Promise<void> {
-  await requireRole("admin");
-  await setSettings({ bg: null, bgType: null, bgVersion: null });
-  await audit("settings.background", "Removed the background image.");
-  revalidatePath("/", "layout");
-}
-
-/**
- * One person's permissions: their role, the show types and positions they
- * schedule (schedulers only), and whether their account is enabled.
- */
-export async function savePermissions(_prev: Result, form: FormData): Promise<Result> {
-  const me = await requireRole("admin");
-  const personId = id.parse(form.get("personId"));
-  // A role the department added comes as "custom:<id>" and gives them the role it starts from (Jake, 2026-10-21).
-  const picked = String(form.get("role") ?? "");
-  const added = picked.startsWith("custom:")
-    ? await getDb().then((db) =>
-        db
-          .select()
-          .from(customRoles)
-          .where(eq(customRoles.id, Number(picked.slice(7)))),
-      )
-    : null;
-  if (added && !added[0]) return { error: "That role no longer exists. Reload the page and pick another." };
-  const customRoleId = added?.[0]?.id ?? null;
-  const role = added ? added[0].base : z.enum(personRole.enumValues).parse(picked);
-  const active = form.get("active") === "on";
-  const showTypeIds = [...new Set(form.getAll("showTypeIds").map((v) => id.parse(v)))];
-  const positionIds = [...new Set(form.getAll("positionIds").map((v) => id.parse(v)))];
-  if (role === "scheduler" && !showTypeIds.length && !positionIds.length) {
-    return { error: "Pick at least one show type or position for this scheduler." };
-  }
-
-  const db = await getDb();
-  const [person] = await db.select().from(people).where(eq(people.id, personId));
-  if (!person) return { error: "That person was removed." };
-  // Someone has to stay an administrator.
-  if (person.role === "admin" && (role !== "admin" || !active)) {
-    const [other] = await db
-      .select({ id: people.id })
-      .from(people)
-      .where(and(eq(people.role, "admin"), eq(people.active, true), ne(people.id, personId)))
-      .limit(1);
-    if (!other) return { error: "There has to be at least one active administrator. Make someone else an administrator first." };
-  }
-  if (personId === me.id && !active) return { error: "You can't disable your own account." };
-  // Every plan includes up to MAX_ADMINS administrators (Jake, 2026-10-21).
-  if (role === "admin" && active && (person.role !== "admin" || !person.active)) {
-    const admins = await db
-      .select({ id: people.id })
-      .from(people)
-      .where(and(eq(people.role, "admin"), eq(people.active, true), isNull(people.removedAt), ne(people.id, personId)));
-    if (admins.length >= MAX_ADMINS)
-      return { error: `You already have ${MAX_ADMINS} administrators, the most a plan includes. Make one of them a scheduler first.` };
-  }
-
-  const departmentId = await currentDepartmentId();
-  await db.transaction(async (tx) => {
-    await tagTransaction(tx, departmentId); // the role is the one they have in this department
-    await tx.update(people).set({ role, customRoleId, active }).where(eq(people.id, personId));
-    // Their scheduler scope in other departments stays.
-    const here = departmentId;
-    await tx
-      .delete(schedulerShowTypes)
-      .where(
-        and(
-          eq(schedulerShowTypes.personId, personId),
-          here == null
-            ? undefined
-            : inArray(schedulerShowTypes.showTypeId, tx.select({ id: showTypes.id }).from(showTypes).where(eq(showTypes.departmentId, here))),
-        ),
-      );
-    await tx
-      .delete(schedulerPositions)
-      .where(
-        and(
-          eq(schedulerPositions.personId, personId),
-          here == null
-            ? undefined
-            : inArray(schedulerPositions.positionId, tx.select({ id: positions.id }).from(positions).where(eq(positions.departmentId, here))),
-        ),
-      );
-    if (role === "scheduler") {
-      if (showTypeIds.length) await tx.insert(schedulerShowTypes).values(showTypeIds.map((showTypeId) => ({ personId, showTypeId })));
-      if (positionIds.length) await tx.insert(schedulerPositions).values(positionIds.map((positionId) => ({ personId, positionId })));
-    }
-  });
-  const changes = [
-    (person.role !== role || person.customRoleId !== customRoleId) && `role ${ROLE_LABEL[person.role]} → ${added?.[0]?.name ?? ROLE_LABEL[role]}`,
-    person.active !== active && (active ? "account enabled" : "account disabled"),
-    role === "scheduler" && `scheduler scope ${showTypeIds.length} show types, ${positionIds.length} positions`,
-  ].filter(Boolean);
-  if (changes.length) await audit("person.permissions", `${person.firstName} ${person.lastName}: ${changes.join("; ")}.`, { personId });
-  revalidatePath("/", "layout");
-  return { ok: "Saved." };
-}
 
 /**
  * The department Slack channels on the Dashboard: a bot token and one or more
@@ -263,8 +38,9 @@ export async function savePermissions(_prev: Result, form: FormData): Promise<Re
 export async function saveSlack(_prev: Result, form: FormData): Promise<Result> {
   await requireRole("admin");
   if (form.get("remove") === "1") {
-    await setSettings({ slackToken: null, slackChannels: null, slackChannel: null, slackChannelName: null });
-    clearSlackCache();
+    await removeSlackConnection();
+    // Who connected or disconnected Slack is recorded; the token never is (security review, 2026-11-18).
+    await audit("settings.slack", "Disconnected Slack.");
     revalidatePath("/", "layout");
     return { ok: "Slack is disconnected." };
   }
@@ -287,8 +63,8 @@ export async function saveSlack(_prev: Result, form: FormData): Promise<Result> 
     if (check.error) return { error: ids.length > 1 ? `${id}: ${check.error}` : check.error };
     channels.push({ id, name: check.name ?? id });
   }
-  await setSettings({ slackToken: token, slackChannels: JSON.stringify(channels) });
-  clearSlackCache();
+  await saveSlackConnection(token, channels); // the token is encrypted (src/lib/secret-box.ts)
+  await audit("settings.slack", `Connected Slack to ${channels.map((c) => `#${c.name}`).join(", ")}.`);
   revalidatePath("/", "layout");
   return { ok: `Connected to ${channels.map((c) => `#${c.name}`).join(", ")}. Their newest messages are on the Dashboard.` };
 }
@@ -726,83 +502,6 @@ export async function saveSchedulerAlert(personId: number | "all", on: boolean):
   await audit("settings.scheduler_alerts", `Turned release and pickup emails ${on ? "on" : "off"} for ${who}.`);
   revalidatePath("/admin");
   return { ids: [...current] };
-}
-
-const roleInput = z.object({
-  name: z
-    .string()
-    .transform((v) => v.replace(/\s+/g, " ").trim())
-    .pipe(z.string().min(1, "Give the role a name.").max(40, "Keep the name to 40 characters or fewer.")),
-  base: z.enum(["employee", "scheduler"], { message: "Pick what the role starts from." }),
-});
-
-/** A role's name, starting role and jobs from the Roles card; jobs only count on a role built on Scheduler. */
-function readRole(form: FormData) {
-  const parsed = roleInput.safeParse({ name: form.get("name") ?? "", base: form.get("base") });
-  if (!parsed.success) return { error: parsed.error.issues[0].message } as const;
-  const powers = parsed.data.base === "scheduler" ? [...new Set(form.getAll("powers").map(String).filter(isPower))] : [];
-  return { ...parsed.data, powers } as const;
-}
-
-/** A role name that's already a built-in role or another added one, ignoring case. */
-async function roleNameTaken(name: string, exceptId?: number) {
-  const builtIn = Object.values(ROLE_LABEL).some((l) => l.toLowerCase() === name.toLowerCase());
-  if (builtIn) return true;
-  const db = await getDb();
-  const rows = await db.select().from(customRoles);
-  return rows.some((r) => r.id !== exceptId && r.name.toLowerCase() === name.toLowerCase());
-}
-
-/** Admin settings › Scheduling › Roles › Add Role (Jake, 2026-10-21). */
-export async function addRole(_prev: Result, form: FormData): Promise<Result> {
-  await requireRole("admin");
-  const role = readRole(form);
-  if ("error" in role) return { error: role.error };
-  if (await roleNameTaken(role.name)) return { error: `There's already a role called ${role.name}.` };
-  const db = await getDb();
-  await db.insert(customRoles).values(role);
-  await audit("settings.roles", `Added the ${role.name} role (${ROLE_LABEL[role.base]}: ${powersLabel(role.powers)}).`);
-  revalidatePath("/", "layout");
-  return { ok: `Added ${role.name}. Give it to people in Permissions below.` };
-}
-
-/** Changes an added role. Everyone who has it moves with it when what it starts from changes. */
-export async function saveRole(_prev: Result, form: FormData): Promise<Result> {
-  await requireRole("admin");
-  const roleId = id.safeParse(form.get("id"));
-  const role = readRole(form);
-  if (!roleId.success) return { error: "That role no longer exists." };
-  if ("error" in role) return { error: role.error };
-  if (await roleNameTaken(role.name, roleId.data)) return { error: `There's already a role called ${role.name}.` };
-  const db = await getDb();
-  const [before] = await db.select().from(customRoles).where(eq(customRoles.id, roleId.data));
-  if (!before) return { error: "That role no longer exists." };
-  await db.transaction(async (tx) => {
-    await tx.update(customRoles).set(role).where(eq(customRoles.id, roleId.data));
-    if (role.base !== before.base) {
-      // Administrators who still had it keep being administrators.
-      await tx
-        .update(people)
-        .set({ role: role.base })
-        .where(and(eq(people.customRoleId, roleId.data), ne(people.role, "admin")));
-    }
-  });
-  await audit("settings.roles", `Changed the ${role.name} role (${ROLE_LABEL[role.base]}: ${powersLabel(role.powers)}).`);
-  revalidatePath("/", "layout");
-  return { ok: `Saved ${role.name}.` };
-}
-
-/** Deletes an added role; anyone who had it keeps the role it started from. */
-export async function deleteRole(_prev: Result, form: FormData): Promise<Result> {
-  await requireRole("admin");
-  const roleId = id.safeParse(form.get("id"));
-  if (!roleId.success) return { error: "That role no longer exists." };
-  const db = await getDb();
-  const [gone] = await db.delete(customRoles).where(eq(customRoles.id, roleId.data)).returning();
-  if (!gone) return { error: "That role no longer exists." };
-  await audit("settings.roles", `Deleted the ${gone.name} role.`);
-  revalidatePath("/", "layout");
-  return { ok: `Deleted ${gone.name}. Anyone who had it is now a ${ROLE_LABEL[gone.base]}.` };
 }
 
 /** Admin settings › Integration › Matchup Preview: the school whose games these are (Jake, 2026-10-26). */

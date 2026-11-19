@@ -179,6 +179,37 @@ export function instantOf(local: string, timeZone = zone()): number {
   return fits.length ? Math.min(...fits) : wall - before * 60_000;
 }
 
+/**
+ * The real moment of a stored wall-clock time recorded with its offset (minutes east of UTC when it happened; security
+ * review, 2026-11-18). Without one it's instantOf's reading, so the repeated hour when clocks fall back is its first pass.
+ */
+export function instantAt(local: string, offset?: number | null, timeZone = zone()): number {
+  return offset == null ? instantOf(local, timeZone) : toDate(local).getTime() - offset * 60_000;
+}
+
+/** The current wall-clock time, as nowLocal gives it, with the zone's offset at that same moment (minutes east of UTC). */
+export function nowWithOffset(timeZone = zone()): { at: string; offset: number } {
+  const ms = Math.floor(Date.now() / 1000) * 1000;
+  const offset = zoneOffset(ms, timeZone);
+  return { at: toLocal(new Date(ms + offset * 60_000)), offset };
+}
+
+/**
+ * For a wall-clock time in the repeated hour on the night clocks fall back, the offsets of its first and second pass
+ * (minutes east of UTC; -300 then -360 in Chicago). Null for any other time.
+ */
+export function repeatedOffsets(local: string, timeZone = zone()): { first: number; second: number } | null {
+  const wall = toDate(local).getTime();
+  const before = zoneOffset(wall - 43_200_000, timeZone);
+  const after = zoneOffset(wall + 43_200_000, timeZone);
+  if (before === after) return null;
+  const fits = [before, after].filter((o) => zoneOffset(wall - o * 60_000, timeZone) === o);
+  return fits.length > 1 ? { first: before, second: after } : null;
+}
+
+/** Whether a wall-clock time happens twice: the repeated hour on the night clocks fall back. */
+export const isRepeatedTime = (local: string, timeZone = zone()) => repeatedOffsets(local, timeZone) != null;
+
 /** The wall-clock time, as a stored string, of a real moment in the department's time zone. */
 export function localOf(ms: number, timeZone = zone()): string {
   return toLocal(new Date(ms + zoneOffset(ms, timeZone) * 60_000));

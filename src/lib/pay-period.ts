@@ -1,4 +1,5 @@
-import { addDays, today } from "@/lib/time";
+import { addDays, today, weekStart } from "@/lib/time";
+import { workedHours } from "@/lib/clock";
 import { rules, type PeriodLength } from "@/lib/rules";
 
 // Pay periods are two weeks long (Jake, 2026-10-15) unless the department picks
@@ -55,3 +56,22 @@ export function pickPeriod(start: string | undefined, anchor: string, length: Pe
  * and exact quarters stay as they are.
  */
 export const adjustUnits = (units: number) => Math.ceil(Math.round(units * 100) / 25) / 4;
+
+/**
+ * Hours over 40 a week (security review, 2026-11-18): for each person, each week (the department's weeks, Sunday to
+ * Saturday unless Admin settings says otherwise) of clock time they worked more than 40 hours in, and by how much.
+ * It's shown on Pay Period and in its downloads for payroll to see. Pay amounts aren't changed: whether and how
+ * overtime is paid is an HR policy call, not something CallTime decides.
+ */
+export const OVERTIME_AFTER = 40;
+export function hoursOver40(punches: (Parameters<typeof workedHours>[0] & { personId: number })[], now: string) {
+  const byWeek = new Map<string, { personId: number; week: string; hours: number }>();
+  for (const p of punches) {
+    const week = weekStart(p.clockIn.slice(0, 10));
+    const key = `${p.personId}|${week}`;
+    const row = byWeek.get(key) ?? { personId: p.personId, week, hours: 0 };
+    row.hours += workedHours(p, p.clockOut ?? now);
+    byWeek.set(key, row);
+  }
+  return [...byWeek.values()].filter((w) => w.hours > OVERTIME_AFTER + 1e-9).map((w) => ({ ...w, over: w.hours - OVERTIME_AFTER }));
+}

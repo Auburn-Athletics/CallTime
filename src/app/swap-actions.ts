@@ -9,10 +9,10 @@ import { getDb } from "@/db";
 import { requireHere } from "@/lib/department";
 import { shifts, shiftSwaps } from "@/db/schema";
 import { audit } from "@/lib/audit";
-import { personByScheduleToken } from "@/lib/data";
 import { notify } from "@/lib/notify";
-import { requirePower } from "@/lib/permissions";
-import { currentPerson } from "@/lib/session";
+import { canSchedule, isAdmin, requirePower } from "@/lib/permissions";
+import { mayActOnOwn } from "@/lib/payroll-rules";
+import { actingPerson } from "@/lib/schedule-link";
 import { canSwap, cancelSwapsFor, swapOptions, swapShift, type SwapShift } from "@/lib/swaps";
 import { formatDay, formatTime, nowLocal } from "@/lib/time";
 
@@ -22,10 +22,9 @@ import { formatDay, formatTime, nowLocal } from "@/lib/time";
 type Result = { error?: string; ok?: string } | null;
 const id = z.coerce.number().int().positive();
 
-/** The signed-in person, or the owner of a My schedule link. */
+/** The signed-in person; from a My schedule page, only when the link is theirs (a link alone only views). */
 async function swapPerson(token?: string | null) {
-  const person = token ? await personByScheduleToken(token) : await currentPerson();
-  return person?.active && person.approved ? person : null;
+  return actingPerson(token);
 }
 
 const line = (s: Pick<SwapShift, "title" | "positionName" | "startsAt" | "endsAt">) =>
@@ -174,6 +173,15 @@ export async function approveSwap(_prev: Result, form: FormData): Promise<Result
   const swap = await loadSwap(id.safeParse(form.get("id")).data ?? 0);
   if (!swap || swap.status !== "accepted") return { error: "That swap was already handled." };
   await requireHere(shifts, swap.fromShiftId);
+  // Nobody approves a swap they're in (security review, 2026-11-18), unless they're the department's only administrator;
+  // and someone approving with Approve Shift Requests only approves swaps between shifts they schedule.
+  if (!(await mayActOnOwn(admin, [swap.requesterId, swap.partnerId])))
+    return { error: "You can't approve a swap you're part of. Ask another administrator." };
+  if (!isAdmin(admin)) {
+    const both = await Promise.all([swapShift(swap.fromShiftId), swapShift(swap.toShiftId)]);
+    if (both.some((s) => s && !canSchedule(admin, s.showTypeId, s.positionId)))
+      return { error: "One of those shifts isn't in your scheduler permissions." };
+  }
   return tradeAccepted(swap, admin);
 }
 

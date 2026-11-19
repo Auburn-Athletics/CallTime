@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { Brand } from "@/components/nav";
 import { normalizeHex, textOn } from "@/lib/colors";
-import { removeBackground, removeLogo, saveBackground, saveDepartmentName, saveLogo, saveNavColor, saveTopColor } from "./actions";
+import { removeBackground, removeLogo, saveBackground, saveDepartmentName, saveLogo, saveNavColor, saveTopColor } from "./branding-actions";
 
 function Message({ state }: { state: { error?: string; ok?: string } | null }) {
   if (state?.error)

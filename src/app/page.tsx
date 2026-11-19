@@ -62,13 +62,21 @@ import { rules } from "@/lib/rules";
 import { addDays, addMinutes, formatDay, formatShortDay, formatTime, nowLocal, today, weekStart } from "@/lib/time";
 import { isAdmin, requirePage, type Viewer } from "@/lib/permissions";
 
+/** The birthday banner shows coworkers by first name and last initial (privacy page, Birthdays). */
+const shortName = <T extends { firstName: string; lastName: string; name: string }>(b: T): T => ({
+  ...b,
+  lastName: `${b.lastName.slice(0, 1)}.`,
+  name: `${b.firstName} ${b.lastName.slice(0, 1)}.`,
+});
+
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ bmonth?: string }> }) {
   const viewer = await requirePage("employee");
   const day = today();
   const [clock, offers, birthdaysToday, polls, signIn, late] = await Promise.all([
     clockState(viewer.id, nowLocal()),
     openShiftsFor(viewer.id, nowLocal()),
-    features().birthdays ? birthdaysWithin(day, 1) : [],
+    // Coworkers' birthdays only when they turned on Show My Birthday; your own greeting either way.
+    features().birthdays ? birthdaysWithin(day, 1, { shownOnly: true, alsoId: viewer.id }).then((list) => list.map(shortName)) : [],
     pollsFor(viewer.id, isAdmin(viewer) ? "admin" : viewer.role === "scheduler" ? "scheduler" : "employee"),
     isDemo() ? null : signInMethods(viewer.id),
     features().clockIn ? tardiesInTerm(viewer.id, day) : null,
@@ -115,7 +123,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const { bmonth } = await searchParams;
   const month = bmonth && /^\d{4}-(0[1-9]|1[0-2])$/.test(bmonth) ? bmonth : day.slice(0, 7);
   if (viewer.role === "employee")
-    return <EmployeeHome me={viewer} clock={clock} offers={offers} day={day} month={month} banner={banner} polls={pollsPanel} />;
+    return <EmployeeHome me={viewer} clock={clock} offers={offers} day={day} banner={banner} polls={pollsPanel} />;
   const [cookieJar, weatherOn, dept] = await Promise.all([cookies(), weatherEnabled(), dashboardDepartment()]);
   const ownLayout = !!cookieJar.get(PREFS_COOKIE)?.value;
   const saved = parsePrefs(cookieJar.get(PREFS_COOKIE)?.value, dept.start);
@@ -529,8 +537,9 @@ function when(on: string, day: string) {
   return on === day ? "Today" : formatDay(`${on} 00:00:00`);
 }
 
-async function Birthdays(day: string, month: string, linkNames = true) {
-  return <BirthdayCalendar list={await birthdaysWithin(`${month}-01`, daysInMonth(month))} month={month} day={day} linkNames={linkNames} />;
+/** The birthday calendar, for administrators and schedulers: only people who turned on Show My Birthday. */
+async function Birthdays(day: string, month: string) {
+  return <BirthdayCalendar list={await birthdaysWithin(`${month}-01`, daysInMonth(month), { shownOnly: true })} month={month} day={day} />;
 }
 
 async function Anniversaries(day: string) {
@@ -650,6 +659,7 @@ async function SharedFiles(admin: boolean) {
             <input
               type="file"
               name="file"
+              accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.docx,.xlsx,.pptx,.txt,.csv"
               required
               className="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-light file:px-3 file:py-2 file:text-sm file:font-medium file:text-brand"
             />
@@ -670,7 +680,6 @@ async function EmployeeHome({
   clock,
   offers,
   day,
-  month,
   banner,
   polls,
 }: {
@@ -678,7 +687,6 @@ async function EmployeeHome({
   clock: ClockState;
   offers: OpenShiftOffer[];
   day: string;
-  month: string;
   banner: React.ReactNode;
   polls: React.ReactNode;
 }) {
@@ -691,7 +699,8 @@ async function EmployeeHome({
     features().slack && shown("slack") ? slackFeeds() : null,
     weatherSetting ? loadForecast() : null,
     weatherOn ? GameDayWeather(day) : null,
-    features().birthdays && shown("birthdays") ? Birthdays(day, month, false) : null,
+    // No birthday calendar for crew (security review, 2026-11-18): coworkers' birthdays show only in the banner, on the day.
+    null,
     shown("files") ? SharedFiles(false) : null,
     swapItemsFor(me.id),
     listShiftDetailTemplates(),

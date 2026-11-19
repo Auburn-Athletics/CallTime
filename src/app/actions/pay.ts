@@ -7,7 +7,8 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { people, personPositions, positions } from "@/db/schema";
 import { audit } from "@/lib/audit";
-import { requireRole, requirePower } from "@/lib/permissions";
+import { isAdmin, requireRole, requirePower } from "@/lib/permissions";
+import { APPLY_TO_STAFF, heldPositions, OWN_RATE, rateChanges } from "@/lib/payroll-rules";
 
 import { id, formRates, applyHourlyOnly, formHourlyOnly } from "./shared";
 
@@ -17,9 +18,16 @@ import { id, formRates, applyHourlyOnly, formHourlyOnly } from "./shared";
  * the position gets it too.
  */
 export async function setPositionRate(_prev: { error?: string; ok?: string } | null, form: FormData) {
-  await requirePower("payroll");
+  const me = await requirePower("payroll");
   const positionId = id.parse(form.get("positionId"));
   await requireHere(positions, positionId);
+  const applyToStaff = form.get("applyToStaff") === "on";
+  // Someone with Payroll and Reports but not an administrator doesn't set their own pay, nor overwrite everyone's
+  // (security review, 2026-11-18).
+  if (!isAdmin(me)) {
+    if (applyToStaff) return { error: APPLY_TO_STAFF };
+    if ((await heldPositions(me.id, [positionId])).length) return { error: OWN_RATE };
+  }
   const db = await getDb();
   const [position] = await db.select().from(positions).where(eq(positions.id, positionId));
   if (!position) return { error: "That position was deleted." };
@@ -27,14 +35,16 @@ export async function setPositionRate(_prev: { error?: string; ok?: string } | n
   if (!rates) return { error: "Enter a dollar amount, like 12.50." };
   const updated = await db.transaction(async (tx) => {
     await tx.update(positions).set(rates).where(eq(positions.id, positionId));
-    if (form.get("applyToStaff") !== "on") return 0;
+    if (!applyToStaff) return 0;
     return position.hourlyOnly
       ? await applyHourlyOnly(tx, positionId, rates)
       : (await tx.update(personPositions).set(rates).where(eq(personPositions.positionId, positionId)).returning()).length;
   });
+  // The rates before and after, so the activity log shows exactly what changed.
+  const changed = rateChanges(position, rates, position.hourlyOnly);
   await audit(
     "rates.changed",
-    `Changed ${position.name}'s pay rates${updated ? ` and updated ${updated} ${updated === 1 ? "person" : "people"}` : ""}.`,
+    `Changed ${position.name}'s pay rates${changed ? `: ${changed}` : " (no amounts changed)"}${updated ? `, and gave them to ${updated} ${updated === 1 ? "person" : "people"} with the position` : ""}.`,
   );
   revalidatePath("/", "layout");
   return { ok: updated ? `Saved, and updated ${updated} ${updated === 1 ? "person" : "people"}.` : "Saved." };

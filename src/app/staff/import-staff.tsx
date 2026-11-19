@@ -4,8 +4,8 @@ import { startTransition, useActionState, useRef, useState } from "react";
 import { importStaff, type ImportNote } from "./import/actions";
 import { XIcon } from "@/components/ui";
 
-/** The most a file can be once empty rows are dropped; the site takes a little over 4 MB per upload. */
-const UPLOAD_LIMIT = 4 * 1024 * 1024;
+/** The most a file can be once empty rows are dropped (imports take up to 2 MB). */
+const UPLOAD_LIMIT = 2 * 1024 * 1024; // the server takes imports up to 2 MB (src/lib/staff-import.ts)
 
 /** The Import button on Staff › Employees and its pop-up: pick a CSV or Excel file, check it, then import. */
 export function ImportStaff() {
@@ -23,6 +23,7 @@ export function ImportStaff() {
       >
         Import
       </button>
+      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- clicking the backdrop is a mouse shortcut; Escape closes the dialog */}
       <dialog
         ref={dialog}
         aria-label="Import staff"
@@ -139,7 +140,7 @@ function ImportForm({ close }: { close: () => void }) {
 
         {tooBig && (
           <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
-            That file is over 4 MB. Delete empty rows and extra columns, or split it into smaller files.
+            That file is over 2 MB. Delete empty rows and extra columns, or split it into smaller files.
           </p>
         )}
         {!tooBig && state?.error && (

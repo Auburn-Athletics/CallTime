@@ -69,6 +69,7 @@ export function EditPosition({
       <input type="hidden" name="id" value={id} />
       <label className="block text-sm">
         <span className="label">Position name</span>
+        {/* eslint-disable-next-line jsx-a11y/no-autofocus -- it appears when the person asks for it (opens the box, presses Edit or sends the code), so focus moves to it */}
         <input name="name" required maxLength={60} defaultValue={name} autoFocus className="input py-1" />
       </label>
       <label className="block text-sm">

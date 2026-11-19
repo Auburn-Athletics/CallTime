@@ -4,6 +4,7 @@ import { getDb } from "@/db";
 import { errorLog, people } from "@/db/schema";
 import { isDemo } from "@/lib/demo-mode";
 import { sendEmail } from "@/lib/email";
+import { inbox } from "@/lib/inbox";
 import { allowHit } from "@/lib/rate-limit";
 import { addMinutes, formatDay, formatTime, nowLocal } from "@/lib/time";
 
@@ -13,7 +14,7 @@ import { addMinutes, formatDay, formatTime, nowLocal } from "@/lib/time";
  * and listed under Admin settings › Errors. Jake gets an email when they happen, at most one
  * every 30 minutes, so a broken page on game day doesn't go unnoticed.
  */
-const ALERT_TO = process.env.ERRORS_EMAIL || process.env.FEEDBACK_EMAIL || "jrm0052@auburn.edu";
+// ERRORS_EMAIL, else FEEDBACK_EMAIL, else ADMIN_EMAIL (src/lib/inbox.ts); none set: no alert email.
 const ALERT_MINUTES = 30;
 const KEEP_DAYS = 30;
 
@@ -42,8 +43,10 @@ export async function logError(entry: { source: ErrorSource; message: string; pa
       .from(errorLog)
       .where(gte(errorLog.at, addMinutes(at, -60)));
     const link = process.env.APP_URL ? `${process.env.APP_URL.replace(/\/$/, "")}/admin/errors` : "Admin settings › Errors";
+    const to = inbox("ERRORS_EMAIL", "FEEDBACK_EMAIL");
+    if (!to) return;
     await sendEmail(
-      ALERT_TO,
+      to,
       `CallTime error: ${message.slice(0, 80)}`,
       [
         `An error happened in CallTime ${entry.source === "browser" ? "in someone's browser" : "on the server"} at ${formatDay(at)} ${formatTime(at)}.`,

@@ -1,19 +1,19 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { form, redirectOf, seedDepartment, signInAs } from "./harness";
+import { form, redirectOf, seedDepartment, signInAs, adminActions, type AdminActions } from "./harness";
 
 // Five things admins can now set (Jake, 2026-10-21): the department name, the weather's
 // city, employee types, show type rates, and roles the department adds.
 
 let d: Awaited<ReturnType<typeof seedDepartment>>;
 let actions: typeof import("@/app/actions");
-let admin: typeof import("@/app/admin/actions");
+let admin: AdminActions;
 let types: typeof import("@/app/staff/employee-types/actions");
 let rates: typeof import("@/app/payroll/show-type-rates/actions");
 
 beforeAll(async () => {
   d = await seedDepartment();
   actions = await import("@/app/actions");
-  admin = await import("@/app/admin/actions");
+  admin = await adminActions();
   types = await import("@/app/staff/employee-types/actions");
   rates = await import("@/app/payroll/show-type-rates/actions");
 });

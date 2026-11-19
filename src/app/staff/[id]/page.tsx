@@ -16,7 +16,7 @@ import { attendanceItems, getPerson, hoursWorked } from "@/lib/data";
 import { graduationLabel } from "@/lib/staff-list";
 import { addDays, formatDay, timeSince, today, nowLocal } from "@/lib/time";
 import { AssignmentsSection, HourLimitSection, profileData, PscRateSection, ShiftSections } from "./profile-parts";
-import { isAdmin, listCustomRoles, requirePage, schedulerScope } from "@/lib/permissions";
+import { can, isAdmin, listCustomRoles, requirePage, schedulerScope } from "@/lib/permissions";
 import { PermissionForm } from "@/app/admin/permissions";
 import { PersonCertifications } from "@/components/certifications";
 import { certsOfPerson, listCertifications, missingCertsOf } from "@/lib/certifications";
@@ -26,6 +26,8 @@ import { achievementsOf, listAchievements } from "@/lib/achievements";
 export default async function PersonPage({ params }: { params: Promise<{ id: string }> }) {
   const me = await requirePage("scheduler");
   const admin = isAdmin(me);
+  // Banner ID and pay are for administrators and the Payroll role, not every scheduler (security review, 2026-11-18).
+  const pay = can(me, "payroll");
   const { id } = await params;
   const person = await getPerson(Number(id), { here: true });
   if (!person) notFound();
@@ -70,7 +72,8 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
       </a>,
     ],
     ...(person.type === "student" ? [["Expected graduation", graduationLabel(person.graduationDate) || "—"] as [string, string]] : []),
-    ...(person.type === "student" && person.bannerId ? [["Banner ID", person.bannerId] as [string, string]] : []),
+    // Student ID: administrators and the Payroll role only (security review, 2026-11-18).
+    ...(pay && person.type === "student" && person.bannerId ? [["Banner ID", person.bannerId] as [string, string]] : []),
   ];
 
   return (
@@ -284,7 +287,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
         </div>
 
         <div className="min-w-0 space-y-6 lg:col-span-2">
-          <PscRateSection person={person} editable={admin} />
+          {pay && <PscRateSection person={person} editable={admin} />}
           {features().hourLimits && <HourLimitSection personId={person.id} data={data} editable={admin} />}
           {(certTypes.length > 0 || certs.length > 0) && (
             <PersonCertifications
@@ -314,7 +317,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
               </div>
             </section>
           )}
-          <ShiftSections data={data} day={day} scheduleHref={`/schedule?view=list&person=${person.id}`} />
+          <ShiftSections data={data} day={day} scheduleHref={`/schedule?view=list&person=${person.id}`} showPay={pay} />
 
           <section className="card">
             <h2 className="border-b border-slate-100 p-4 font-semibold">Unavailable dates</h2>
@@ -333,10 +336,15 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                         {formatDay(`${u.day} 00:00:00`)}
                         {u.reason && <span className="text-slate-500"> · {u.reason}</span>}
                       </span>
-                      <form action={removeUnavailable}>
-                        <input type="hidden" name="id" value={u.id} />
-                        <button className="-my-1 py-1 text-xs text-slate-500 hover:text-red-600">Remove</button>
-                      </form>
+                      {/* Leave days are freed by taking back the leave, on the Leave tab. */}
+                      {u.leaveRequestId == null ? (
+                        <form action={removeUnavailable}>
+                          <input type="hidden" name="id" value={u.id} />
+                          <button className="-my-1 py-1 text-xs text-slate-500 hover:text-red-600">Remove</button>
+                        </form>
+                      ) : (
+                        <span className="text-xs text-slate-500">Approved leave</span>
+                      )}
                     </li>
                   ))}
                 </ul>

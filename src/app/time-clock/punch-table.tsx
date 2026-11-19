@@ -2,6 +2,8 @@ import { breakSecondsOf, workedHours } from "@/lib/clock";
 import Link from "next/link";
 import { deletePunch, updatePunch } from "@/app/actions";
 import { ConfirmButton } from "@/components/confirm-button";
+import { PunchTimeField } from "./punch-time-field";
+import { PunchForm } from "./punch-form";
 import type { Punch } from "@/lib/data";
 import { formatDay, formatTime, hoursBetween, toInputValue } from "@/lib/time";
 import { rules } from "@/lib/rules";
@@ -94,28 +96,22 @@ export function PunchTable({ punches, day, now, showDate }: { punches: Punch[]; 
                 <details className="relative inline-block text-left">
                   <summary className="cursor-pointer text-xs font-medium text-brand">Fix</summary>
                   <div className="absolute right-0 z-10 mt-1 w-64 space-y-2 rounded-xl border border-slate-200 bg-white p-3 shadow-lg">
-                    <form action={updatePunch} className="space-y-2">
+                    <PunchForm action={updatePunch} className="space-y-2">
                       <input type="hidden" name="punchId" value={p.id} />
-                      <label className="block text-xs">
-                        <span className="label">Clock in</span>
-                        <input type="datetime-local" name="clockIn" defaultValue={toInputValue(p.clockIn)} className="input" required />
-                      </label>
-                      <label className="block text-xs">
-                        <span className="label">Clock out</span>
-                        <input type="datetime-local" name="clockOut" defaultValue={p.clockOut ? toInputValue(p.clockOut) : ""} className="input" />
-                      </label>
+                      <PunchTimeField name="clockIn" label="Clock in" defaultValue={toInputValue(p.clockIn)} offset={p.clockInOffset ?? null} required />
+                      <PunchTimeField name="clockOut" label="Clock out" defaultValue={p.clockOut ? toInputValue(p.clockOut) : ""} offset={p.clockOutOffset ?? null} />
                       <label className="block text-xs">
                         <span className="label">Notes</span>
                         <textarea name="notes" defaultValue={p.notes ?? ""} rows={2} className="input" />
                       </label>
                       <button className="btn-primary w-full">Save</button>
-                    </form>
-                    <form action={deletePunch}>
+                    </PunchForm>
+                    <PunchForm action={deletePunch}>
                       <input type="hidden" name="punchId" value={p.id} />
                       <ConfirmButton className="w-full text-xs font-medium text-red-700 hover:underline" message="Delete this clock-in?">
                         Delete clock-in
                       </ConfirmButton>
-                    </form>
+                    </PunchForm>
                   </div>
                 </details>
               </td>

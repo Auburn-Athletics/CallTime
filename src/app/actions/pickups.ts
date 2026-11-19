@@ -11,9 +11,11 @@ import { getDb } from "@/db";
 import { events, people, personPhotos, positions, shifts, showTypes, pickupRequests, shiftReleases, availabilitySlots } from "@/db/schema";
 import { openShiftsFor, pickupCandidates, sentTo, releasedShifts, getEvent, getEventGroup, openPunch } from "@/lib/data";
 import { audit } from "@/lib/audit";
-import { requirePower } from "@/lib/permissions";
+import { canSchedule, isAdmin, requirePower, type Viewer } from "@/lib/permissions";
+import { mayActOnOwn } from "@/lib/payroll-rules";
 import { notify, notifyAdmins } from "@/lib/notify";
 import { notifySchedulers } from "@/lib/scheduler-alerts";
+import { viewingPerson } from "@/lib/schedule-link";
 import { formatDay, formatTime, hoursBetween, nowLocal } from "@/lib/time";
 
 import { id, personName, ClockResult, clockPerson, NOT_RELEASED } from "./shared";
@@ -156,9 +158,11 @@ async function declineRequests(reqs: PickupRequest[], why: string) {
  * Anyone else asking for that shift is told it went to someone else.
  */
 export async function approvePickup(_prev: ClockResult, form: FormData): Promise<ClockResult> {
-  await requirePower("requests");
+  const me = await requirePower("requests");
   const db = await getDb();
   await requireRequestHere(form);
+  const cant = await cantDecide(me, id.safeParse(form.get("id")).data ?? 0);
+  if (cant) return { error: cant };
   // Claimed first, so two approvals at once (a double tap, or two admins) can't both fill a spot.
   // It goes back to pending if it can't be approved after all.
   const [req] = await db
@@ -269,6 +273,26 @@ async function approveClaimedPickup(req: PickupRequest, auto = false): Promise<N
   return { ok: `Approved. ${person.firstName} ${person.lastName} is on ${line}.` };
 }
 
+/**
+ * Why `me` can't approve this pickup request, if they can't (security review, 2026-11-18): it's their own, or for a
+ * shift they released (unless they're the department's only administrator), or, without being an administrator,
+ * for a show type and position they don't schedule.
+ */
+async function cantDecide(me: Viewer, requestId: number): Promise<string | null> {
+  const db = await getDb();
+  const [req] = await db
+    .select({ personId: pickupRequests.personId, positionId: pickupRequests.positionId, showTypeId: events.showTypeId, releasedBy: shifts.personId })
+    .from(pickupRequests)
+    .innerJoin(events, eq(events.id, pickupRequests.eventId))
+    .leftJoin(shifts, eq(shifts.id, pickupRequests.shiftId))
+    .where(eq(pickupRequests.id, requestId));
+  if (!req) return null; // already gone: the claim below says so
+  if (!(await mayActOnOwn(me, [req.personId, req.releasedBy])))
+    return "You can't approve a pickup of your own shift or for yourself. Ask another administrator.";
+  if (!isAdmin(me) && !canSchedule(me, req.showTypeId, req.positionId)) return "That show type or position isn't in your scheduler permissions.";
+  return null;
+}
+
 /** Pickup requests are handled by an administrator of the game's department. */
 async function requireRequestHere(form: FormData) {
   const db = await getDb();
@@ -354,9 +378,8 @@ export type CrewListResult = { error?: string; crews?: { label: string | null; m
  * game with two show types. Only for someone on the shift.
  */
 export async function crewList(shiftId: number, token?: string): Promise<CrewListResult> {
-  const form = new FormData();
-  if (token) form.set("token", token);
-  const person = await clockPerson(form);
+  // Only looks, so a My schedule link alone is enough.
+  const person = await viewingPerson(token);
   if (!person) return { error: "Sign in again to see the crew." };
   const db = await getDb();
   const [mine] = await db
@@ -403,9 +426,7 @@ export async function crewList(shiftId: number, token?: string): Promise<CrewLis
  * ESPN and NCAA.com (src/lib/matchup.ts). Only for someone on the shift.
  */
 export async function matchupPreview(shiftId: number, token?: string): Promise<MatchupResult> {
-  const form = new FormData();
-  if (token) form.set("token", token);
-  const person = await clockPerson(form);
+  const person = await viewingPerson(token);
   if (!person) return { error: "Sign in again to see the matchup." };
   if (!features().matchup) return { error: "Matchup Preview is turned off." };
   const db = await getDb();

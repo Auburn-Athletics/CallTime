@@ -1,6 +1,7 @@
 import "server-only";
 import { workedHours } from "@/lib/clock";
 import { listPeople, listShowTypes, payRateLookup, punchesBetween, scheduledHours } from "@/lib/data";
+import { addDays, weekStart } from "@/lib/time";
 import { kronosIdKind } from "@/lib/employee-types";
 import { hourlyType, payBasis, payFor, paysNothing, rateName, type Rate, type RateKind } from "@/lib/pay";
 import type { PersonType } from "@/db/schema";
@@ -13,7 +14,7 @@ import { features } from "@/lib/features";
  */
 export const otherLabel = () => (features().clockIn ? { one: "Time sheet", many: "Time sheets" } : { one: "Shift", many: "Other shifts" });
 
-import { adjustUnits } from "@/lib/pay-period";
+import { adjustUnits, hoursOver40 } from "@/lib/pay-period";
 
 /** The pay code for a rate type: "Linear", "Football", "Digital hourly", "VB hourly", "WEP-AV hourly", or the department's own. */
 export const payCode = (kind: RateKind) => `${rateName(kind)}${hourlyType(kind) ? " hourly" : ""}`;
@@ -76,6 +77,8 @@ export type PeriodPerson = {
   /** Units by pay code, own-units show types included. */
   codes: Record<string, number>;
   unpriced: number;
+  /** Approved clock time over 40 hours in a week, added up over the weeks in the period. For payroll to see only: pay isn't changed. */
+  hoursOver40: number;
 };
 
 /** "Linear 2.40 · Digital hourly 1.20" */
@@ -180,6 +183,7 @@ export async function periodTotals(from: string, end: string) {
       own: Object.fromEntries(ownTypes.map((n) => [n, { hours: 0, pay: 0, units: 0, adjustedUnits: 0 }])),
       codes: {},
       unpriced: 0,
+      hoursOver40: 0,
     };
     const pay = l.payCents ?? 0;
     codePay.set(l.personId, { ...codePay.get(l.personId), [l.payCode]: (codePay.get(l.personId)?.[l.payCode] ?? 0) + pay });
@@ -208,6 +212,16 @@ export async function periodTotals(from: string, end: string) {
       o.units = toUnits(o.pay);
       o.adjustedUnits = adjustUnits(o.units);
     }
+  }
+  // Hours over 40 a week (security review, 2026-11-18), from approved clock time, whatever it paid. A week belongs to
+  // the pay period it ends in and counts all of its days, even ones in the period before, so a week split across two
+  // periods is counted once, whole. Informational: whether overtime is paid, and how, is HR's policy, so pay amounts
+  // above aren't changed.
+  const weekPunches = clockIn ? await punchesBetween(weekStart(from), end, { finishedOnly: true, approved: true }) : [];
+  for (const w of hoursOver40(weekPunches, "")) {
+    if (addDays(w.week, 6) >= end) continue; // ends in the next period: counted there
+    const t = people.get(w.personId);
+    if (t) t.hoursOver40 += w.over;
   }
   const rows = [...people.values()].sort((a, b) => `${a.lastName}${a.firstName}`.localeCompare(`${b.lastName}${b.firstName}`));
   const sum = (f: (r: PeriodPerson) => number) => rows.reduce((n, r) => n + f(r), 0);

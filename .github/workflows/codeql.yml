@@ -1,0 +1,53 @@
+name: CodeQL
+
+# GitHub's code scanning: looks for security problems (injection, unsafe redirects, leaked secrets…)
+# in the app's JavaScript and TypeScript on every push to main, every pull request and once a week.
+#
+# This repository is private on a personal account, where GitHub's Security tab (code scanning
+# uploads) isn't available. So the results aren't uploaded: they're kept as a downloadable file
+# (codeql-results) on each run, and the run fails on any finding of high severity (7.0 or more) that
+# isn't on the reviewed list in .github/codeql-accepted.json.
+# If the repository becomes public or gets GitHub Code Security, change `upload` to "always".
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "23 6 * * 1"
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+          queries: security-extended
+      - uses: github/codeql-action/analyze@v3
+        with:
+          category: "/language:javascript-typescript"
+          upload: never
+          output: codeql-results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: codeql-results
+          path: codeql-results/
+      # Findings reviewed and accepted, each with its reason, are in .github/codeql-accepted.json.
+      - name: Fail on high-severity findings
+        run: |
+          high=$(jq -s --slurpfile ok .github/codeql-accepted.json '[.[].runs[] as $r
+            | ([($r.tool.driver.rules // [])[], (($r.tool.extensions // [])[] | (.rules // [])[])]
+               | map({key: .id, value: ((.properties["security-severity"] // "0") | tonumber)}) | from_entries) as $sev
+            | $r.results[]? | select(($sev[.ruleId] // 0) >= 7)
+            | select(. as $f | $ok[0] | any(.rule == $f.ruleId and .path == $f.locations[0].physicalLocation.artifactLocation.uri) | not)
+            | "\(.ruleId): \(.locations[0].physicalLocation.artifactLocation.uri):\(.locations[0].physicalLocation.region.startLine)"]' codeql-results/*.sarif)
+          echo "$high" | jq -r '.[]'
+          count=$(echo "$high" | jq 'length')
+          echo "High-severity findings: $count"
+          test "$count" -eq 0

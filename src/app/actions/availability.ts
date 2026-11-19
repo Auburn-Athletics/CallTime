@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { features } from "@/lib/features";
 import { getDb } from "@/db";
 import { availabilitySlots } from "@/db/schema";
-import { personByScheduleToken } from "@/lib/data";
+import { actingPerson, signInFirst } from "@/lib/schedule-link";
 import { requireRole } from "@/lib/permissions";
 import { nowLocal, today } from "@/lib/time";
 import { parseClassCalendar } from "@/lib/class-import";
@@ -15,10 +15,10 @@ import { id } from "./shared";
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-/** The person an availability change is for: from their My schedule link, or picked by an admin. */
+/** The person an availability change is for: themselves from their My schedule page (signed in), or picked by an admin. */
 async function availabilityPerson(form: FormData) {
   const token = String(form.get("token") ?? "");
-  if (token) return (await personByScheduleToken(token))?.id;
+  if (token) return (await actingPerson(token))?.id;
   await requireRole("scheduler");
   return id.safeParse(form.get("personId")).data;
 }
@@ -31,7 +31,7 @@ async function availabilityPerson(form: FormData) {
 export async function saveAvailability(_prev: { error?: string; ok?: string } | null, form: FormData) {
   if (!features().availability) return { error: "Availability is turned off." };
   const personId = await availabilityPerson(form);
-  if (!personId) return { error: "Pick the employee." };
+  if (!personId) return { error: form.get("token") ? signInFirst("change your availability") : "Pick the employee." };
   const startDay = String(form.get("startDay") ?? "");
   if (!DAY.test(startDay)) return { error: "Pick a date." };
   const allDay = form.get("allDay") === "on";
@@ -69,7 +69,8 @@ export async function saveAvailability(_prev: { error?: string; ok?: string } | 
 export async function deleteAvailability(_prev: { error?: string; ok?: string } | null, form: FormData) {
   const personId = await availabilityPerson(form);
   const slotId = id.safeParse(form.get("slotId")).data;
-  if (!personId || !slotId) return { error: "That time was already removed." };
+  if (!personId) return { error: form.get("token") ? signInFirst("change your availability") : "Pick the employee." };
+  if (!slotId) return { error: "That time was already removed." };
   const db = await getDb();
   await db.delete(availabilitySlots).where(and(eq(availabilitySlots.id, slotId), eq(availabilitySlots.personId, personId)));
   revalidatePath("/", "layout");
@@ -84,13 +85,15 @@ export async function deleteAvailability(_prev: { error?: string; ok?: string } 
 export async function importClasses(_prev: { error?: string; ok?: string } | null, form: FormData) {
   if (!features().availability) return { error: "Availability is turned off." };
   const personId = await availabilityPerson(form);
-  if (!personId) return { error: "Pick the employee." };
+  if (!personId) return { error: form.get("token") ? signInFirst("change your availability") : "Pick the employee." };
   const file = form.get("calendar");
   if (!(file instanceof File) || file.size === 0) return { error: "Pick your calendar file (it ends in .ics)." };
   if (file.size > 2_000_000) return { error: "That file is too big. Export just your class calendar." };
   const textOf = await file.text();
   if (!textOf.includes("BEGIN:VCALENDAR")) return { error: "That isn't a calendar file. Export your classes as an .ics file and try again." };
   const { classes, skipped } = parseClassCalendar(textOf, today());
+  // A class schedule is a few dozen rows at most (security review, 2026-11-18: import caps).
+  if (classes.length > 100) return { error: "That calendar has more than 100 weekly events. Export just your class calendar." };
   if (!classes.length)
     return {
       error: skipped
@@ -111,7 +114,8 @@ export async function importClasses(_prev: { error?: string; ok?: string } | nul
       endTime: c.endTime,
       repeatDays: c.repeatDays.join(","),
       untilDay: c.untilDay,
-      notes: `Class: ${c.title}`.slice(0, 500),
+      // Just "Class": course titles aren't kept (security review, 2026-11-18; see the privacy page).
+      notes: "Class",
       createdAt: now,
     }))
     .filter((r) => !have.has(key(r)));

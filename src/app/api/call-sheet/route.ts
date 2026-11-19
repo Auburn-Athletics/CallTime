@@ -1,18 +1,22 @@
-import { getEvents, personByScheduleToken, upcomingShiftsFor } from "@/lib/data";
-import { currentPerson } from "@/lib/session";
+import { getEvents, upcomingShiftsFor } from "@/lib/data";
+import { viewingPerson } from "@/lib/schedule-link";
 import { addDays, formatDay, formatTime, nowLocal, today } from "@/lib/time";
 
 /** How far ahead the saved call sheet reaches. */
 const DAYS = 14;
+/** The request header a My schedule page sends its link's token in (src/components/offline-saver.tsx). */
+const SCHEDULE_TOKEN_HEADER = "x-schedule-token";
 
 /**
  * The offline call sheet (Jake, 2026-10-21): the signed-in person's (or a My schedule link's)
  * published shifts for the next two weeks, with call times, venues, notes and who else is on the
  * crew. The app saves it on the phone so it still opens when stadium Wi-Fi and cell service don't.
+ * A My schedule link sends its token in the X-Schedule-Token header, never in the address, which
+ * ends up in server and proxy logs (security review, 2026-11-18).
  */
 export async function GET(req: Request) {
-  const token = new URL(req.url).searchParams.get("token");
-  const person = token ? await personByScheduleToken(token) : await currentPerson();
+  const token = req.headers.get(SCHEDULE_TOKEN_HEADER);
+  const person = await viewingPerson(token);
   if (!person?.active) return new Response("Sign in first.", { status: 401 });
   const day = today();
   const until = `${addDays(day, DAYS)} 00:00:00`;

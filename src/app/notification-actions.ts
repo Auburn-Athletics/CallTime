@@ -11,6 +11,7 @@ import { eventsFor } from "@/lib/notify-options";
 import { currentPerson } from "@/lib/session";
 import { nowLocal } from "@/lib/time";
 import { audit } from "@/lib/audit";
+import { safeNext } from "@/lib/auth";
 import { listPeople } from "@/lib/data";
 import { isDemo } from "@/lib/demo-mode";
 import { sendEmail } from "@/lib/email";
@@ -71,8 +72,7 @@ export async function removePushSubscription(endpoint: string) {
 /** Finishes the first-sign-in step and goes on to where they were headed. */
 export async function finishNotificationSetup(form: FormData) {
   await markNotificationsSet();
-  const next = String(form.get("next") ?? "/");
-  redirect(next.startsWith("/") && !next.startsWith("//") ? next : "/");
+  redirect(safeNext(form.get("next")));
 }
 
 /**

@@ -43,9 +43,13 @@ export async function saveRateType(_prev: Result, form: FormData): Promise<Resul
   const db = await getDb();
   // A built-in rate type given back its own name stores none, so it keeps following the built-in name.
   const stored = isBuiltInRate(key) && parsed.data === builtInRateName(key) ? null : parsed.data;
+  const [old] = await db.select().from(rateTypes).where(eq(rateTypes.key, key));
   const [row] = await db.update(rateTypes).set({ name: stored, perHour }).where(eq(rateTypes.key, key)).returning();
   if (!row) return { error: "That rate type no longer exists." };
-  await audit("pay.rate_type", `Set the ${parsed.data} rate type to be paid ${perHour ? "per hour" : "per game"}.`);
+  // Before and after, so the activity log shows what changed (security review, 2026-11-18).
+  const paid = (h: boolean) => (h ? "per hour" : "per game");
+  const was = old ? `${old.name || builtInRateName(key) || key}, paid ${paid(old.perHour)}` : "nothing";
+  await audit("pay.rate_type", `Changed a rate type from ${was} to ${parsed.data}, paid ${paid(perHour)}.`);
   done();
   return { ok: `Saved ${parsed.data}.` };
 }

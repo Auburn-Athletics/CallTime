@@ -191,37 +191,40 @@ export function AddShift({
     </>
   );
 }
-
 function Modal({ title, close, wide, children }: { title: string; close: () => void; wide?: boolean; children: React.ReactNode }) {
-  // Keyboard users: focus moves into the box when it opens, Escape closes it, and focus goes back where it was.
-  const box = useRef<HTMLDivElement>(null);
+  // A native modal dialog (as in the crew picker): Tab stays inside it, Escape closes it, and the rest of the page is
+  // hidden from screen readers. Focus moves to the first field when it opens and goes back where it was when it closes.
+  const box = useRef<HTMLDialogElement>(null);
   const closer = useRef(close);
   useEffect(() => {
     closer.current = close;
   });
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
-    box.current
-      ?.querySelector<HTMLElement>(
-        "input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea, button:not([aria-label='Close']):not([disabled]), a[href]",
-      )
-      ?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closer.current();
-    document.addEventListener("keydown", onKey);
+    const d = box.current;
+    if (d && !d.open) d.showModal();
+    d?.querySelector<HTMLElement>(
+      "input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea, button:not([aria-label='Close']):not([disabled]), a[href]",
+    )?.focus();
     return () => {
-      document.removeEventListener("keydown", onKey);
+      if (d?.open) d.close();
       before?.focus();
     };
   }, []);
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-3" onClick={(e) => e.target === e.currentTarget && close()}>
-      <div
-        ref={box}
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        className={`flex max-h-[92vh] flex-col rounded-xl bg-white shadow-xl ${wide ? "w-[min(48rem,100%)]" : "w-[min(26rem,100%)]"}`}
-      >
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- clicking the backdrop is a mouse shortcut; Escape closes the dialog
+    <dialog
+      ref={box}
+      aria-label={title}
+      // Escape: let the parent close it (and take it off the page) rather than the browser hiding it.
+      onCancel={(e) => {
+        e.preventDefault();
+        closer.current();
+      }}
+      onClick={(e) => e.target === e.currentTarget && close()}
+      className={`m-auto max-h-[92vh] rounded-xl bg-white p-0 shadow-xl backdrop:bg-slate-900/40 ${wide ? "w-[min(48rem,calc(100vw-1.5rem))]" : "w-[min(26rem,calc(100vw-1.5rem))]"}`}
+    >
+      <div className="flex max-h-[92vh] flex-col">
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
           <h2 className="text-lg font-semibold">{title}</h2>
           <button type="button" onClick={close} className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="Close">
@@ -230,6 +233,6 @@ function Modal({ title, close, wide, children }: { title: string; close: () => v
         </div>
         <div className="overflow-y-auto">{children}</div>
       </div>
-    </div>
+    </dialog>
   );
 }

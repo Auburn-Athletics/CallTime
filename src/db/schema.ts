@@ -11,6 +11,7 @@ import {
   pgTable,
   primaryKey,
   serial,
+  smallint,
   text,
   timestamp,
   unique,
@@ -118,7 +119,13 @@ export const people = pgTable(
     phone: text("phone"),
     bannerId: text("banner_id"), // Auburn student ID
     employeeId: text("employee_id"),
+    // Month and day only (security review, 2026-11-18): stored in the year 2000 (BIRTHDAY_YEAR, a leap
+    // year so Feb 29 fits); the year is never asked for or shown.
     birthday: date("birthday", { mode: "string" }),
+    // Coworkers see the birthday only when the person turns this on, on their own profile.
+    showBirthday: boolean("show_birthday").notNull().default(false),
+    // When they agreed to location checks for automatic clock-out (null: never asked or said no).
+    locationConsentAt: localTime("location_consent_at"),
     // Students' expected graduation (stored as the first of that month).
     graduationDate: date("graduation_date", { mode: "string" }),
     // The day they signed up or were added; schedulers can correct it for people
@@ -153,9 +160,25 @@ export const people = pgTable(
       .notNull()
       .unique()
       .default(sql`replace(gen_random_uuid()::text, '-', '')`),
+    // Security review (2026-11-18): links are looked up by this SHA-256 hash of the token and stop working a year
+    // after scheduleTokenCreatedAt. A database trigger keeps both in step with the token, and gives a new token
+    // when someone is turned off or removed (drizzle/0062). The plaintext token stays for building links in emails.
+    scheduleTokenHash: text("schedule_token_hash").notNull().default(""),
+    scheduleTokenCreatedAt: localTime("schedule_token_created_at").notNull().default(sql`localtimestamp`),
+    // Every sign-in carries this number; raising it signs them out everywhere (security review, 2026-11-18).
+    // Disabling or deleting someone raises it too (the people_end_sessions trigger, migration 0061).
+    sessionVersion: integer("session_version").notNull().default(0),
+    // Their Microsoft account's object id ("oid"), stored the first time they sign in with Microsoft.
+    microsoftOid: text("microsoft_oid").unique(),
   },
-  // Sign-in looks people up by email, ignoring capitals.
-  (t) => [index("people_email_lower").on(sql`lower(${t.email})`)],
+  // Sign-in looks people up by email, ignoring capitals; one email belongs to one person (deleted people aside).
+  (t) => [
+    index("people_email_lower").on(sql`lower(${t.email})`),
+    uniqueIndex("people_email_unique")
+      .on(sql`lower(${t.email})`)
+      .where(sql`${t.email} IS NOT NULL AND ${t.removedAt} IS NULL`),
+    uniqueIndex("people_schedule_token_hash").on(t.scheduleTokenHash),
+  ],
 );
 
 export const personPhotos = pgTable("person_photos", {
@@ -547,6 +570,10 @@ export const timePunches = pgTable(
     // Worked time is clock in to clock out minus breaks.
     breakSeconds: integer("break_seconds").notNull().default(0),
     breakStartedAt: localTime("break_started_at"),
+    // Minutes east of UTC when a live clock-in or clock-out happened (security review, 2026-11-18; migration 0063), so
+    // the repeated hour when clocks fall back is read right. Empty for times typed by hand: those read the first pass.
+    clockInOffset: smallint("clock_in_offset"),
+    clockOutOffset: smallint("clock_out_offset"),
   },
   (t) => [
     index("time_punches_person_clock_in").on(t.personId, t.clockIn),
@@ -609,6 +636,8 @@ export const loginCodes = pgTable(
     attempts: integer("attempts").notNull().default(0),
     usedAt: localTime("used_at"),
     createdAt: localTime("created_at").notNull(),
+    // Set for a code sent to confirm a new email from Profile; such a code never signs anyone in.
+    newEmail: text("new_email"),
   },
   (t) => [index("login_codes_person").on(t.personId)],
 );
@@ -730,6 +759,20 @@ export const passkeys = pgTable("passkeys", {
   createdAt: localTime("created_at").notNull(),
   lastUsedAt: localTime("last_used_at"),
 });
+
+// Face ID challenges (security review, 2026-11-18): each one works once, for a few minutes.
+// The browser's cookie only names the row.
+export const passkeyChallenges = pgTable(
+  "passkey_challenges",
+  {
+    id: text("id").primaryKey(),
+    challenge: text("challenge").notNull(),
+    personId: integer("person_id").references(() => people.id, { onDelete: "cascade" }),
+    expiresAt: localTime("expires_at").notNull(),
+    usedAt: localTime("used_at"),
+  },
+  (t) => [index("passkey_challenges_expires").on(t.expiresAt)],
+);
 
 // Shift reminders already sent, so each goes out once.
 export const shiftReminders = pgTable(

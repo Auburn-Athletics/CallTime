@@ -1,3 +1,4 @@
+import { csvText } from "@/lib/csv";
 import { atLeast, viewer } from "@/lib/permissions";
 import { scheduleForExport } from "@/lib/schedule-export";
 import { timePrefs } from "@/lib/time";
@@ -11,10 +12,6 @@ function clock(local: string) {
   return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 }
 
-function cell(v: string | number) {
-  const s = String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
 
 /** Schedule › Tools › Export Schedule: one row per shift in view, open spots included, for Excel or Sheets. */
 export async function GET(req: Request) {
@@ -39,7 +36,7 @@ export async function GET(req: Request) {
     ),
   ];
   // A byte order mark so Excel reads names with accents correctly.
-  const body = "﻿" + rows.map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
+  const body = "﻿" + csvText(rows);
   return new Response(body, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",

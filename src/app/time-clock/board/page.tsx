@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { clockForPerson } from "@/app/actions";
+import { PunchForm } from "../punch-form";
 import { AttendanceActions, ATTENDANCE_TEXT } from "@/components/attendance";
 import { LiveRefresh } from "@/components/live-refresh";
 import { Empty, Tally } from "@/components/ui";
@@ -142,12 +143,13 @@ export default async function GameDayBoardPage({ searchParams }: { searchParams:
                           </a>
                         )}
                         {(status === "late-missing" || (status === "running-late" && shift.startsAt <= now)) && (
-                          <form action={clockForPerson}>
+                          <PunchForm action={clockForPerson} dark>
                             <input type="hidden" name="personId" value={shift.personId!} />
+                            <input type="hidden" name="intent" value="in" />
                             <button className="min-h-9 rounded-md border border-white/25 px-2.5 text-xs font-semibold text-white hover:bg-white/10">
                               Clock In
                             </button>
-                          </form>
+                          </PunchForm>
                         )}
                         {(status === "late-missing" ||
                           (status === "running-late" && shift.startsAt <= now) ||

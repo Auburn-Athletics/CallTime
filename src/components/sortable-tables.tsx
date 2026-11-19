@@ -5,7 +5,7 @@ import { useEffect } from "react";
 /**
  * Click any table's column heading to sort by it, click again to flip it
  * (Jake, 2026-10-19), on every table in the app: Reports, Payroll, Staff, Time
- * Clock and the rest. Headings work with the keyboard too (Tab, then Enter).
+ * Clock and the rest. Each heading becomes a button, so it works with the keyboard too (Tab, then Enter).
  * Calendars and other grids opt out with data-nosort. Headings that are already
  * sort links (like Hours by Person's) keep working their own way.
  *
@@ -14,17 +14,35 @@ import { useEffect } from "react";
  */
 export function SortableTables() {
   useEffect(() => {
+    // A table still waiting for React to take it over (one that streamed in later) mustn't be changed yet: moving its
+    // heading text would no longer match what React expects, and it would throw the table away. So those are tried again shortly.
+    let retry = 0;
+    let tries = 0;
+    const hydrated = (el: Element) => Object.keys(el).some((k) => k.startsWith("__reactFiber$"));
     const mark = () => {
+      let waiting = false;
       for (const th of document.querySelectorAll<HTMLTableCellElement>("main table:not([data-nosort]) > thead th")) {
         if (th.dataset.sortable || th.colSpan > 1 || !th.textContent?.trim() || th.querySelector("a, button, input, select")) continue;
+        if (!hydrated(th)) {
+          waiting = true;
+          continue;
+        }
         const table = th.closest("table")!;
         if (!table.tBodies.length || [...table.tBodies].some((b) => [...b.rows].some((r) => [...r.cells].some((c) => c.rowSpan > 1)))) continue;
         th.dataset.sortable = "1";
-        th.tabIndex = 0;
-        th.setAttribute("aria-sort", "none");
-        th.title = "Sort by this column";
+        // The heading's text goes in a real button, so keyboards reach it and screen readers announce it as one;
+        // aria-sort on the heading says which column is sorted (security & accessibility review, 2026-11).
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.sortButton = "1";
+        button.title = "Sort by this column";
+        while (th.firstChild) button.appendChild(th.firstChild);
+        th.appendChild(button);
       }
       for (const table of document.querySelectorAll<HTMLTableElement>("main table[data-sorted-col]")) apply(table);
+      clearTimeout(retry);
+      if (!waiting) tries = 0;
+      else if (tries++ < 50) retry = window.setTimeout(mark, 200);
     };
 
     const sortBy = (th: HTMLTableCellElement) => {
@@ -34,21 +52,20 @@ export function SortableTables() {
       const dir = same && table.dataset.sortedDir === "ascending" ? "descending" : "ascending";
       table.dataset.sortedCol = String(col);
       table.dataset.sortedDir = dir;
-      for (const h of table.tHead!.querySelectorAll<HTMLElement>("th[data-sortable]")) h.setAttribute("aria-sort", h === th ? dir : "none");
+      // Only the sorted column carries aria-sort.
+      for (const h of table.tHead!.querySelectorAll<HTMLElement>("th[data-sortable]"))
+        if (h === th) h.setAttribute("aria-sort", dir);
+        else h.removeAttribute("aria-sort");
       apply(table);
     };
 
+    // Enter and Space press the button, which arrives here as a click; so does a click anywhere on the heading.
     const onClick = (e: MouseEvent) => {
       const target = e.target as Element;
-      const th = target.closest<HTMLTableCellElement>("th[data-sortable]");
-      if (th && !target.closest("a, button, input, select, label")) sortBy(th);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      const th = (e.target as Element).closest?.<HTMLTableCellElement>("th[data-sortable]");
-      if (th && (e.key === "Enter" || e.key === " ")) {
-        e.preventDefault();
-        sortBy(th);
-      }
+      const th = target.closest?.<HTMLTableCellElement>("th[data-sortable]");
+      if (!th) return;
+      const control = target.closest("a, button, input, select, label");
+      if (!control || control.matches("button[data-sort-button]")) sortBy(th);
     };
 
     let queued = 0;
@@ -59,11 +76,10 @@ export function SortableTables() {
     mark();
     observer.observe(document.body, { childList: true, subtree: true });
     document.addEventListener("click", onClick);
-    document.addEventListener("keydown", onKey);
     return () => {
+      clearTimeout(retry);
       observer.disconnect();
       document.removeEventListener("click", onClick);
-      document.removeEventListener("keydown", onKey);
     };
   }, []);
   return null;

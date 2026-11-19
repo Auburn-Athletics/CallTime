@@ -7,16 +7,18 @@ import { warnAfterClockIn } from "@/lib/tardy-warning";
 import { features } from "@/lib/features";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { events, shifts, timePunches } from "@/db/schema";
+import { events, people, shifts, timePunches } from "@/db/schema";
 import { clockState, openPunch } from "@/lib/data";
 import { audit } from "@/lib/audit";
 import { notify, notifyAdmins } from "@/lib/notify";
-import { addMinutes, formatDay, formatTime, nowLocal } from "@/lib/time";
+import { addMinutes, formatDay, formatTime, nowLocal, nowWithOffset } from "@/lib/time";
 import { endBreakAt, LATE_OPEN_AFTER, LATE_OPENS_BEFORE, RUNNING_LATE_CHOICES } from "@/lib/clock";
 import { nearestPlace } from "@/lib/geo";
 import { autoClockOut } from "@/lib/settings";
 
 import { id, ClockResult, clockPerson, insertPunch } from "./shared";
+
+const OVERLAP = "You already have clock time that runs past now. Ask an administrator to fix it.";
 
 /**
  * Crew clocking themselves in from the dashboard or My schedule: only from
@@ -24,18 +26,27 @@ import { id, ClockResult, clockPerson, insertPunch } from "./shared";
  */
 export async function clockIn(_prev: ClockResult, form: FormData): Promise<ClockResult> {
   const person = await clockPerson(form);
-  if (!person) return { error: "Sign in again, then clock in." };
+  if (!person) return { error: "Sign in to clock in." };
   if (!features().clockIn) return { error: "Your department doesn't use the time clock." };
   const positionId = id.safeParse(form.get("positionId")).data;
   if (!positionId) return { error: "Pick the position you're working." };
-  const now = nowLocal();
+  // The offset says which pass of the repeated hour it was on the night clocks fall back (migration 0063).
+  const { at: now, offset } = nowWithOffset();
   const state = await clockState(person.id, now);
   if (state.open) return { error: "You're already clocked in." };
   // Office Hours and training: schedulers clock in any time, with no shift.
   if (form.get("anytime") === "1") {
     if (!state.anytime.some((p) => p.id === positionId)) return { error: "You can't clock in for that without a shift." };
-    if (!(await insertPunch({ personId: person.id, shiftId: null, positionId, showTypeId: null, clockIn: now, source: "self" })))
-      return { error: "You're already clocked in." };
+    const saved = await insertPunch({
+      personId: person.id,
+      shiftId: null,
+      positionId,
+      showTypeId: null,
+      clockIn: now,
+      clockInOffset: offset,
+      source: "self",
+    });
+    if (saved !== "ok") return { error: saved === "open" ? "You're already clocked in." : OVERLAP };
     revalidatePath("/", "layout");
     return { ok: "You're clocked in." };
   }
@@ -54,17 +65,16 @@ export async function clockIn(_prev: ClockResult, form: FormData): Promise<Clock
     .from(shifts)
     .innerJoin(events, eq(events.id, shifts.eventId))
     .where(eq(shifts.id, state.shift.id));
-  if (
-    !(await insertPunch({
-      personId: person.id,
-      shiftId: state.shift.id,
-      positionId,
-      showTypeId: shift?.showTypeId ?? null,
-      clockIn: now,
-      source: "self",
-    }))
-  )
-    return { error: "You're already clocked in." };
+  const saved = await insertPunch({
+    personId: person.id,
+    shiftId: state.shift.id,
+    positionId,
+    showTypeId: shift?.showTypeId ?? null,
+    clockIn: now,
+    clockInOffset: offset,
+    source: "self",
+  });
+  if (saved !== "ok") return { error: saved === "open" ? "You're already clocked in." : OVERLAP };
   // Three tardies in a semester warns them and the administrators (Jake, 2026-11-13), after the reply.
   const shiftStart = state.shift.startsAt;
   after(() => warnAfterClockIn(person, now, shiftStart).catch((e) => console.error("Tardy warning failed:", e)));
@@ -75,7 +85,7 @@ export async function clockIn(_prev: ClockResult, form: FormData): Promise<Clock
 /** Ends the open clock-in. The time then waits on Time Clock › Manage time sheets for approval. */
 export async function clockOut(_prev: ClockResult, form: FormData): Promise<ClockResult> {
   const person = await clockPerson(form);
-  if (!person) return { error: "Sign in again, then clock out." };
+  if (!person) return { error: "Sign in to clock out." };
   // A note is required, usually the event and position worked (Jake, 2026-10-16).
   const note = z
     .string()
@@ -86,11 +96,16 @@ export async function clockOut(_prev: ClockResult, form: FormData): Promise<Cloc
   const open = await openPunch(person.id);
   if (!open) return { error: "You're not clocked in." };
   const db = await getDb();
-  const at = nowLocal();
+  const { at, offset } = nowWithOffset();
   // Clocking out during a break ends the break then.
   const [done] = await db
     .update(timePunches)
-    .set({ clockOut: at, notes: open.notes ? `${open.notes}\n${note}` : note, ...(open.breakStartedAt ? endBreakAt(open, at) : {}) })
+    .set({
+      clockOut: at,
+      clockOutOffset: offset,
+      notes: open.notes ? `${open.notes}\n${note}` : note,
+      ...(open.breakStartedAt ? endBreakAt(open, at) : {}),
+    })
     .where(and(eq(timePunches.id, open.id), isNull(timePunches.clockOut)))
     .returning({ id: timePunches.id });
   revalidatePath("/", "layout");
@@ -109,7 +124,8 @@ export async function reportLocation(lat: number, lng: number, accuracyMeters: n
   const form = new FormData();
   if (token) form.set("token", token);
   const person = await clockPerson(form);
-  if (!person) return null;
+  // Only for someone who agreed to location checks (security review, 2026-11-18; setLocationConsent).
+  if (!person?.locationConsentAt) return null;
   const { places, miles } = await autoClockOut();
   if (miles == null || !places.length) return null;
   const near = nearestPlace(places, { lat, lng })!;
@@ -117,14 +133,19 @@ export async function reportLocation(lat: number, lng: number, accuracyMeters: n
   if (near.miles - accuracyMeters / 1609.34 <= miles) return null;
   const open = await openPunch(person.id);
   if (!open) return null;
-  const at = nowLocal();
+  const { at, offset } = nowWithOffset();
   const away = `${Math.round(near.miles * 10) / 10} miles from ${near.place.name}`;
   const state = await clockState(person.id, at);
   const note = [state.open?.suggestedNote, `Auto clocked out: ${away}`].filter(Boolean).join(" · ");
   const db = await getDb();
   const [done] = await db
     .update(timePunches)
-    .set({ clockOut: at, notes: open.notes ? `${open.notes}\n${note}` : note, ...(open.breakStartedAt ? endBreakAt(open, at) : {}) })
+    .set({
+      clockOut: at,
+      clockOutOffset: offset,
+      notes: open.notes ? `${open.notes}\n${note}` : note,
+      ...(open.breakStartedAt ? endBreakAt(open, at) : {}),
+    })
     .where(and(eq(timePunches.id, open.id), isNull(timePunches.clockOut)))
     .returning({ id: timePunches.id });
   if (!done) return null;
@@ -135,6 +156,25 @@ export async function reportLocation(lat: number, lng: number, accuracyMeters: n
   });
   revalidatePath("/", "layout");
   return { clockedOut: `You were clocked out automatically at ${formatTime(at)}, ${away}.` };
+}
+
+/**
+ * Agreeing to (or turning off) location checks for Auto Clock-Out (security review, 2026-11-18). Asked once,
+ * the first time someone is on the clock with it on; turned off or back on from Profile. Until they agree,
+ * their phone sends nothing and reportLocation ignores them.
+ */
+export async function setLocationConsent(on: boolean, token?: string) {
+  const form = new FormData();
+  if (token) form.set("token", token);
+  const person = await clockPerson(form);
+  if (!person) return;
+  const db = await getDb();
+  await db
+    .update(people)
+    .set({ locationConsentAt: on ? nowLocal() : null })
+    .where(eq(people.id, person.id));
+  await audit(on ? "person.location_on" : "person.location_off", `${person.firstName} ${person.lastName} turned ${on ? "on" : "off"} location checks for automatic clock-out.`, { personId: person.id }, person);
+  revalidatePath("/", "layout");
 }
 
 /**
@@ -217,4 +257,9 @@ export async function reportRunningLate(_prev: ClockResult, form: FormData): Pro
   await audit("shift.running_late", `${name} said they're running ${minutes} minutes late for ${shift.title ?? "a shift"}.`, { personId: person.id });
   revalidatePath("/", "layout");
   return { ok: `Thanks. Your producers know you'll be there around ${formatTime(eta)}.` };
+}
+
+/** Profile › Location checks: the On/Off button. */
+export async function saveLocationConsent(form: FormData) {
+  await setLocationConsent(form.get("on") === "1");
 }

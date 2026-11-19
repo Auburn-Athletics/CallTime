@@ -25,11 +25,16 @@ export default function PrivacyPage() {
       <ul>
         <li>
           <strong>Your profile:</strong> name, email, phone number, employee type, and a profile picture so crews can recognize each other. Students
-          also give a Banner ID (for payroll) and an expected graduation term. A birthday is optional and only used for the crew birthday calendar.
+          also give a Banner ID (for payroll) and an expected graduation term. A birthday is optional, and only its month and day are asked for and
+          kept, never the year. Only administrators and people your department gives the Payroll role see your Banner ID and pay.
         </li>
         <li>
           <strong>Work information your department adds:</strong> the positions and show types you&rsquo;re approved for, pay rates, weekly hour
           limits, notes, your role, and when you joined.
+        </li>
+        <li>
+          <strong>Class schedules you import:</strong> if you use Import Classes on Availability, only the days and times of your weekly classes are
+          saved, each marked just &ldquo;Class&rdquo;. Course names and anything else in the calendar file are not kept.
         </li>
         <li>
           <strong>Certifications, if your department tracks them:</strong> which certifications or licenses you hold (like a drone license), when you
@@ -42,10 +47,11 @@ export default function PrivacyPage() {
           log of who changed what, so mistakes can be traced and fixed.
         </li>
         <li>
-          <strong>Location, only if your department turns on Auto Clock-Out:</strong> while you&rsquo;re clocked in and CallTime is open on your
-          phone, your phone&rsquo;s location is checked against your department&rsquo;s work places to clock you out if you leave. Your phone asks
-          your permission first, and you can say no. The location itself is not saved; if you are clocked out, your time sheet notes how far away you
-          were.
+          <strong>Location, only if your department turns on Auto Clock-Out and you agree:</strong> the first time you&rsquo;re on the clock,
+          CallTime explains what it sends and asks you; nothing is sent unless you choose Allow (and your phone also asks its own permission). Then,
+          while you&rsquo;re clocked in and CallTime is open on your phone, your phone sends its location about once a minute, and CallTime works
+          out how far you are from your department&rsquo;s work places to clock you out if you leave. The location itself is not saved; if you are
+          clocked out, your time sheet notes how far away you were. CallTime records when you agreed. You can turn it off any time on your Profile.
         </li>
         <li>
           <strong>Notification settings:</strong> which emails and push notifications you want, and, if you turn on push notifications, the address
@@ -88,9 +94,14 @@ export default function PrivacyPage() {
       <p>We never sell your information or share it for advertising. It is shared only:</p>
       <ul>
         <li>
-          <strong>Inside your department:</strong> administrators and schedulers see what they need to staff games and run payroll. Coworkers on your
-          shifts see your name, photo, position and shift times on crew lists and the schedule. Coworkers see your first name on your birthday if you
-          gave one.
+          <strong>Inside your department:</strong> administrators and schedulers see what they need to staff games. Your Banner ID and pay are seen
+          only by administrators and people with the Payroll role. Coworkers on your shifts see your name, photo, position and shift times on crew
+          lists and the schedule.
+        </li>
+        <li>
+          <strong>Birthdays, only if you turn on Show My Birthday on your Profile:</strong> it is off unless you turn it on. When it&rsquo;s on,
+          coworkers see your first name and last initial on their Dashboard on your birthday and can wish you a happy birthday, and administrators and
+          schedulers also see your name on a birthday calendar. Your birthday is never shown with a year, because none is kept.
         </li>
         <li>
           <strong>With the services that run CallTime:</strong> hosting (Vercel), the database (Supabase), email delivery (your department&rsquo;s
@@ -120,8 +131,11 @@ export default function PrivacyPage() {
 
       <h2>How long we keep it</h2>
       <p>
-        We keep information while your department uses CallTime. When someone leaves, administrators can deactivate or delete them. Their past shifts
-        and hours stay in reports and payroll records, which departments are often required to keep. Demo requests are kept only as emails to us,
+        We keep information while your department uses CallTime. When someone leaves, administrators can deactivate or delete them. Deleting someone
+        erases their email, phone number, birthday, graduation term, notes, photo, password, passkeys, sign-in codes, push notification devices,
+        notification settings, availability, leave notes, certification card files and messages. What stays is their first and last name, Banner ID
+        and employee ID, with their past shifts, clock-ins, time sheets and pay, because those are payroll records departments are often required to
+        keep and past pay periods have to match what was paid. Demo requests are kept only as emails to us,
         feedback as emails plus the saved words of the message, and errors for 30 days. When a department stops using CallTime, we delete its
         information when it asks us to, unless the law requires us to keep it.
       </p>
@@ -129,7 +143,10 @@ export default function PrivacyPage() {
       <h2>Your choices and rights</h2>
       <ul>
         <li>You can see and update your profile, photo and notification settings any time from your account menu.</li>
-        <li>You can turn off push notifications, and you can decline or turn off location access in your phone&rsquo;s settings.</li>
+        <li>
+          You can turn off push notifications; you can say no to location checks, or turn them off on your Profile or in your phone&rsquo;s settings;
+          and you can turn Show My Birthday on or off on your Profile.
+        </li>
         <li>
           You can ask for a copy of your information, ask us to correct it, or ask us to delete it, by emailing us or asking your department. Some
           records, such as hours already paid, may need to be kept for payroll and legal reasons. We won&rsquo;t treat you differently for asking.
@@ -138,7 +155,8 @@ export default function PrivacyPage() {
 
       <h2>Security</h2>
       <p>
-        CallTime is served over an encrypted connection, stores passwords only as salted hashes, supports Face ID and fingerprint sign-in that never
+        CallTime is served over an encrypted connection, stores passwords only as salted hashes, keeps the keys for connected services (like
+        Slack) encrypted, supports Face ID and fingerprint sign-in that never
         sends your face or fingerprint to us, and limits what each role can see and change. Your personal My schedule link and calendar feed show your
         schedule to anyone who has the link, so keep them to yourself. The check link on a Work History PDF you download shows anyone who has it your
         name, your department, your games, shifts, hours, positions and certifications (never pay or contact details), so share it only with people

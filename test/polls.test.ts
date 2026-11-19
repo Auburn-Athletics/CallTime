@@ -73,8 +73,10 @@ describe("polls", () => {
     expect((await polls.votePoll({ pollId: poll.id, choiceId: tue.id })).ok).toBeTruthy();
     await signInAs(d.ben.id);
     await polls.votePoll({ pollId: poll.id, choiceId: tue.id });
-    // From a My schedule link, without signing in.
+    // A My schedule link alone only views (2026-11-18); signed in, voting from that page works.
     await signInAs(null);
+    expect((await polls.votePoll({ pollId: poll.id, choiceId: mon.id, token: d.cal.scheduleToken! })).error).toMatch(/Sign in/);
+    await signInAs(d.cal.id);
     expect((await polls.votePoll({ pollId: poll.id, choiceId: mon.id, token: d.cal.scheduleToken! })).ok).toBeTruthy();
 
     const mine = (await lib.pollsFor(d.ann.id, "employee"))[0];
@@ -129,7 +131,7 @@ describe("polls", () => {
 
 describe("administrator alerts", () => {
   it("tells administrators about a leave request, a released shift and a pickup request", async () => {
-    await signInAs(null);
+    await signInAs(d.ann.id);
     expect(
       (await actions.requestLeave(null, form({ token: d.ann.scheduleToken!, startDay: "2026-12-01", endDay: "2026-12-02", notes: "Family trip" })))
         .ok,

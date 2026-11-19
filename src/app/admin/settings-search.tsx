@@ -25,7 +25,7 @@ export function SettingsSearch() {
         className="input"
       />
       {q.trim() && (
-        <ul className="card absolute z-20 mt-1 w-full divide-y divide-slate-100 overflow-hidden shadow-lg" role="list">
+        <ul className="card absolute z-20 mt-1 w-full divide-y divide-slate-100 overflow-hidden shadow-lg">
           {found.length ? (
             found.map((e) => (
               <li key={e.href}>

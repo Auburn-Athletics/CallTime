@@ -48,7 +48,7 @@ export default async function StatusPage() {
       <p className="mt-4 text-sm text-slate-500">
         No connection at the venue? Open CallTime anyway: your next two weeks of shifts are saved on your phone and show without service. Problem not
         listed here? Email{" "}
-        <a href={`mailto:${OPERATOR.email}`} className="text-brand hover:underline">
+        <a href={`mailto:${OPERATOR.email}`} className="text-brand underline underline-offset-2">
           {OPERATOR.email}
         </a>
         .

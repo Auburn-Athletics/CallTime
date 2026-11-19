@@ -14,6 +14,10 @@ import { createHash, randomBytes } from "node:crypto";
  * Only one school's directory (tenant) is trusted, never "common" or "organizations": in a directory CallTime
  * doesn't know, anyone could put any email on their Microsoft account. The sign-in only matches an existing,
  * approved CallTime person with that email; it never creates accounts.
+ *
+ * Security review (2026-11-18): guests invited into the school's directory from elsewhere (B2B) are refused,
+ * since their email is whatever their own organization says. The first Microsoft sign-in ties the CallTime
+ * person to that Microsoft account (its "oid", which never changes); after that only that account signs them in.
  */
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -60,20 +64,33 @@ export function authorizeUrl(cfg: NonNullable<ReturnType<typeof microsoftConfig>
   return u.toString();
 }
 
-type IdClaims = { aud?: string; iss?: string; tid?: string; nonce?: string; exp?: number; email?: string; preferred_username?: string };
+type IdClaims = {
+  aud?: string;
+  iss?: string;
+  tid?: string;
+  oid?: string;
+  idp?: string;
+  nonce?: string;
+  exp?: number;
+  email?: string;
+  preferred_username?: string;
+  upn?: string;
+};
+
+export type MicrosoftIdentity = { email: string; oid: string };
 
 /**
- * Trades the code for tokens and returns the signed-in email. The ID token comes straight from Microsoft's
+ * Trades the code for tokens and returns the signed-in email and account id. The ID token comes straight from Microsoft's
  * token endpoint over TLS in exchange for our client secret, so (as OpenID Connect allows for this flow) its
  * claims are checked rather than its signature: our app, our school's directory, this sign-in's nonce, not expired.
  */
-export async function emailFromCode(
+export async function identityFromCode(
   cfg: NonNullable<ReturnType<typeof microsoftConfig>>,
   redirectUri: string,
   code: string,
   verifier: string,
   nonce: string,
-): Promise<string | null> {
+): Promise<MicrosoftIdentity | null> {
   const res = await fetch(`https://login.microsoftonline.com/${cfg.tenantId}/oauth2/v2.0/token`, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -91,7 +108,7 @@ export async function emailFromCode(
   if (!res.ok) return null;
   const { id_token } = (await res.json()) as { id_token?: string };
   const claims = id_token ? decodeClaims(id_token) : null;
-  return claims ? emailFromClaims(claims, cfg, nonce, Date.now()) : null;
+  return claims ? identityFromClaims(claims, cfg, nonce, Date.now()) : null;
 }
 
 export function decodeClaims(idToken: string): IdClaims | null {
@@ -102,15 +119,21 @@ export function decodeClaims(idToken: string): IdClaims | null {
   }
 }
 
-/** The email in a Microsoft ID token, once it's checked as ours (exported for tests). */
-export function emailFromClaims(c: IdClaims, cfg: { clientId: string; tenantId: string }, nonce: string, nowMs: number): string | null {
+/** Whether a token is for a guest from another organization (B2B): it names another identity provider, or a #EXT# name. */
+export const isGuest = (c: IdClaims) => !!c.idp || [c.preferred_username, c.upn, c.email].some((v) => v?.toUpperCase().includes("#EXT#"));
+
+/** The email and account id in a Microsoft ID token, once it's checked as ours and not a guest's (exported for tests). */
+export function identityFromClaims(c: IdClaims, cfg: { clientId: string; tenantId: string }, nonce: string, nowMs: number): MicrosoftIdentity | null {
   if (c.aud !== cfg.clientId) return null;
   if (c.tid?.toLowerCase() !== cfg.tenantId.toLowerCase()) return null;
   if (c.iss !== `https://login.microsoftonline.com/${c.tid}/v2.0`) return null;
   if (!c.nonce || c.nonce !== nonce) return null;
   if (!c.exp || c.exp * 1000 < nowMs) return null;
+  if (isGuest(c)) return null;
+  const oid = c.oid?.trim().toLowerCase() ?? "";
+  if (!GUID.test(oid)) return null;
   const email = (c.email ?? c.preferred_username ?? "").trim().toLowerCase();
-  return /^[^\s@]+@[^\s@]+$/.test(email) ? email : null;
+  return /^[^\s@]+@[^\s@]+$/.test(email) ? { email, oid } : null;
 }
 
 /** Where Microsoft sends people back: APP_URL when set, so it matches the app registration exactly. */

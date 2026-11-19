@@ -2,17 +2,22 @@ import Link from "next/link";
 import { rules } from "@/lib/rules";
 import { typeLabel } from "@/lib/employee-types";
 import { redirect } from "next/navigation";
-import { updateMyProfile } from "@/app/actions";
+import { saveLocationConsent, updateMyProfile } from "@/app/actions";
+import { features } from "@/lib/features";
+import { autoClockOutOn } from "@/lib/settings";
 import { ProfileFields } from "@/components/person-form";
 import { Avatar } from "@/components/ui";
 import { NotificationSettings } from "@/components/notification-settings";
 import { notifyPrefs } from "@/lib/notify";
 import { vapidKeys } from "@/lib/push";
 import { currentPerson } from "@/lib/session";
-import { getPerson } from "@/lib/data";
-import { addDays, today } from "@/lib/time";
+import { getPerson, SCHEDULE_LINK_DAYS } from "@/lib/data";
+import { addDays, formatDay, today } from "@/lib/time";
+import { headers } from "next/headers";
 import { profileData, ShiftSections } from "@/app/staff/[id]/profile-parts";
-import { SignInSettings } from "@/components/sign-in-security";
+import { ConfirmEmailChange, SignInSettings } from "@/components/sign-in-security";
+import { pendingEmailChange } from "@/lib/sign-in-codes";
+import { EMAIL_TAKEN } from "@/lib/auth-rules";
 import { Appearance } from "@/components/appearance";
 import { ShowTipsAgain } from "@/components/tab-tips";
 import { signInMethods } from "@/lib/auth";
@@ -28,12 +33,17 @@ import { nowLocal } from "@/lib/time";
 export const metadata = { title: "My profile" };
 
 /** The signed-in person's own page: what they gave at sign-up, and their photo. */
-export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ saved?: string }> }) {
+export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ saved?: string; email?: string; code?: string }> }) {
   const me = await currentPerson();
   if (!me) redirect("/sign-in?next=/profile");
-  const { saved } = await searchParams;
+  const { saved, email, code } = await searchParams;
+  // A new email waits for the code sent to it (security review, 2026-11-18).
+  const newEmail = email === "sent" ? await pendingEmailChange(me.id) : null;
   const day = today();
   const person = (await getPerson(me.id))!;
+  const h = await headers();
+  const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
+  const linkUntil = addDays(me.scheduleTokenCreatedAt.slice(0, 10), SCHEDULE_LINK_DAYS);
   const [prefs, { publicKey }, data, signIn, certs, missingCerts, earned, season] = await Promise.all([
     notifyPrefs(me.id),
     vapidKeys(),
@@ -76,6 +86,22 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
           Your profile is saved.
         </p>
       )}
+      <div id="email" className="scroll-mt-4">
+        {newEmail && (
+          <div className="mb-4">
+            <ConfirmEmailChange newEmail={newEmail} testCode={code && /^\d{6}$/.test(code) ? code : undefined} />
+          </div>
+        )}
+        {(email === "taken" || email === "busy" || email === "failed") && (
+          <p role="alert" className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">
+            {email === "taken"
+              ? `${EMAIL_TAKEN} Nothing was saved.`
+              : email === "busy"
+                ? "Too many codes asked for. Your email wasn't changed: wait a few minutes, then save it again."
+                : "The code couldn't be emailed to that address, so your email wasn't changed. Check it and try again."}
+          </p>
+        )}
+      </div>
       <div className="grid gap-6 lg:grid-cols-5">
         <div className="min-w-0 space-y-6 lg:col-span-3">
           <form action={updateMyProfile} className="card space-y-6 p-5">
@@ -83,6 +109,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             <ProfileFields
               person={me}
               locked={me.role !== "admin"}
+              own
               photoUrl={me.photoVersion ? `/people/${me.id}/photo?v=${encodeURIComponent(me.photoVersion)}` : null}
             />
             <button className="btn-primary">Save</button>
@@ -99,6 +126,21 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             <NotificationSettings prefs={prefs} email={me.email} vapidKey={publicKey} admin={me.role === "admin"} />
             <QuietHoursForm from={me.quietFrom} to={me.quietTo} />
           </section>
+
+          {features().clockIn && (await autoClockOutOn()) && (
+            <section id="location" className="card scroll-mt-4 p-5">
+              <h2 className="font-semibold">Location for Automatic Clock-Out</h2>
+              <p className="mb-3 text-sm text-slate-500">
+                {me.locationConsentAt
+                  ? "On: while you're on the clock and CallTime is open, your phone sends its location so you can be clocked out if you leave. Only the distance is kept."
+                  : "Off: your location isn't used. You'll be asked again the next time you're on the clock."}
+              </p>
+              <form action={saveLocationConsent}>
+                <input type="hidden" name="on" value={me.locationConsentAt ? "0" : "1"} />
+                <button className="btn-secondary">{me.locationConsentAt ? "Turn Off" : "Turn On"}</button>
+              </form>
+            </section>
+          )}
 
           <section id="sign-in" className="card scroll-mt-4 p-5">
             <h2 className="mb-3 font-semibold">Sign-In</h2>
@@ -139,6 +181,15 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             <a href="/profile/work-history.pdf" className="btn-secondary" download>
               Download My Work History
             </a>
+          </section>
+          <section id="schedule-link" className="card scroll-mt-4 p-5">
+            <h2 className="font-semibold">My Schedule Link</h2>
+            <p className="mb-3 text-sm text-slate-500">
+              Shows your schedule without signing in, and your calendar feed uses it. Keep it private. It only shows things: to clock in or make
+              changes, sign in. It works until {formatDay(`${linkUntil} 00:00:00`)}, {linkUntil.slice(0, 4)}, then
+              you get a new one here.
+            </p>
+            <code className="block rounded-lg bg-slate-100 px-3 py-2 text-xs break-all select-all">{`${origin}/my/${me.scheduleToken}`}</code>
           </section>
           <DownloadShifts day={day} joinedOn={me.joinedOn} />
           <ShiftSections data={data} day={day} scheduleHref={`/my/${me.scheduleToken}`} own />

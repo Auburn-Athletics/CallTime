@@ -81,6 +81,7 @@ describe("Import Classes", () => {
     ].join("\r\n");
     const { importClasses } = await import("@/app/actions/availability");
     const [ann] = await d.db.select().from(d.s.people).where(eq(d.s.people.id, d.ann.id));
+    await signInAs(d.ann.id);
     const send = () => {
       const f = form({ token: ann.scheduleToken });
       f.set("calendar", new File([ics], "classes.ics", { type: "text/calendar" }));
@@ -90,7 +91,7 @@ describe("Import Classes", () => {
     expect((await send())?.ok).toMatch(/already/);
     const slots = await d.db.select().from(d.s.availabilitySlots).where(eq(d.s.availabilitySlots.personId, d.ann.id));
     expect(slots).toHaveLength(1);
-    expect(slots[0]).toMatchObject({ repeatDays: "2,4", notes: "Class: COMM 1000", untilDay: "2027-12-03" });
+    expect(slots[0]).toMatchObject({ repeatDays: "2,4", notes: "Class", untilDay: "2027-12-03" }); // no course titles kept (security review, 2026-11-18)
   });
 });
 

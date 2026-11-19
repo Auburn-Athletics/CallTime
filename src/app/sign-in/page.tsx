@@ -21,7 +21,8 @@ const MS_ERRORS: Record<string, string> = {
   unknown:
     "That Microsoft account's email isn't on a CallTime account here. Sign in another way, or ask an administrator to check your email on Staff.",
   shared: "Two CallTime accounts use that email, so Microsoft sign-in can't tell them apart. Ask an administrator to fix it.",
-  failed: "Microsoft sign-in didn't finish. Try again.",
+  bound: "Your CallTime account is tied to a different Microsoft account. Sign in another way, or ask an administrator.",
+  failed: "Microsoft sign-in didn't finish, or that account can't be used here (guest accounts from other organizations can't). Try again with your school account.",
   expired: "That sign-in took too long. Try again.",
   busy: "Too many tries from here. Wait 15 minutes.",
 };

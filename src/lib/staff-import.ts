@@ -91,18 +91,26 @@ function excelValue(v: ExcelJS.CellValue): Cell {
 /** Every row of the first sheet that has something in it (or of a CSV), as cells. */
 export async function readGrid(file: File): Promise<Cell[][] | { error: string }> {
   const name = file.name.toLowerCase();
+  // Size limits (security review, 2026-11-18), so one upload can't tie up the server.
+  if (file.size > MAX_IMPORT_BYTES) return { error: TOO_BIG };
   let grid: Cell[][];
   if (name.endsWith(".csv")) {
     grid = parseCsv((await file.text()).replace(/^﻿/, ""));
   } else if (name.endsWith(".xlsx")) {
+    const bytes = await file.arrayBuffer();
+    // An .xlsx is a zip: a small file can unpack to something huge, so its unpacked size is checked first.
+    const unpacked = zipUnpackedSize(new Uint8Array(bytes));
+    if (unpacked == null) return { error: "That Excel file couldn't be opened. Save it as .xlsx (not .xls) and try again." };
+    if (unpacked > MAX_UNPACKED_BYTES) return { error: TOO_BIG };
     const book = new ExcelJS.Workbook();
     try {
-      await book.xlsx.load(await file.arrayBuffer());
+      await book.xlsx.load(bytes);
     } catch {
       return { error: "That Excel file couldn't be opened. Save it as .xlsx (not .xls) and try again." };
     }
     const sheet = book.worksheets.find((s) => s.actualRowCount > 0);
     if (!sheet) return { error: "That spreadsheet is empty." };
+    if (sheet.actualRowCount > MAX_IMPORT_ROWS) return { error: TOO_MANY };
     grid = [];
     sheet.eachRow({ includeEmpty: true }, (row, n) => {
       const values = row.values as ExcelJS.CellValue[];
@@ -110,7 +118,37 @@ export async function readGrid(file: File): Promise<Cell[][] | { error: string }
     });
     grid = Array.from(grid, (r) => r ?? []);
   } else return { error: "Choose a .xlsx or .csv file." };
+  if (grid.filter((r) => r.some((c) => c != null && c !== "")).length > MAX_IMPORT_ROWS) return { error: TOO_MANY };
   return grid;
+}
+
+/** Imports (staff, games, schedules) take files up to 2 MB with up to 5,000 rows. */
+export const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
+export const MAX_IMPORT_ROWS = 5000;
+const MAX_UNPACKED_BYTES = 40 * 1024 * 1024;
+const TOO_BIG = "That file is over 2 MB. Split it into smaller files and import them one at a time.";
+const TOO_MANY = `That file has more than ${MAX_IMPORT_ROWS.toLocaleString("en-US")} rows. Split it into smaller files and import them one at a time.`;
+
+/** The total unpacked size of a zip's files, from its central directory; null when it isn't a zip. */
+export function zipUnpackedSize(b: Uint8Array): number | null {
+  const view = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  // The end-of-central-directory record is in the last 64 KB (plus its 22 bytes).
+  let end = -1;
+  for (let i = b.length - 22; i >= Math.max(0, b.length - 22 - 65535); i--)
+    if (view.getUint32(i, true) === 0x06054b50) {
+      end = i;
+      break;
+    }
+  if (end < 0) return null;
+  const count = view.getUint16(end + 10, true);
+  let at = view.getUint32(end + 16, true);
+  let total = 0;
+  for (let n = 0; n < count; n++) {
+    if (at + 46 > b.length || view.getUint32(at, true) !== 0x02014b50) return null;
+    total += view.getUint32(at + 24, true);
+    at += 46 + view.getUint16(at + 28, true) + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
+  }
+  return total;
 }
 
 /** The rows of the first sheet (or CSV), keyed by the columns the headers name. */

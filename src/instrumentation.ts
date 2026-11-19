@@ -14,6 +14,7 @@ export async function register() {
   const { checkAchievements } = await import("@/lib/achievements");
   const { sendBirthdayGreetings } = await import("@/lib/birthday-wishes");
   const { markReminderRun } = await import("@/lib/status");
+  const { rotateExpiredScheduleLinks } = await import("@/lib/schedule-link");
   const run = () => {
     markReminderRun().catch((e) => console.error("Status mark failed:", e));
     sendShiftReminders().catch((e) => console.error("Shift reminders failed:", e));
@@ -23,6 +24,7 @@ export async function register() {
     sendChangesEmail().catch((e) => console.error("What Changed This Week failed:", e));
     checkAchievements().catch((e) => console.error("Achievements failed:", e));
     sendBirthdayGreetings().catch((e) => console.error("Birthday greetings failed:", e));
+    rotateExpiredScheduleLinks().catch((e) => console.error("My schedule link rotation failed:", e));
   };
   setTimeout(run, 15_000);
   setInterval(run, 5 * 60_000);

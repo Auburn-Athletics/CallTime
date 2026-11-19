@@ -4,15 +4,22 @@ import { ProfileFields, QualificationFields } from "@/components/person-form";
 import { PageHeader } from "@/components/ui";
 import { listPositions, listShowTypes } from "@/lib/data";
 import { requirePage } from "@/lib/permissions";
+import { EMAIL_TAKEN } from "@/lib/auth-rules";
 
 export const metadata = { title: "Add person" };
 
-export default async function NewPersonPage() {
+export default async function NewPersonPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   await requirePage("admin");
+  const { error } = await searchParams;
   const [positions, showTypes] = await Promise.all([listPositions(), listShowTypes()]);
   return (
     <>
       <PageHeader title="Add person" subtitle="Or send new hires the sign-up link so they fill in their own profile." />
+{error === "email" && (
+        <p role="alert" className="mb-4 max-w-3xl rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">
+          {EMAIL_TAKEN} Nothing was saved.
+        </p>
+      )}
       <form action={createPerson} className="card max-w-3xl space-y-6 p-5">
         <ProfileFields />
         <hr className="border-slate-100" />

@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, expect, it } from "vitest";
 import { form, redirectOf, seedDepartment, signInAs } from "./harness";
 
 // Schedulers publish their trainings and Office Hours, not games (Jake, 2026-10-21).
@@ -62,7 +62,7 @@ it("lets a scheduler publish a training but not a game", async () => {
   await admin.saveSchedulerPublish(null, form({ showTypeIds: [d.show.id, training.id], hourlyOnly: "on" }));
   await signInAs(d.sched.id);
   expect((await actions.saveCrew(null, form({ eventId: game, positionId: d.camera.id, personIds: [d.ben.id], intent: "publish" })))?.ok).toMatch(
-    /^Published|already published/,
+    /^(?:Published|.*already published)/,
   );
   await signInAs(d.admin.id);
   await admin.saveSchedulerPublish(null, form({}));
