@@ -50,6 +50,12 @@ async function signIn(page, role) {
 
 /** Checks the screen as it is now with axe, and fails on serious or critical problems. */
 async function accessible(page, label) {
+  // Let fade-ins finish first: half-faded text would read as too faint.
+  await page
+    .waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getTiming().iterations === Infinity), null, {
+      timeout: 5_000,
+    })
+    .catch(() => {});
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   const bad = violations.filter((v) => v.impact === "serious" || v.impact === "critical");
   if (!violations.length) return;

@@ -14,9 +14,19 @@ import { useEffect } from "react";
  */
 export function SortableTables() {
   useEffect(() => {
+    // A table still waiting for React to take it over (one that streamed in later) mustn't be changed yet: moving its
+    // heading text would no longer match what React expects, and it would throw the table away. So those are tried again shortly.
+    let retry = 0;
+    let tries = 0;
+    const hydrated = (el: Element) => Object.keys(el).some((k) => k.startsWith("__reactFiber$"));
     const mark = () => {
+      let waiting = false;
       for (const th of document.querySelectorAll<HTMLTableCellElement>("main table:not([data-nosort]) > thead th")) {
         if (th.dataset.sortable || th.colSpan > 1 || !th.textContent?.trim() || th.querySelector("a, button, input, select")) continue;
+        if (!hydrated(th)) {
+          waiting = true;
+          continue;
+        }
         const table = th.closest("table")!;
         if (!table.tBodies.length || [...table.tBodies].some((b) => [...b.rows].some((r) => [...r.cells].some((c) => c.rowSpan > 1)))) continue;
         th.dataset.sortable = "1";
@@ -30,6 +40,9 @@ export function SortableTables() {
         th.appendChild(button);
       }
       for (const table of document.querySelectorAll<HTMLTableElement>("main table[data-sorted-col]")) apply(table);
+      clearTimeout(retry);
+      if (!waiting) tries = 0;
+      else if (tries++ < 50) retry = window.setTimeout(mark, 200);
     };
 
     const sortBy = (th: HTMLTableCellElement) => {
@@ -64,6 +77,7 @@ export function SortableTables() {
     observer.observe(document.body, { childList: true, subtree: true });
     document.addEventListener("click", onClick);
     return () => {
+      clearTimeout(retry);
       observer.disconnect();
       document.removeEventListener("click", onClick);
     };

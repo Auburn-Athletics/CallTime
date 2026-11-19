@@ -1117,9 +1117,9 @@ async function SetupSection() {
               className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
                 s.done ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600 ring-1 ring-slate-300 ring-inset"
               }`}
-              aria-label={s.done ? "Done" : "Not done"}
             >
-              {s.done ? <CheckIcon className="h-3.5 w-3.5" /> : i + 1}
+              <span aria-hidden>{s.done ? <CheckIcon className="h-3.5 w-3.5" /> : i + 1}</span>
+              <span className="sr-only">{s.done ? "Done:" : `Step ${i + 1}, not done:`}</span>
             </span>
             <div className="min-w-0 flex-1">
               <p className={`text-sm font-medium ${s.done ? "text-slate-500" : ""}`}>

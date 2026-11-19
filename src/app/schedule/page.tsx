@@ -250,8 +250,10 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
             {/* Two kinds of view, kept apart: who's working (orange) and the calendar (navy). */}
             {/* Phones get the two view groups as one menu, so they take one row instead of two (Jake, 2026-11-13). */}
             <details key={`views-${view}-${span}`} className="relative sm:hidden">
-              <summary className="btn-secondary cursor-pointer list-none gap-1.5" aria-label="Change the view">
-                {crewOn ? `${VIEW_LABELS[view]} · ${span ? span[0].toUpperCase() + span.slice(1) : "Week"}` : VIEW_LABELS[view]} ▾
+              <summary className="btn-secondary cursor-pointer list-none gap-1.5">
+                <span className="sr-only">Change the view: </span>
+                {crewOn ? `${VIEW_LABELS[view]} · ${span ? span[0].toUpperCase() + span.slice(1) : "Week"}` : VIEW_LABELS[view]}{" "}
+                <span aria-hidden>▾</span>
               </summary>
               <div className="absolute left-0 z-30 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
                 {VIEW_GROUPS.map((g) => (
@@ -320,12 +322,13 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
             ) : (
               <div className="flex flex-wrap items-center gap-2">
                 <details key={`${view}-${date}`} className="relative">
-                  <summary className="btn-secondary cursor-pointer list-none gap-1.5" aria-label="Pick a date">
+                  <summary className="btn-secondary cursor-pointer list-none gap-1.5">
+                    <span className="sr-only">Pick a date: </span>
                     <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={1.7} aria-hidden>
                       <rect x="3.5" y="5" width="13" height="11.5" rx="2" />
                       <path d="M3.5 9h13M7 3v3.5M13 3v3.5" />
                     </svg>
-                    {toDate(date).toLocaleString(dateLocale(), { month: "long", year: "numeric", timeZone: "UTC" })} ▾
+                    {toDate(date).toLocaleString(dateLocale(), { month: "long", year: "numeric", timeZone: "UTC" })} <span aria-hidden>▾</span>
                   </summary>
                   <div className="absolute left-0 z-30 mt-2 w-72 sm:right-0 sm:left-auto">
                     <MiniCalendar

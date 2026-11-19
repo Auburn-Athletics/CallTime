@@ -96,7 +96,7 @@ export function GlobalSearch({ light }: { light?: boolean }) {
         ref={trigger}
         type="button"
         onClick={() => setOpen(true)}
-        aria-label="Search (Ctrl+K)"
+        aria-keyshortcuts="Control+K Meta+K"
         aria-haspopup="dialog"
         title="Search (Ctrl+K)"
         className={`flex h-10 items-center gap-2 rounded-full px-3 text-sm ring-brand/30 hover:ring-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current ${
@@ -108,8 +108,8 @@ export function GlobalSearch({ light }: { light?: boolean }) {
           <circle cx="11" cy="11" r="7" />
           <path d="M20 20l-3.5-3.5" />
         </svg>
-        <span className="hidden lg:inline">Search</span>
-        <kbd className="hidden rounded border border-current/30 px-1 text-xs opacity-70 lg:inline">Ctrl K</kbd>
+        <span className="sr-only lg:not-sr-only">Search</span>
+        <kbd className="hidden rounded border border-current/30 px-1 text-xs lg:inline" aria-hidden>Ctrl K</kbd>
       </button>
       {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- clicking the backdrop is a mouse shortcut; Escape closes the dialog */}
       <dialog

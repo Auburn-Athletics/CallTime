@@ -84,7 +84,7 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
         <p className="w-full text-xs text-slate-500 sm:ml-auto sm:w-auto">
           Pay periods run {lengthLabel}.{" "}
           {isAdmin(me) ? (
-            <Link href="/admin?section=scheduling#pay-period" className="text-brand hover:underline">
+            <Link href="/admin?section=scheduling#pay-period" className="text-brand underline underline-offset-2">
               Change
             </Link>
           ) : (
