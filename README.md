@@ -115,13 +115,22 @@ string (for example Supabase) to use a real database; migrations run on start.
 | `npx tsx scripts/load-test.ts <address> [people] [rounds]` | Many people opening their pages at once; prints how long pages took and any errors. Needs that copy's `DATABASE_URL` and `SESSION_SECRET`; refuses the live site |
 | `npm test` | Tests: time math, imports, calendar feed, the database migration, and the scheduling, publishing, release and pickup flows run through the real server actions on an in-memory database |
 
-GitHub Actions runs typecheck, lint, tests and a build on every push to main and every pull request (`.github/workflows/ci.yml`).
+GitHub Actions runs typecheck, lint, tests, `npm audit` (live-site packages, high and critical) and a build on every push to main and every pull request (`.github/workflows/ci.yml`), plus screen tests with automated accessibility checks (axe, WCAG 2.1 A/AA) on the main screens. CodeQL code scanning runs on pushes, pull requests and weekly (`.github/workflows/codeql.yml`), and Dependabot proposes package updates (`.github/dependabot.yml`).
+
+Backups and restores, incident response, database updates, monitoring and the list of secrets: see [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
 ## Going live (Vercel + Supabase)
 
 1. **Supabase**: new project (free plan). Project Settings › Database › Connection string › "Transaction pooler" (port 6543). Copy it and put the database password in it.
 2. **Vercel**: Add New › Project › import the GitHub repo. Before Deploy, add Environment Variables:
-   - `DATABASE_URL`: the Supabase connection string. Tables are created on first use.
+   - `DATABASE_URL`: the Supabase connection string, ending in `?sslmode=require`. Tables are created on first use.
+   - `DATABASE_CA_CERT` (**required before deploying**): the database's certificate is checked on every connection, and
+     Supabase signs it with its own authority. Download the CA certificate from Supabase › Project Settings › Database ›
+     SSL Configuration › Download certificate, and paste the file's contents (or the contents base64-encoded) here. Without
+     it the connection fails with a certificate error. `DATABASE_SSL_NO_VERIFY=1` skips the check (still encrypted, but
+     open to a machine in the middle); it logs a warning on every start and must not be left on.
+   - A production server with no `DATABASE_URL` refuses to start rather than keep data in a throwaway folder
+     (`ALLOW_EMBEDDED_DB=1` overrides this, for a local production test only).
    - `SESSION_SECRET`: a long random string (required when hosted).
    - `ADMIN_EMAIL`: your email. While there's no administrator, signing in with it creates your administrator profile.
    - `APP_URL`: the site's address, e.g. `https://crewscheduler.vercel.app` (links in emails).
@@ -155,6 +164,8 @@ A second copy of the app with made-up data, kept apart from the real department:
 With `DEMO_MODE` on, the site fills itself with the sample department on the first visit, starts over on the first visit each day (an administrator can also tap **Start over now** in the yellow banner), signs people in with one tap as Administrator, Scheduler or Employee, and sends no email or push notifications. Both sites deploy from `main`, so every change reaches both.
 
 ## Pay rates
+
+**Payroll policy sign-off needed:** pay-period "adjusted units" round each shift's hours **up** to the next quarter hour (3.01 → 3.25; `adjustUnits` in `src/lib/pay-period.ts`). This is a payroll policy, not just a display choice; HR / payroll must approve it in writing before these numbers are used to pay people.
 
 Every position has four rates: Digital per hour, VB per hour, Linear (per game) and Football (per game), set on Staff › Positions or Payroll › Time card; staff approved for a position get them, and can be given their own on their profile. Which one a shift pays depends on its show type's name (src/lib/pay.ts), checked in this order: "linear" → Linear, "football" → Football, "videoboard" or "VB" → VB per hour, anything else → Digital per hour. Time sheets, the approved-hours CSV (with a "Rate type" column), profile shift pay and schedule budgets all use this.
 

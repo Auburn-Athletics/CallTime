@@ -89,6 +89,7 @@ export function SlackPanel({ feeds, admin }: { feeds: SlackChannelFeed[] | null;
           {feed.messages.map((m) => (
             <li key={m.ts} className="flex gap-3 px-4 py-3">
               {m.avatar ? (
+                // eslint-disable-next-line @next/next/no-img-element -- a small avatar Slack hosts; next/image would need every Slack image host allowed
                 <img src={m.avatar} alt="" className="h-9 w-9 shrink-0 rounded-md" />
               ) : (
                 <span className="h-9 w-9 shrink-0 rounded-md bg-slate-200" aria-hidden />

@@ -55,9 +55,10 @@ export function GameDayCard({
       className={
         bare ? "block p-5 transition hover:bg-[rgb(255_255_255/0.04)]" : "gameday mb-6 block rounded-xl p-5 shadow-sm transition hover:shadow-lg"
       }
-      aria-label={`Next game: ${event.title}`}
     >
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      {/* The link's name is this short summary (the card's text is seen, not read out), so it includes no hidden label. */}
+      <span className="sr-only">Next game: {event.title}</span>
+      <div className="flex flex-wrap items-start justify-between gap-4" aria-hidden>
         <div className="min-w-0">
           <p className={`tally ${p.live ? "tally-live" : "tally-wait"} on-dark-label`}>
             {p.label}
@@ -78,7 +79,7 @@ export function GameDayCard({
           <span className="on-dark-muted text-xs font-semibold">{p.under}</span>
         </div>
       </div>
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3" aria-hidden>
         <div className="flex items-center gap-3">
           {crew.length > 0 && (
             <span className="flex">
@@ -147,10 +148,13 @@ export function Credential({
     <Link
       href={`/events/${shift.eventId}`}
       className="pass mx-auto mb-6 block max-w-sm transition hover:-translate-y-0.5 hover:shadow-xl md:mx-0"
-      aria-label={`Your next shift: ${shift.positionName}, ${shift.title}`}
     >
+      {/* The link's name is this short summary; the pass itself is seen, not read out. */}
+      <span className="sr-only">
+        Your next shift: {shift.positionName}, {shift.title}
+      </span>
       <span className="pass-stripes pass-stripes-top" aria-hidden />
-      <div className="flex items-center justify-between gap-3 px-5 pt-3">
+      <div className="flex items-center justify-between gap-3 px-5 pt-3" aria-hidden>
         <span className="min-w-0">
           {logoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -164,7 +168,7 @@ export function Credential({
         <span className="pass-date time shrink-0">{sameDay ? "TODAY" : formatShortDay(shift.startsAt).toUpperCase()}</span>
       </div>
 
-      <div className="pass-panel relative mx-4 mt-4 flex gap-3 p-3">
+      <div className="pass-panel relative mx-4 mt-4 flex gap-3 p-3" aria-hidden>
         <PassPhoto person={person} />
         <div className="min-w-0 flex-1 self-center">
           <p className="pass-first truncate">{person.firstName}</p>
@@ -178,13 +182,13 @@ export function Credential({
         </span>
       </div>
 
-      <div className="mx-3 mt-4 overflow-hidden rounded-[3px]">
+      <div className="mx-3 mt-4 overflow-hidden rounded-[3px]" aria-hidden>
         <p className="pass-band pass-band-light">{shift.title}</p>
         <p className="pass-band pass-band-accent">{shift.positionName}</p>
         <p className="pass-band pass-band-dark">{shift.venue || shift.showTypeName || "Call Time"}</p>
       </div>
 
-      <dl className="grid grid-cols-3 gap-2 px-5 pt-4 pb-2 text-center">
+      <dl className="grid grid-cols-3 gap-2 px-5 pt-4 pb-2 text-center" aria-hidden>
         <div>
           <dt className="on-dark-label">Call</dt>
           <dd className="time text-lg font-semibold">{formatTime(shift.startsAt)}</dd>

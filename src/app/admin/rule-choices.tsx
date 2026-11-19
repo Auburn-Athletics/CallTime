@@ -98,6 +98,7 @@ export function TabNamesForm({ names }: { names: TabNames }) {
               placeholder={tab.label}
               maxLength={MAX_TAB_NAME}
               className="input w-56"
+              // eslint-disable-next-line jsx-a11y/no-autofocus -- it appears when the person asks for it (opens the box, presses Edit or sends the code), so focus moves to it
               autoFocus
             />
           </label>

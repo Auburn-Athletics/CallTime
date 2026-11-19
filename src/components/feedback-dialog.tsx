@@ -31,6 +31,7 @@ export function FeedbackDialog({ kind, name, onClose }: { kind: FeedbackKind | n
     if (kind && !dialog.current?.open) dialog.current?.showModal();
   }, [kind]);
   return (
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- clicking the backdrop is a mouse shortcut; Escape closes the dialog
     <dialog
       ref={dialog}
       aria-label={kind ? COPY[kind].title : undefined}
@@ -79,6 +80,7 @@ function FeedbackForm({ kind, name, close }: { kind: FeedbackKind; name: string;
       </div>
       <label className="block text-sm">
         <span className="label">{copy.label}</span>
+        {/* eslint-disable-next-line jsx-a11y/no-autofocus -- it appears when the person asks for it (opens the box, presses Edit or sends the code), so focus moves to it */}
         <textarea name="message" required maxLength={5000} rows={6} placeholder={copy.placeholder} className="input" autoFocus />
       </label>
       {state?.error && (

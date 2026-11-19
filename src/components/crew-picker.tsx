@@ -236,6 +236,7 @@ export function CrewPicker({
           Select Crew
         </button>
       )}
+      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- clicking the backdrop is a mouse shortcut; Escape closes the dialog */}
       <dialog
         ref={dialog}
         onClose={onClose}

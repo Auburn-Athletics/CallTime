@@ -62,6 +62,7 @@ export function PersonSearch({ people, selected }: { people: Person[]; selected?
         role="combobox"
         aria-expanded={open && matches.length > 0}
         aria-controls={listId}
+        aria-activedescendant={open && matches[active] ? `${listId}-${matches[active].id}` : undefined}
         className="input"
         onChange={(e) => {
           setQuery(e.target.value);
@@ -84,8 +85,10 @@ export function PersonSearch({ people, selected }: { people: Person[]; selected?
       {open && matches.length > 0 && (
         <ul id={listId} role="listbox" className="absolute z-30 mt-1 max-h-72 w-full overflow-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
           {matches.map((p, i) => (
+            // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- the keyboard moves through options from the search box
             <li
               key={p.id}
+              id={`${listId}-${p.id}`}
               role="option"
               aria-selected={i === active}
               onMouseDown={(e) => e.preventDefault()}

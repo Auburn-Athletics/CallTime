@@ -56,6 +56,7 @@ export function DialogButton({
       >
         {label}
       </button>
+      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- clicking the backdrop is a mouse shortcut; Escape closes the dialog */}
       <dialog
         ref={dialog}
         aria-label={title}
@@ -130,6 +131,7 @@ function CertificationForm({ cert, positions, close }: { cert?: CertType; positi
             defaultValue={cert?.name}
             className="input"
             placeholder="e.g. FAA Drone License (Part 107)"
+            // eslint-disable-next-line jsx-a11y/no-autofocus -- it appears when the person asks for it (opens the box, presses Edit or sends the code), so focus moves to it
             autoFocus
           />
         </label>

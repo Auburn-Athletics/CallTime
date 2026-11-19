@@ -6,7 +6,12 @@
 //
 // CHROMIUM_PATH points at a browser already on the machine; otherwise Playwright's own is used.
 // Screenshots of every failure go to e2e-results/.
+//
+// Every screen opened is also checked with axe (WCAG 2.0/2.1 A and AA rules); a serious or critical
+// problem fails the test, and the full list for that screen goes to e2e-results/axe-*.json.
 import { chromium } from "playwright";
+import AxeBuilder from "@axe-core/playwright";
+import { writeFileSync } from "node:fs";
 import { mkdirSync } from "node:fs";
 
 const BASE = process.env.E2E_URL ?? "http://localhost:3000";
@@ -37,8 +42,27 @@ async function test(name, viewport, fn) {
 
 async function signIn(page, role) {
   await page.goto(`${BASE}/sign-in`);
+  await page.getByRole("button", { name: `Sign in as ${role}` }).waitFor();
+  if (role === "Administrator") await accessible(page, `${page.viewportSize()?.width ?? 0}px /sign-in`);
   await page.getByRole("button", { name: `Sign in as ${role}` }).click();
   await page.waitForURL((u) => !u.pathname.startsWith("/sign-in"), { timeout: 30_000 });
+}
+
+/** Checks the screen as it is now with axe, and fails on serious or critical problems. */
+async function accessible(page, label) {
+  // Let fade-ins finish first: half-faded text would read as too faint.
+  await page
+    .waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getTiming().iterations === Infinity), null, {
+      timeout: 5_000,
+    })
+    .catch(() => {});
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  const bad = violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+  if (!violations.length) return;
+  writeFileSync(`${OUT}/axe-${label.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.json`, JSON.stringify(violations, null, 2));
+  for (const v of violations)
+    console.log(`      axe ${v.impact} on ${label}: ${v.id} (${v.nodes.length}) ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(" | ")}`);
+  if (bad.length) throw new Error(`${label}: ${bad.length} serious accessibility problem(s): ${bad.map((v) => v.id).join(", ")}`);
 }
 
 /** A page loaded when it shows its title and not the error screen. */
@@ -47,6 +71,7 @@ async function opens(page, path, heading) {
   if (!res || res.status() >= 400) throw new Error(`${path} answered ${res?.status()}`);
   if (await page.getByText("couldn't load").count()) throw new Error(`${path} showed the error screen`);
   await page.getByRole("heading", { level: 1, name: heading }).first().waitFor({ timeout: 15_000 });
+  await accessible(page, `${page.viewportSize()?.width ?? 0}px ${path}`);
 }
 
 const desktop = { width: 1280, height: 900 };
@@ -91,9 +116,11 @@ await test("schedule opens the crew picker and the publish box", desktop, async 
   await opens(page, "/schedule", /schedule/i);
   await page.getByRole("button", { name: "Publish", exact: true }).click();
   await page.getByRole("dialog", { name: /publish schedule/i }).waitFor();
+  await accessible(page, "publish box");
   await page.keyboard.press("Escape");
   await page.locator("button[title*='Select Crew']").first().click();
   await page.getByRole("dialog").getByRole("button", { name: "Update" }).waitFor({ timeout: 15_000 });
+  await accessible(page, "crew picker");
 });
 
 await test("employee home on a phone", phone, async (page) => {
@@ -102,6 +129,7 @@ await test("employee home on a phone", phone, async (page) => {
   await page.getByRole("link", { name: /^Your next shift:/ }).waitFor({ timeout: 15_000 });
   const tabs = page.getByRole("navigation").last();
   if (!(await tabs.isVisible())) throw new Error("The phone tab bar isn't showing");
+  await accessible(page, "phone employee home");
 });
 
 await test("scheduler opens the schedule on a phone", phone, async (page) => {

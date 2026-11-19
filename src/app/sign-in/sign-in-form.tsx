@@ -88,7 +88,7 @@ function CodeSignIn({ next, email, back }: { next: string; email: string; back: 
         </p>
         <label className="block text-sm">
           <span className="label">Email</span>
-          <input type="email" name="email" required autoComplete="email" className="input" autoFocus defaultValue={sent?.email ?? email} />
+          <input type="email" name="email" required autoComplete="email" className="input" defaultValue={sent?.email ?? email} />
         </label>
         {sent?.error && (
           <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
@@ -148,6 +148,7 @@ function CodeStep({ sent, next, reset = true }: { sent: NonNullable<SignInState>
           maxLength={6}
           placeholder="123456"
           className="input text-center text-2xl tracking-[0.5em] tabular-nums"
+          // eslint-disable-next-line jsx-a11y/no-autofocus -- it appears when the person asks for it (opens the box, presses Edit or sends the code), so focus moves to it
           autoFocus
         />
       </label>
