@@ -50,12 +50,17 @@ async function signIn(page, role) {
 
 /** Checks the screen as it is now with axe, and fails on serious or critical problems. */
 async function accessible(page, label) {
-  // Let fade-ins finish first: half-faded text would read as too faint.
-  await page
-    .waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getTiming().iterations === Infinity), null, {
-      timeout: 5_000,
-    })
-    .catch(() => {});
+  // Let fade-ins finish first: half-faded text would read as too faint. Wait twice, a moment apart, because some
+  // cards (the tab tips) appear just after the page settles and start their own pop-in then.
+  const settled = () =>
+    page
+      .waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getTiming().iterations === Infinity), null, {
+        timeout: 5_000,
+      })
+      .catch(() => {});
+  await settled();
+  await page.waitForTimeout(300);
+  await settled();
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   const bad = violations.filter((v) => v.impact === "serious" || v.impact === "critical");
   if (!violations.length) return;
