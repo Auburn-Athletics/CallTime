@@ -1,6 +1,6 @@
 import "server-only";
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 // Secrets kept in app_settings (the Slack bot token, the web push private key) are encrypted
@@ -23,9 +23,12 @@ function localSecret() {
   // Development without SESSION_SECRET: the same .data/session-secret file session cookies use.
   const dir = path.join(process.cwd(), ".data");
   const file = path.join(dir, "session-secret");
-  if (!existsSync(file)) {
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(file, randomBytes(32).toString("hex"), { mode: 0o600 });
+  mkdirSync(dir, { recursive: true });
+  // Created only if it isn't there yet ("wx"), in one step, so two processes starting together can't both write one.
+  try {
+    writeFileSync(file, randomBytes(32).toString("hex"), { mode: 0o600, flag: "wx" });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
   }
   return readFileSync(file, "utf8").trim();
 }

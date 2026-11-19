@@ -13,8 +13,9 @@ import { neutralize } from "@/lib/csv";
 const LEFT_OUT_TABLES = new Set(["passwords", "passkeys", "login_codes", "push_subscriptions", "rate_limits"]);
 /** Columns that are secret links or codes. Files (photos, documents, certification cards) are left out too. */
 const LEFT_OUT_COLUMNS = new Set(["schedule_token", "schedule_token_hash", "code_hash"]);
-/** Settings that hold keys and passwords for other services. */
-const SECRET_SETTING = /token|secret|vapid|password|key$/i;
+/** Settings that hold keys and passwords for other services: any name containing one of these words, or ending in "key". */
+const SECRET_WORDS = ["token", "secret", "vapid", "password"];
+const isSecretSetting = (key: string) => SECRET_WORDS.some((w) => key.toLowerCase().includes(w)) || key.toLowerCase().endsWith("key");
 
 // Spreadsheet apps run cells that start with these as formulas; prefix them so they stay text.
 const safe = (v: unknown) => {
@@ -81,7 +82,7 @@ export async function GET() {
     if (where === null) continue;
     const columns = Object.entries(getTableColumns(table)).filter(([, c]) => c.getSQLType() !== "bytea" && !LEFT_OUT_COLUMNS.has(c.name));
     let rows = (await db.select().from(table).where(where)) as Record<string, unknown>[];
-    if (name === "app_settings") rows = rows.filter((r) => !SECRET_SETTING.test(String(r.key)) && !isEncrypted(String(r.value)));
+    if (name === "app_settings") rows = rows.filter((r) => !isSecretSetting(String(r.key)) && !isEncrypted(String(r.value)));
     const sheet = book.addWorksheet(name.slice(0, 31));
     sheet.columns = columns.map(([key, c]) => ({ header: c.name, key, width: Math.min(40, Math.max(12, c.name.length + 2)) }));
     sheet.getRow(1).font = { bold: true };

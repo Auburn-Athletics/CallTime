@@ -1,0 +1,12 @@
+[
+  {
+    "rule": "js/insufficient-password-hash",
+    "path": "src/lib/pwned.ts",
+    "reason": "SHA-1 is what Have I Been Pwned's range API requires (only the first 5 hex characters are sent, k-anonymity). Passwords are stored with scrypt (src/lib/auth.ts); this hash is never stored."
+  },
+  {
+    "rule": "js/incomplete-url-scheme-check",
+    "path": "src/components/submit-guard.tsx",
+    "reason": "Not a URL filter: it recognises the javascript: placeholder React puts on server-action forms, to stop double submits. Nothing is navigated to or allowed based on it."
+  }
+]

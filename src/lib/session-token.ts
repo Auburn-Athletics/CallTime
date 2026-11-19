@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 // Signed session cookies: "personId.version.startedMs.seenMs.expiresMs.signature". The secret comes
@@ -41,9 +41,12 @@ function getSecret() {
   if (process.env.DATABASE_URL) throw new Error("Set SESSION_SECRET (a long random string) in the server's environment.");
   const dir = path.join(process.cwd(), ".data");
   const file = path.join(dir, "session-secret");
-  if (!existsSync(file)) {
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(file, randomBytes(32).toString("hex"), { mode: 0o600 });
+  mkdirSync(dir, { recursive: true });
+  // Created only if it isn't there yet ("wx"), in one step, so two processes starting together can't both write one.
+  try {
+    writeFileSync(file, randomBytes(32).toString("hex"), { mode: 0o600, flag: "wx" });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
   }
   return (secret = readFileSync(file, "utf8").trim());
 }
