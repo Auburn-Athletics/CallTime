@@ -20,7 +20,7 @@ const nextConfig: NextConfig = {
           { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
           // Location is for the time clock's work-place check (location-watcher.tsx, Admin › Work places); nothing uses
           // the camera or microphone (photos are picked as files).
-          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self), payment=(), usb=(), interest-cohort=()" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self), payment=(), usb=()" },
         ],
       },
     ];

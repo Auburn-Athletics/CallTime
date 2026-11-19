@@ -70,7 +70,7 @@ describe("no automatic administrator", () => {
     await signInAs(d.admin.id);
     const admin = await import("@/app/admin/actions");
     const r = await admin.savePermissions({}, form({ personId: d.admin.id, role: "employee", active: "on" }));
-    expect(r.error).toMatch(/at least one active administrator/);
+    expect(r?.error).toMatch(/at least one active administrator/);
     // A second administrator; each tries to demote the other at the same time.
     await d.db.update(d.s.people).set({ role: "admin" }).where(eq(d.s.people.id, d.ben.id));
     await Promise.all([
