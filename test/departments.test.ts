@@ -53,6 +53,7 @@ const SCHOOL = [
   "person_photos",
   "passwords",
   "passkeys",
+  "passkey_challenges",
   "login_codes",
   "push_subscriptions",
   "notification_opt_outs",

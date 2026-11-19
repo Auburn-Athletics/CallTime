@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { browserSupportsWebAuthn, platformAuthenticatorIsAvailable, startAuthentication, startRegistration } from "@simplewebauthn/browser";
 import { passkeyRegistrationOptions, passkeySignInOptions, removePasskey, savePasskey, setPassword, signInWithPasskey } from "@/app/auth-actions";
+import { confirmEmailChange, signOutEverywhere } from "@/app/actions";
 import { MIN_PASSWORD } from "@/lib/auth-rules";
 
 /** What this device calls its built-in sign-in: Face ID on iPhone, Touch ID on a Mac, and so on. */
@@ -350,6 +351,58 @@ export function SignInSettings({ hasPassword, keys, min }: { hasPassword: boolea
           }}
         />
       </div>
+      {/* Security review (2026-11-18): a lost phone or a shared computer left signed in. */}
+      <form action={signOutEverywhere} className="flex items-center justify-between gap-3 border-t border-slate-100 pt-4">
+        <div>
+          <p className="font-medium">Sign Out Everywhere</p>
+          <p className="text-slate-500">Signs you out on every phone and computer, this one too.</p>
+        </div>
+        <button className="btn-secondary shrink-0">Sign Out Everywhere</button>
+      </form>
     </div>
+  );
+}
+
+/** Profile: the code emailed to a new address, which makes it their email (security review, 2026-11-18). */
+export function ConfirmEmailChange({ newEmail, testCode }: { newEmail: string; testCode?: string }) {
+  const [state, confirm, pending] = useActionState(confirmEmailChange, null);
+  if (state?.ok)
+    return (
+      <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">
+        {state.ok}
+      </p>
+    );
+  return (
+    <form action={confirm} className="space-y-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm">
+      <p className="text-amber-900">
+        To use <strong>{newEmail}</strong> as your email, enter the code we just emailed to it. Until then your email stays the same.
+      </p>
+      {testCode && (
+        <p className="text-amber-900" role="status">
+          Test mode: email isn&rsquo;t set up yet, so here is the code: <strong className="tracking-widest">{testCode}</strong>
+        </p>
+      )}
+      <label className="block">
+        <span className="label">Code</span>
+        <input
+          name="code"
+          required
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          pattern="\d{6}"
+          maxLength={6}
+          placeholder="123456"
+          className="input max-w-40 text-center tracking-[0.3em] tabular-nums"
+        />
+      </label>
+      {state?.error && (
+        <p className="rounded-lg bg-red-50 px-3 py-2 text-red-800" role="alert">
+          {state.error}
+        </p>
+      )}
+      <button className="btn-primary" disabled={pending}>
+        {pending ? "Checking…" : "Confirm New Email"}
+      </button>
+    </form>
   );
 }

@@ -17,6 +17,7 @@ import { DemoBanner } from "@/components/demo-banner";
 import { TabTips, TipsProvider } from "@/components/tab-tips";
 import { DeniedNote } from "@/components/denied-note";
 import { Suspense } from "react";
+import { headers } from "next/headers";
 import { ensureDemoData, isDemo } from "@/lib/demo";
 import { nowLocal, timePrefs } from "@/lib/time";
 import { features } from "@/lib/features";
@@ -45,7 +46,13 @@ export async function generateViewport(): Promise<Viewport> {
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   await ensureDemoData(); // the demo site starts over with fresh sample data each day
   await getDb(); // loads the Time and Language settings
-  const [me, branding, tabs] = await Promise.all([viewer(), getBranding(), tabNames()]);
+  const [me, branding, tabs, nonce] = await Promise.all([
+    viewer(),
+    getBranding(),
+    tabNames(),
+    // The Content-Security-Policy's nonce for the inline scripts below (src/middleware.ts).
+    headers().then((h) => h.get("x-nonce") ?? undefined),
+  ]);
   // Clock-outs waiting for approval show as a count on the Time Clock tab (administrators only).
   const admin = isAdmin(me);
   // Releases, open shift requests and leave for the buttons in the header bar of an administrator's dashboard.
@@ -88,17 +95,19 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     <html lang="en" style={brandVars(branding)} data-bg={fullBackground ? "full" : undefined} suppressHydrationWarning>
       <head>
         {/* Dark mode (Profile › Appearance), set before anything is drawn so pages don't flash white. */}
-        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         {/* The browser formats dates and times the same way the server did (Admin settings › Time and Language). */}
         {fullBackground?.fit === "fill" && (
           // The text color worked out for this picture last time, before anything is drawn.
           <script
+            nonce={nonce}
             dangerouslySetInnerHTML={{
               __html: `try{var t=localStorage.getItem(${JSON.stringify(`bgTone:${fullBackground.url}`)});if(t)document.documentElement.dataset.bgTone=t}catch(e){}`,
             }}
           />
         )}
         <script
+          nonce={nonce}
           dangerouslySetInnerHTML={{
             __html: `globalThis.__TIME_PREFS=${json(timePrefs())};globalThis.__FEATURES=${json(features())};globalThis.__DEMO=${isDemo()};globalThis.__EMPLOYEE_TYPES=${json(employeeTypeList())};globalThis.__PAY=${json(payConfig())};globalThis.__RULES=${json(rules())}`,
           }}

@@ -1,7 +1,10 @@
 import { getDocument } from "@/lib/data";
+import { sessionPerson } from "@/lib/session";
 
 /** Opens a shared document in the browser (PDFs and images) or downloads it. */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  // A current sign-in, not just a signed cookie (security review, 2026-11-18): signed out everywhere or disabled means no.
+  if (!(await sessionPerson())) return new Response("Sign in first.", { status: 401 });
   const { id } = await params;
   const doc = await getDocument(Number(id));
   if (!doc) return new Response("Not found", { status: 404 });

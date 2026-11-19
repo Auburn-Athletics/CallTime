@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { form, jar, redirectOf, seedDepartment, signInAs } from "./harness";
 
 // Passwords and Face ID (Jake, 2026-10-21).
@@ -6,6 +6,9 @@ import { form, jar, redirectOf, seedDepartment, signInAs } from "./harness";
 let d: Awaited<ReturnType<typeof seedDepartment>>;
 let actions: typeof import("@/app/actions");
 let auth: typeof import("@/app/auth-actions");
+
+// The breach check (Have I Been Pwned) answers "not found" here, with no network.
+vi.stubGlobal("fetch", async () => new Response("0000000000000000000000000000000000A:0\n", { status: 200 }));
 
 beforeAll(async () => {
   d = await seedDepartment();
@@ -25,18 +28,18 @@ async function codeSignIn(email: string, extra: Record<string, string> = {}) {
 describe("passwords", () => {
   it("asks for a password after the first emailed-code sign-in, then signs in with it", async () => {
     expect(await codeSignIn("cal@example.edu")).toBe("/set-password?next=%2Fwelcome%3Fnext%3D%252F");
-    expect((await auth.setPassword(null, form({ password: "short", confirm: "short" }))).error).toMatch(/at least 8/);
-    expect((await auth.setPassword(null, form({ password: "goTigers26", confirm: "goTigers27" }))).error).toMatch(/match/);
-    expect((await auth.setPassword(null, form({ password: "goTigers26", confirm: "goTigers26" }))).ok).toBe("Password saved.");
+    expect((await auth.setPassword(null, form({ password: "short", confirm: "short" }))).error).toMatch(/at least 12/);
+    expect((await auth.setPassword(null, form({ password: "goTigers2026", confirm: "goTigers2027" }))).error).toMatch(/match/);
+    expect((await auth.setPassword(null, form({ password: "goTigers2026", confirm: "goTigers2026" }))).ok).toBe("Password saved.");
     // Changing it later needs the current one.
-    expect((await auth.setPassword(null, form({ password: "warEagle!!", confirm: "warEagle!!" }))).error).toMatch(/current password/);
-    expect((await auth.setPassword(null, form({ current: "goTigers26", password: "warEagle!!", confirm: "warEagle!!" }))).ok).toBe(
+    expect((await auth.setPassword(null, form({ password: "warEagle!!2026", confirm: "warEagle!!2026" }))).error).toMatch(/current password/);
+    expect((await auth.setPassword(null, form({ current: "goTigers2026", password: "warEagle!!2026", confirm: "warEagle!!2026" }))).ok).toBe(
       "Password changed.",
     );
 
     await signInAs(null);
-    expect((await auth.signInWithPassword(null, form({ email: "cal@example.edu", password: "goTigers26" }))).error).toMatch(/don't match/);
-    expect(await redirectOf(auth.signInWithPassword(null, form({ email: "CAL@example.edu", password: "warEagle!!", next: "/schedule" })))).toBe(
+    expect((await auth.signInWithPassword(null, form({ email: "cal@example.edu", password: "goTigers2026" }))).error).toMatch(/don't match/);
+    expect(await redirectOf(auth.signInWithPassword(null, form({ email: "CAL@example.edu", password: "warEagle!!2026", next: "/schedule" })))).toBe(
       "/welcome?next=%2Fschedule",
     );
     const { readSessionToken, SESSION_COOKIE } = await import("@/lib/session-token");
@@ -44,18 +47,18 @@ describe("passwords", () => {
 
     // With a password, an emailed code (forgot password) offers a new one.
     expect(await codeSignIn("cal@example.edu", { reset: "1" })).toMatch(/^\/set-password/);
-    expect((await auth.setPassword(null, form({ password: "newPass123", confirm: "newPass123" }))).ok).toBe("Password changed.");
+    expect((await auth.setPassword(null, form({ password: "newPass12345", confirm: "newPass12345" }))).ok).toBe("Password changed.");
   });
 
   it("stops password guessing at five wrong tries, but the emailed code still works", async () => {
     await codeSignIn("ben@example.edu");
-    await auth.setPassword(null, form({ password: "benPass123", confirm: "benPass123" }));
+    await auth.setPassword(null, form({ password: "benPass12345", confirm: "benPass12345" }));
     await signInAs(null);
     const tries = await Promise.all(
-      Array.from({ length: 7 }, () => auth.signInWithPassword(null, form({ email: "ben@example.edu", password: "nope1234" }))),
+      Array.from({ length: 7 }, () => auth.signInWithPassword(null, form({ email: "ben@example.edu", password: "nope12345678" }))),
     );
     expect(tries.some((t) => /Too many/.test(t.error ?? ""))).toBe(true);
-    expect((await auth.signInWithPassword(null, form({ email: "ben@example.edu", password: "benPass123" }))).error).toMatch(/Too many/);
+    expect((await auth.signInWithPassword(null, form({ email: "ben@example.edu", password: "benPass12345" }))).error).toMatch(/Too many/);
     expect(await codeSignIn("ben@example.edu")).toMatch(/^\/welcome/);
   });
 
@@ -63,7 +66,7 @@ describe("passwords", () => {
     const { eq } = await import("drizzle-orm");
     await d.db.update(d.s.people).set({ active: false }).where(eq(d.s.people.id, d.cal.id));
     await signInAs(null);
-    expect((await auth.signInWithPassword(null, form({ email: "cal@example.edu", password: "newPass123" }))).error).toMatch(/don't match/);
+    expect((await auth.signInWithPassword(null, form({ email: "cal@example.edu", password: "newPass12345" }))).error).toMatch(/don't match/);
     await d.db.update(d.s.people).set({ active: true }).where(eq(d.s.people.id, d.cal.id));
   });
 });

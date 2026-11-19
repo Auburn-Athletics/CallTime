@@ -153,9 +153,19 @@ export const people = pgTable(
       .notNull()
       .unique()
       .default(sql`replace(gen_random_uuid()::text, '-', '')`),
+    // Every sign-in carries this number; raising it signs them out everywhere (security review, 2026-11-18).
+    // Disabling or deleting someone raises it too (the people_end_sessions trigger, migration 0061).
+    sessionVersion: integer("session_version").notNull().default(0),
+    // Their Microsoft account's object id ("oid"), stored the first time they sign in with Microsoft.
+    microsoftOid: text("microsoft_oid").unique(),
   },
-  // Sign-in looks people up by email, ignoring capitals.
-  (t) => [index("people_email_lower").on(sql`lower(${t.email})`)],
+  // Sign-in looks people up by email, ignoring capitals; one email belongs to one person (deleted people aside).
+  (t) => [
+    index("people_email_lower").on(sql`lower(${t.email})`),
+    uniqueIndex("people_email_unique")
+      .on(sql`lower(${t.email})`)
+      .where(sql`${t.email} IS NOT NULL AND ${t.removedAt} IS NULL`),
+  ],
 );
 
 export const personPhotos = pgTable("person_photos", {
@@ -609,6 +619,8 @@ export const loginCodes = pgTable(
     attempts: integer("attempts").notNull().default(0),
     usedAt: localTime("used_at"),
     createdAt: localTime("created_at").notNull(),
+    // Set for a code sent to confirm a new email from Profile; such a code never signs anyone in.
+    newEmail: text("new_email"),
   },
   (t) => [index("login_codes_person").on(t.personId)],
 );
@@ -730,6 +742,20 @@ export const passkeys = pgTable("passkeys", {
   createdAt: localTime("created_at").notNull(),
   lastUsedAt: localTime("last_used_at"),
 });
+
+// Face ID challenges (security review, 2026-11-18): each one works once, for a few minutes.
+// The browser's cookie only names the row.
+export const passkeyChallenges = pgTable(
+  "passkey_challenges",
+  {
+    id: text("id").primaryKey(),
+    challenge: text("challenge").notNull(),
+    personId: integer("person_id").references(() => people.id, { onDelete: "cascade" }),
+    expiresAt: localTime("expires_at").notNull(),
+    usedAt: localTime("used_at"),
+  },
+  (t) => [index("passkey_challenges_expires").on(t.expiresAt)],
+);
 
 // Shift reminders already sent, so each goes out once.
 export const shiftReminders = pgTable(

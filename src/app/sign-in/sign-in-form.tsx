@@ -22,6 +22,18 @@ export function SignInForm({ next }: { next: string }) {
 
 function PasswordSignIn({ next, email, setEmail, toCode }: { next: string; email: string; setEmail: (e: string) => void; toCode: () => void }) {
   const [state, signIn, pending] = useActionState(signInWithPassword, null);
+  // Administrators and schedulers: the password was right, now the code emailed to them (security review, 2026-11-18).
+  if (state?.mfa)
+    return (
+      <div className="space-y-3">
+        <CodeStep sent={{ step: "code", ...state.mfa }} next={next} reset={false} />
+        <p className="text-center text-sm">
+          <a href={`/sign-in?next=${encodeURIComponent(next)}`} className="font-medium text-brand hover:underline">
+            Start Over
+          </a>
+        </p>
+      </div>
+    );
   return (
     <div className="space-y-4">
       <FaceIdSignIn next={next} />
@@ -112,13 +124,13 @@ function CodeSignIn({ next, email, back }: { next: string; email: string; back: 
 }
 
 /** The code box; a fresh one (no old error) each time a new code is sent. */
-function CodeStep({ sent, next }: { sent: NonNullable<SignInState>; next: string }) {
+function CodeStep({ sent, next, reset = true }: { sent: NonNullable<SignInState>; next: string; reset?: boolean }) {
   const [state, verify, verifying] = useActionState<SignInState, FormData>(verifySignInCode, null);
   return (
     <form action={verify} className="space-y-4">
       <input type="hidden" name="email" value={sent.email} />
       <input type="hidden" name="next" value={next} />
-      <input type="hidden" name="reset" value="1" />
+      {reset && <input type="hidden" name="reset" value="1" />}
       {sent.info && <p className="text-sm text-slate-600">{sent.info}</p>}
       {sent.testCode && (
         <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900" role="status">

@@ -89,7 +89,7 @@ export const DEFAULT_RULES: Rules = {
   lockAttempts: 5,
   lockMinutes: 15,
   codeMinutes: 10,
-  passwordMin: 8,
+  passwordMin: 12,
 };
 
 /** The app_settings key for each. */
@@ -148,7 +148,8 @@ export const SESSION_DAY_CHOICES = [1, 3, 7, 14, 30, 60, 90] as const;
 export const LOCK_ATTEMPT_CHOICES = [3, 5, 7, 10] as const;
 export const LOCK_MINUTE_CHOICES = [5, 10, 15, 30, 60] as const;
 export const CODE_MINUTE_CHOICES = [5, 10, 15, 30] as const;
-export const PASSWORD_MIN_CHOICES = [8, 10, 12, 14, 16] as const;
+// 12 at least (security review, 2026-11-18); a saved 8 or 10 reads as the default.
+export const PASSWORD_MIN_CHOICES = [12, 14, 16] as const;
 
 /** "60 minutes", "2 hours", "24 hours". */
 export function duration(minutes: number) {

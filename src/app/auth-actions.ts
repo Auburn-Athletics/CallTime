@@ -12,7 +12,7 @@ import {
   type RegistrationResponseJSON,
 } from "@simplewebauthn/server";
 import { getDb } from "@/db";
-import { allowFromAddress } from "@/lib/rate-limit";
+import { allowFromAddress, allowHit } from "@/lib/rate-limit";
 import { passkeys, passwords, people } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import {
@@ -20,6 +20,7 @@ import {
   checkPassword,
   clearCodeSignIn,
   deviceName,
+  endAllSessions,
   hashPassword,
   passwordProblem,
   rememberChallenge,
@@ -28,54 +29,83 @@ import {
   signedInByCode,
   startSession,
   takeChallenge,
+  timeWaster,
 } from "@/lib/auth";
+import { emailConfigured } from "@/lib/email";
+import { pwnedCount } from "@/lib/pwned";
+import { hashCode, issueCode } from "@/lib/sign-in-codes";
 import { currentPerson } from "@/lib/session";
 import { nowLocal, toDate, toLocal } from "@/lib/time";
 import { rules } from "@/lib/rules";
 
 type Result = { error?: string; ok?: string };
+/** A password sign-in that still needs the emailed code (administrators and schedulers). */
+export type PasswordResult = Result & { mfa?: { email: string; info: string; testCode?: string } };
 
 const WRONG = "That email and password don't match. First time signing in, or forgot your password? Email yourself a code instead.";
+const locked = (minutes: number) => `Too many wrong passwords. Wait ${minutes} minutes, or email yourself a code to sign in now.`;
 
 /** Where someone lands after signing in: the notification setup the first time, else where they were going. */
 const landing = (person: { notificationsSetAt: string | null }, next: string) =>
   person.notificationsSetAt ? next : `/welcome?next=${encodeURIComponent(next)}`;
 
-/** Sign in with email and password. */
-export async function signInWithPassword(_prev: Result | null, form: FormData): Promise<Result> {
+/**
+ * Sign in with email and password. Security review (2026-11-18): an email that isn't on staff, or has no
+ * password, gets the same answers, takes as long (a password is still checked) and locks after as many tries
+ * as a real account, so none of it tells anyone which emails are on staff. Administrators and schedulers
+ * then enter a code emailed to them before they're signed in.
+ */
+export async function signInWithPassword(_prev: PasswordResult | null, form: FormData): Promise<PasswordResult> {
   const email = String(form.get("email") ?? "")
     .trim()
     .toLowerCase();
   const password = String(form.get("password") ?? "");
   if (!email || !password) return { error: "Enter your email and password." };
   // Each account locks after wrong passwords; this also stops one address guessing across many accounts (2026-10-25).
-  if (!(await allowFromAddress("password", 30, 900))) return { error: "Too many tries from here. Wait 15 minutes, or email yourself a code." };
+  if (!(await allowFromAddress("password", 30, 900, { failClosed: true })))
+    return { error: "Too many tries from here. Wait 15 minutes, or email yourself a code." };
   const person = await activeStaffByEmail(email);
   const db = await getDb();
   const [saved] = person ? await db.select().from(passwords).where(eq(passwords.personId, person.id)) : [];
   const now = nowLocal();
   const { lockAttempts, lockMinutes } = rules();
-  if (saved?.lockedUntil && saved.lockedUntil > now)
-    return { error: `Too many wrong passwords. Wait ${lockMinutes} minutes, or email yourself a code to sign in now.` };
-  if (!person || !saved || !(await checkPassword(password, saved.hash))) {
-    if (saved) {
-      // Counted in one step, so guesses sent all at once still stop at the limit.
-      const [row] = await db
+  if (!person || !saved) {
+    await checkPassword(password, await timeWaster());
+    // Wrong tries for an email with no password are counted too, and lock the same way.
+    const ok = await allowHit(`password-none:${hashCode(email)}`, lockAttempts - 1, lockMinutes * 60, { failClosed: true });
+    return { error: ok ? WRONG : locked(lockMinutes) };
+  }
+  if (saved.lockedUntil && saved.lockedUntil > now) {
+    await checkPassword(password, await timeWaster());
+    return { error: locked(lockMinutes) };
+  }
+  if (!(await checkPassword(password, saved.hash))) {
+    // Counted in one step, so guesses sent all at once still stop at the limit.
+    const [row] = await db
+      .update(passwords)
+      .set({ failures: sql`${passwords.failures} + 1` })
+      .where(eq(passwords.personId, saved.personId))
+      .returning({ failures: passwords.failures });
+    if (row.failures >= lockAttempts) {
+      await db
         .update(passwords)
-        .set({ failures: sql`${passwords.failures} + 1` })
-        .where(eq(passwords.personId, saved.personId))
-        .returning({ failures: passwords.failures });
-      if (row.failures >= lockAttempts) {
-        await db
-          .update(passwords)
-          .set({ failures: 0, lockedUntil: toLocal(new Date(toDate(now).getTime() + lockMinutes * 60_000)) })
-          .where(eq(passwords.personId, saved.personId));
-        return { error: `Too many wrong passwords. Wait ${lockMinutes} minutes, or email yourself a code to sign in now.` };
-      }
+        .set({ failures: 0, lockedUntil: toLocal(new Date(toDate(now).getTime() + lockMinutes * 60_000)) })
+        .where(eq(passwords.personId, saved.personId));
+      return { error: locked(lockMinutes) };
     }
     return { error: WRONG };
   }
   await db.update(passwords).set({ failures: 0, lockedUntil: null }).where(eq(passwords.personId, person.id));
+  // Administrators and schedulers: a password alone isn't enough; the emailed code finishes signing in
+  // (verifySignInCode). Face ID and Microsoft sign-in are strong on their own and skip this.
+  if (person.role !== "employee") {
+    if (emailConfigured()) {
+      const { emailed, testCode } = await issueCode(person);
+      if (!emailed && !testCode) return { error: "The sign-in code couldn't be emailed. Ask an administrator to check the email setup." };
+      return { mfa: { email, info: `Almost there: we emailed a sign-in code to ${email}. It works for ${rules().codeMinutes} minutes.`, testCode } };
+    }
+    console.warn(`Email isn't set up, so ${person.role} ${person.id} signed in with a password alone (no emailed code).`);
+  }
   await startSession(person.id);
   redirect(landing(person, safeNext(form.get("next"))));
 }
@@ -83,6 +113,7 @@ export async function signInWithPassword(_prev: Result | null, form: FormData): 
 /**
  * Makes or changes the signed-in person's password. Right after an emailed-code
  * sign-in no current password is needed (that's how a forgotten one is reset).
+ * A new password signs them out everywhere else (security review, 2026-11-18).
  */
 export async function setPassword(_prev: Result | null, form: FormData): Promise<Result> {
   const me = await currentPerson();
@@ -94,12 +125,16 @@ export async function setPassword(_prev: Result | null, form: FormData): Promise
   const [saved] = await db.select().from(passwords).where(eq(passwords.personId, me.id));
   if (saved && !(await signedInByCode(me.id)) && !(await checkPassword(String(form.get("current") ?? ""), saved.hash)))
     return { error: "Your current password isn't right." };
+  // Passwords already out in data breaches are the first ones tried (Have I Been Pwned, src/lib/pwned.ts).
+  if (((await pwnedCount(password)) ?? 0) > 0)
+    return { error: "That password has shown up in a data breach elsewhere, so it's easy to guess. Pick another." };
   const values = { hash: await hashPassword(password), setAt: nowLocal(), failures: 0, lockedUntil: null };
   await db
     .insert(passwords)
     .values({ personId: me.id, ...values })
     .onConflictDoUpdate({ target: passwords.personId, set: values });
   await clearCodeSignIn();
+  await endAllSessions(me.id, { keepThisDevice: true });
   await audit(saved ? "password.changed" : "password.created", saved ? "Changed their password." : "Made a password.");
   return { ok: saved ? "Password changed." : "Password saved." };
 }
@@ -170,7 +205,8 @@ export async function passkeySignInOptions() {
 /** Step 2: checks what the device signed, then signs that person in. */
 export async function signInWithPasskey(response: AuthenticationResponseJSON, next?: string): Promise<{ error?: string; to?: string }> {
   const expected = await takeChallenge();
-  if (!expected) return { error: "That took too long. Try again." };
+  // A challenge made to turn Face ID on (it names a person) can't be used to sign in.
+  if (!expected || expected.personId) return { error: "That took too long. Try again." };
   const db = await getDb();
   const [row] = await db
     .select({ key: passkeys, person: people })
@@ -212,6 +248,10 @@ export async function removePasskey(id: string): Promise<Result> {
     .delete(passkeys)
     .where(and(eq(passkeys.id, id), eq(passkeys.personId, me.id)))
     .returning();
-  if (gone) await audit("passkey.removed", `Turned off Face ID / fingerprint sign-in on their ${gone.deviceName}.`);
+  if (gone) {
+    // A lost or stolen device's sign-in ends too; this device stays signed in (security review, 2026-11-18).
+    await endAllSessions(me.id, { keepThisDevice: true });
+    await audit("passkey.removed", `Turned off Face ID / fingerprint sign-in on their ${gone.deviceName}.`);
+  }
   return { ok: "Removed." };
 }

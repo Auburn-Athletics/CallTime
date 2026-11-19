@@ -12,7 +12,9 @@ import { currentPerson } from "@/lib/session";
 import { getPerson } from "@/lib/data";
 import { addDays, today } from "@/lib/time";
 import { profileData, ShiftSections } from "@/app/staff/[id]/profile-parts";
-import { SignInSettings } from "@/components/sign-in-security";
+import { ConfirmEmailChange, SignInSettings } from "@/components/sign-in-security";
+import { pendingEmailChange } from "@/lib/sign-in-codes";
+import { EMAIL_TAKEN } from "@/lib/auth-rules";
 import { Appearance } from "@/components/appearance";
 import { ShowTipsAgain } from "@/components/tab-tips";
 import { signInMethods } from "@/lib/auth";
@@ -28,10 +30,12 @@ import { nowLocal } from "@/lib/time";
 export const metadata = { title: "My profile" };
 
 /** The signed-in person's own page: what they gave at sign-up, and their photo. */
-export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ saved?: string }> }) {
+export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ saved?: string; email?: string; code?: string }> }) {
   const me = await currentPerson();
   if (!me) redirect("/sign-in?next=/profile");
-  const { saved } = await searchParams;
+  const { saved, email, code } = await searchParams;
+  // A new email waits for the code sent to it (security review, 2026-11-18).
+  const newEmail = email === "sent" ? await pendingEmailChange(me.id) : null;
   const day = today();
   const person = (await getPerson(me.id))!;
   const [prefs, { publicKey }, data, signIn, certs, missingCerts, earned, season] = await Promise.all([
@@ -76,6 +80,22 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
           Your profile is saved.
         </p>
       )}
+      <div id="email" className="scroll-mt-4">
+        {newEmail && (
+          <div className="mb-4">
+            <ConfirmEmailChange newEmail={newEmail} testCode={code && /^\d{6}$/.test(code) ? code : undefined} />
+          </div>
+        )}
+        {(email === "taken" || email === "busy" || email === "failed") && (
+          <p role="alert" className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">
+            {email === "taken"
+              ? `${EMAIL_TAKEN} Nothing was saved.`
+              : email === "busy"
+                ? "Too many codes asked for. Your email wasn't changed: wait a few minutes, then save it again."
+                : "The code couldn't be emailed to that address, so your email wasn't changed. Check it and try again."}
+          </p>
+        )}
+      </div>
       <div className="grid gap-6 lg:grid-cols-5">
         <div className="min-w-0 space-y-6 lg:col-span-3">
           <form action={updateMyProfile} className="card space-y-6 p-5">
