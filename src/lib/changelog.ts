@@ -8,6 +8,11 @@ export type ChangeAudience = "all" | "admin" | "scheduler" | "employee";
 export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
+  {
+    date: "2026-11-20",
+    for: "employee",
+    text: "Your Dashboard now has a Released Shift Board. It lists shifts coworkers released that you can work: you're qualified for the position, free for the whole shift, not already on that game, and under your weekly hours. Tap Pick Up to ask for one.",
+  },
   { date: "2026-11-18", for: "scheduler", text: "Staff › Sign-up link for new hires now has a Copy Link button, so you can paste the link straight into a text or email." },
   {
     date: "2026-11-18",
