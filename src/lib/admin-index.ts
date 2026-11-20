@@ -166,7 +166,7 @@ const ENTRIES: SettingEntry[] = [
     title: "Face ID for Administrators",
     where: "Admin settings › Sign-In",
     href: A("sign-in", "face-id"),
-    words: "passkey touch id biometric two factor mfa",
+    words: "passkey touch id biometric two factor mfa 2-step authenticator app totp backup codes",
   },
   // Integration
   { title: "Weather", where: "Admin settings › Integration", href: A("integration", "weather"), words: "game day forecast city" },

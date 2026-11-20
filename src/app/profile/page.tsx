@@ -144,7 +144,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
 
           <section id="sign-in" className="card scroll-mt-4 p-5">
             <h2 className="mb-3 font-semibold">Sign-In</h2>
-            <SignInSettings hasPassword={signIn.hasPassword} keys={signIn.keys} min={rules().passwordMin} />
+            <SignInSettings hasPassword={signIn.hasPassword} keys={signIn.keys} min={rules().passwordMin} twoStep={signIn.twoStep} />
           </section>
 
           <section id="appearance" className="card scroll-mt-4 p-5">
@@ -186,8 +186,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             <h2 className="font-semibold">My Schedule Link</h2>
             <p className="mb-3 text-sm text-slate-500">
               Shows your schedule without signing in, and your calendar feed uses it. Keep it private. It only shows things: to clock in or make
-              changes, sign in. It works until {formatDay(`${linkUntil} 00:00:00`)}, {linkUntil.slice(0, 4)}, then
-              you get a new one here.
+              changes, sign in. It works until {formatDay(`${linkUntil} 00:00:00`)}, {linkUntil.slice(0, 4)}, then you get a new one here.
             </p>
             <code className="block rounded-lg bg-slate-100 px-3 py-2 text-xs break-all select-all">{`${origin}/my/${me.scheduleToken}`}</code>
           </section>

@@ -22,6 +22,8 @@ import { PersonCertifications } from "@/components/certifications";
 import { certsOfPerson, listCertifications, missingCertsOf } from "@/lib/certifications";
 import { Badges, GiveAchievementButton } from "@/components/achievements";
 import { achievementsOf, listAchievements } from "@/lib/achievements";
+import { TwoStepAdminRow } from "@/components/two-step-admin";
+import { twoStepStatus } from "@/lib/two-step";
 
 export default async function PersonPage({ params }: { params: Promise<{ id: string }> }) {
   const me = await requirePage("scheduler");
@@ -49,6 +51,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   ]);
   const futureOff = person.unavailable.filter((u) => u.day >= day);
   const history = admin ? await listAudit({ personId: person.id, limit: 25 }) : [];
+  const twoStepOn = admin && (await twoStepStatus(person.id)).on;
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
 
@@ -262,6 +265,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                     </form>
                   </details>
                 </dd>
+                <TwoStepAdminRow person={person} isMe={person.id === me.id} on={twoStepOn} />
               </dl>
             </section>
           )}

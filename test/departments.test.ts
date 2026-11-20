@@ -54,6 +54,7 @@ const SCHOOL = [
   "passwords",
   "passkeys",
   "passkey_challenges",
+  "two_step",
   "login_codes",
   "push_subscriptions",
   "notification_opt_outs",

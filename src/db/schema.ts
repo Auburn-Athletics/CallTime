@@ -164,7 +164,9 @@ export const people = pgTable(
     // after scheduleTokenCreatedAt. A database trigger keeps both in step with the token, and gives a new token
     // when someone is turned off or removed (drizzle/0062). The plaintext token stays for building links in emails.
     scheduleTokenHash: text("schedule_token_hash").notNull().default(""),
-    scheduleTokenCreatedAt: localTime("schedule_token_created_at").notNull().default(sql`localtimestamp`),
+    scheduleTokenCreatedAt: localTime("schedule_token_created_at")
+      .notNull()
+      .default(sql`localtimestamp`),
     // Every sign-in carries this number; raising it signs them out everywhere (security review, 2026-11-18).
     // Disabling or deleting someone raises it too (the people_end_sessions trigger, migration 0061).
     sessionVersion: integer("session_version").notNull().default(0),
@@ -758,6 +760,24 @@ export const passkeys = pgTable("passkeys", {
   deviceName: text("device_name").notNull(),
   createdAt: localTime("created_at").notNull(),
   lastUsedAt: localTime("last_used_at"),
+});
+
+// 2-Step Sign-In with an authenticator app (Jake, 2026-11-20; src/lib/two-step.ts), one row per person.
+// The secret is encrypted (src/lib/secret-box.ts); backup codes are kept only as hashes, each removed once used.
+export const twoStep = pgTable("two_step", {
+  personId: integer("person_id")
+    .primaryKey()
+    .references(() => people.id, { onDelete: "cascade" }),
+  secret: text("secret").notNull(),
+  // Null while it's being set up (the app's first code not yet typed); 2-step is on once it's set.
+  confirmedAt: localTime("confirmed_at"),
+  // The 30-second step of the last app code that worked, so a code can't be used twice.
+  lastStep: integer("last_step").notNull().default(0),
+  backupCodes: text("backup_codes")
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
+  createdAt: localTime("created_at").notNull(),
 });
 
 // Face ID challenges (security review, 2026-11-18): each one works once, for a few minutes.

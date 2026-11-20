@@ -47,11 +47,11 @@ export default function PrivacyPage() {
           log of who changed what, so mistakes can be traced and fixed.
         </li>
         <li>
-          <strong>Location, only if your department turns on Auto Clock-Out and you agree:</strong> the first time you&rsquo;re on the clock,
-          CallTime explains what it sends and asks you; nothing is sent unless you choose Allow (and your phone also asks its own permission). Then,
-          while you&rsquo;re clocked in and CallTime is open on your phone, your phone sends its location about once a minute, and CallTime works
-          out how far you are from your department&rsquo;s work places to clock you out if you leave. The location itself is not saved; if you are
-          clocked out, your time sheet notes how far away you were. CallTime records when you agreed. You can turn it off any time on your Profile.
+          <strong>Location, only if your department turns on Auto Clock-Out and you agree:</strong> the first time you&rsquo;re on the clock, CallTime
+          explains what it sends and asks you; nothing is sent unless you choose Allow (and your phone also asks its own permission). Then, while
+          you&rsquo;re clocked in and CallTime is open on your phone, your phone sends its location about once a minute, and CallTime works out how
+          far you are from your department&rsquo;s work places to clock you out if you leave. The location itself is not saved; if you are clocked
+          out, your time sheet notes how far away you were. CallTime records when you agreed. You can turn it off any time on your Profile.
         </li>
         <li>
           <strong>Notification settings:</strong> which emails and push notifications you want, and, if you turn on push notifications, the address
@@ -61,7 +61,8 @@ export default function PrivacyPage() {
           <strong>Sign-in:</strong> a one-time 6-digit code we email you the first time (or when you forget your password); your password, which we
           keep only in scrambled form (a salted scrypt hash) that can&rsquo;t be turned back into the password; and, if you turn on Face ID or
           fingerprint sign-in, a passkey&rsquo;s public key and the kind of device it&rsquo;s on. Your face and fingerprint never leave your device;
-          CallTime never sees them. A cookie keeps you signed in (see <a href="/cookies">Cookies</a>).
+          CallTime never sees them. If you turn on 2-step sign-in, we keep the setup key your authenticator app shares with CallTime (encrypted) and
+          your backup codes in scrambled form only. A cookie keeps you signed in (see <a href="/cookies">Cookies</a>).
         </li>
         <li>
           <strong>Feedback you send:</strong> the message and any pictures you attach to Leave Feedback or Request a Feature. It goes to CallTime, and
@@ -132,12 +133,12 @@ export default function PrivacyPage() {
       <h2>How long we keep it</h2>
       <p>
         We keep information while your department uses CallTime. When someone leaves, administrators can deactivate or delete them. Deleting someone
-        erases their email, phone number, birthday, graduation term, notes, photo, password, passkeys, sign-in codes, push notification devices,
-        notification settings, availability, leave notes, certification card files and messages. What stays is their first and last name, Banner ID
-        and employee ID, with their past shifts, clock-ins, time sheets and pay, because those are payroll records departments are often required to
-        keep and past pay periods have to match what was paid. Demo requests are kept only as emails to us,
-        feedback as emails plus the saved words of the message, and errors for 30 days. When a department stops using CallTime, we delete its
-        information when it asks us to, unless the law requires us to keep it.
+        erases their email, phone number, birthday, graduation term, notes, photo, password, passkeys, sign-in codes, 2-step sign-in keys, push
+        notification devices, notification settings, availability, leave notes, certification card files and messages. What stays is their first and
+        last name, Banner ID and employee ID, with their past shifts, clock-ins, time sheets and pay, because those are payroll records departments
+        are often required to keep and past pay periods have to match what was paid. Demo requests are kept only as emails to us, feedback as emails
+        plus the saved words of the message, and errors for 30 days. When a department stops using CallTime, we delete its information when it asks us
+        to, unless the law requires us to keep it.
       </p>
 
       <h2>Your choices and rights</h2>
@@ -155,13 +156,12 @@ export default function PrivacyPage() {
 
       <h2>Security</h2>
       <p>
-        CallTime is served over an encrypted connection, stores passwords only as salted hashes, keeps the keys for connected services (like
-        Slack) encrypted, supports Face ID and fingerprint sign-in that never
-        sends your face or fingerprint to us, and limits what each role can see and change. Your personal My schedule link and calendar feed show your
-        schedule to anyone who has the link, so keep them to yourself. The check link on a Work History PDF you download shows anyone who has it your
-        name, your department, your games, shifts, hours, positions and certifications (never pay or contact details), so share it only with people
-        you want to confirm your record. No system is perfectly secure. If a breach affects your information, we will tell you and your department as
-        the law requires.
+        CallTime is served over an encrypted connection, stores passwords only as salted hashes, keeps the keys for connected services (like Slack)
+        encrypted, supports Face ID and fingerprint sign-in that never sends your face or fingerprint to us, and limits what each role can see and
+        change. Your personal My schedule link and calendar feed show your schedule to anyone who has the link, so keep them to yourself. The check
+        link on a Work History PDF you download shows anyone who has it your name, your department, your games, shifts, hours, positions and
+        certifications (never pay or contact details), so share it only with people you want to confirm your record. No system is perfectly secure. If
+        a breach affects your information, we will tell you and your department as the law requires.
       </p>
 
       <h2>Children</h2>
