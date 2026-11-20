@@ -217,12 +217,12 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                 {q ? "No one matches that name." : show ? `No one is set up for ${heading} yet. Open a person to approve them.` : "No one here."}
               </Empty>
             ) : (
-              <div className="card overflow-hidden">
+              <div className="card overflow-hidden md:overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead className="hidden bg-slate-50 text-left text-xs font-medium text-slate-500 md:table-header-group">
                     <tr>
                       <th className="px-4 py-2">Name</th>
-                      <th className="hidden px-4 py-2 min-[1400px]:table-cell">Phone</th>
+                      <th className="hidden px-4 py-2 min-[1600px]:table-cell">Phone</th>
                       <th className="px-4 py-2">Email</th>
                       <th className="px-4 py-2">Status</th>
                       <th className="px-4 py-2">Expected graduation</th>
@@ -258,8 +258,8 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                             </Link>
                           </div>
                         </td>
-                        {/* Phone waits for a wide screen so names stay on one line on a laptop (walkthrough, 2026-11-13). */}
-                        <td className="text-slate-600 md:hidden md:px-4 md:py-2.5 md:whitespace-nowrap min-[1400px]:table-cell">
+                        {/* Phone waits for a wide screen so names stay on one line on a laptop (walkthrough, 2026-11-13); 1600px since the Notes column (2026-11-20). */}
+                        <td className="text-slate-600 md:px-4 md:py-2.5 md:whitespace-nowrap md:max-[1599px]:hidden">
                           {p.phone ? (
                             <a href={`tel:${p.phone.replace(/[^\d+]/g, "")}`} className="relative z-10 hover:underline">
                               {p.phone}
@@ -286,7 +286,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                           <span className="text-xs text-slate-500 md:hidden">Graduates </span>
                           {graduationLabel(p.graduationDate) || "—"}
                         </td>
-                        <td className="col-span-2 md:w-80 md:px-4 md:py-2">
+                        <td className="col-span-2 md:w-64 md:min-w-52 md:px-4 md:py-2">
                           <StaffNoteBox personId={p.id} name={`${p.firstName} ${p.lastName}`} body={notes.get(p.id)?.body ?? ""} rows={1} />
                         </td>
                         {admin && !p.active && list === "inactive" && (
