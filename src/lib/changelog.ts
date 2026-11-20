@@ -8,6 +8,11 @@ export type ChangeAudience = "all" | "admin" | "scheduler" | "employee";
 export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
+  {
+    date: "2026-11-21",
+    for: "admin",
+    text: "Activity is back as its own tab in Admin settings: who changed what, grouped by day, with a search box and a See All page. Export All Data and Clear Staff are on their own Your Data tab again.",
+  },
   { date: "2026-11-18", for: "scheduler", text: "Staff › Sign-up link for new hires now has a Copy Link button, so you can paste the link straight into a text or email." },
   {
     date: "2026-11-18",
