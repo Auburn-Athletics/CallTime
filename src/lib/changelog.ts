@@ -8,6 +8,11 @@ export type ChangeAudience = "all" | "admin" | "scheduler" | "employee";
 export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
+  {
+    date: "2026-11-21",
+    for: "scheduler",
+    text: "Season Templates: save what every game of a sport's season has in common (show types, sport, game name, crew call before the start, length, venue, network) on Schedule › Import Schedule. Then import the whole season from a file of just dates, opponents and start times, or from the sport's calendar (.ics) on the athletics site. Away games and TBA times are left out.",
+  },
   { date: "2026-11-18", for: "scheduler", text: "Staff › Sign-up link for new hires now has a Copy Link button, so you can paste the link straight into a text or email." },
   {
     date: "2026-11-18",

@@ -43,6 +43,7 @@ const THROUGH_PARENT = [
   "show_type_sports",
   "show_type_sport_positions",
   "shift_detail_templates",
+  "season_templates",
 ];
 
 /** The person's own, or the whole school's (one site per school). */

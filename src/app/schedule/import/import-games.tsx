@@ -30,7 +30,7 @@ function Notes({ title, notes, tone }: { title: string; notes: NonNullable<GameI
 }
 
 /** Pick a CSV or Excel file of shifts or games, check what it will add, then add them. */
-export function ImportGames() {
+export function ImportGames({ templates }: { templates: { id: number; name: string }[] }) {
   const [state, action, pending] = useActionState(importGames, null);
   const form = useRef<HTMLFormElement>(null);
   const [tooBig, setTooBig] = useState(false);
@@ -63,13 +63,26 @@ export function ImportGames() {
       }}
       className="card space-y-4 p-5"
     >
+      {templates.length > 0 && (
+        <label className="block text-sm">
+          <span className="label">Season Template</span>
+          <select name="templateId" defaultValue="" className="input">
+            <option value="">None: the file has every column</option>
+            {templates.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <label className="block text-sm">
         <span className="label">File</span>
         <input
           type="file"
           name="file"
           required
-          accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
+          accept=".xlsx,.csv,.ics,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/calendar"
           className="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:font-medium file:text-slate-700 hover:file:bg-slate-200"
         />
       </label>
@@ -116,11 +129,7 @@ export function ImportGames() {
             </p>
           )}
           <Notes title={state.done ? "Skipped" : "Will be skipped"} notes={state.problems} tone="red" />
-          <Notes
-            title={state.kind === "schedule" ? "Already on the schedule, left out" : "Already on the schedule"}
-            notes={state.skipped}
-            tone="slate"
-          />
+          <Notes title={state.kind === "schedule" ? "Already on the schedule, left out" : "Left out"} notes={state.skipped} tone="slate" />
           {checked && state.sample.length > 0 && (
             <div className="max-h-80 overflow-auto rounded-xl border border-slate-200">
               <table className="w-full text-left text-xs">

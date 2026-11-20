@@ -4,15 +4,16 @@ import { and, eq, gte, inArray, isNull, lt } from "drizzle-orm";
 import { inDepartment, peopleInDepartment } from "@/lib/department";
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/db";
-import { events, people, positions, shifts, showTypePositions, showTypeSportPositions, showTypeSports } from "@/db/schema";
+import { events, people, positions, seasonTemplates, shifts, showTypePositions, showTypeSportPositions, showTypeSports } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import { listShowTypes } from "@/lib/data";
 import { planGames, type GameProblem } from "@/lib/game-import";
 import { addedOnSelectGames } from "@/lib/positions";
 import { canManageGames, canSchedule, requireRole, type Viewer } from "@/lib/permissions";
 import { gameKey, isScheduleFile, isTrainingType, planSchedule, type ShiftDraft } from "@/lib/schedule-import";
-import { readGrid } from "@/lib/staff-import";
-import { addDays, formatShortDay, formatTime } from "@/lib/time";
+import { MAX_IMPORT_BYTES, readGrid } from "@/lib/staff-import";
+import { applySeasonTemplate, calendarToGrid } from "@/lib/season-import";
+import { addDays, formatShortDay, formatTime, nowLocal, zone } from "@/lib/time";
 import type { Cell } from "@/lib/staff-import";
 
 export type GameImportResult = {
@@ -45,13 +46,41 @@ export async function importGames(_prev: GameImportResult, form: FormData): Prom
   const empty = { adding: 0, problems: [], skipped: [], sample: [] };
   const file = form.get("file");
   if (!(file instanceof File) || file.size === 0) return { ...empty, error: "Choose a file." };
-  const grid = await readGrid(file);
+  const templateId = Number(form.get("templateId")) || null;
+  const isCalendar = file.name.toLowerCase().endsWith(".ics");
+  if (isCalendar && !templateId) return { ...empty, error: "A calendar file (.ics) needs a season template. Pick one above." };
+  if (isCalendar && file.size > MAX_IMPORT_BYTES) return { ...empty, error: "That file is over 2 MB." };
+  let grid = isCalendar ? calendarToGrid(await file.text(), zone()) : await readGrid(file);
   if ("error" in grid) return { ...empty, error: grid.error };
-  if (isScheduleFile(grid)) return importSchedule(viewer, grid, file.name, form.get("confirm") === "1");
-  const showTypes = (await listShowTypes()).filter((t) => canManageGames(viewer, t.id));
+  if (!templateId && isScheduleFile(grid)) return importSchedule(viewer, grid, file.name, form.get("confirm") === "1");
+  const allTypes = await listShowTypes();
+  const showTypes = allTypes.filter((t) => canManageGames(viewer, t.id));
   if (!showTypes.length) return { ...empty, error: "You don't schedule games for any show type." };
+
+  // Season Templates (Jake, 2026-11-20): a file of dates, opponents and start times, with the template filling in the rest.
+  const fromTemplate: GameProblem[] = [];
+  const awaySkipped: GameProblem[] = [];
+  if (templateId) {
+    const [t] = await (await getDb()).select().from(seasonTemplates).where(eq(seasonTemplates.id, templateId));
+    const type = t && allTypes.find((x) => x.id === t.showTypeId);
+    if (!t || !type) return { ...empty, error: "That season template no longer exists." };
+    const season = applySeasonTemplate(
+      grid,
+      {
+        ...t,
+        showTypeName: type.name,
+        showTypeName2: allTypes.find((x) => x.id === t.showTypeId2)?.name ?? null,
+      },
+      nowLocal().slice(0, 10),
+    );
+    if ("error" in season) return { ...empty, error: season.error };
+    grid = season.grid;
+    fromTemplate.push(...season.problems);
+    awaySkipped.push(...season.skipped);
+  }
   const plan = planGames(grid, showTypes);
   if ("error" in plan) return { ...empty, error: plan.error };
+  plan.problems.unshift(...fromTemplate);
 
   const db = await getDb();
   const [existing, needs, sportNeeds] = await Promise.all([
@@ -86,7 +115,7 @@ export async function importGames(_prev: GameImportResult, form: FormData): Prom
   ]);
   const key = (title: string, callTime: string) => `${title.toLowerCase()}|${callTime}`;
   const already = new Set(existing.map((e) => key(e.title, e.callTime)));
-  const skipped: GameProblem[] = [];
+  const skipped: GameProblem[] = [...awaySkipped];
   const seen = new Set<string>();
   // A show type with sports (videoboard) needs the game's sport, so its crew isn't every position (Jake, 2026-10-29).
   const sportsOf = (showTypeId: number) => [...new Set(sportNeeds.filter((n) => n.showTypeId === showTypeId).map((n) => n.sport))];

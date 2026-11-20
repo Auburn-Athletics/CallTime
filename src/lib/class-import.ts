@@ -49,22 +49,22 @@ const knownZone = (tz: string) => {
 };
 
 /** Lines of the file with folded lines joined back up. */
-function unfold(ics: string) {
+export function unfold(ics: string) {
   return ics
     .replace(/\r\n/g, "\n")
     .replace(/\n[ \t]/g, "")
     .split("\n");
 }
 
-const unescape = (v: string) =>
+export const unescape = (v: string) =>
   v
     .replace(/\\n/gi, " ")
     .replace(/\\([,;\\])/g, "$1")
     .trim();
 
-type Prop = { params: Record<string, string>; value: string };
+export type Prop = { params: Record<string, string>; value: string };
 
-function parseLine(line: string): [string, Prop] | null {
+export function parseLine(line: string): [string, Prop] | null {
   const colon = line.indexOf(":");
   if (colon < 0) return null;
   const [name, ...params] = line.slice(0, colon).split(";");
@@ -77,7 +77,7 @@ function parseLine(line: string): [string, Prop] | null {
 }
 
 /** A DTSTART/DTEND/UNTIL value as a wall-clock time in the department's zone ("YYYY-MM-DD HH:MM:SS"), or null for a date only. */
-function toLocal(prop: Prop, deptZone: string): string | null {
+export function toLocal(prop: Prop, deptZone: string): string | null {
   const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/.exec(prop.value.trim());
   if (!m || prop.params.VALUE === "DATE" || m[4] === undefined) return null;
   const wall = `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}:${m[6] ?? "00"}`;
