@@ -8,6 +8,16 @@ export type ChangeAudience = "all" | "admin" | "scheduler" | "employee";
 export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
+  {
+    date: "2026-11-21",
+    for: "all",
+    text: "My Calendar Feed on Profile: subscribe once in Apple, Google or Outlook Calendar and your published shifts stay in sync on their own, including moved and removed shifts. It has its own private link that no longer expires after a year, a Copy Link button, and Reset Calendar Link if it was shared. Calendars already subscribed keep working.",
+  },
+  {
+    date: "2026-11-21",
+    for: "admin",
+    text: "Staff profiles › Admin actions now show each person's calendar link with Reset Calendar Link. Resetting someone's My schedule link no longer breaks their calendar.",
+  },
   { date: "2026-11-18", for: "scheduler", text: "Staff › Sign-up link for new hires now has a Copy Link button, so you can paste the link straight into a text or email." },
   {
     date: "2026-11-18",

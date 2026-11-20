@@ -22,6 +22,8 @@ import { PersonCertifications } from "@/components/certifications";
 import { certsOfPerson, listCertifications, missingCertsOf } from "@/lib/certifications";
 import { Badges, GiveAchievementButton } from "@/components/achievements";
 import { achievementsOf, listAchievements } from "@/lib/achievements";
+import { calendarFeedPath, calendarToken } from "@/lib/calendar-feed";
+import { CalendarFeedCard } from "@/components/calendar-feed";
 
 export default async function PersonPage({ params }: { params: Promise<{ id: string }> }) {
   const me = await requirePage("scheduler");
@@ -51,6 +53,8 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   const history = admin ? await listAudit({ personId: person.id, limit: 25 }) : [];
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
+  // Their synced calendar link, for administrators to send or reset (Jake, 2026-11-20).
+  const calToken = admin && person.approved ? await calendarToken(person) : null;
 
   const details: [string, React.ReactNode][] = [
     ["Full name", `${person.lastName}, ${person.firstName}`],
@@ -246,14 +250,10 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                       Send this to {person.firstName}. When they open it, their shifts get an eye so you know they have seen them.
                     </p>
                     <code className="block rounded-lg bg-slate-100 px-3 py-2 text-xs break-all select-all">{`${origin}/my/${person.scheduleToken}`}</code>
-                    <p className="mt-3 mb-1 text-slate-600">
-                      Calendar feed: their published shifts in Apple, Google or Outlook Calendar (subscribe by URL). It updates on its own.
-                    </p>
-                    <code className="block rounded-lg bg-slate-100 px-3 py-2 text-xs break-all select-all">{`${origin}/my/${person.scheduleToken}/calendar.ics`}</code>
                     <form action={resetScheduleLink} className="mt-3">
                       <input type="hidden" name="id" value={person.id} />
                       <ConfirmButton
-                        message={`Give ${person.firstName} a new link? The old My schedule link and calendar feed stop working right away, so send them the new one.`}
+                        message={`Give ${person.firstName} a new link? The old My schedule link stops working right away, so send them the new one. Their calendar link isn't changed.`}
                         className="font-medium text-red-700 hover:underline"
                       >
                         Reset link
@@ -262,6 +262,19 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                     </form>
                   </details>
                 </dd>
+                {calToken && (
+                  <>
+                    <dt className="text-slate-500">Calendar feed</dt>
+                    <dd className="min-w-0">
+                      <details>
+                        <summary className="cursor-pointer font-medium text-brand">Show calendar link</summary>
+                        <div className="mt-2">
+                          <CalendarFeedCard feedUrl={`${origin}${calendarFeedPath(calToken)}`} person={person} />
+                        </div>
+                      </details>
+                    </dd>
+                  </>
+                )}
               </dl>
             </section>
           )}
