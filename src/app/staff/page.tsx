@@ -15,6 +15,8 @@ import { joinCode } from "@/lib/settings";
 import { ConfirmButton } from "@/components/confirm-button";
 import { CopyButton } from "@/components/copy-button";
 import { deleteMessage, TrashIcon } from "@/components/delete-person";
+import { staffNotesFor } from "@/lib/data/staff-notes";
+import { StaffNoteBox } from "./staff-note";
 
 export const metadata = { title: "Staff" };
 
@@ -26,7 +28,8 @@ const PAGE_SIZE = 20;
  * for approval, inactive people, or one show type and a position within it.
  */
 export default async function StaffPage({ searchParams }: { searchParams: Promise<StaffSearch> }) {
-  const admin = isAdmin(await requirePage("scheduler"));
+  const me = await requirePage("scheduler");
+  const admin = isAdmin(me);
   const search = await searchParams;
   const { q, list, show, positionId, people, heading, active, inactive, pending, showTypes, positions, positionsOf, inShow } =
     await staffList(search);
@@ -34,6 +37,11 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
   const pages = Math.max(1, Math.ceil(people.length / PAGE_SIZE));
   const page = Math.min(pages, Math.max(1, Math.floor(Number(search.page)) || 1));
   const onPage = people.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  // Private staff notes (Jake, 2026-11-20): schedulers and administrators only, like this whole page.
+  const notes = await staffNotesFor(
+    me,
+    onPage.map((p) => p.id),
+  );
   const h = await headers();
   const joinUrl = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}/join?code=${encodeURIComponent(await joinCode())}`;
 
@@ -218,6 +226,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                       <th className="px-4 py-2">Email</th>
                       <th className="px-4 py-2">Status</th>
                       <th className="px-4 py-2">Expected graduation</th>
+                      <th className="px-4 py-2">Notes</th>
                       {admin && list === "inactive" && (
                         <th className="px-4 py-2">
                           <span className="sr-only">Delete</span>
@@ -276,6 +285,9 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                         <td className="text-slate-600 md:px-4 md:py-2.5">
                           <span className="text-xs text-slate-500 md:hidden">Graduates </span>
                           {graduationLabel(p.graduationDate) || "—"}
+                        </td>
+                        <td className="col-span-2 md:w-80 md:px-4 md:py-2">
+                          <StaffNoteBox personId={p.id} name={`${p.firstName} ${p.lastName}`} body={notes.get(p.id)?.body ?? ""} rows={1} />
                         </td>
                         {admin && !p.active && list === "inactive" && (
                           <td className="absolute top-2 right-2 md:static md:px-4 md:py-2.5 md:text-right">

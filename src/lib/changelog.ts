@@ -8,6 +8,11 @@ export type ChangeAudience = "all" | "admin" | "scheduler" | "employee";
 export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
+  {
+    date: "2026-11-21",
+    for: "scheduler",
+    text: "Staff › Employees has a Notes column: type in the box next to someone and press Save. Their profile has the same Notes box. Only schedulers and administrators see notes; employees never do. Notes typed on Edit Details before now moved here.",
+  },
   { date: "2026-11-18", for: "scheduler", text: "Staff › Sign-up link for new hires now has a Copy Link button, so you can paste the link straight into a text or email." },
   {
     date: "2026-11-18",

@@ -22,6 +22,8 @@ import { PersonCertifications } from "@/components/certifications";
 import { certsOfPerson, listCertifications, missingCertsOf } from "@/lib/certifications";
 import { Badges, GiveAchievementButton } from "@/components/achievements";
 import { achievementsOf, listAchievements } from "@/lib/achievements";
+import { staffNotesFor } from "@/lib/data/staff-notes";
+import { StaffNoteBox } from "../staff-note";
 
 export default async function PersonPage({ params }: { params: Promise<{ id: string }> }) {
   const me = await requirePage("scheduler");
@@ -49,6 +51,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   ]);
   const futureOff = person.unavailable.filter((u) => u.day >= day);
   const history = admin ? await listAudit({ personId: person.id, limit: 25 }) : [];
+  const note = (await staffNotesFor(me, [person.id])).get(person.id);
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
 
@@ -192,6 +195,20 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                 <p className="text-xs text-slate-500">Shifts worked</p>
               </div>
             </div>
+          </section>
+
+          {/* Private staff notes (Jake, 2026-11-20): schedulers and administrators only; employees never see them. */}
+          <section className="card p-4">
+            <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="font-semibold">Notes</h2>
+              <p className="text-xs text-slate-500">Only schedulers and administrators see these.</p>
+            </div>
+            <StaffNoteBox personId={person.id} name={person.name} body={note?.body ?? ""} rows={3} />
+            {note?.updatedByName && (
+              <p className="mt-1 text-xs text-slate-500">
+                Last saved by {note.updatedByName}, {formatDay(note.updatedAt)}
+              </p>
+            )}
           </section>
 
           {admin && person.approved && (

@@ -293,7 +293,6 @@ export const personInput = z
       .optional()
       .transform((v) => v || undefined),
     type: z.enum(personType.enumValues),
-    notes: optional,
   })
   .refine((p) => p.type !== "student" || (p.bannerId && /^\d{9}$/.test(p.bannerId)), {
     message: "Students need a 9-digit Banner ID",
