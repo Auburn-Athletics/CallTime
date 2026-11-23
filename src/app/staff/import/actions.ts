@@ -4,14 +4,15 @@ import { currentDepartmentId, inDepartment, tagTransaction } from "@/lib/departm
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/db";
-import { people, personPositions, personPositionShowTypes, positions, showTypes, type PersonType } from "@/db/schema";
+import { people, personPositions, personPositionShowTypes, positions, showTypes, staffNotes, type PersonType } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import { startingHourly } from "@/lib/pay";
 import { requireRole } from "@/lib/permissions";
 import { employeeTypeFor, employeeTypeList, typeLabel } from "@/lib/employee-types";
 import { listCell, MAX_IMPORT_BYTES, nameKey, parseDay, parseGraduation, parseType, readStaffFile, splitName } from "@/lib/staff-import";
-import { today } from "@/lib/time";
+import { nowLocal, today } from "@/lib/time";
 import { birthdayOf, birthdayWithoutYear } from "@/lib/people";
+import { MAX_STAFF_NOTE } from "@/lib/data/staff-notes";
 
 export type ImportNote = { line: number; name: string; message: string };
 export type ImportResult = {
@@ -43,7 +44,6 @@ type Person = {
   birthday?: string | null;
   graduationDate?: string | null;
   joinedOn?: string;
-  notes?: string | null;
   approved?: boolean;
 };
 
@@ -106,7 +106,8 @@ async function checkOrImport(_prev: ImportResult, form: FormData): Promise<Impor
   const problems: ImportNote[] = [];
   const warnings: ImportNote[] = [];
   const seen = new Set<string>();
-  const plan: { line: number; person: Person; existingId?: number; positionIds: number[]; showTypeIds: number[] }[] = [];
+  // note: the Notes column, saved as their private staff notes; a blank cell leaves notes already here alone.
+  const plan: { line: number; person: Person; existingId?: number; positionIds: number[]; showTypeIds: number[]; note?: string }[] = [];
 
   for (const { line, cells } of read.rows) {
     const split = typeof cells.name === "string" ? splitName(cells.name) : { firstName: "", lastName: "" };
@@ -192,7 +193,7 @@ async function checkOrImport(_prev: ImportResult, form: FormData): Promise<Impor
     if (graduation) person.graduationDate = `${graduation}-01`;
     if (kind !== "student" && type && match) person.graduationDate = null;
     if (kind === "tes" && type && match) person.bannerId = null;
-    if (typeof cells.notes === "string") person.notes = cells.notes.slice(0, 2000);
+    const note = typeof cells.notes === "string" ? cells.notes.trim().slice(0, MAX_STAFF_NOTE) : undefined;
 
     // Students need an expected graduation and everyone needs a position (Jake, 2026-10-13). New people
     // missing either come in waiting for approval, to finish on their profile and approve.
@@ -221,6 +222,7 @@ async function checkOrImport(_prev: ImportResult, form: FormData): Promise<Impor
       existingId: match?.id,
       positionIds,
       showTypeIds: pick(listCell(cells.showTypes), showTypeByName, "show type"),
+      note,
     });
   }
 
@@ -245,6 +247,7 @@ async function checkOrImport(_prev: ImportResult, form: FormData): Promise<Impor
   const day = today();
   // The whole file goes in together: if one row fails, nothing is half imported.
   const departmentId = await currentDepartmentId();
+  const me = await requireRole("admin");
   await db.transaction(async (tx) => {
     await tagTransaction(tx, departmentId); // new people join the department doing the import
     for (const p of plan) {
@@ -257,6 +260,13 @@ async function checkOrImport(_prev: ImportResult, form: FormData): Promise<Impor
           .values({ ...p.person, type: p.person.type!, joinedOn: p.person.joinedOn ?? day })
           .returning({ id: people.id });
         personId = row.id;
+      }
+      if (p.note) {
+        const by = { updatedById: me.id, updatedByName: `${me.firstName} ${me.lastName}`, updatedAt: nowLocal() };
+        await tx
+          .insert(staffNotes)
+          .values({ departmentId: departmentId ?? 1, personId, body: p.note, ...by })
+          .onConflictDoUpdate({ target: [staffNotes.departmentId, staffNotes.personId], set: { body: p.note, ...by } });
       }
       // Positions and show types in the file are added to what they already have.
       if (p.positionIds.length) {

@@ -27,6 +27,7 @@ import {
   showTypePositions,
   showTypes,
   twoStep,
+  staffNotes,
   unavailability,
 } from "@/db/schema";
 import { startingHourly } from "@/lib/pay";
@@ -37,6 +38,7 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import { nowLocal, today } from "@/lib/time";
 import { joinCode, newJoinCode } from "@/lib/settings";
 import { allowFromAddress } from "@/lib/rate-limit";
+import { MAX_STAFF_NOTE } from "@/lib/data/staff-notes";
 
 import { optional, id, personName, formRates, RateColumns, savePhoto, personFields, saveQualifications, NOT_RELEASED, emailTaken } from "./shared";
 
@@ -351,6 +353,7 @@ async function scrubPeople(tx: Tx, ids: number[], now: string) {
     availabilitySlots,
     notifications,
     unavailability,
+    staffNotes,
   ])
     await tx.delete(table).where(inArray(table.personId, ids));
   await tx.delete(birthdayWishes).where(inArray(birthdayWishes.toPersonId, ids));
@@ -500,6 +503,49 @@ export async function setPersonActive(form: FormData) {
     personId,
   });
   revalidatePath("/", "layout");
+}
+
+/**
+ * Private staff notes (Jake, 2026-11-20): the Notes box on Staff › Employees and on a profile. Schedulers and
+ * administrators only; employees never see them. Saving an empty box deletes the note.
+ */
+export async function saveStaffNote(
+  _prev: { error?: string; ok?: string; body?: string } | null,
+  form: FormData,
+): Promise<{ error?: string; ok?: string; body?: string }> {
+  const me = await requireRole("scheduler");
+  const personId = id.parse(form.get("personId"));
+  await requirePeopleHere(personId);
+  const body = String(form.get("body") ?? "")
+    .replace(/\r\n?/g, "\n")
+    .trim();
+  if (body.length > MAX_STAFF_NOTE) return { error: `Notes can be up to ${MAX_STAFF_NOTE.toLocaleString()} characters.` };
+  const db = await getDb();
+  const [person] = await db
+    .select({ id: people.id })
+    .from(people)
+    .where(and(eq(people.id, personId), isNull(people.removedAt)));
+  if (!person) return { error: "That person isn't on Staff anymore." };
+  const departmentId = (await currentDepartmentId()) ?? 1;
+  const name = await personName(personId);
+  if (!body) {
+    const gone = await db
+      .delete(staffNotes)
+      .where(and(eq(staffNotes.departmentId, departmentId), eq(staffNotes.personId, personId)))
+      .returning({ id: staffNotes.id });
+    // The note itself never goes in the activity log, which more people can read.
+    if (gone.length) await audit("person.notes", `Cleared ${name}'s staff notes.`, { personId });
+  } else {
+    const by = { updatedById: me.id, updatedByName: `${me.firstName} ${me.lastName}`, updatedAt: nowLocal() };
+    await db
+      .insert(staffNotes)
+      .values({ departmentId, personId, body, ...by })
+      .onConflictDoUpdate({ target: [staffNotes.departmentId, staffNotes.personId], set: { body, ...by } });
+    await audit("person.notes", `Updated ${name}'s staff notes.`, { personId });
+  }
+  revalidatePath("/staff");
+  revalidatePath(`/staff/${personId}`);
+  return { ok: "Saved", body };
 }
 
 /**

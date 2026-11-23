@@ -19,7 +19,7 @@ export default async function ErrorsPage({ searchParams }: { searchParams: Promi
   const older = entries.length === PAGE ? entries[entries.length - 1].id : null;
   return (
     <>
-      <Link href="/admin?section=records" className="mb-3 inline-block text-sm text-brand hover:underline">
+      <Link href="/admin?section=activity" className="mb-3 inline-block text-sm text-brand hover:underline">
         ‹ Admin settings
       </Link>
       <PageHeader title="Errors" subtitle="What went wrong in CallTime in the last 30 days, on the server or in someone's browser." />

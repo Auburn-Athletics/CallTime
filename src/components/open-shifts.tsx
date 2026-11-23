@@ -9,8 +9,64 @@ import { formatDay, formatTime } from "@/lib/time";
 export function OpenShifts({ offers, token }: { offers: OpenShiftOffer[]; token?: string }) {
   // One action for the list, so its message stays after the picked shift leaves the list.
   const [state, action, pending] = useActionState(pickUpShift, null);
+  const message = <Message state={state} />;
+  if (!offers.length) return message;
+  return (
+    <section className="mb-6" aria-label="Open shifts">
+      {message}
+      <h2 className="mb-3 font-semibold">
+        Open shifts you can pick up <span className="text-slate-500">({offers.length})</span>
+      </h2>
+      <OfferList offers={offers} token={token} action={action} pending={pending} />
+    </section>
+  );
+}
 
-  const message = state?.ok ? (
+/**
+ * Released Shift Board on an employee's Dashboard (Jake, 2026-11-20): shifts coworkers released that this
+ * person could work. The list is already filtered by openShiftsFor: sent to them, qualified for the position
+ * and show type, in their department, free for the whole shift, not on that game, and under their weekly
+ * hour limit. Unlike the open shift list, the board stays on the Dashboard when it's empty so people know
+ * where to look.
+ */
+export function ReleasedShiftBoard({ offers }: { offers: OpenShiftOffer[] }) {
+  const [state, action, pending] = useActionState(pickUpShift, null);
+  return (
+    <section id="released" className="mb-6 scroll-mt-4" aria-labelledby="released-title">
+      <Message state={state} />
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3">
+        <h2 id="released-title" className="section-title">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-violet-100 text-violet-700" aria-hidden>
+            <svg
+              viewBox="0 0 24 24"
+              className="h-4 w-4"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M7 7h10v10M7 17 17 7" />
+            </svg>
+          </span>
+          Released Shift Board
+          {offers.length > 0 && <span className="text-slate-500">({offers.length})</span>}
+        </h2>
+        <p className="text-xs text-slate-500">Only shifts you can work</p>
+      </div>
+      {offers.length ? (
+        <OfferList offers={offers} action={action} pending={pending} />
+      ) : (
+        <p className="rounded-xl border border-dashed border-slate-300 px-4 py-5 text-center text-sm text-slate-500">
+          No released shifts for you right now. When a coworker releases a shift you can work, it shows up here.
+        </p>
+      )}
+    </section>
+  );
+}
+
+function Message({ state }: { state: { ok?: string; error?: string } | null | undefined }) {
+  return state?.ok ? (
     <p className="mb-6 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">
       {state.ok}
     </p>
@@ -19,19 +75,25 @@ export function OpenShifts({ offers, token }: { offers: OpenShiftOffer[]; token?
       {state.error}
     </p>
   ) : null;
-  if (!offers.length) return message;
+}
+
+function OfferList({
+  offers,
+  token,
+  action,
+  pending,
+}: {
+  offers: OpenShiftOffer[];
+  token?: string;
+  action: (form: FormData) => void;
+  pending: boolean;
+}) {
   return (
-    <section className="mb-6" aria-label="Open shifts">
-      {message}
-      <h2 className="mb-3 font-semibold">
-        Open shifts you can pick up <span className="text-slate-500">({offers.length})</span>
-      </h2>
-      <ul className="card divide-y divide-slate-100">
-        {offers.map((o) => (
-          <Offer key={o.released ? `r${o.shiftId}` : `${o.eventId}-${o.positionId}`} offer={o} token={token} action={action} pending={pending} />
-        ))}
-      </ul>
-    </section>
+    <ul className="card divide-y divide-slate-100">
+      {offers.map((o) => (
+        <Offer key={o.released ? `r${o.shiftId}` : `${o.eventId}-${o.positionId}`} offer={o} token={token} action={action} pending={pending} />
+      ))}
+    </ul>
   );
 }
 

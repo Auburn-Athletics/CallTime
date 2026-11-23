@@ -235,8 +235,7 @@ export async function updateMyProfile(form: FormData) {
     form.set("employeeTypeId", me.employeeTypeId == null ? "" : String(me.employeeTypeId));
     if (me.bannerId) form.set("bannerId", me.bannerId);
   }
-  const { notes, joinedOn, email, ...data } = await personFields(form);
-  void notes;
+  const { joinedOn, email, ...data } = await personFields(form);
   void joinedOn;
   const newEmail = email.trim().toLowerCase();
   const changing = newEmail !== (me.email ?? "").trim().toLowerCase();

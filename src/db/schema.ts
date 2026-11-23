@@ -813,6 +813,26 @@ export const shiftReminders = pgTable(
 export type NotifyChannel = (typeof notifyChannel.enumValues)[number];
 export type NotifyEvent = (typeof notifyEvent.enumValues)[number];
 
+// Private staff notes (Jake, 2026-11-20): what schedulers and administrators write about someone on Staff › Employees
+// and their profile. Employees never see them. They're kept in their own table, not on people, so they never travel
+// with a person's row to a screen employees see; only src/lib/data/staff-notes.ts reads them, for schedulers and up.
+export const staffNotes = pgTable(
+  "staff_notes",
+  {
+    id: serial("id").primaryKey(),
+    departmentId: departmentId(),
+    personId: integer("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    body: text("body").notNull(),
+    // Who saved it last; kept as a name too so it still reads after they're deleted.
+    updatedById: integer("updated_by_id").references(() => people.id, { onDelete: "set null" }),
+    updatedByName: text("updated_by_name"),
+    updatedAt: localTime("updated_at").notNull(),
+  },
+  (t) => [unique("staff_notes_department_person_unique").on(t.departmentId, t.personId)],
+);
+
 // Who changed what: crew changes, publishing, releases and pickups, time
 // sheet edits and approvals, roles and accounts. Shown on Admin settings › Activity.
 export const auditLog = pgTable(
