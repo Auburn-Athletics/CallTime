@@ -17,6 +17,7 @@ import {
   SESSION_COOKIE,
 } from "@/lib/session-token";
 import { rules } from "@/lib/rules";
+import { twoStepStatus } from "@/lib/two-step";
 
 /**
  * Passwords and Face ID (Jake, 2026-10-21): the emailed code signs someone in
@@ -154,7 +155,8 @@ let warnedNoAppUrl = false;
  * own Host header is only trusted on a local or test server, or (with a warning) a live one missing APP_URL.
  */
 export async function relyingParty() {
-  const configured = process.env.APP_URL?.trim() || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "");
+  const configured =
+    process.env.APP_URL?.trim() || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "");
   if (configured) {
     try {
       const url = new URL(configured);
@@ -221,15 +223,17 @@ export async function deviceName() {
   return "This device";
 }
 
-/** Profile › Sign-In: whether they have a password, and their Face ID devices. */
+/** Profile › Sign-In: whether they have a password, their Face ID devices, and their 2-step sign-in. */
 export async function signInMethods(personId: number) {
   const db = await getDb();
-  const [[saved], keys] = await Promise.all([
+  const [[saved], keys, twoStep] = await Promise.all([
     db.select({ setAt: passwords.setAt }).from(passwords).where(eq(passwords.personId, personId)),
     db.select().from(passkeys).where(eq(passkeys.personId, personId)).orderBy(passkeys.createdAt),
+    twoStepStatus(personId),
   ]);
   return {
     hasPassword: !!saved,
+    twoStep,
     keys: keys.map((k) => ({
       id: k.id,
       deviceName: k.deviceName,

@@ -17,10 +17,11 @@ import { hashCode, issueCode, minutesFromNow } from "@/lib/sign-in-codes";
 import { nowLocal } from "@/lib/time";
 import { allowFromAddress, allowHit } from "@/lib/rate-limit";
 import { isUniqueViolation } from "@/lib/db-errors";
+import { hasTwoStep, startSecondStep } from "@/lib/two-step";
 
 import { savePhoto, personFields, emailTaken, EMAIL_TAKEN } from "./shared";
 
-export type SignInState = { step: "email" | "code"; email?: string; error?: string; info?: string; testCode?: string } | null;
+export type SignInState = { step: "email" | "code" | "app"; email?: string; error?: string; info?: string; testCode?: string } | null;
 
 const MAX_CODE_ATTEMPTS = 5;
 const MAX_CODES_PER_15_MIN = 5;
@@ -133,11 +134,7 @@ async function firstAdmin(email: string) {
     .where(and(sql`lower(${people.email}) = ${email}`, isNull(people.removedAt)))
     .limit(1);
   if (existing) {
-    const [person] = await db
-      .update(people)
-      .set({ role: "admin", approved: true, active: true })
-      .where(eq(people.id, existing.id))
-      .returning();
+    const [person] = await db.update(people).set({ role: "admin", approved: true, active: true }).where(eq(people.id, existing.id)).returning();
     return person;
   }
   const [person] = await db
@@ -188,6 +185,11 @@ export async function verifySignInCode(_prev: SignInState, form: FormData): Prom
     .where(and(eq(loginCodes.id, latest.id), isNull(loginCodes.usedAt)))
     .returning({ id: loginCodes.id });
   if (!used) return again(CODE_FAILED);
+  // 2-Step Sign-In is on (Jake, 2026-11-20): the emailed code alone isn't enough, the authenticator app's code comes next.
+  if (await hasTwoStep(person.id)) {
+    await startSecondStep(person.id, form.get("reset") === "1" ? "reset" : "code");
+    return { step: "app", email };
+  }
   // Nobody becomes an administrator by signing in (security review, 2026-11-18): the first one comes from
   // ADMIN_EMAIL (firstAdmin above), and after that only an administrator makes another.
   await startSession(person.id);
@@ -233,8 +235,7 @@ export async function updateMyProfile(form: FormData) {
     form.set("employeeTypeId", me.employeeTypeId == null ? "" : String(me.employeeTypeId));
     if (me.bannerId) form.set("bannerId", me.bannerId);
   }
-  const { notes, joinedOn, email, ...data } = await personFields(form);
-  void notes;
+  const { joinedOn, email, ...data } = await personFields(form);
   void joinedOn;
   const newEmail = email.trim().toLowerCase();
   const changing = newEmail !== (me.email ?? "").trim().toLowerCase();

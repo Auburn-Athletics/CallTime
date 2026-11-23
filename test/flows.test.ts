@@ -110,6 +110,8 @@ describe("releasing and picking up shifts", () => {
     // Ben is already on the game, so he isn't offered it.
     expect((await data.openShiftsFor(d.ben.id, time.nowLocal())).some((o) => o.shiftId === shift.id)).toBe(false);
     expect((await data.openShiftsFor(d.cal.id, time.nowLocal())).some((o) => o.shiftId === shift.id && o.released)).toBe(true);
+    // The Released Shift Board never shows someone their own release.
+    expect((await data.openShiftsFor(d.ann.id, time.nowLocal())).some((o) => o.shiftId === shift.id)).toBe(false);
   });
 
   it("sends a pickup request an administrator approves, then blocks the releaser's time", async () => {
@@ -119,7 +121,9 @@ describe("releasing and picking up shifts", () => {
     expect((await shiftsOf(eventId)).find((s) => s.id === shift.id)!.personId).toBe(d.ann.id);
     expect((await data.openShiftsFor(d.cal.id, time.nowLocal())).find((o) => o.shiftId === shift.id)?.requested).toBe(true);
     // Ben is on the game already, so he can't ask for it.
-    expect((await as(d.ben.id, () => actions.pickUpShift(null, form({ token: d.ben.scheduleToken, released: "1", shiftId: shift.id }))))?.error).toBeTruthy();
+    expect(
+      (await as(d.ben.id, () => actions.pickUpShift(null, form({ token: d.ben.scheduleToken, released: "1", shiftId: shift.id }))))?.error,
+    ).toBeTruthy();
 
     const { releases } = await data.adminRequests(time.nowLocal());
     const release = releases.find((x) => x.shiftId === shift.id)!;

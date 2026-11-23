@@ -7,21 +7,15 @@ import { viewer } from "@/lib/permissions";
 import { ReleaseShift } from "@/components/release-shift";
 import { SwapShift } from "@/components/swap-shift";
 import { ScheduleLinkGone, SignInToChange } from "@/components/schedule-link-notice";
+import { SubscribeButtons } from "@/components/calendar-feed";
+import { calendarFeedPath, calendarToken } from "@/lib/calendar-feed";
 import { CrewList } from "@/components/crew-list";
 import { MatchupPreview } from "@/components/matchup-preview";
 import { ShiftDetails } from "@/components/shift-details";
 import { ShiftMore } from "@/components/shift-more";
 import { gameShiftDetails, listShiftDetailTemplates, shiftDetailsFor } from "@/lib/shift-details";
 import { sportOf } from "@/lib/matchup-sports";
-import {
-  getPhoto,
-  recentShiftsFor,
-  listShowTypes,
-  markShiftsSeen,
-  notificationsFor,
-  personByScheduleToken,
-  upcomingShiftsFor,
-} from "@/lib/data";
+import { getPhoto, recentShiftsFor, listShowTypes, markShiftsSeen, notificationsFor, personByScheduleToken, upcomingShiftsFor } from "@/lib/data";
 import { formatDay, formatTime, nowLocal, today } from "@/lib/time";
 
 export const metadata = { title: "My Schedule", robots: { index: false } };
@@ -56,7 +50,10 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
   const past = (await recentShiftsFor(person.id, day, 8)).filter((s) => s.status !== "declined");
   const typeById = new Map(showTypes.map((t) => [t.id, t]));
   const now = nowLocal();
-  const feed = `${(await headers()).get("host")}/my/${token}/calendar.ics`;
+  // The synced calendar link (Jake, 2026-11-20), separate from this link so it doesn't expire with it.
+  const h = await headers();
+  const calToken = await calendarToken(person);
+  const feed = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}${calToken ? calendarFeedPath(calToken) : `/my/${token}/calendar.ics`}`;
 
   return (
     <div className="mx-auto max-w-xl">
@@ -167,18 +164,8 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
         <p className="mt-1 text-sm text-slate-600">
           Subscribe once and your published shifts show up in your phone&apos;s calendar, and stay up to date when they change.
         </p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <a href={`webcal://${feed}`} className="btn-secondary">
-            Apple or Outlook Calendar
-          </a>
-          <a
-            href={`https://calendar.google.com/calendar/r?cid=${encodeURIComponent(`webcal://${feed}`)}`}
-            target="_blank"
-            rel="noreferrer"
-            className="btn-secondary"
-          >
-            Google Calendar
-          </a>
+        <div className="mt-3">
+          <SubscribeButtons feedUrl={feed} />
         </div>
       </section>
 

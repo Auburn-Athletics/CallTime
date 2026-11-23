@@ -26,29 +26,22 @@ import {
   shifts,
   showTypePositions,
   showTypes,
+  twoStep,
+  staffNotes,
   unavailability,
 } from "@/db/schema";
 import { startingHourly } from "@/lib/pay";
 import { audit } from "@/lib/audit";
-import { isAdmin, PermissionError, requireRole } from "@/lib/permissions";
+import { isAdmin, PermissionError, requireRole, viewer } from "@/lib/permissions";
+import { newCalendarToken } from "@/lib/calendar-feed";
 import { rateChanges } from "@/lib/payroll-rules";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { nowLocal, today } from "@/lib/time";
 import { joinCode, newJoinCode } from "@/lib/settings";
 import { allowFromAddress } from "@/lib/rate-limit";
+import { MAX_STAFF_NOTE } from "@/lib/data/staff-notes";
 
-import {
-  optional,
-  id,
-  personName,
-  formRates,
-  RateColumns,
-  savePhoto,
-  personFields,
-  saveQualifications,
-  NOT_RELEASED,
-  emailTaken,
-} from "./shared";
+import { optional, id, personName, formRates, RateColumns, savePhoto, personFields, saveQualifications, NOT_RELEASED, emailTaken } from "./shared";
 
 export async function createPerson(form: FormData) {
   await requireRole("admin");
@@ -327,7 +320,7 @@ type Tx = Parameters<Parameters<Awaited<ReturnType<typeof getDb>>["transaction"]
  * downloads of past periods still add up and still match the university's payroll records (those
  * downloads list both IDs; only administrators and the Payroll role see them). Everything else
  * personal is erased: contact details, birthday, graduation, notes, photo, sign-in (password,
- * passkeys, codes, push devices), notification settings, availability, leave notes, certification
+ * passkeys, 2-step keys, codes, push devices), notification settings, availability, leave notes, certification
  * card files and messages. Shifts still to come become open spots. See README › Data retention.
  */
 async function scrubPeople(tx: Tx, ids: number[], now: string) {
@@ -350,7 +343,19 @@ async function scrubPeople(tx: Tx, ids: number[], now: string) {
       scheduleToken: sql`replace(gen_random_uuid()::text, '-', '')`, // one each
     })
     .where(inArray(people.id, ids));
-  for (const table of [personPhotos, passwords, passkeys, loginCodes, pushSubscriptions, notificationOptOuts, availabilitySlots, notifications, unavailability])
+  for (const table of [
+    personPhotos,
+    passwords,
+    passkeys,
+    twoStep,
+    loginCodes,
+    pushSubscriptions,
+    notificationOptOuts,
+    availabilitySlots,
+    notifications,
+    unavailability,
+    staffNotes,
+  ])
     await tx.delete(table).where(inArray(table.personId, ids));
   await tx.delete(birthdayWishes).where(inArray(birthdayWishes.toPersonId, ids));
   await tx.update(leaveRequests).set({ notes: null }).where(inArray(leaveRequests.personId, ids));
@@ -450,9 +455,7 @@ export async function clearStaff(_prev: { error?: string; ok?: string } | null, 
     );
     const leaveOnly = ids.filter((x) => elsewhere.has(x));
     if (leaveOnly.length) {
-      await tx
-        .delete(departmentMembers)
-        .where(and(eq(departmentMembers.departmentId, departmentId), inArray(departmentMembers.personId, leaveOnly)));
+      await tx.delete(departmentMembers).where(and(eq(departmentMembers.departmentId, departmentId), inArray(departmentMembers.personId, leaveOnly)));
       await tx
         .update(shifts)
         .set({ personId: null, status: "open", seenAt: null, publishedAt: null, ...NOT_RELEASED })
@@ -504,8 +507,51 @@ export async function setPersonActive(form: FormData) {
 }
 
 /**
- * Gives someone a new My schedule link (and calendar feed), for when the old
- * one was shared or forwarded. The old link stops working right away.
+ * Private staff notes (Jake, 2026-11-20): the Notes box on Staff › Employees and on a profile. Schedulers and
+ * administrators only; employees never see them. Saving an empty box deletes the note.
+ */
+export async function saveStaffNote(
+  _prev: { error?: string; ok?: string; body?: string } | null,
+  form: FormData,
+): Promise<{ error?: string; ok?: string; body?: string }> {
+  const me = await requireRole("scheduler");
+  const personId = id.parse(form.get("personId"));
+  await requirePeopleHere(personId);
+  const body = String(form.get("body") ?? "")
+    .replace(/\r\n?/g, "\n")
+    .trim();
+  if (body.length > MAX_STAFF_NOTE) return { error: `Notes can be up to ${MAX_STAFF_NOTE.toLocaleString()} characters.` };
+  const db = await getDb();
+  const [person] = await db
+    .select({ id: people.id })
+    .from(people)
+    .where(and(eq(people.id, personId), isNull(people.removedAt)));
+  if (!person) return { error: "That person isn't on Staff anymore." };
+  const departmentId = (await currentDepartmentId()) ?? 1;
+  const name = await personName(personId);
+  if (!body) {
+    const gone = await db
+      .delete(staffNotes)
+      .where(and(eq(staffNotes.departmentId, departmentId), eq(staffNotes.personId, personId)))
+      .returning({ id: staffNotes.id });
+    // The note itself never goes in the activity log, which more people can read.
+    if (gone.length) await audit("person.notes", `Cleared ${name}'s staff notes.`, { personId });
+  } else {
+    const by = { updatedById: me.id, updatedByName: `${me.firstName} ${me.lastName}`, updatedAt: nowLocal() };
+    await db
+      .insert(staffNotes)
+      .values({ departmentId, personId, body, ...by })
+      .onConflictDoUpdate({ target: [staffNotes.departmentId, staffNotes.personId], set: { body, ...by } });
+    await audit("person.notes", `Updated ${name}'s staff notes.`, { personId });
+  }
+  revalidatePath("/staff");
+  revalidatePath(`/staff/${personId}`);
+  return { ok: "Saved", body };
+}
+
+/**
+ * Gives someone a new My schedule link, for when the old one was shared or forwarded. The old link (and the
+ * older calendar feed built on it) stops working right away; their synced calendar link isn't changed.
  */
 export async function resetScheduleLink(form: FormData) {
   await requireRole("admin");
@@ -520,6 +566,27 @@ export async function resetScheduleLink(form: FormData) {
     .returning({ firstName: people.firstName, lastName: people.lastName });
   if (person) await audit("person.link_reset", `Reset ${person.firstName} ${person.lastName}'s My schedule link.`, { personId });
   revalidatePath(`/staff/${personId}`);
+}
+
+/**
+ * Gives someone a new synced calendar link (Jake, 2026-11-20), for when the old one was shared. Anyone may reset
+ * their own (Profile); administrators may reset anyone's (Staff page). The old link stops working right away, so
+ * calendars subscribed to it stop updating until the new one is added.
+ */
+export async function resetCalendarLink(form: FormData) {
+  const me = await viewer();
+  if (!me) throw new PermissionError();
+  const raw = form.get("id");
+  const personId = raw ? id.parse(raw) : me.id;
+  if (personId !== me.id) {
+    await requireRole("admin");
+    await requirePeopleHere(personId);
+  }
+  await newCalendarToken(personId);
+  await audit("person.calendar_reset", personId === me.id ? "Reset their own calendar link." : `Reset ${await personName(personId)}'s calendar link.`, {
+    personId,
+  });
+  revalidatePath(personId === me.id ? "/profile" : `/staff/${personId}`);
 }
 
 /**
@@ -547,7 +614,8 @@ async function requireUnavailabilityScope(personId: number) {
           .limit(1)
       : [],
   ]);
-  if (!byPosition.length && !byShowType.length) throw new PermissionError("You can only change days for crew in the show types and positions you schedule.");
+  if (!byPosition.length && !byShowType.length)
+    throw new PermissionError("You can only change days for crew in the show types and positions you schedule.");
 }
 
 export async function addUnavailable(form: FormData) {

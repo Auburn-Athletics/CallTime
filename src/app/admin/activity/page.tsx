@@ -22,7 +22,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <Link href="/admin?section=records" className="mb-3 inline-block text-sm text-brand hover:underline">
+      <Link href="/admin?section=activity" className="mb-3 inline-block text-sm text-brand hover:underline">
         ‹ Admin settings
       </Link>
       <PageHeader title="Activity" subtitle="Who changed what: crews, publishing, releases and pickups, time sheets, staff, pay rates and leave." />

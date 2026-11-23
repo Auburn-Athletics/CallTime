@@ -25,6 +25,8 @@ const PUBLIC = [
   /^\/verify\/[\w-]+$/,
   /^\/join(\/|$)/,
   /^\/my\//,
+  // Synced calendar feeds (src/lib/calendar-feed.ts): calendar apps fetch them without signing in; the token is the key.
+  /^\/calendar\/[0-9a-f]{32}\.ics$/,
   // Photos check for themselves: a signed-in person, or a My schedule link opened on this browser.
   /^\/people\/\d+\/photo$/,
   /^\/brand\/(logo|background)$/,

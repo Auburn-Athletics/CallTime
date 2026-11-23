@@ -37,10 +37,11 @@ import { hashCode, issueCode } from "@/lib/sign-in-codes";
 import { currentPerson } from "@/lib/session";
 import { nowLocal, toDate, toLocal } from "@/lib/time";
 import { rules } from "@/lib/rules";
+import { hasTwoStep, startSecondStep } from "@/lib/two-step";
 
 type Result = { error?: string; ok?: string };
 /** A password sign-in that still needs the emailed code (administrators and schedulers). */
-export type PasswordResult = Result & { mfa?: { email: string; info: string; testCode?: string } };
+export type PasswordResult = Result & { mfa?: { email: string; info: string; testCode?: string }; twoStep?: boolean };
 
 const WRONG = "That email and password don't match. First time signing in, or forgot your password? Email yourself a code instead.";
 const locked = (minutes: number) => `Too many wrong passwords. Wait ${minutes} minutes, or email yourself a code to sign in now.`;
@@ -96,6 +97,11 @@ export async function signInWithPassword(_prev: PasswordResult | null, form: For
     return { error: WRONG };
   }
   await db.update(passwords).set({ failures: 0, lockedUntil: null }).where(eq(passwords.personId, person.id));
+  // 2-Step Sign-In is on (Jake, 2026-11-20): the authenticator app's code next, instead of an emailed one.
+  if (await hasTwoStep(person.id)) {
+    await startSecondStep(person.id, "password");
+    return { twoStep: true };
+  }
   // Administrators and schedulers: a password alone isn't enough; the emailed code finishes signing in
   // (verifySignInCode). Face ID and Microsoft sign-in are strong on their own and skip this.
   if (person.role !== "employee") {

@@ -19,6 +19,7 @@ const DEPARTMENT = [
   "audit_log",
   "certifications",
   "achievements",
+  "staff_notes",
 ];
 
 /** Rows that belong to a department through the row they hang off (a show type, position, event, shift or poll). */
@@ -55,6 +56,7 @@ const SCHOOL = [
   "passwords",
   "passkeys",
   "passkey_challenges",
+  "two_step",
   "login_codes",
   "push_subscriptions",
   "notification_opt_outs",

@@ -10,7 +10,7 @@ import { today } from "@/lib/time";
 import { neutralize } from "@/lib/csv";
 
 /** Sign-in secrets and device addresses: never in the export. */
-const LEFT_OUT_TABLES = new Set(["passwords", "passkeys", "login_codes", "push_subscriptions", "rate_limits"]);
+const LEFT_OUT_TABLES = new Set(["passwords", "passkeys", "two_step", "login_codes", "push_subscriptions", "rate_limits"]);
 /** Columns that are secret links or codes. Files (photos, documents, certification cards) are left out too. */
 const LEFT_OUT_COLUMNS = new Set(["schedule_token", "schedule_token_hash", "code_hash"]);
 /** Settings that hold keys and passwords for other services: any name containing one of these words, or ending in "key". */
@@ -37,8 +37,9 @@ const SITE_TABLES = new Set(["app_settings", "employee_types", "custom_roles", "
 function departmentFilter(name: string, cols: Record<string, AnyPgColumn>, departmentId: number): SQL | undefined | null {
   const s = schema;
   const members = sql`(select ${s.departmentMembers.personId} from ${s.departmentMembers} where ${s.departmentMembers.departmentId} = ${departmentId})`;
-  const ofDept = (t: typeof s.events | typeof s.shifts | typeof s.showTypes | typeof s.polls | typeof s.achievements | typeof s.positions | typeof s.certifications) =>
-    sql`(select ${t.id} from ${t} where ${t.departmentId} = ${departmentId})`;
+  const ofDept = (
+    t: typeof s.events | typeof s.shifts | typeof s.showTypes | typeof s.polls | typeof s.achievements | typeof s.positions | typeof s.certifications,
+  ) => sql`(select ${t.id} from ${t} where ${t.departmentId} = ${departmentId})`;
   const byName = new Map(Object.values(cols).map((c) => [c.name, c]));
   const col = (n: string) => byName.get(n);
   if (col("department_id")) return eq(col("department_id")!, departmentId);

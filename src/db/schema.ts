@@ -164,9 +164,11 @@ export const people = pgTable(
     // after scheduleTokenCreatedAt. A database trigger keeps both in step with the token, and gives a new token
     // when someone is turned off or removed (drizzle/0062). The plaintext token stays for building links in emails.
     scheduleTokenHash: text("schedule_token_hash").notNull().default(""),
-    scheduleTokenCreatedAt: localTime("schedule_token_created_at")
-      .notNull()
-      .default(sql`localtimestamp`),
+    scheduleTokenCreatedAt: localTime("schedule_token_created_at").notNull().default(sql`localtimestamp`),
+    // Synced calendar feed (Jake, 2026-11-20): its own private link, looked up by this SHA-256 hash; the token is
+    // kept encrypted so Profile can show it again. Empty until first needed; cleared when turned off or removed (drizzle/0067).
+    calendarToken: text("calendar_token"),
+    calendarTokenHash: text("calendar_token_hash"),
     // Every sign-in carries this number; raising it signs them out everywhere (security review, 2026-11-18).
     // Disabling or deleting someone raises it too (the people_end_sessions trigger, migration 0061).
     sessionVersion: integer("session_version").notNull().default(0),
@@ -180,6 +182,7 @@ export const people = pgTable(
       .on(sql`lower(${t.email})`)
       .where(sql`${t.email} IS NOT NULL AND ${t.removedAt} IS NULL`),
     uniqueIndex("people_schedule_token_hash").on(t.scheduleTokenHash),
+    uniqueIndex("people_calendar_token_hash").on(t.calendarTokenHash),
   ],
 );
 
@@ -762,6 +765,24 @@ export const passkeys = pgTable("passkeys", {
   lastUsedAt: localTime("last_used_at"),
 });
 
+// 2-Step Sign-In with an authenticator app (Jake, 2026-11-20; src/lib/two-step.ts), one row per person.
+// The secret is encrypted (src/lib/secret-box.ts); backup codes are kept only as hashes, each removed once used.
+export const twoStep = pgTable("two_step", {
+  personId: integer("person_id")
+    .primaryKey()
+    .references(() => people.id, { onDelete: "cascade" }),
+  secret: text("secret").notNull(),
+  // Null while it's being set up (the app's first code not yet typed); 2-step is on once it's set.
+  confirmedAt: localTime("confirmed_at"),
+  // The 30-second step of the last app code that worked, so a code can't be used twice.
+  lastStep: integer("last_step").notNull().default(0),
+  backupCodes: text("backup_codes")
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
+  createdAt: localTime("created_at").notNull(),
+});
+
 // Face ID challenges (security review, 2026-11-18): each one works once, for a few minutes.
 // The browser's cookie only names the row.
 export const passkeyChallenges = pgTable(
@@ -794,6 +815,26 @@ export const shiftReminders = pgTable(
 
 export type NotifyChannel = (typeof notifyChannel.enumValues)[number];
 export type NotifyEvent = (typeof notifyEvent.enumValues)[number];
+
+// Private staff notes (Jake, 2026-11-20): what schedulers and administrators write about someone on Staff › Employees
+// and their profile. Employees never see them. They're kept in their own table, not on people, so they never travel
+// with a person's row to a screen employees see; only src/lib/data/staff-notes.ts reads them, for schedulers and up.
+export const staffNotes = pgTable(
+  "staff_notes",
+  {
+    id: serial("id").primaryKey(),
+    departmentId: departmentId(),
+    personId: integer("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    body: text("body").notNull(),
+    // Who saved it last; kept as a name too so it still reads after they're deleted.
+    updatedById: integer("updated_by_id").references(() => people.id, { onDelete: "set null" }),
+    updatedByName: text("updated_by_name"),
+    updatedAt: localTime("updated_at").notNull(),
+  },
+  (t) => [unique("staff_notes_department_person_unique").on(t.departmentId, t.personId)],
+);
 
 // Who changed what: crew changes, publishing, releases and pickups, time
 // sheet edits and approvals, roles and accounts. Shown on Admin settings › Activity.

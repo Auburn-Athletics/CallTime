@@ -202,7 +202,7 @@ export const HELP: HelpTopic[] = [
       },
       {
         q: "How do I back up our data?",
-        a: "Admin settings › Records › Export All Data downloads everything as one spreadsheet.",
+        a: "Admin settings › Your Data › Export All Data downloads everything as one spreadsheet.",
       },
     ],
   },
