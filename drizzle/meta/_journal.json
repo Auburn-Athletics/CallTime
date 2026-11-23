@@ -477,6 +477,13 @@
       "when": 1792940700600,
       "tag": "0067_calendar_feed",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1792940700700,
+      "tag": "0068_season_templates",
+      "breakpoints": true
     }
   ]
 }

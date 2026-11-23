@@ -10,6 +10,11 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 export const CHANGES: Change[] = [
   {
     date: "2026-11-21",
+    for: "scheduler",
+    text: "Season Templates: save what every game of a sport's season has in common (show types, sport, game name, crew call before the start, length, venue, network) on Schedule › Import Schedule. Then import the whole season from a file of just dates, opponents and start times, or from the sport's calendar (.ics) on the athletics site. Away games and TBA times are left out.",
+  },
+  {
+    date: "2026-11-21",
     for: "all",
     text: "My Calendar Feed on Profile: subscribe once in Apple, Google or Outlook Calendar and your published shifts stay in sync on their own, including moved and removed shifts. It has its own private link that no longer expires after a year, a Copy Link button, and Reset Calendar Link if it was shared. Calendars already subscribed keep working.",
   },

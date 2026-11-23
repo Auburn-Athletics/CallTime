@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { PageHeader } from "@/components/ui";
-import { requirePage } from "@/lib/permissions";
+import { canManageGames, requirePage } from "@/lib/permissions";
+import { listSeasonTemplates } from "@/lib/data";
 import { GAME_COLUMNS } from "@/lib/game-import";
+import { SEASON_COLUMNS } from "@/lib/season-import";
 import { SCHEDULE_COLUMNS } from "@/lib/schedule-import";
 import { ImportGames } from "./import-games";
 
@@ -19,13 +21,17 @@ const template = (kind: string, format: string, label: string) => (
  * with no crew yet, from an Excel or CSV file.
  */
 export default async function ImportSchedulePage() {
-  await requirePage("scheduler");
+  const viewer = await requirePage("scheduler");
+  const templates = (await listSeasonTemplates()).filter((t) => canManageGames(viewer, t.showTypeId)).map((t) => ({ id: t.id, name: t.name }));
   return (
     <div className="max-w-3xl">
       <Link href="/schedule" className="mb-3 inline-block text-sm text-brand hover:underline">
         ‹ Schedule
       </Link>
-      <PageHeader title="Import Schedule" subtitle="Add games and crews from an Excel (.xlsx) or CSV file." />
+      <PageHeader
+        title="Import Schedule"
+        subtitle="Add games and crews from an Excel (.xlsx) or CSV file, or a whole season from a sport's calendar (.ics)."
+      />
       <div className="mb-4 space-y-3 text-sm text-slate-600">
         <div className="card space-y-1.5 p-4">
           <h2 className="font-semibold text-slate-900">A Schedule With Crews</h2>
@@ -57,12 +63,29 @@ export default async function ImportSchedulePage() {
             <span className="text-slate-500"> · Columns: {GAME_COLUMNS.map((c) => c.header).join(", ")}</span>
           </p>
         </div>
+        <div className="card space-y-1.5 p-4">
+          <h2 className="font-semibold text-slate-900">A Whole Season From a Template</h2>
+          <p>
+            Save a <strong>Season Template</strong> for each sport once: its show types, sport, how games are named, crew call before the start, game
+            length, venue and network. Then pick the template below and choose a file with just <strong>Date</strong>, <strong>Opponent</strong> and{" "}
+            <strong>Time</strong>, like the schedule the athletics site publishes. Copy it into the Excel template, or download the sport&apos;s
+            calendar (.ics) from the athletics site and import that as it is. Away and neutral-site games are left out when the template says home
+            games only, and games with a TBA time wait until you import the file again.
+          </p>
+          <p>
+            <Link href="/schedule/import/seasons" className="font-medium text-brand hover:underline">
+              {templates.length ? `Season Templates (${templates.length})` : "Add a Season Template"}
+            </Link>
+            {" · "}Template: {template("season", "xlsx", "Excel")} · {template("season", "csv", "CSV")}
+            <span className="text-slate-500"> · Columns: {SEASON_COLUMNS.map((c) => c.header).join(", ")}</span>
+          </p>
+        </div>
         <p>
           Show types, positions and times must match what&apos;s in CallTime. Times like 5:30 PM or 17:30 both work; an end before the call time is
           after midnight.
         </p>
       </div>
-      <ImportGames />
+      <ImportGames templates={templates} />
     </div>
   );
 }

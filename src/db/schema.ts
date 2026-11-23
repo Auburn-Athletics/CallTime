@@ -1119,6 +1119,34 @@ export const shiftDetailTemplates = pgTable(
   (t) => [uniqueIndex("shift_detail_templates_key").on(t.showTypeId, sql`lower(${t.sport})`)],
 );
 
+// Season Templates (Jake, 2026-11-20): what every game of a season has in common, so a season imports from a
+// file of dates, opponents and start times (or the sport's .ics calendar). Times are minutes.
+export const seasonTemplates = pgTable(
+  "season_templates",
+  {
+    id: serial("id").primaryKey(),
+    showTypeId: integer("show_type_id")
+      .notNull()
+      .references(() => showTypes.id, { onDelete: "cascade" }),
+    /** A second crew on every game, like New Game's second show type. */
+    showTypeId2: integer("show_type_id2").references(() => showTypes.id, { onDelete: "set null" }),
+    name: text("name").notNull(),
+    sport: text("sport").notNull().default(""),
+    /** Put before the opponent to name each game, e.g. "Baseball vs." gives "Baseball vs. Florida". */
+    gamePrefix: text("game_prefix").notNull().default(""),
+    /** Crew call, in minutes before the start. */
+    callBefore: integer("call_before").notNull().default(120),
+    /** Minutes from the start to the end. */
+    length: integer("length").notNull().default(180),
+    venue: text("venue").notNull().default(""),
+    outlet: text("outlet").notNull().default(""),
+    /** Leave away and neutral-site games out of the import. */
+    homeOnly: boolean("home_only").notNull().default(true),
+    updatedAt: timestamp("updated_at", { mode: "string" }).notNull().defaultNow(),
+  },
+  (t) => [index("season_templates_show_type").on(t.showTypeId)],
+);
+
 // Shift Details for one game (Jake, 2026-11-01): anything filled in wins over the show type's templates.
 export const eventShiftDetails = pgTable("event_shift_details", {
   eventId: integer("event_id")

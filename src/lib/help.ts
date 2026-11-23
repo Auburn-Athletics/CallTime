@@ -114,7 +114,7 @@ export const HELP: HelpTopic[] = [
     items: [
       {
         q: "How do I add a game?",
-        a: "On Schedule, tap + Add Game or a day's +. Pick the show type and it fills in the positions that show type needs. Tools › Import Schedule adds a whole season from a spreadsheet.",
+        a: "On Schedule, tap + Add Game or a day's +. Pick the show type and it fills in the positions that show type needs. Tools › Import Schedule adds a whole season from a spreadsheet, or with a Season Template from just dates, opponents and start times (or the sport’s .ics calendar).",
       },
       {
         q: "How do I pick a crew?",
