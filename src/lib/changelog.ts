@@ -9,6 +9,11 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-11-20",
+    for: "employee",
+    text: "Your Dashboard now has a Released Shift Board. It lists shifts coworkers released that you can work: you're qualified for the position, free for the whole shift, not already on that game, and under your weekly hours. Tap Pick Up to ask for one.",
+  },
+  {
     date: "2026-11-21",
     for: "admin",
     text: "Disable Account: each person's profile now has a Disable Account button at the top, shown only to administrators. A disabled person is signed out right away and can't sign in, be scheduled or clock in. Enable Account brings them back.",
