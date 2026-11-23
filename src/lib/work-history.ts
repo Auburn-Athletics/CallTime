@@ -2,7 +2,7 @@ import "server-only";
 import { and, eq, isNull, lt } from "drizzle-orm";
 import { timingSafeEqual } from "node:crypto";
 import { getDb } from "@/db";
-import { events, people, positions, shifts, showTypes } from "@/db/schema";
+import { events, people, positions, shifts, showTypes, workHistory as importedHistory } from "@/db/schema";
 import { achievementsOf } from "@/lib/achievements";
 import { certsOfPerson } from "@/lib/certifications";
 import { sportOf } from "@/lib/matchup-sports";
@@ -35,7 +35,7 @@ export async function workHistory(personId: number, now: string, day: string): P
   const db = await getDb();
   const [person] = await db.select().from(people).where(eq(people.id, personId));
   if (!person) return null;
-  const [rows, certs, earned, branding] = await Promise.all([
+  const [rows, certs, earned, branding, before] = await Promise.all([
     db
       .select({
         eventId: shifts.eventId,
@@ -54,6 +54,18 @@ export async function workHistory(personId: number, now: string, day: string): P
     certsOfPerson(personId),
     achievementsOf(personId),
     getBranding(),
+    // Shifts worked before CallTime, imported from Humanity (Import Work History, 2026-11-23).
+    db
+      .select({
+        day: importedHistory.day,
+        startsAt: importedHistory.startsAt,
+        minutes: importedHistory.minutes,
+        positionName: importedHistory.positionName,
+        title: importedHistory.title,
+        showTypeName: importedHistory.showTypeName,
+      })
+      .from(importedHistory)
+      .where(and(eq(importedHistory.personId, personId), lt(importedHistory.day, day))),
   ]);
   const count = <K extends string>(m: Map<K, number>, k: K) => m.set(k, (m.get(k) ?? 0) + 1);
   const byPosition = new Map<string, number>();
@@ -74,6 +86,21 @@ export async function workHistory(personId: number, now: string, day: string): P
     if (sport) count(bySport, sport.label);
     if (r.showTypeName) count(byShow, r.showTypeName);
   }
+  const pastGames = new Set<string>();
+  for (const r of before) {
+    const at = r.startsAt ?? `${r.day} 00:00:00`;
+    hours += r.minutes / 60;
+    if (r.positionName) count(byPosition, r.positionName);
+    if (!first || at < first) first = at;
+    if (!last || at > last) last = at;
+    // A game is a shift title on a day; a shift with no title is its own.
+    const game = r.title ? `${r.day}|${r.title.toLowerCase()}` : `${at}|${pastGames.size}`;
+    if (pastGames.has(game)) continue;
+    pastGames.add(game);
+    const sport = r.title ? sportOf({ title: r.title, sport: null, showTypeName: r.showTypeName || null }) : null;
+    if (sport) count(bySport, sport.label);
+    if (r.showTypeName) count(byShow, r.showTypeName);
+  }
   const sorted = (m: Map<string, number>) =>
     [...m.entries()].map(([name, n]) => ({ name, count: n })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
   return {
@@ -81,8 +108,8 @@ export async function workHistory(personId: number, now: string, day: string): P
     department: branding.departmentName ?? "CallTime",
     first,
     last,
-    games: games.size,
-    shifts: rows.length,
+    games: games.size + pastGames.size,
+    shifts: rows.length + before.length,
     hours: Math.round(hours * 10) / 10,
     positions: sorted(byPosition),
     sports: sorted(bySport).map(({ name, count }) => ({ label: name, count })),

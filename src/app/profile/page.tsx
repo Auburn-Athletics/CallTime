@@ -11,7 +11,8 @@ import { NotificationSettings } from "@/components/notification-settings";
 import { notifyPrefs } from "@/lib/notify";
 import { vapidKeys } from "@/lib/push";
 import { currentPerson } from "@/lib/session";
-import { getPerson, SCHEDULE_LINK_DAYS } from "@/lib/data";
+import { getPerson, SCHEDULE_LINK_DAYS, workHistoryFor } from "@/lib/data";
+import { WorkHistorySection } from "@/components/work-history";
 import { addDays, formatDay, today } from "@/lib/time";
 import { headers } from "next/headers";
 import { profileData, ShiftSections } from "@/app/staff/[id]/profile-parts";
@@ -46,7 +47,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
   const linkUntil = addDays(me.scheduleTokenCreatedAt.slice(0, 10), SCHEDULE_LINK_DAYS);
-  const [prefs, { publicKey }, data, signIn, certs, missingCerts, earned, season, calToken] = await Promise.all([
+  const [prefs, { publicKey }, data, signIn, certs, missingCerts, earned, season, calToken, pastWork] = await Promise.all([
     notifyPrefs(me.id),
     vapidKeys(),
     profileData(person, day),
@@ -56,6 +57,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
     achievementsOf(me.id),
     seasonStats(me.id, nowLocal()),
     calendarToken(person),
+    workHistoryFor(me.id),
   ]);
 
   return (
@@ -201,6 +203,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
           </section>
           <DownloadShifts day={day} joinedOn={me.joinedOn} />
           <ShiftSections data={data} day={day} scheduleHref={`/my/${me.scheduleToken}`} own />
+          <WorkHistorySection rows={pastWork} />
         </div>
       </div>
     </>

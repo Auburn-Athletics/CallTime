@@ -3,7 +3,7 @@ import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { inDepartment } from "@/lib/department";
 import { type AchievementRule, achievements, appSettings, birthdayWishes, people, personAchievements, positions, showTypes } from "@/db/schema";
-import { lateAvailability, punchesBetween, scheduledHours } from "@/lib/data";
+import { historyWorked, lateAvailability, punchesBetween, scheduledHours } from "@/lib/data";
 import { features } from "@/lib/features";
 import { notify } from "@/lib/notify";
 import { availabilityDueDates } from "@/lib/settings";
@@ -152,28 +152,44 @@ type Worked = {
   showTypeId: number | null;
   showTypeName: string | null;
   endsAt: string;
+  /** Worked before CallTime and imported from Humanity (Work History): counts, but is never announced. */
+  imported?: boolean;
 };
 
 /** Shifts people worked from a day up to now: published and over, and clocked in for when employees clock in. */
 async function workedShifts(fromDay: string): Promise<Worked[]> {
   const now = nowLocal();
   const until = addDays(today(), 1);
-  const [scheduled, punches] = await Promise.all([
+  const [scheduled, punches, before] = await Promise.all([
     scheduledHours(fromDay, until),
     features().clockIn ? punchesBetween(addDays(fromDay, -1), until, { finishedOnly: true }) : null,
+    historyWorked(fromDay),
   ]);
   const clocked = punches && new Set(punches.map((p) => p.shiftId).filter(Boolean));
-  return scheduled
-    .filter((s) => s.published && s.endsAt <= now && (!clocked || clocked.has(s.shiftId)))
-    .map((s) => ({
-      shiftId: s.shiftId,
-      personId: s.personId,
-      positionId: s.positionId,
-      positionName: s.positionName,
-      showTypeId: s.showTypeId,
-      showTypeName: s.showTypeName,
-      endsAt: s.endsAt,
-    }));
+  return [
+    ...scheduled
+      .filter((s) => s.published && s.endsAt <= now && (!clocked || clocked.has(s.shiftId)))
+      .map((s) => ({
+        shiftId: s.shiftId,
+        personId: s.personId,
+        positionId: s.positionId,
+        positionName: s.positionName,
+        showTypeId: s.showTypeId,
+        showTypeName: s.showTypeName,
+        endsAt: s.endsAt,
+      })),
+    // Imported shifts only count toward a position when their position matched one of CallTime's.
+    ...before.map((h) => ({
+      shiftId: -h.id,
+      personId: h.personId,
+      positionId: h.positionId ?? -1,
+      positionName: h.positionName,
+      showTypeId: h.showTypeId,
+      showTypeName: h.showTypeName || null,
+      endsAt: h.endsAt,
+      imported: true,
+    })),
+  ];
 }
 
 /**
@@ -181,7 +197,7 @@ async function workedShifts(fromDay: string): Promise<Worked[]> {
  * reminders at most once an hour, and right after an administrator saves an achievement
  * (`onlyId`, `force`). Returns how many were unlocked.
  */
-export async function checkAchievements(opts: { onlyId?: number; force?: boolean; rule?: AchievementRule } = {}) {
+export async function checkAchievements(opts: { onlyId?: number; force?: boolean; rule?: AchievementRule; quiet?: boolean } = {}) {
   const db = await getDb();
   const now = nowLocal();
   if (!opts.force) {
@@ -227,8 +243,9 @@ export async function checkAchievements(opts: { onlyId?: number; force?: boolean
       await db.select({ a: personAchievements.achievementId, p: personAchievements.personId, r: personAchievements.ref }).from(personAchievements)
     ).map((h) => `${h.a}:${h.p}:${h.r}`),
   );
+  // After a Work History import (`quiet`), whatever it unlocks arrives without a notice.
   const give = async (a: (typeof list)[number], personId: number, o: Parameters<typeof unlock>[2]) =>
-    !have.has(`${a.id}:${personId}:${o.ref ?? ""}`) && (await unlock(a, personId, o));
+    !have.has(`${a.id}:${personId}:${o.ref ?? ""}`) && (await unlock(a, personId, opts.quiet ? { ...o, announce: false } : o));
 
   for (const a of list) {
     // A show type deleted since is left out; with none left the achievement counts any show type.
@@ -246,9 +263,9 @@ export async function checkAchievements(opts: { onlyId?: number; force?: boolean
       }
       for (const [personId, shifts] of byPerson) {
         if (shifts.length < need) continue;
-        const reached = shifts.map((s) => s.endsAt).sort()[need - 1];
+        const reached = [...shifts].sort((x, y) => x.endsAt.localeCompare(y.endsAt))[need - 1];
         const detail = ref ? (a.period === "calendar_year" ? ref : `${ref} school year`) : null;
-        if (await give(a, personId, { ref, detail, announce: reached >= recent })) unlocked++;
+        if (await give(a, personId, { ref, detail, announce: !reached.imported && reached.endsAt >= recent })) unlocked++;
       }
     } else if (a.rule === "first_position") {
       const first = new Map<string, Worked>();
@@ -258,8 +275,9 @@ export async function checkAchievements(opts: { onlyId?: number; force?: boolean
         if (!first.has(key)) first.set(key, w);
       }
       for (const w of first.values()) {
+        if (w.positionId < 0) continue;
         const detail = `${w.positionName}${types.size && w.showTypeName ? ` on ${w.showTypeName}` : ""}`;
-        if (await give(a, w.personId, { ref: String(w.positionId), detail, announce: w.endsAt >= recent })) unlocked++;
+        if (await give(a, w.personId, { ref: String(w.positionId), detail, announce: !w.imported && w.endsAt >= recent })) unlocked++;
       }
     } else if (a.rule === "availability") {
       if (!features().availability || !features().availabilityDue) continue;

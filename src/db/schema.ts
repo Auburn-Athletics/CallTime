@@ -164,7 +164,9 @@ export const people = pgTable(
     // after scheduleTokenCreatedAt. A database trigger keeps both in step with the token, and gives a new token
     // when someone is turned off or removed (drizzle/0062). The plaintext token stays for building links in emails.
     scheduleTokenHash: text("schedule_token_hash").notNull().default(""),
-    scheduleTokenCreatedAt: localTime("schedule_token_created_at").notNull().default(sql`localtimestamp`),
+    scheduleTokenCreatedAt: localTime("schedule_token_created_at")
+      .notNull()
+      .default(sql`localtimestamp`),
     // Synced calendar feed (Jake, 2026-11-20): its own private link, looked up by this SHA-256 hash; the token is
     // kept encrypted so Profile can show it again. Empty until first needed; cleared when turned off or removed (drizzle/0067).
     calendarToken: text("calendar_token"),
@@ -1174,4 +1176,44 @@ export const departmentMembers = pgTable(
     customRoleId: integer("custom_role_id").references(() => customRoles.id, { onDelete: "set null" }),
   },
   (t) => [primaryKey({ columns: [t.departmentId, t.personId] })],
+);
+
+// Work History (Jake, 2026-11-23): shifts people worked before CallTime, imported from Humanity's export by an
+// administrator, so each person's history is complete. Kept apart from `shifts` on purpose: these never reach
+// the Schedule, Payroll, Kronos, Time Clock, tardies or notifications. They count toward Hours worked, Shifts
+// worked and Achievements, and show on the person's profile. Names are kept as text because Humanity's
+// positions don't always match CallTime's; the ids are filled in when they do.
+export const workHistory = pgTable(
+  "work_history",
+  {
+    id: serial("id").primaryKey(),
+    departmentId: departmentId(),
+    personId: integer("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    day: date("day", { mode: "string" }).notNull(),
+    /** Null when the file only had the day and hours. */
+    startsAt: localTime("starts_at"),
+    endsAt: localTime("ends_at"),
+    minutes: integer("minutes").notNull(),
+    positionName: text("position_name").notNull().default(""),
+    positionId: integer("position_id").references(() => positions.id, { onDelete: "set null" }),
+    showTypeName: text("show_type_name").notNull().default(""),
+    showTypeId: integer("show_type_id").references(() => showTypes.id, { onDelete: "set null" }),
+    title: text("title").notNull().default(""),
+    location: text("location").notNull().default(""),
+    notes: text("notes").notNull().default(""),
+    source: text("source").notNull().default("Humanity"),
+    /** One import, so it can be undone as a whole. */
+    batch: text("batch").notNull(),
+    /** Day, start and position, so the same shift isn't imported twice. */
+    dedupeKey: text("dedupe_key").notNull(),
+    importedAt: localTime("imported_at").notNull(),
+    importedById: integer("imported_by_id").references(() => people.id, { onDelete: "set null" }),
+  },
+  (t) => [
+    unique("work_history_person_shift").on(t.departmentId, t.personId, t.dedupeKey),
+    index("work_history_person_day").on(t.personId, t.day),
+    index("work_history_batch").on(t.batch),
+  ],
 );

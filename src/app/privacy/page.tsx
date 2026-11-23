@@ -44,7 +44,8 @@ export default function PrivacyPage() {
         <li>
           <strong>Scheduling and time:</strong> your shifts, whether you&rsquo;ve seen them, availability, leave requests and their reasons, shift
           releases and pickups, and clock-in, break and clock-out times with any notes. CallTime keeps a history of changes to shifts and an activity
-          log of who changed what, so mistakes can be traced and fixed.
+          log of who changed what, so mistakes can be traced and fixed. An administrator can also import the shifts you worked before CallTime (dates,
+          times, hours, positions and shift names) from the scheduling app your department used before, so your work history is complete.
         </li>
         <li>
           <strong>Location, only if your department turns on Auto Clock-Out and you agree:</strong> the first time you&rsquo;re on the clock, CallTime

@@ -122,6 +122,9 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
           admin && (
             <>
               <ImportStaff />
+              <Link href="/staff/import-history" className="btn-secondary">
+                Import Work History
+              </Link>
               <Link href="/staff/new" className="btn-primary">
                 Add Person
               </Link>

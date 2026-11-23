@@ -89,10 +89,16 @@ function excelValue(v: ExcelJS.CellValue): Cell {
 }
 
 /** Every row of the first sheet that has something in it (or of a CSV), as cells. */
-export async function readGrid(file: File): Promise<Cell[][] | { error: string }> {
+export async function readGrid(
+  file: File,
+  limits: { bytes: number; rows: number } = { bytes: MAX_IMPORT_BYTES, rows: MAX_IMPORT_ROWS },
+): Promise<Cell[][] | { error: string }> {
   const name = file.name.toLowerCase();
-  // Size limits (security review, 2026-11-18), so one upload can't tie up the server.
-  if (file.size > MAX_IMPORT_BYTES) return { error: TOO_BIG };
+  // Size limits (security review, 2026-11-18), so one upload can't tie up the server. Work History takes a
+  // bigger file (years of everyone's shifts), set by its caller.
+  const TOO_BIG = `That file is over ${limits.bytes / 1024 / 1024} MB. Split it into smaller files and import them one at a time.`;
+  const TOO_MANY = `That file has more than ${limits.rows.toLocaleString("en-US")} rows. Split it into smaller files and import them one at a time.`;
+  if (file.size > limits.bytes) return { error: TOO_BIG };
   let grid: Cell[][];
   if (name.endsWith(".csv")) {
     grid = parseCsv((await file.text()).replace(/^﻿/, ""));
@@ -101,7 +107,7 @@ export async function readGrid(file: File): Promise<Cell[][] | { error: string }
     // An .xlsx is a zip: a small file can unpack to something huge, so its unpacked size is checked first.
     const unpacked = zipUnpackedSize(new Uint8Array(bytes));
     if (unpacked == null) return { error: "That Excel file couldn't be opened. Save it as .xlsx (not .xls) and try again." };
-    if (unpacked > MAX_UNPACKED_BYTES) return { error: TOO_BIG };
+    if (unpacked > Math.max(MAX_UNPACKED_BYTES, limits.bytes * 10)) return { error: TOO_BIG };
     const book = new ExcelJS.Workbook();
     try {
       await book.xlsx.load(bytes);
@@ -110,7 +116,7 @@ export async function readGrid(file: File): Promise<Cell[][] | { error: string }
     }
     const sheet = book.worksheets.find((s) => s.actualRowCount > 0);
     if (!sheet) return { error: "That spreadsheet is empty." };
-    if (sheet.actualRowCount > MAX_IMPORT_ROWS) return { error: TOO_MANY };
+    if (sheet.actualRowCount > limits.rows) return { error: TOO_MANY };
     grid = [];
     sheet.eachRow({ includeEmpty: true }, (row, n) => {
       const values = row.values as ExcelJS.CellValue[];
@@ -118,7 +124,7 @@ export async function readGrid(file: File): Promise<Cell[][] | { error: string }
     });
     grid = Array.from(grid, (r) => r ?? []);
   } else return { error: "Choose a .xlsx or .csv file." };
-  if (grid.filter((r) => r.some((c) => c != null && c !== "")).length > MAX_IMPORT_ROWS) return { error: TOO_MANY };
+  if (grid.filter((r) => r.some((c) => c != null && c !== "")).length > limits.rows) return { error: TOO_MANY };
   return grid;
 }
 
@@ -126,8 +132,6 @@ export async function readGrid(file: File): Promise<Cell[][] | { error: string }
 export const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
 export const MAX_IMPORT_ROWS = 5000;
 const MAX_UNPACKED_BYTES = 40 * 1024 * 1024;
-const TOO_BIG = "That file is over 2 MB. Split it into smaller files and import them one at a time.";
-const TOO_MANY = `That file has more than ${MAX_IMPORT_ROWS.toLocaleString("en-US")} rows. Split it into smaller files and import them one at a time.`;
 
 /** The total unpacked size of a zip's files, from its central directory; null when it isn't a zip. */
 export function zipUnpackedSize(b: Uint8Array): number | null {
