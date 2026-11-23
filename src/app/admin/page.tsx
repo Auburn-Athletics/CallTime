@@ -37,9 +37,7 @@ import { notifyTemplates } from "@/lib/notify";
 import { NotificationReadiness } from "./notification-readiness";
 import { NotifyTemplates } from "./notify-templates";
 
-
 export const metadata = { title: "Admin settings" };
-
 
 /**
  * Administrators only. Buttons like the Schedule tab's split the page (Jake,
@@ -53,8 +51,8 @@ export default async function AdminSettingsPage({
 }) {
   const me = await requirePage("admin");
   const { section: asked, group, a, sort } = await searchParams;
-  // Old links keep working: Activity and Your Data are now one Records tab (Jake, 2026-11-14).
-  const alias: Record<string, string> = { slack: "integration", activity: "records", data: "records" };
+  // Activity is its own tab again (Jake, 2026-11-20); links to the Records tab it was folded into on 2026-11-14 open it.
+  const alias: Record<string, string> = { slack: "integration", records: "activity" };
   const wanted = asked ? (alias[asked] ?? asked) : undefined;
   // With no tab picked, open on Setup until the needed steps are done, then on Customization.
   const fallback: Section = wanted ? "customization" : await setupDefault();
@@ -76,12 +74,8 @@ export default async function AdminSettingsPage({
       {section === "integration" && <IntegrationSection />}
       {section === "shift-details" && <ShiftDetailsSection />}
       {section === "achievements" && <AchievementTracker only={a} sort={sort} />}
-      {section === "records" && (
-        <>
-          <ActivitySection />
-          <DataSection meId={me.id} />
-        </>
-      )}
+      {section === "activity" && <ActivitySection />}
+      {section === "data" && <DataSection meId={me.id} />}
       {section === "setup" && <SetupSection />}
     </>
   );
@@ -296,6 +290,10 @@ async function ActivitySection() {
           See all ›
         </Link>
       </div>
+      <form action="/admin/activity" className="flex max-w-md gap-2 px-5 pt-4" role="search">
+        <input name="q" placeholder="Search a name, game or change" className="input" aria-label="Search activity" />
+        <button className="btn-secondary">Search</button>
+      </form>
       <ActivityList entries={recent} byDay />
       <div className="flex items-baseline justify-between gap-3 border-t border-slate-100 px-5 py-3">
         <p className="text-sm text-slate-500">
