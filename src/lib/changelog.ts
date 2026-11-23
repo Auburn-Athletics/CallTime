@@ -10,6 +10,16 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 export const CHANGES: Change[] = [
   {
     date: "2026-11-21",
+    for: "all",
+    text: "2-Step Sign-In: in Profile › Sign-In, turn it on and signing in with your password or an emailed code also asks for the 6-digit code from an authenticator app on your phone (Google Authenticator, Microsoft Authenticator, 1Password or the iPhone's Passwords app). You get 10 backup codes for a lost phone. Face ID sign-in doesn't need the extra code.",
+  },
+  {
+    date: "2026-11-21",
+    for: "admin",
+    text: "2-Step Sign-In for administrators and schedulers: with it on, the authenticator app's code replaces the emailed code after your password. If someone loses their phone and their backup codes, turn their 2-step sign-in off from their Staff page › Admin actions.",
+  },
+  {
+    date: "2026-11-21",
     for: "scheduler",
     text: "Staff › Employees has a Notes column: type in the box next to someone and press Save. Their profile has the same Notes box. Only schedulers and administrators see notes; employees never do. Notes typed on Edit Details before now moved here.",
   },

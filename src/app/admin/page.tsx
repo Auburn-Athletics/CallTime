@@ -375,7 +375,9 @@ async function SignInSection() {
         <p className="text-sm text-slate-500">
           CallTime doesn&apos;t make Face ID required. Face ID lives on one phone or computer, so an administrator who loses or replaces that device,
           or signs in somewhere new on game day, would be locked out with no way back in. Instead, a password plus the emailed code keeps every
-          account reachable, and a shorter administrator sign-in time above limits what a lost device can do.
+          account reachable, and a shorter administrator sign-in time above limits what a lost device can do. For more protection, anyone can turn on
+          2-Step Sign-In in Profile › Sign-In: signing in then also asks for a code from an authenticator app on their phone, instead of the emailed
+          code. If someone loses their phone and their backup codes, turn it off for them on their Staff page under Admin actions.
         </p>
       </section>
     </>

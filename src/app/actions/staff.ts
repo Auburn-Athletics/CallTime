@@ -26,6 +26,7 @@ import {
   shifts,
   showTypePositions,
   showTypes,
+  twoStep,
   staffNotes,
   unavailability,
 } from "@/db/schema";
@@ -39,18 +40,7 @@ import { joinCode, newJoinCode } from "@/lib/settings";
 import { allowFromAddress } from "@/lib/rate-limit";
 import { MAX_STAFF_NOTE } from "@/lib/data/staff-notes";
 
-import {
-  optional,
-  id,
-  personName,
-  formRates,
-  RateColumns,
-  savePhoto,
-  personFields,
-  saveQualifications,
-  NOT_RELEASED,
-  emailTaken,
-} from "./shared";
+import { optional, id, personName, formRates, RateColumns, savePhoto, personFields, saveQualifications, NOT_RELEASED, emailTaken } from "./shared";
 
 export async function createPerson(form: FormData) {
   await requireRole("admin");
@@ -329,7 +319,7 @@ type Tx = Parameters<Parameters<Awaited<ReturnType<typeof getDb>>["transaction"]
  * downloads of past periods still add up and still match the university's payroll records (those
  * downloads list both IDs; only administrators and the Payroll role see them). Everything else
  * personal is erased: contact details, birthday, graduation, notes, photo, sign-in (password,
- * passkeys, codes, push devices), notification settings, availability, leave notes, certification
+ * passkeys, 2-step keys, codes, push devices), notification settings, availability, leave notes, certification
  * card files and messages. Shifts still to come become open spots. See README › Data retention.
  */
 async function scrubPeople(tx: Tx, ids: number[], now: string) {
@@ -352,7 +342,19 @@ async function scrubPeople(tx: Tx, ids: number[], now: string) {
       scheduleToken: sql`replace(gen_random_uuid()::text, '-', '')`, // one each
     })
     .where(inArray(people.id, ids));
-  for (const table of [personPhotos, passwords, passkeys, loginCodes, pushSubscriptions, notificationOptOuts, availabilitySlots, notifications, unavailability, staffNotes])
+  for (const table of [
+    personPhotos,
+    passwords,
+    passkeys,
+    twoStep,
+    loginCodes,
+    pushSubscriptions,
+    notificationOptOuts,
+    availabilitySlots,
+    notifications,
+    unavailability,
+    staffNotes,
+  ])
     await tx.delete(table).where(inArray(table.personId, ids));
   await tx.delete(birthdayWishes).where(inArray(birthdayWishes.toPersonId, ids));
   await tx.update(leaveRequests).set({ notes: null }).where(inArray(leaveRequests.personId, ids));
@@ -452,9 +454,7 @@ export async function clearStaff(_prev: { error?: string; ok?: string } | null, 
     );
     const leaveOnly = ids.filter((x) => elsewhere.has(x));
     if (leaveOnly.length) {
-      await tx
-        .delete(departmentMembers)
-        .where(and(eq(departmentMembers.departmentId, departmentId), inArray(departmentMembers.personId, leaveOnly)));
+      await tx.delete(departmentMembers).where(and(eq(departmentMembers.departmentId, departmentId), inArray(departmentMembers.personId, leaveOnly)));
       await tx
         .update(shifts)
         .set({ personId: null, status: "open", seenAt: null, publishedAt: null, ...NOT_RELEASED })
@@ -592,7 +592,8 @@ async function requireUnavailabilityScope(personId: number) {
           .limit(1)
       : [],
   ]);
-  if (!byPosition.length && !byShowType.length) throw new PermissionError("You can only change days for crew in the show types and positions you schedule.");
+  if (!byPosition.length && !byShowType.length)
+    throw new PermissionError("You can only change days for crew in the show types and positions you schedule.");
 }
 
 export async function addUnavailable(form: FormData) {

@@ -5,6 +5,7 @@ import { browserSupportsWebAuthn, platformAuthenticatorIsAvailable, startAuthent
 import { passkeyRegistrationOptions, passkeySignInOptions, removePasskey, savePasskey, setPassword, signInWithPasskey } from "@/app/auth-actions";
 import { confirmEmailChange, signOutEverywhere } from "@/app/actions";
 import { MIN_PASSWORD } from "@/lib/auth-rules";
+import { TwoStepSettings } from "@/components/two-step";
 
 /** What this device calls its built-in sign-in: Face ID on iPhone, Touch ID on a Mac, and so on. */
 export function useBiometricName() {
@@ -262,8 +263,18 @@ export function PasswordSetup({ firstName, hasPassword, next, min }: { firstName
 
 type Key = { id: string; deviceName: string; createdAt: string; lastUsed: string | null };
 
-/** Profile › Sign-In: change the password, and the devices that sign in with Face ID. */
-export function SignInSettings({ hasPassword, keys, min }: { hasPassword: boolean; keys: Key[]; min?: number }) {
+/** Profile › Sign-In: change the password, the devices that sign in with Face ID, and 2-step sign-in. */
+export function SignInSettings({
+  hasPassword,
+  keys,
+  min,
+  twoStep,
+}: {
+  hasPassword: boolean;
+  keys: Key[];
+  min?: number;
+  twoStep?: { on: boolean; backupLeft: number };
+}) {
   const [changing, setChanging] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [list, setList] = useState(keys);
@@ -351,6 +362,7 @@ export function SignInSettings({ hasPassword, keys, min }: { hasPassword: boolea
           }}
         />
       </div>
+      {twoStep && <TwoStepSettings on={twoStep.on} backupLeft={twoStep.backupLeft} />}
       {/* Security review (2026-11-18): a lost phone or a shared computer left signed in. */}
       <form action={signOutEverywhere} className="flex items-center justify-between gap-3 border-t border-slate-100 pt-4">
         <div>
