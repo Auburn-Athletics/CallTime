@@ -97,6 +97,23 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
               {!person.approved && <span className="rounded-full bg-amber-400 px-2 py-0.5 text-xs font-medium text-amber-950">Needs approval</span>}
             </p>
           </div>
+          {/* Disable Account up top on each profile, administrators only (Jake, 2026-11-20). setPersonActive checks it again. */}
+          {admin && person.approved && person.id !== me.id && (
+            <form action={setPersonActive}>
+              <input type="hidden" name="id" value={person.id} />
+              <input type="hidden" name="active" value={String(!person.active)} />
+              {person.active ? (
+                <ConfirmButton
+                  message={`Disable ${person.name}'s account? They're signed out right away, can't sign in, come off the schedule options and can't clock in. You can enable it again any time.`}
+                  className="rounded-lg bg-white/15 px-3 py-1.5 text-sm font-medium text-white ring-1 ring-white/30 hover:bg-white/25"
+                >
+                  Disable Account
+                </ConfirmButton>
+              ) : (
+                <button className="rounded-lg bg-white px-3 py-1.5 text-sm font-medium text-brand hover:bg-white/90">Enable Account</button>
+              )}
+            </form>
+          )}
         </div>
         <SegmentTabs
           label="Profile"
@@ -203,20 +220,20 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                   {person.active ? (
                     <span className="font-medium text-emerald-700">Enabled</span>
                   ) : (
-                    <span className="font-medium text-red-700">Disabled. They can&rsquo;t be scheduled or clock in.</span>
+                    <span className="font-medium text-red-700">Disabled. They can&rsquo;t sign in, be scheduled or clock in.</span>
                   )}
                   <form action={setPersonActive}>
                     <input type="hidden" name="id" value={person.id} />
                     <input type="hidden" name="active" value={String(!person.active)} />
                     {person.active ? (
                       <ConfirmButton
-                        message={`Disable ${person.name}'s account? They come off the schedule options and can't clock in. You can enable it again any time.`}
+                        message={`Disable ${person.name}'s account? They're signed out right away, can't sign in, come off the schedule options and can't clock in. You can enable it again any time.`}
                         className="font-medium text-red-700 hover:underline"
                       >
-                        Disable it
+                        Disable Account
                       </ConfirmButton>
                     ) : (
-                      <button className="font-medium text-brand hover:underline">Enable It</button>
+                      <button className="font-medium text-brand hover:underline">Enable Account</button>
                     )}
                   </form>
                   {person.removedAt && (
