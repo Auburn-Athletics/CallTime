@@ -3,7 +3,7 @@ import Link from "next/link";
 import { deleteDocument, updateDashboard, uploadDocument } from "@/app/actions";
 import { ClockCard } from "@/components/clock-card";
 import { ConfirmButton } from "@/components/confirm-button";
-import { OpenShifts } from "@/components/open-shifts";
+import { OpenShifts, ReleasedShiftBoard } from "@/components/open-shifts";
 import { Polls } from "@/components/polls";
 import { pollsFor, sendPollResults } from "@/lib/polls";
 import { signInMethods } from "@/lib/auth";
@@ -122,8 +122,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   // The month the birthday calendar shows: this month unless its arrows picked another.
   const { bmonth } = await searchParams;
   const month = bmonth && /^\d{4}-(0[1-9]|1[0-2])$/.test(bmonth) ? bmonth : day.slice(0, 7);
-  if (viewer.role === "employee")
-    return <EmployeeHome me={viewer} clock={clock} offers={offers} day={day} banner={banner} polls={pollsPanel} />;
+  if (viewer.role === "employee") return <EmployeeHome me={viewer} clock={clock} offers={offers} day={day} banner={banner} polls={pollsPanel} />;
   const [cookieJar, weatherOn, dept] = await Promise.all([cookies(), weatherEnabled(), dashboardDepartment()]);
   const ownLayout = !!cookieJar.get(PREFS_COOKIE)?.value;
   const saved = parsePrefs(cookieJar.get(PREFS_COOKIE)?.value, dept.start);
@@ -673,7 +672,8 @@ async function SharedFiles(admin: boolean) {
 
 /**
  * An employee's dashboard: the time clock, their next few shifts, then Game Day
- * Weather, Birthdays, Shared Files and Slack (Jake, 2026-10-14).
+ * Weather, Birthdays, Shared Files and Slack (Jake, 2026-10-14), with the Released Shift Board after any
+ * open shifts (Jake, 2026-11-20).
  */
 async function EmployeeHome({
   me,
@@ -766,7 +766,9 @@ async function EmployeeHome({
         </Link>
       )}
       {banner}
-      <OpenShifts offers={offers} />
+      {/* Released shifts get their own board (Jake, 2026-11-20); open spots stay in the list above it. */}
+      <OpenShifts offers={offers.filter((o) => !o.released)} />
+      {features().pickups && <ReleasedShiftBoard offers={offers.filter((o) => o.released)} />}
       <SwapRequests items={swaps} />
       {polls}
       <div className="mb-3 flex items-center justify-between">

@@ -223,14 +223,12 @@ export function QualificationFields({
   showTypes,
   positionIds = [],
   showTypeIds = [],
-  notes,
   joinedOn,
 }: {
   positions: Position[];
   showTypes: ShowType[];
   positionIds?: number[];
   showTypeIds?: number[];
-  notes?: string | null;
   joinedOn?: string;
 }) {
   // At least one position is required; while none is checked, the browser asks for one.
@@ -276,26 +274,23 @@ export function QualificationFields({
         </div>
       </fieldset>
       <input type="hidden" name="qualifications" value="1" />
-      <JoinedAndNotes notes={notes} joinedOn={joinedOn} />
+      <JoinedOn joinedOn={joinedOn} />
     </div>
   );
 }
 
-/** When someone joined the department, and the scheduler's private notes. */
-export function JoinedAndNotes({ notes, joinedOn }: { notes?: string | null; joinedOn?: string }) {
+/**
+ * When someone joined the department. (The private notes that used to sit under it moved to the Notes box on
+ * Staff › Employees and the profile, Jake 2026-11-20.)
+ */
+export function JoinedOn({ joinedOn }: { joinedOn?: string }) {
   return (
-    <>
-      <label className="sm:max-w-xs">
-        <span className="label">Joined the department</span>
-        <input type="date" name="joinedOn" defaultValue={joinedOn ?? ""} className="input" />
-        <span className="mt-1 block text-xs text-slate-500">
-          Set automatically to the day they sign up or are added. Change it for people who started earlier.
-        </span>
-      </label>
-      <label>
-        <span className="label">Scheduler notes</span>
-        <textarea name="notes" rows={2} defaultValue={notes ?? ""} className="input" />
-      </label>
-    </>
+    <label className="sm:max-w-xs">
+      <span className="label">Joined the department</span>
+      <input type="date" name="joinedOn" defaultValue={joinedOn ?? ""} className="input" />
+      <span className="mt-1 block text-xs text-slate-500">
+        Set automatically to the day they sign up or are added. Change it for people who started earlier.
+      </span>
+    </label>
   );
 }

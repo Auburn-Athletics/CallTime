@@ -166,7 +166,7 @@ const ENTRIES: SettingEntry[] = [
     title: "Face ID for Administrators",
     where: "Admin settings › Sign-In",
     href: A("sign-in", "face-id"),
-    words: "passkey touch id biometric two factor mfa",
+    words: "passkey touch id biometric two factor mfa 2-step authenticator app totp backup codes",
   },
   // Integration
   { title: "Weather", where: "Admin settings › Integration", href: A("integration", "weather"), words: "game day forecast city" },
@@ -180,8 +180,8 @@ const ENTRIES: SettingEntry[] = [
     words: "where to start pass dress code",
   },
   { title: "Achievements Tracker", where: "Admin settings › Achievements", href: "/admin?section=achievements", words: "badges earned" },
-  { title: "Activity", where: "Admin settings › Records", href: "/admin?section=records", words: "log history audit who changed" },
-  { title: "Your Data", where: "Admin settings › Records", href: "/admin?section=records#data", words: "export download backup clear staff" },
+  { title: "Activity", where: "Admin settings › Activity", href: "/admin?section=activity", words: "log history audit who changed" },
+  { title: "Your Data", where: "Admin settings › Your Data", href: "/admin?section=data", words: "export download backup clear staff" },
   // Elsewhere
   {
     title: "Employee Types",

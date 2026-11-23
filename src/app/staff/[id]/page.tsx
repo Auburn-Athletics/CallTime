@@ -24,6 +24,10 @@ import { Badges, GiveAchievementButton } from "@/components/achievements";
 import { achievementsOf, listAchievements } from "@/lib/achievements";
 import { calendarFeedPath, calendarToken } from "@/lib/calendar-feed";
 import { CalendarFeedCard } from "@/components/calendar-feed";
+import { TwoStepAdminRow } from "@/components/two-step-admin";
+import { twoStepStatus } from "@/lib/two-step";
+import { staffNotesFor } from "@/lib/data/staff-notes";
+import { StaffNoteBox } from "../staff-note";
 
 export default async function PersonPage({ params }: { params: Promise<{ id: string }> }) {
   const me = await requirePage("scheduler");
@@ -51,6 +55,8 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   ]);
   const futureOff = person.unavailable.filter((u) => u.day >= day);
   const history = admin ? await listAudit({ personId: person.id, limit: 25 }) : [];
+  const twoStepOn = admin && (await twoStepStatus(person.id)).on;
+  const note = (await staffNotesFor(me, [person.id])).get(person.id);
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
   // Their synced calendar link, for administrators to send or reset (Jake, 2026-11-20).
@@ -101,6 +107,23 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
               {!person.approved && <span className="rounded-full bg-amber-400 px-2 py-0.5 text-xs font-medium text-amber-950">Needs approval</span>}
             </p>
           </div>
+          {/* Disable Account up top on each profile, administrators only (Jake, 2026-11-20). setPersonActive checks it again. */}
+          {admin && person.approved && person.id !== me.id && (
+            <form action={setPersonActive}>
+              <input type="hidden" name="id" value={person.id} />
+              <input type="hidden" name="active" value={String(!person.active)} />
+              {person.active ? (
+                <ConfirmButton
+                  message={`Disable ${person.name}'s account? They're signed out right away, can't sign in, come off the schedule options and can't clock in. You can enable it again any time.`}
+                  className="rounded-lg bg-white/15 px-3 py-1.5 text-sm font-medium text-white ring-1 ring-white/30 hover:bg-white/25"
+                >
+                  Disable Account
+                </ConfirmButton>
+              ) : (
+                <button className="rounded-lg bg-white px-3 py-1.5 text-sm font-medium text-brand hover:bg-white/90">Enable Account</button>
+              )}
+            </form>
+          )}
         </div>
         <SegmentTabs
           label="Profile"
@@ -198,6 +221,20 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
             </div>
           </section>
 
+          {/* Private staff notes (Jake, 2026-11-20): schedulers and administrators only; employees never see them. */}
+          <section className="card p-4">
+            <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="font-semibold">Notes</h2>
+              <p className="text-xs text-slate-500">Only schedulers and administrators see these.</p>
+            </div>
+            <StaffNoteBox personId={person.id} name={person.name} body={note?.body ?? ""} rows={3} />
+            {note?.updatedByName && (
+              <p className="mt-1 text-xs text-slate-500">
+                Last saved by {note.updatedByName}, {formatDay(note.updatedAt)}
+              </p>
+            )}
+          </section>
+
           {admin && person.approved && (
             <section className="card">
               <h2 className="border-b border-slate-100 p-4 font-semibold">Admin actions</h2>
@@ -207,20 +244,20 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                   {person.active ? (
                     <span className="font-medium text-emerald-700">Enabled</span>
                   ) : (
-                    <span className="font-medium text-red-700">Disabled. They can&rsquo;t be scheduled or clock in.</span>
+                    <span className="font-medium text-red-700">Disabled. They can&rsquo;t sign in, be scheduled or clock in.</span>
                   )}
                   <form action={setPersonActive}>
                     <input type="hidden" name="id" value={person.id} />
                     <input type="hidden" name="active" value={String(!person.active)} />
                     {person.active ? (
                       <ConfirmButton
-                        message={`Disable ${person.name}'s account? They come off the schedule options and can't clock in. You can enable it again any time.`}
+                        message={`Disable ${person.name}'s account? They're signed out right away, can't sign in, come off the schedule options and can't clock in. You can enable it again any time.`}
                         className="font-medium text-red-700 hover:underline"
                       >
-                        Disable it
+                        Disable Account
                       </ConfirmButton>
                     ) : (
-                      <button className="font-medium text-brand hover:underline">Enable It</button>
+                      <button className="font-medium text-brand hover:underline">Enable Account</button>
                     )}
                   </form>
                   {person.removedAt && (
@@ -275,6 +312,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                     </dd>
                   </>
                 )}
+                <TwoStepAdminRow person={person} isMe={person.id === me.id} on={twoStepOn} />
               </dl>
             </section>
           )}

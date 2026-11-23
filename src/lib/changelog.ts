@@ -18,6 +18,36 @@ export const CHANGES: Change[] = [
     for: "admin",
     text: "Staff profiles › Admin actions now show each person's calendar link with Reset Calendar Link. Resetting someone's My schedule link no longer breaks their calendar.",
   },
+  {
+    date: "2026-11-21",
+    for: "all",
+    text: "2-Step Sign-In: in Profile › Sign-In, turn it on and signing in with your password or an emailed code also asks for the 6-digit code from an authenticator app on your phone (Google Authenticator, Microsoft Authenticator, 1Password or the iPhone's Passwords app). You get 10 backup codes for a lost phone. Face ID sign-in doesn't need the extra code.",
+  },
+  {
+    date: "2026-11-21",
+    for: "admin",
+    text: "2-Step Sign-In for administrators and schedulers: with it on, the authenticator app's code replaces the emailed code after your password. If someone loses their phone and their backup codes, turn their 2-step sign-in off from their Staff page › Admin actions.",
+  },
+  {
+    date: "2026-11-21",
+    for: "scheduler",
+    text: "Staff › Employees has a Notes column: type in the box next to someone and press Save. Their profile has the same Notes box. Only schedulers and administrators see notes; employees never do. Notes typed on Edit Details before now moved here.",
+  },
+  {
+    date: "2026-11-21",
+    for: "admin",
+    text: "Activity is back as its own tab in Admin settings: who changed what, grouped by day, with a search box and a See All page. Export All Data and Clear Staff are on their own Your Data tab again.",
+  },
+  {
+    date: "2026-11-20",
+    for: "employee",
+    text: "Your Dashboard now has a Released Shift Board. It lists shifts coworkers released that you can work: you're qualified for the position, free for the whole shift, not already on that game, and under your weekly hours. Tap Pick Up to ask for one.",
+  },
+  {
+    date: "2026-11-21",
+    for: "admin",
+    text: "Disable Account: each person's profile now has a Disable Account button at the top, shown only to administrators. A disabled person is signed out right away and can't sign in, be scheduled or clock in. Enable Account brings them back.",
+  },
   { date: "2026-11-18", for: "scheduler", text: "Staff › Sign-up link for new hires now has a Copy Link button, so you can paste the link straight into a text or email." },
   {
     date: "2026-11-18",

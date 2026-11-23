@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { requestSignInCode, verifySignInCode, type SignInState } from "@/app/actions";
 import { signInWithPassword } from "@/app/auth-actions";
 import { FaceIdSignIn, PasswordInput } from "@/components/sign-in-security";
+import { SecondStepForm } from "@/components/two-step";
 
 /**
  * Sign in (Jake, 2026-10-21): Face ID, or email and password. The emailed
@@ -22,6 +23,8 @@ export function SignInForm({ next }: { next: string }) {
 
 function PasswordSignIn({ next, email, setEmail, toCode }: { next: string; email: string; setEmail: (e: string) => void; toCode: () => void }) {
   const [state, signIn, pending] = useActionState(signInWithPassword, null);
+  // 2-Step Sign-In is on for them (Jake, 2026-11-20): the password was right, now the authenticator app's code.
+  if (state?.twoStep) return <SecondStepForm next={next} />;
   // Administrators and schedulers: the password was right, now the code emailed to them (security review, 2026-11-18).
   if (state?.mfa)
     return (
@@ -126,6 +129,8 @@ function CodeSignIn({ next, email, back }: { next: string; email: string; back: 
 /** The code box; a fresh one (no old error) each time a new code is sent. */
 function CodeStep({ sent, next, reset = true }: { sent: NonNullable<SignInState>; next: string; reset?: boolean }) {
   const [state, verify, verifying] = useActionState<SignInState, FormData>(verifySignInCode, null);
+  // The emailed code was right and 2-step sign-in is on: the authenticator app's code next.
+  if (state?.step === "app") return <SecondStepForm next={next} />;
   return (
     <form action={verify} className="space-y-4">
       <input type="hidden" name="email" value={sent.email} />

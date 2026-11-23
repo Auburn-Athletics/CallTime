@@ -147,7 +147,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
 
           <section id="sign-in" className="card scroll-mt-4 p-5">
             <h2 className="mb-3 font-semibold">Sign-In</h2>
-            <SignInSettings hasPassword={signIn.hasPassword} keys={signIn.keys} min={rules().passwordMin} />
+            <SignInSettings hasPassword={signIn.hasPassword} keys={signIn.keys} min={rules().passwordMin} twoStep={signIn.twoStep} />
           </section>
 
           <section id="appearance" className="card scroll-mt-4 p-5">

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { updatePerson } from "@/app/actions";
-import { JoinedAndNotes, ProfileFields } from "@/components/person-form";
+import { JoinedOn, ProfileFields } from "@/components/person-form";
 import { PageHeader } from "@/components/ui";
 import { getPerson } from "@/lib/data";
 import { requirePage } from "@/lib/permissions";
@@ -39,7 +39,7 @@ export default async function EditPersonPage({
         />
         <hr className="border-slate-100" />
         <div className="grid gap-4">
-          <JoinedAndNotes notes={person.notes} joinedOn={person.joinedOn} />
+          <JoinedOn joinedOn={person.joinedOn} />
         </div>
         <div className="flex gap-2">
           <button className="btn-primary">Save</button>
