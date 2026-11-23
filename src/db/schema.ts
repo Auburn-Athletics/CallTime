@@ -166,7 +166,7 @@ export const people = pgTable(
     scheduleTokenHash: text("schedule_token_hash").notNull().default(""),
     scheduleTokenCreatedAt: localTime("schedule_token_created_at").notNull().default(sql`localtimestamp`),
     // Synced calendar feed (Jake, 2026-11-20): its own private link, looked up by this SHA-256 hash; the token is
-    // kept encrypted so Profile can show it again. Empty until first needed; cleared when turned off or removed (drizzle/0065).
+    // kept encrypted so Profile can show it again. Empty until first needed; cleared when turned off or removed (drizzle/0067).
     calendarToken: text("calendar_token"),
     calendarTokenHash: text("calendar_token_hash"),
     // Every sign-in carries this number; raising it signs them out everywhere (security review, 2026-11-18).

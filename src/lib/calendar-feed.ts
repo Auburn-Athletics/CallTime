@@ -8,7 +8,7 @@
 //
 // Tokens are 128 random bits, looked up by their SHA-256. The token is also kept encrypted (secret-box) so the
 // link can be shown again; if the key changes and it can't be read, the person just gets a new link.
-// Turning someone off or removing them clears it (the people_calendar_feed trigger, drizzle/0065).
+// Turning someone off or removing them clears it (the people_calendar_feed trigger, drizzle/0067).
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
