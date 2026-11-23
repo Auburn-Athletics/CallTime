@@ -8,6 +8,11 @@ export type ChangeAudience = "all" | "admin" | "scheduler" | "employee";
 export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
+  {
+    date: "2026-11-21",
+    for: "admin",
+    text: "Disable Account: each person's profile now has a Disable Account button at the top, shown only to administrators. A disabled person is signed out right away and can't sign in, be scheduled or clock in. Enable Account brings them back.",
+  },
   { date: "2026-11-18", for: "scheduler", text: "Staff › Sign-up link for new hires now has a Copy Link button, so you can paste the link straight into a text or email." },
   {
     date: "2026-11-18",
