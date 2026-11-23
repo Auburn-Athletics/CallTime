@@ -164,9 +164,11 @@ export const people = pgTable(
     // after scheduleTokenCreatedAt. A database trigger keeps both in step with the token, and gives a new token
     // when someone is turned off or removed (drizzle/0062). The plaintext token stays for building links in emails.
     scheduleTokenHash: text("schedule_token_hash").notNull().default(""),
-    scheduleTokenCreatedAt: localTime("schedule_token_created_at")
-      .notNull()
-      .default(sql`localtimestamp`),
+    scheduleTokenCreatedAt: localTime("schedule_token_created_at").notNull().default(sql`localtimestamp`),
+    // Synced calendar feed (Jake, 2026-11-20): its own private link, looked up by this SHA-256 hash; the token is
+    // kept encrypted so Profile can show it again. Empty until first needed; cleared when turned off or removed (drizzle/0067).
+    calendarToken: text("calendar_token"),
+    calendarTokenHash: text("calendar_token_hash"),
     // Every sign-in carries this number; raising it signs them out everywhere (security review, 2026-11-18).
     // Disabling or deleting someone raises it too (the people_end_sessions trigger, migration 0061).
     sessionVersion: integer("session_version").notNull().default(0),
@@ -180,6 +182,7 @@ export const people = pgTable(
       .on(sql`lower(${t.email})`)
       .where(sql`${t.email} IS NOT NULL AND ${t.removedAt} IS NULL`),
     uniqueIndex("people_schedule_token_hash").on(t.scheduleTokenHash),
+    uniqueIndex("people_calendar_token_hash").on(t.calendarTokenHash),
   ],
 );
 

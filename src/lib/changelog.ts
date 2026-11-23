@@ -11,6 +11,16 @@ export const CHANGES: Change[] = [
   {
     date: "2026-11-21",
     for: "all",
+    text: "My Calendar Feed on Profile: subscribe once in Apple, Google or Outlook Calendar and your published shifts stay in sync on their own, including moved and removed shifts. It has its own private link that no longer expires after a year, a Copy Link button, and Reset Calendar Link if it was shared. Calendars already subscribed keep working.",
+  },
+  {
+    date: "2026-11-21",
+    for: "admin",
+    text: "Staff profiles › Admin actions now show each person's calendar link with Reset Calendar Link. Resetting someone's My schedule link no longer breaks their calendar.",
+  },
+  {
+    date: "2026-11-21",
+    for: "all",
     text: "2-Step Sign-In: in Profile › Sign-In, turn it on and signing in with your password or an emailed code also asks for the 6-digit code from an authenticator app on your phone (Google Authenticator, Microsoft Authenticator, 1Password or the iPhone's Passwords app). You get 10 backup codes for a lost phone. Face ID sign-in doesn't need the extra code.",
   },
   {

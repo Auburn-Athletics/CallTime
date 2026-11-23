@@ -32,7 +32,8 @@ import {
 } from "@/db/schema";
 import { startingHourly } from "@/lib/pay";
 import { audit } from "@/lib/audit";
-import { isAdmin, PermissionError, requireRole } from "@/lib/permissions";
+import { isAdmin, PermissionError, requireRole, viewer } from "@/lib/permissions";
+import { newCalendarToken } from "@/lib/calendar-feed";
 import { rateChanges } from "@/lib/payroll-rules";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { nowLocal, today } from "@/lib/time";
@@ -549,8 +550,8 @@ export async function saveStaffNote(
 }
 
 /**
- * Gives someone a new My schedule link (and calendar feed), for when the old
- * one was shared or forwarded. The old link stops working right away.
+ * Gives someone a new My schedule link, for when the old one was shared or forwarded. The old link (and the
+ * older calendar feed built on it) stops working right away; their synced calendar link isn't changed.
  */
 export async function resetScheduleLink(form: FormData) {
   await requireRole("admin");
@@ -565,6 +566,27 @@ export async function resetScheduleLink(form: FormData) {
     .returning({ firstName: people.firstName, lastName: people.lastName });
   if (person) await audit("person.link_reset", `Reset ${person.firstName} ${person.lastName}'s My schedule link.`, { personId });
   revalidatePath(`/staff/${personId}`);
+}
+
+/**
+ * Gives someone a new synced calendar link (Jake, 2026-11-20), for when the old one was shared. Anyone may reset
+ * their own (Profile); administrators may reset anyone's (Staff page). The old link stops working right away, so
+ * calendars subscribed to it stop updating until the new one is added.
+ */
+export async function resetCalendarLink(form: FormData) {
+  const me = await viewer();
+  if (!me) throw new PermissionError();
+  const raw = form.get("id");
+  const personId = raw ? id.parse(raw) : me.id;
+  if (personId !== me.id) {
+    await requireRole("admin");
+    await requirePeopleHere(personId);
+  }
+  await newCalendarToken(personId);
+  await audit("person.calendar_reset", personId === me.id ? "Reset their own calendar link." : `Reset ${await personName(personId)}'s calendar link.`, {
+    personId,
+  });
+  revalidatePath(personId === me.id ? "/profile" : `/staff/${personId}`);
 }
 
 /**

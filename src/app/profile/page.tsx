@@ -29,6 +29,8 @@ import { certsOfPerson, missingCertsOf } from "@/lib/certifications";
 import { seasonStats } from "@/lib/season-stats";
 import { SeasonStatsCard } from "@/components/season-stats";
 import { nowLocal } from "@/lib/time";
+import { calendarFeedPath, calendarToken } from "@/lib/calendar-feed";
+import { CalendarFeedCard } from "@/components/calendar-feed";
 
 export const metadata = { title: "My profile" };
 
@@ -44,7 +46,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
   const linkUntil = addDays(me.scheduleTokenCreatedAt.slice(0, 10), SCHEDULE_LINK_DAYS);
-  const [prefs, { publicKey }, data, signIn, certs, missingCerts, earned, season] = await Promise.all([
+  const [prefs, { publicKey }, data, signIn, certs, missingCerts, earned, season, calToken] = await Promise.all([
     notifyPrefs(me.id),
     vapidKeys(),
     profileData(person, day),
@@ -53,6 +55,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
     missingCertsOf(me.id),
     achievementsOf(me.id),
     seasonStats(me.id, nowLocal()),
+    calendarToken(person),
   ]);
 
   return (
@@ -182,11 +185,17 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
               Download My Work History
             </a>
           </section>
+          {calToken && (
+            <section id="calendar" className="card scroll-mt-4 p-5">
+              <h2 className="font-semibold">My Calendar Feed</h2>
+              <CalendarFeedCard feedUrl={`${origin}${calendarFeedPath(calToken)}`} />
+            </section>
+          )}
           <section id="schedule-link" className="card scroll-mt-4 p-5">
             <h2 className="font-semibold">My Schedule Link</h2>
             <p className="mb-3 text-sm text-slate-500">
-              Shows your schedule without signing in, and your calendar feed uses it. Keep it private. It only shows things: to clock in or make
-              changes, sign in. It works until {formatDay(`${linkUntil} 00:00:00`)}, {linkUntil.slice(0, 4)}, then you get a new one here.
+              Shows your schedule without signing in. Keep it private. It only shows things: to clock in or make changes, sign in. It works until{" "}
+              {formatDay(`${linkUntil} 00:00:00`)}, {linkUntil.slice(0, 4)}, then you get a new one here.
             </p>
             <code className="block rounded-lg bg-slate-100 px-3 py-2 text-xs break-all select-all">{`${origin}/my/${me.scheduleToken}`}</code>
           </section>
