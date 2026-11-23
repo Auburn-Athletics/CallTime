@@ -12,7 +12,8 @@ export const SECTIONS = [
   { id: "integration", label: "Integration" },
   { id: "shift-details", label: "Shift Details" },
   { id: "achievements", label: "Achievements" },
-  { id: "records", label: "Records" },
+  { id: "activity", label: "Activity" },
+  { id: "data", label: "Your Data" },
   { id: "setup", label: "Setup" },
 ] as const;
 export type Section = (typeof SECTIONS)[number]["id"];

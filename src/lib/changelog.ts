@@ -9,6 +9,11 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-11-21",
+    for: "admin",
+    text: "Activity is back as its own tab in Admin settings: who changed what, grouped by day, with a search box and a See All page. Export All Data and Clear Staff are on their own Your Data tab again.",
+  },
+  {
     date: "2026-11-20",
     for: "employee",
     text: "Your Dashboard now has a Released Shift Board. It lists shifts coworkers released that you can work: you're qualified for the position, free for the whole shift, not already on that game, and under your weekly hours. Tap Pick Up to ask for one.",
