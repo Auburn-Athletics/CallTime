@@ -10,6 +10,11 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 export const CHANGES: Change[] = [
   {
     date: "2026-11-21",
+    for: "scheduler",
+    text: "Staff › Employees has a Notes column: type in the box next to someone and press Save. Their profile has the same Notes box. Only schedulers and administrators see notes; employees never do. Notes typed on Edit Details before now moved here.",
+  },
+  {
+    date: "2026-11-21",
     for: "admin",
     text: "Activity is back as its own tab in Admin settings: who changed what, grouped by day, with a search box and a See All page. Export All Data and Clear Staff are on their own Your Data tab again.",
   },

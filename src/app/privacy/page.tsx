@@ -30,7 +30,7 @@ export default function PrivacyPage() {
         </li>
         <li>
           <strong>Work information your department adds:</strong> the positions and show types you&rsquo;re approved for, pay rates, weekly hour
-          limits, notes, your role, and when you joined.
+          limits, notes administrators and schedulers keep about your work (only they see these), your role, and when you joined.
         </li>
         <li>
           <strong>Class schedules you import:</strong> if you use Import Classes on Availability, only the days and times of your weekly classes are
