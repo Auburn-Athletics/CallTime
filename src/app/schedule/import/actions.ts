@@ -1,12 +1,13 @@
 "use server";
 
-import { and, eq, gte, inArray, isNull, lt } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lt, or } from "drizzle-orm";
 import { inDepartment, peopleInDepartment } from "@/lib/department";
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/db";
 import { events, people, positions, seasonTemplates, shifts, showTypePositions, showTypeSportPositions, showTypeSports } from "@/db/schema";
 import { audit } from "@/lib/audit";
-import { listShowTypes } from "@/lib/data";
+import { activeCallRules, listShowTypes } from "@/lib/data";
+import { crewCallTimes } from "@/lib/call-rules";
 import { planGames, type GameProblem } from "@/lib/game-import";
 import { addedOnSelectGames } from "@/lib/positions";
 import { canManageGames, canSchedule, requireRole, type Viewer } from "@/lib/permissions";
@@ -86,9 +87,18 @@ export async function importGames(_prev: GameImportResult, form: FormData): Prom
   const [existing, needs, sportNeeds] = await Promise.all([
     plan.games.length
       ? db
-          .select({ title: events.title, callTime: events.callTime })
+          .select({ title: events.title, callTime: events.callTime, startsAt: events.startsAt })
           .from(events)
-          .where(and(inArray(events.callTime, [...new Set(plan.games.map((g) => g.callTime))]), await inDepartment(events.departmentId)))
+          .where(
+            and(
+              // By start time too: the Call Time Rules can give a game an earlier call than the file's.
+              or(
+                inArray(events.callTime, [...new Set(plan.games.map((g) => g.callTime))]),
+                inArray(events.startsAt, [...new Set(plan.games.filter((g) => g.startsAt > g.callTime).map((g) => g.startsAt))]),
+              ),
+              await inDepartment(events.departmentId),
+            ),
+          )
       : [],
     db
       .select({
@@ -114,7 +124,9 @@ export async function importGames(_prev: GameImportResult, form: FormData): Prom
       .innerJoin(positions, eq(positions.id, showTypeSportPositions.positionId)),
   ]);
   const key = (title: string, callTime: string) => `${title.toLowerCase()}|${callTime}`;
-  const already = new Set(existing.map((e) => key(e.title, e.callTime)));
+  const already = new Set(
+    existing.flatMap((e) => [key(e.title, e.callTime), ...(e.startsAt > e.callTime ? [key(e.title, `on air ${e.startsAt}`)] : [])]),
+  );
   const skipped: GameProblem[] = [...awaySkipped];
   const seen = new Set<string>();
   // A show type with sports (videoboard) needs the game's sport, so its crew isn't every position (Jake, 2026-10-29).
@@ -135,8 +147,10 @@ export async function importGames(_prev: GameImportResult, form: FormData): Prom
       }
     }
     const k = key(g.title, g.callTime);
-    if (already.has(k) || seen.has(k)) {
-      skipped.push({ line: g.line, name: g.title, message: already.has(k) ? "Already on the schedule." : "Listed twice in the file." });
+    const onAirKey = g.startsAt > g.callTime ? key(g.title, `on air ${g.startsAt}`) : null;
+    const onSchedule = already.has(k) || (!!onAirKey && already.has(onAirKey));
+    if (onSchedule || seen.has(k)) {
+      skipped.push({ line: g.line, name: g.title, message: onSchedule ? "Already on the schedule." : "Listed twice in the file." });
       return false;
     }
     seen.add(k);
@@ -165,6 +179,8 @@ export async function importGames(_prev: GameImportResult, form: FormData): Prom
   };
   if (form.get("confirm") !== "1" || !games.length) return summary;
 
+  // Call Time Rules (Jake, 2026-11-24): a game with a start time (on air) gets each position's call from the rules.
+  const rules = await activeCallRules();
   // Every game in the file goes in together, or none do.
   await db.transaction(async (tx) => {
     for (const { line, showTypeName, showTypeId2, showTypeName2, ...g } of games) {
@@ -174,16 +190,31 @@ export async function importGames(_prev: GameImportResult, form: FormData): Prom
       // A second show type is a second crew on the same game, linked by groupId like New Game's (first crew first).
       let groupId: number | null = null;
       for (const showTypeId of showTypeId2 ? [g.showTypeId, showTypeId2] : [g.showTypeId]) {
+        const spots = spotsFor(showTypeId, g.sport);
+        const calls =
+          rules.length && g.startsAt > g.callTime
+            ? crewCallTimes(
+                rules,
+                { showTypeId, sport: g.sport, startsAt: g.startsAt },
+                spots.map((p) => p.positionId),
+                g.callTime,
+              )
+            : null;
         const [{ id: eventId }]: { id: number }[] = await tx
           .insert(events)
-          .values({ ...g, showTypeId, groupId })
+          .values({ ...g, showTypeId, groupId, callTime: calls?.callTime ?? g.callTime })
           .returning({ id: events.id });
         if (showTypeId2 && groupId == null) {
           groupId = eventId;
           await tx.update(events).set({ groupId }).where(eq(events.id, eventId));
         }
-        const rows = spotsFor(showTypeId, g.sport).flatMap((p) =>
-          Array.from({ length: p.count }, () => ({ eventId, positionId: p.positionId, startsAt: g.callTime, endsAt: g.endsAt })),
+        const rows = spots.flatMap((p) =>
+          Array.from({ length: p.count }, () => ({
+            eventId,
+            positionId: p.positionId,
+            startsAt: calls ? calls.startOf(p.positionId) : g.callTime,
+            endsAt: g.endsAt,
+          })),
         );
         if (rows.length) await tx.insert(shifts).values(rows);
       }

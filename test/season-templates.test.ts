@@ -179,8 +179,9 @@ describe("season templates in the app", () => {
     expect(check!.skipped.map((s) => s.line)).toEqual([3]);
     expect(await importGames(null, fd(true))).toMatchObject({ adding: 1, done: true });
     const [game] = await d.db.select().from(d.s.events).where(eq(d.s.events.title, "Baseball vs. Florida"));
+    // The Call Time Rules (digital broadcast: 3 hours before) win over the template's 90 minutes (Jake, 2026-11-24).
     expect(game).toMatchObject({
-      callTime: "2027-03-05 16:30:00",
+      callTime: "2027-03-05 15:00:00",
       startsAt: "2027-03-05 18:00:00",
       endsAt: "2027-03-05 21:30:00",
       venue: "Plainsman Park",

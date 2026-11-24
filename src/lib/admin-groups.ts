@@ -12,6 +12,12 @@ export const ADMIN_GROUPS: Record<string, AdminGroup[]> = {
       cards: ["clock-in", "game-day-contact", "crew-picker"],
     },
     {
+      id: "call-times",
+      label: "Call Times",
+      about: "Call Time Rules: each position's call time from the game time, by show type, sport and position.",
+      cards: ["call-times"],
+    },
+    {
       id: "releases",
       label: "Shift Release & Pickups",
       about: "Shift Releases and Pickups, and Shift Swaps.",

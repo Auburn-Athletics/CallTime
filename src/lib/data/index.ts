@@ -8,4 +8,5 @@ export * from "./pickups";
 export * from "./admin-reports";
 export * from "./attendance";
 export * from "./seasons";
+export * from "./call-rules";
 export * from "./work-history";

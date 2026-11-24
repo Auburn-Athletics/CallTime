@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
-import { createEvent } from "@/app/actions";
+import { useEffect, useState, useTransition } from "react";
+import { createEvent, newGameCallRules } from "@/app/actions";
+import { minutesBefore, ruleFor, type CallRule } from "@/lib/call-rules";
 import type { ShowTypeWithPositions } from "@/lib/data";
 import { addedOnSelectGames, isTrainingType } from "@/lib/positions";
 import { showColor } from "@/lib/show-colors";
-import { addDays, toDate } from "@/lib/time";
+import { addDays, formatTime, toDate } from "@/lib/time";
 
 type Position = { id: number; name: string };
 
@@ -51,6 +52,27 @@ export function NewGameForm({
   const [times, setTimes] = useState<Times>({ start: "17:00", onAir: "18:00", end: "21:00" });
   const [times2, setTimes2] = useState<Partial<Times>>({});
   const [gameDay, setGameDay] = useState(day);
+  // Call Time Rules (Jake, 2026-11-24): each position's call comes from the game time (on air). Until the scheduler
+  // types a call time, the call time box shows the earliest one; positions no rule covers start then.
+  const [rules, setRules] = useState<CallRule[]>([]);
+  useEffect(() => {
+    let live = true;
+    newGameCallRules()
+      .then((r) => live && setRules(r))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+  const [useRules, setUseRules] = useState(true);
+  const [useRules2, setUseRules2] = useState(true);
+  const [startTyped, setStartTyped] = useState(false);
+  const plan = useRules ? rulePlan(rules, showType, sport?.name, sport?.positions, gameDay, times.onAir) : null;
+  const shownTimes = plan && !startTyped ? { ...times, start: plan.earliest } : times;
+  const crew2Times = { ...shownTimes, ...times2 };
+  const plan2 = useRules2 ? rulePlan(rules, showType2, (sport2 ?? sport)?.name, sport2?.positions, gameDay, crew2Times.onAir) : null;
+  const shownTimes2 = plan2 && !("start" in times2) ? { ...crew2Times, start: plan2.earliest } : crew2Times;
+  const ruled = (n: 1 | 2) => !training && rules.length > 0 && !!(n === 1 ? showType : showType2);
   // Repeat on weekdays through a last day, like Availability (Jake, 2026-10-14). Trainings only: games don't repeat.
   const [repeat, setRepeat] = useState<number[]>([]);
   const [until, setUntil] = useState("");
@@ -200,18 +222,25 @@ export function NewGameForm({
         <div className="space-y-4">
           <TimeRow
             label={showType2 ? `${showType?.name} crew` : undefined}
-            times={times}
-            onChange={(t) => setTimes({ ...times, ...t })}
+            times={shownTimes}
+            onChange={(t) => {
+              if (t.start != null) setStartTyped(true);
+              setTimes({ ...shownTimes, ...t });
+            }}
             startEnd={training}
           />
+          {ruled(1) && <RulePlan suffix="" on={useRules} setOn={setUseRules} plan={plan} onAir={shownTimes.onAir} />}
           {showType2 && (
-            <TimeRow
-              label={`${showType2.name} crew`}
-              suffix="2"
-              times={{ ...times, ...times2 }}
-              onChange={(t) => setTimes2({ ...times2, ...t })}
-              reset={Object.keys(times2).length ? () => setTimes2({}) : undefined}
-            />
+            <>
+              <TimeRow
+                label={`${showType2.name} crew`}
+                suffix="2"
+                times={shownTimes2}
+                onChange={(t) => setTimes2({ ...times2, ...t })}
+                reset={Object.keys(times2).length ? () => setTimes2({}) : undefined}
+              />
+              {ruled(2) && <RulePlan suffix="2" on={useRules2} setOn={setUseRules2} plan={plan2} onAir={shownTimes2.onAir} />}
+            </>
           )}
         </div>
         <p className="mt-2 text-xs text-slate-500">
@@ -264,6 +293,82 @@ export function NewGameForm({
 }
 
 type Times = { start: string; onAir: string; end: string };
+
+type Plan = { earliest: string; groups: { time: string; names: string[] }[]; others: string[] };
+
+/**
+ * Each position's call from the Call Time Rules for a crew's usual positions, earliest first; null when no rule
+ * covers any of them or there's no game time. The server works out the same for the positions actually checked.
+ */
+function rulePlan(
+  rules: CallRule[],
+  showType: ShowTypeWithPositions | undefined,
+  sportName: string | undefined,
+  sportPositions: ShowTypeWithPositions["positions"] | undefined,
+  day: string,
+  onAir: string,
+): Plan | null {
+  if (!rules.length || !showType || isTrainingType(showType) || !/^\d{2}:\d{2}$/.test(onAir) || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  const game = { showTypeId: showType.id, sport: sportName ?? null, startsAt: `${day} ${onAir}:00` };
+  const byTime = new Map<string, string[]>();
+  const others: string[] = [];
+  for (const p of (sportPositions ?? showType.positions).filter((p) => !addedOnSelectGames({ name: p.positionName, someGames: p.someGames }))) {
+    const rule = ruleFor(rules, game, p.positionId);
+    if (!rule) others.push(p.positionName);
+    else {
+      const at = minutesBefore(game.startsAt, rule.minutes);
+      byTime.set(at, [...(byTime.get(at) ?? []), p.positionName]);
+    }
+  }
+  if (!byTime.size) return null;
+  const groups = [...byTime.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([time, names]) => ({ time, names }));
+  return { earliest: groups[0].time.slice(11, 16), groups, others };
+}
+
+/** Under a crew's times: the calls the Call Time Rules give, and a box to type everyone's call by hand instead. */
+function RulePlan({
+  suffix,
+  on,
+  setOn,
+  plan,
+  onAir,
+}: {
+  suffix: string;
+  on: boolean;
+  setOn: (on: boolean) => void;
+  plan: Plan | null;
+  onAir: string;
+}) {
+  return (
+    <div className="rounded-lg bg-slate-50 px-3 py-2 text-sm">
+      <input type="hidden" name={`callRules${suffix}`} value={on ? "1" : "0"} />
+      <label className="flex cursor-pointer items-center gap-2 font-medium">
+        <input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} className="h-4 w-4 accent-brand" />
+        Use Call Time Rules
+      </label>
+      {on &&
+        (plan ? (
+          <ul className="mt-1 space-y-0.5 text-slate-600">
+            {plan.groups.map((g) => (
+              <li key={g.time}>
+                <span className="font-medium text-slate-800">{formatTime(g.time)}</span> {g.names.join(", ")}
+              </li>
+            ))}
+            {plan.others.length > 0 && (
+              <li>
+                <span className="font-medium text-slate-800">Call time</span> {plan.others.join(", ")}
+              </li>
+            )}
+          </ul>
+        ) : (
+          <p className="mt-1 text-slate-500">
+            {onAir ? "No rule covers this crew, so everyone starts at the call time." : "Add the on air time to set calls from the rules."}
+          </p>
+        ))}
+      {!on && <p className="mt-1 text-slate-500">Everyone starts at the call time above.</p>}
+    </div>
+  );
+}
 
 const WEEKDAY_SHORT = ["S", "M", "T", "W", "T", "F", "S"];
 const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];

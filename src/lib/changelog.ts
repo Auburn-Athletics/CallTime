@@ -9,6 +9,16 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-11-24",
+    for: "scheduler",
+    text: "Call times from the game time: on New Game, each position's call time now comes from the Call Time Rules once you type the on air time (digital broadcast 3 hours before, linear broadcast 5 hours, Stage Manager, TOC and Logger 2 hours, videoboard by sport, football videoboard 6 hours or 5 for 11:00 and 11:45 AM games). Step 3 lists each position's call. Uncheck Use Call Time Rules to type one call time for everyone, and you can still change anyone's times on the game after. Positions added later and imported games use the rules too, and moving a game's time moves these calls with it.",
+  },
+  {
+    date: "2026-11-24",
+    for: "admin",
+    text: "Call Time Rules in Admin settings › Scheduling › Call Times: how long before the game time each position is called, by show type, sport, position and game time, with a switch to turn them off and a button to go back to the starting rules.",
+  },
+  {
     date: "2026-11-23",
     for: "admin",
     text: "Import Work History on Staff: bring in the shifts people worked before CallTime from Humanity's Excel or CSV export, one file for everyone or one employee's file. Anyone in the file who isn't in CallTime is left out. You can change which column is which before importing; shifts already imported or already on the CallTime schedule are left out, and an import can be undone. Imported shifts show under Shifts Before CallTime on each profile and count toward Hours Worked, Shifts Worked, Achievements and the Work History PDF, but never reach the Schedule, Payroll, Kronos or the Time Clock, and no one is notified.",

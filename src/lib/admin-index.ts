@@ -61,6 +61,12 @@ const ENTRIES: SettingEntry[] = [
   { title: "Shift Swaps", where: "Admin settings › Scheduling", href: A("scheduling", "swaps"), words: "trade swap coworker approval days ahead" },
   { title: "Crew Picker", where: "Admin settings › Scheduling", href: A("scheduling", "crew-picker"), words: "come late near limit warning" },
   {
+    title: "Call Time Rules",
+    where: "Admin settings › Scheduling",
+    href: A("scheduling", "call-times"),
+    words: "call time game time on air hours before broadcast videoboard football stage manager toc logger dak replay",
+  },
+  {
     title: "Graduation Terms",
     where: "Admin settings › Scheduling",
     href: A("scheduling", "graduation"),
