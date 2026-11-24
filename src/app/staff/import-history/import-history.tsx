@@ -34,7 +34,7 @@ export function ImportHistoryForm({ people, preset }: { people: Person[]; preset
     const size = (data.get("file") as File | null)?.size ?? 0;
     setTooBig(size > UPLOAD_LIMIT);
     if (size > UPLOAD_LIMIT) return;
-    if (fresh) for (const k of [...data.keys()]) if (k === "mapped" || k.startsWith("map_") || k.startsWith("pick_")) data.delete(k);
+    if (fresh) for (const k of [...data.keys()]) if (k === "mapped" || k.startsWith("map_")) data.delete(k);
     if (confirm) data.set("confirm", "1");
     setFresh(false);
     startTransition(() => action(data));
@@ -109,38 +109,6 @@ export function ImportHistoryForm({ people, preset }: { people: Person[]; preset
         </fieldset>
       )}
 
-      {state && !state.done && state.unmatched.length > 0 && !fresh && (
-        <fieldset className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
-          <legend className="px-1 text-sm font-semibold text-amber-900">Who Is This?</legend>
-          <p className="text-xs text-amber-900">
-            These names didn&apos;t match one employee. Pick who each one is, or leave them out, then Check Again. Someone who left before CallTime
-            needs to be added to Staff first (you can disable their account right after).
-          </p>
-          <ul className="max-h-72 space-y-1.5 overflow-y-auto">
-            {state.unmatched.map((u) => (
-              <li key={u.key} className="flex flex-wrap items-center gap-2 text-sm">
-                <span className="min-w-40 flex-1">
-                  <span className="font-medium">{u.label}</span>{" "}
-                  <span className="text-xs text-slate-600">
-                    · {plural(u.rows, "row")}
-                    {u.reason === "several" ? " · more than one employee has this name" : ""}
-                  </span>
-                </span>
-                <select name={`pick_${u.key}`} defaultValue="" className="input w-auto py-1">
-                  <option value="">Not matched yet</option>
-                  <option value="0">Leave out their shifts</option>
-                  {people.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
-              </li>
-            ))}
-          </ul>
-        </fieldset>
-      )}
-
       {state && !state.error && state.columns.length > 0 && !fresh && <Summary state={state} />}
 
       <div className="flex flex-wrap gap-2">
@@ -170,19 +138,29 @@ function Summary({ state }: { state: NonNullable<HistoryImportResult> }) {
     state.duplicates && `${plural(state.duplicates, "shift")} already imported (or in the file twice)`,
     state.inCallTime && `${plural(state.inCallTime, "shift")} already on the CallTime schedule`,
     state.otherPeople && `${plural(state.otherPeople, "row")} for other employees`,
-    state.skipped && `${plural(state.skipped, "row")} you chose to leave out`,
-    state.unmatched.length &&
-      `${plural(
-        state.unmatched.reduce((n, u) => n + u.rows, 0),
-        "row",
-      )} for names not matched yet`,
   ].filter(Boolean);
+  const unmatchedRows = state.unmatched.reduce((n, u) => n + u.rows, 0);
   return (
     <div className="space-y-3">
       <p className={`rounded-lg p-3 text-sm ${state.done ? "bg-emerald-50 text-emerald-900" : "bg-slate-50 text-slate-800"}`}>
         {state.done ? "Imported" : "Ready to import"} <strong>{plural(state.ready, "shift")}</strong> ({state.hours.toLocaleString("en-US")} hours)
         for {plural(state.people, "person", "people")}.{notes.length > 0 && <> Left out: {notes.join("; ")}.</>}
       </p>
+      {state.unmatched.length > 0 && (
+        <details className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
+          <summary className="cursor-pointer font-medium">
+            Not in CallTime, left out ({plural(state.unmatched.length, "name")}, {plural(unmatchedRows, "row")})
+          </summary>
+          <ul className="mt-2 max-h-40 space-y-1 overflow-y-auto text-xs">
+            {state.unmatched.map((u) => (
+              <li key={u.key}>
+                <span className="font-medium">{u.label}</span> · {plural(u.rows, "row")}
+                {u.reason === "several" ? " · more than one employee has this name, so use their email or employee ID" : ""}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       {state.problems.length > 0 && (
         <details className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900" open>
           <summary className="cursor-pointer font-medium">Rows that can&apos;t be imported ({state.problems.length})</summary>

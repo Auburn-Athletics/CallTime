@@ -64,7 +64,7 @@ export type HistoryDraft = {
   dedupeKey: string;
 };
 export type HistoryProblem = { line: number; name: string; message: string };
-/** A name in the file that isn't one employee in CallTime: the administrator picks who it is, or skips it. */
+/** A name in the file that isn't exactly one employee in CallTime. Their rows are left out (Jake, 2026-11-23). */
 export type Unmatched = { key: string; label: string; rows: number; reason: "none" | "several" };
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -120,7 +120,7 @@ const plusMinutes = (day: string, time: string, add: number) => {
   return `${addDays(day, Math.floor(total / 1440))} ${pad(Math.floor((total % 1440) / 60))}:${pad(total % 60)}:00`;
 };
 
-/** The person a row names, as a key and a label for the Who Is This? list. */
+/** The person a row names, as a key and a label for the left-out list. */
 function identity(cells: Partial<Record<FieldKey, string | Cell>>) {
   const text = (k: FieldKey) => (typeof cells[k] === "string" ? (cells[k] as string).trim() : "");
   const name = text("employee") || [text("firstName"), text("lastName")].filter(Boolean).join(" ");
@@ -139,8 +139,6 @@ export type PlanOptions = {
   showTypes: Named[];
   /** One employee's history: every row is theirs, and rows naming someone else are left out. */
   forPersonId?: number | null;
-  /** Who each unmatched name is (a person's id), or 0 to leave their rows out. */
-  picks?: Record<string, number>;
 };
 
 /**
@@ -178,7 +176,6 @@ export function planHistory(grid: Cell[][], o: PlanOptions) {
   const problems: HistoryProblem[] = [];
   const unmatched = new Map<string, Unmatched>();
   let otherPeople = 0;
-  let skippedByPick = 0;
   for (let i = o.headerAt + 1; i < grid.length; i++) {
     const cells: Partial<Record<FieldKey, Cell>> = {};
     for (const [k, j] of Object.entries(mapping) as [FieldKey, number][]) {
@@ -208,14 +205,9 @@ export function planHistory(grid: Cell[][], o: PlanOptions) {
         fail("Needs the employee's name or email.");
         continue;
       }
-      const pick = o.picks?.[who.key];
       const found = lookup(who);
-      if (pick === 0) {
-        skippedByPick++;
-        continue;
-      }
-      if (pick && o.people.some((p) => p.id === pick)) personId = pick;
-      else if (found.length === 1) personId = found[0].id;
+      // Someone who isn't in CallTime (or matches more than one person) is never imported.
+      if (found.length === 1) personId = found[0].id;
       else {
         const u = unmatched.get(who.key) ?? { key: who.key, label: who.label, rows: 0, reason: found.length ? "several" : "none" };
         u.rows++;
@@ -291,7 +283,7 @@ export function planHistory(grid: Cell[][], o: PlanOptions) {
       dedupeKey: `${day}|${from ?? ""}|${bare(positionName)}`,
     });
   }
-  return { rows, problems, unmatched: [...unmatched.values()].sort((a, b) => b.rows - a.rows), otherPeople, skippedByPick };
+  return { rows, problems, unmatched: [...unmatched.values()].sort((a, b) => b.rows - a.rows), otherPeople };
 }
 
 /** Column letters for the mapping list: A, B, … Z, AA. */

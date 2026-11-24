@@ -43,8 +43,6 @@ export type HistoryImportResult = {
   inCallTime: number;
   /** One-employee imports: rows for other people, left out. */
   otherPeople: number;
-  /** Rows for names the administrator chose to skip. */
-  skipped: number;
   problems: HistoryProblem[];
   unmatched: Unmatched[];
   sample: { line: number; name: string; when: string; hours: number; position: string; title: string }[];
@@ -59,7 +57,6 @@ const EMPTY = {
   duplicates: 0,
   inCallTime: 0,
   otherPeople: 0,
-  skipped: 0,
   problems: [],
   unmatched: [],
   sample: [],
@@ -96,12 +93,10 @@ export async function importWorkHistory(_prev: HistoryImportResult, form: FormDa
     return { ...base, error: "Pick the column with each shift's date (or its start date and time)." };
 
   const forPersonId = Number(form.get("personId")) || null;
-  const picks: Record<string, number> = {};
-  for (const [k, v] of form.entries()) if (k.startsWith("pick_") && v !== "") picks[k.slice(5)] = Number(v) || 0;
 
   const [people, positions, showTypes] = await Promise.all([listPeople({ includeInactive: true }), listPositions(), listShowTypes()]);
   if (forPersonId && !people.some((p) => p.id === forPersonId)) return { ...base, error: "That employee isn't on staff here." };
-  const plan = planHistory(grid, { headerAt: header.at, mapping, people, positions, showTypes, forPersonId, picks });
+  const plan = planHistory(grid, { headerAt: header.at, mapping, people, positions, showTypes, forPersonId });
 
   // Leave out what's in the file twice, what was imported before, and what's already on CallTime's schedule.
   const db = await getDb();
@@ -140,7 +135,6 @@ export async function importWorkHistory(_prev: HistoryImportResult, form: FormDa
     duplicates,
     inCallTime,
     otherPeople: plan.otherPeople,
-    skipped: plan.skippedByPick,
     problems: plan.problems,
     unmatched: plan.unmatched,
     sample: rows.slice(0, 8).map((r) => ({

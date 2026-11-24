@@ -11,7 +11,7 @@ export const CHANGES: Change[] = [
   {
     date: "2026-11-23",
     for: "admin",
-    text: "Import Work History on Staff: bring in the shifts people worked before CallTime from Humanity's Excel or CSV export, one file for everyone or one employee's file. Pick which column is which and who each unmatched name is before importing; shifts already imported or already on the CallTime schedule are left out, and an import can be undone. Imported shifts show under Shifts Before CallTime on each profile and count toward Hours Worked, Shifts Worked, Achievements and the Work History PDF, but never reach the Schedule, Payroll, Kronos or the Time Clock, and no one is notified.",
+    text: "Import Work History on Staff: bring in the shifts people worked before CallTime from Humanity's Excel or CSV export, one file for everyone or one employee's file. Anyone in the file who isn't in CallTime is left out. You can change which column is which before importing; shifts already imported or already on the CallTime schedule are left out, and an import can be undone. Imported shifts show under Shifts Before CallTime on each profile and count toward Hours Worked, Shifts Worked, Achievements and the Work History PDF, but never reach the Schedule, Payroll, Kronos or the Time Clock, and no one is notified.",
   },
   {
     date: "2026-11-23",

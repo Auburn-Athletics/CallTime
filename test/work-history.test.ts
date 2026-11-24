@@ -65,19 +65,6 @@ describe("reading Humanity's export", () => {
     expect(out.problems).toEqual([{ line: 8, name: "Ann Tester", message: 'Couldn\'t read the date "someday". Use a date like 10/17/2026.' }]);
   });
 
-  it("takes the administrator's picks for unmatched names, or leaves them out", () => {
-    const out = plan(
-      [
-        ["Employee", "Date", "Hours"],
-        ["Ben Tester", "9/13/2025", "3"],
-        ["Zed Former", "9/14/2025", "2.5"],
-      ],
-      { picks: { bentester: 3, zedformer: 0 } },
-    );
-    expect(out.rows.map((r) => [r.personId, r.startsAt, r.minutes])).toEqual([[3, null, 180]]);
-    expect(out.skippedByPick).toBe(1);
-  });
-
   it("puts a one-employee file on that person, leaving out rows for anyone else", () => {
     const noNames = plan(
       [
@@ -161,9 +148,8 @@ describe("Import Work History", () => {
       confirm: 1,
       mapped: 1,
       ...Object.fromEntries(Object.entries(check!.mapping).map(([k, v]) => [`map_${k}`, v])),
-      pick_zedformer: 0,
     });
-    expect(done).toMatchObject({ done: true, ready: 2, skipped: 1 });
+    expect(done).toMatchObject({ done: true, ready: 2 });
     expect((await d.db.select().from(d.s.notifications)).length).toBe(notices);
     // Nothing reaches the schedule.
     expect(await d.db.select().from(d.s.shifts)).toHaveLength(1);

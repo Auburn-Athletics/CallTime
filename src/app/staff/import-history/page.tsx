@@ -37,7 +37,8 @@ export default async function ImportHistoryPage({ searchParams }: { searchParams
         <p>
           Imported shifts show under Shifts Before CallTime on each person&apos;s profile and count toward Hours Worked, Shifts Worked, Achievements
           and their Work History PDF. They never show on the Schedule, Payroll, Kronos or the Time Clock, and no one is notified. Shifts already
-          imported, or already on the CallTime schedule, are left out, so you can import an updated file again.
+          imported, or already on the CallTime schedule, are left out, so you can import an updated file again. Anyone in the file who isn&apos;t on
+          staff in CallTime is left out.
         </p>
         <p className="text-xs text-slate-500">
           Columns CallTime looks for: {HISTORY_FIELDS.map((f) => f.label).join(", ")}. You can change which is which after you check the file.
