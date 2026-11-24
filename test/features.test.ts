@@ -96,7 +96,8 @@ describe("game import", () => {
 
     expect(await importGames(null, fd(true))).toMatchObject({ adding: 1, done: true });
     const [game] = (await data.listEvents(next, time.addDays(next, 1))).filter((e) => e.title === "Soccer vs. Ole Miss");
-    expect(game).toMatchObject({ callTime: `${next} 17:00:00`, startsAt: `${next} 18:00:00`, venue: "Thompson Field" });
+    // Call 3 hours before the start: the digital broadcast Call Time Rule (Jake, 2026-11-24).
+    expect(game).toMatchObject({ callTime: `${next} 15:00:00`, startsAt: `${next} 18:00:00`, venue: "Thompson Field" });
     expect(game.shifts.map((s) => s.positionName).sort()).toEqual(["Camera", "Camera", "Director"]);
 
     const again = await importGames(null, fd(false));

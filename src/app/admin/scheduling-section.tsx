@@ -6,7 +6,7 @@ import { getDb } from "@/db";
 import { schedulerPositions, schedulerShowTypes } from "@/db/schema";
 import type { CustomRole } from "@/lib/role-powers";
 import { RolesCard } from "./roles";
-import { listPeople, listPositions, listShowTypes } from "@/lib/data";
+import { callRules, listPeople, listPositions, listShowTypes, listShowTypesWithPositions } from "@/lib/data";
 import { listCustomRoles } from "@/lib/permissions";
 import {
   AUTO_CLOCK_OUT_MILES,
@@ -49,6 +49,7 @@ import { MAX_ADMINS } from "@/lib/plan";
 import { features } from "@/lib/features";
 import { dueMonths } from "@/lib/due-months";
 import { PermissionsList } from "./permissions";
+import { CallRulesForm } from "./call-rules";
 
 export async function Scheduling({ meId, group }: { meId: number; group: AdminGroup | null }) {
   // Only the cards behind the button picked, or the ones in no group on the main page (Jake, 2026-11-02).
@@ -193,6 +194,8 @@ export async function Scheduling({ meId, group }: { meId: number; group: AdminGr
           )}
         </section>
       )}
+
+      {show("call-times") && <CallTimesCard />}
 
       {show("game-day-contact") && (
         <section id="game-day-contact" className="card mb-6 scroll-mt-4 p-5">
@@ -452,6 +455,29 @@ export async function Scheduling({ meId, group }: { meId: number; group: AdminGr
 
       {show("permissions") && <PermissionsSection meId={meId} people={people} showTypes={showTypes} positions={positions} roles={roles} />}
     </>
+  );
+}
+
+/** Call Time Rules (Jake, 2026-11-24): each position's call time from the game time. */
+async function CallTimesCard() {
+  const [rules, withPositions, positions] = await Promise.all([callRules(), listShowTypesWithPositions(), listPositions()]);
+  const sports = [...new Set(withPositions.flatMap((t) => t.sports.map((x) => x.name)))].sort((a, b) => a.localeCompare(b));
+  return (
+    <section id="call-times" className="card mb-6 scroll-mt-4 p-5">
+      <h2 className="text-lg font-semibold">Call Time Rules</h2>
+      <p className="mb-4 text-sm text-slate-500">
+        How long before the game time (on air) each position is called, by show type, sport and position. New games, positions added to a game and
+        imported games use them, and moving a game&apos;s time moves these calls with it.
+      </p>
+      <CallRulesForm
+        on={rules.on}
+        rules={rules.rules}
+        saved={rules.saved}
+        showTypes={withPositions.map(({ id, name }) => ({ id, name }))}
+        positions={positions.map(({ id, name }) => ({ id, name }))}
+        sports={sports}
+      />
+    </section>
   );
 }
 

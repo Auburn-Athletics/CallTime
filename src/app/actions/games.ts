@@ -1,13 +1,14 @@
 "use server";
 
 import { departmentForNew, inDepartment, requireHere } from "@/lib/department";
-import { and, desc, eq, inArray, isNull, lt, ne, or } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, lt, ne, notInArray, or } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { events, positions, shifts, showTypes } from "@/db/schema";
-import { eligibleByPosition, lateByPosition, onShowByPosition, getEvent } from "@/lib/data";
+import { activeCallRules, eligibleByPosition, lateByPosition, onShowByPosition, getEvent } from "@/lib/data";
+import { crewCallTimes, ruleCallTime } from "@/lib/call-rules";
 import { audit } from "@/lib/audit";
 import { canSchedule, isAdmin, publishCheck, requireRole, viewer } from "@/lib/permissions";
 import { notify } from "@/lib/notify";
@@ -94,7 +95,8 @@ const newGameInput = z
       const at = (t: string) => `${t < start ? addDays(g.day, 1) : g.day} ${t}:00`;
       const endsAt = end === start ? `${addDays(g.day, 1)} ${end}:00` : at(end);
       const startsAt = onAir ? at(onAir) : callTime;
-      return { callTime, startsAt: startsAt > endsAt ? callTime : startsAt, endsAt };
+      // hasOnAir: there's a game time to set call times from (Call Time Rules).
+      return { callTime, startsAt: startsAt > endsAt ? callTime : startsAt, endsAt, hasOnAir: !!onAir && startsAt <= endsAt };
     };
     return {
       game: { title: g.title, showTypeId: g.showTypeId, notes: g.notes, ...times(g.start, g.onAir, g.end) },
@@ -135,10 +137,23 @@ export async function createEvent(form: FormData) {
   await needGames(game.showTypeId);
   if (showTypeId2) await needGames(showTypeId2);
   const db = await getDb();
+  // Call Time Rules (Jake, 2026-11-24): each position's call comes from the game time (on air), unless the
+  // scheduler unchecked Use Call Time Rules for that crew. Positions no rule covers use the typed call time.
+  const rules = await activeCallRules();
+  const rulesOn = (suffix: string) => rules.length > 0 && form.get(`callRules${suffix}`) !== "0";
+  const { hasOnAir, ...gameRow } = game;
   const crews = [
-    { showTypeId: game.showTypeId, picked: pickedPositions(form), times: { callTime: game.callTime, startsAt: game.startsAt, endsAt: game.endsAt } },
+    {
+      showTypeId: game.showTypeId,
+      picked: pickedPositions(form),
+      times: { callTime: game.callTime, startsAt: game.startsAt, endsAt: game.endsAt },
+      ruled: hasOnAir && rulesOn(""),
+    },
   ];
-  if (showTypeId2) crews.push({ showTypeId: showTypeId2, picked: pickedPositions(form, "2"), times: times2 });
+  if (showTypeId2) {
+    const { hasOnAir: hasOnAir2, ...t2 } = times2;
+    crews.push({ showTypeId: showTypeId2, picked: pickedPositions(form, "2"), times: t2, ruled: hasOnAir2 && rulesOn("2") });
+  }
   await requireHere(positions, ...crews.flatMap((c) => c.picked.map((p) => p.positionId)));
   // The sport picked for a show type with sports (Jake, 2026-10-29), saved on the game; a crew with none takes the other's.
   const sportOf = (key: string) =>
@@ -163,11 +178,21 @@ export async function createEvent(form: FormData) {
     for (const offset of days) {
       let groupId: number | null = null;
       for (const [i, crew] of crews.entries()) {
-        const times = moved(crew.times, offset);
         const sport = sports[i] ?? sports[1 - i] ?? null;
+        const typed = moved(crew.times, offset);
+        const calls = crew.ruled
+          ? crewCallTimes(
+              rules,
+              { showTypeId: crew.showTypeId, sport, startsAt: typed.startsAt },
+              crew.picked.map((p) => p.positionId),
+              typed.callTime,
+            )
+          : null;
+        // With the rules, the crew's call time is the earliest position's.
+        const times = calls ? { ...typed, callTime: calls.callTime } : typed;
         const [{ id: eventId }]: { id: number }[] = await tx
           .insert(events)
-          .values({ ...game, ...times, showTypeId: crew.showTypeId, groupId, departmentId, ...(sport ? { sport } : {}) })
+          .values({ ...gameRow, ...times, showTypeId: crew.showTypeId, groupId, departmentId, ...(sport ? { sport } : {}) })
           .returning({ id: events.id });
         if (crews.length > 1 && groupId == null) {
           groupId = eventId;
@@ -175,7 +200,12 @@ export async function createEvent(form: FormData) {
         }
         ids.push(eventId);
         const newShifts = crew.picked.flatMap((p) =>
-          Array.from({ length: p.count }, () => ({ eventId, positionId: p.positionId, startsAt: times.callTime, endsAt: times.endsAt })),
+          Array.from({ length: p.count }, () => ({
+            eventId,
+            positionId: p.positionId,
+            startsAt: calls ? calls.startOf(p.positionId) : times.callTime,
+            endsAt: times.endsAt,
+          })),
         );
         if (newShifts.length) await tx.insert(shifts).values(newShifts);
       }
@@ -207,6 +237,8 @@ export async function updateEvent(form: FormData) {
   // The game's other crews share the name, place and notes. Each crew can have its own
   // times (Jake, 2026-10-13); a crew that had the same times as this one keeps matching it.
   const { title, sport, venue, outlet, notes, callTime, startsAt, endsAt } = data;
+  // Moving the game time moves calls set by the Call Time Rules with it (Jake, 2026-11-24).
+  const rules = before && before.startsAt !== startsAt ? await activeCallRules() : [];
   await db.transaction(async (tx) => {
     await tx.update(events).set(data).where(eq(events.id, eventId));
     const shared = { title, sport, venue, outlet, notes };
@@ -233,14 +265,40 @@ export async function updateEvent(form: FormData) {
     // Shifts that still had their crew's old times follow the new ones.
     const crewIds = [eventId, ...following];
     if (before) {
+      // A shift still at its rule's call for the old game time gets the rule's call for the new one.
+      const ruled: number[] = [];
+      if (rules.length) {
+        const showTypeOf = new Map([[eventId, { before: before.showTypeId, after: data.showTypeId }]]);
+        for (const e of others) showTypeOf.set(e.id, { before: e.showTypeId, after: e.showTypeId });
+        const rows = await tx
+          .select({ id: shifts.id, eventId: shifts.eventId, positionId: shifts.positionId, startsAt: shifts.startsAt })
+          .from(shifts)
+          .where(inArray(shifts.eventId, crewIds));
+        for (const r of rows) {
+          const show = showTypeOf.get(r.eventId);
+          const was = ruleCallTime(rules, { showTypeId: show?.before ?? null, sport: before.sport, startsAt: before.startsAt }, r.positionId);
+          if (was !== r.startsAt) continue;
+          const next = ruleCallTime(rules, { showTypeId: show?.after ?? null, sport: sport ?? null, startsAt }, r.positionId);
+          if (!next) continue;
+          ruled.push(r.id);
+          if (next !== r.startsAt) await tx.update(shifts).set({ startsAt: next, seenAt: null }).where(eq(shifts.id, r.id));
+        }
+      }
       await tx
         .update(shifts)
         .set({ startsAt: callTime })
-        .where(and(inArray(shifts.eventId, crewIds), eq(shifts.startsAt, before.callTime)));
+        .where(and(inArray(shifts.eventId, crewIds), eq(shifts.startsAt, before.callTime), ruled.length ? notInArray(shifts.id, ruled) : undefined));
       await tx
         .update(shifts)
         .set({ endsAt })
         .where(and(inArray(shifts.eventId, crewIds), eq(shifts.endsAt, before.endsAt)));
+      // The call time wasn't changed by hand but the rules moved shifts: each crew's call is its earliest shift's.
+      if (ruled.length && callTime === before.callTime)
+        for (const crewId of crewIds) {
+          const starts = await tx.select({ startsAt: shifts.startsAt }).from(shifts).where(eq(shifts.eventId, crewId));
+          const first = starts.map((r) => r.startsAt).sort()[0];
+          if (first && first <= startsAt) await tx.update(events).set({ callTime: first }).where(eq(events.id, crewId));
+        }
     }
   });
   const moved = before && (before.callTime !== callTime || before.endsAt !== endsAt);
@@ -271,6 +329,12 @@ export async function deleteEvent(form: FormData) {
   redirect("/schedule");
 }
 
+/** A position's call on a game from the Call Time Rules; null when no rule fits or the game has no game time (on air). */
+async function ruleStart(event: { showTypeId: number | null; sport: string | null; callTime: string; startsAt: string }, positionId: number) {
+  if (event.startsAt === event.callTime) return null;
+  return ruleCallTime(await activeCallRules(), event, positionId);
+}
+
 export async function addShift(form: FormData) {
   const eventId = id.parse(form.get("eventId"));
   const positionId = id.parse(form.get("positionId"));
@@ -280,7 +344,8 @@ export async function addShift(form: FormData) {
   const [event] = await db.select().from(events).where(eq(events.id, eventId));
   if (!event) return;
   await needSchedule(event.showTypeId, positionId);
-  await db.insert(shifts).values({ eventId, positionId, startsAt: event.callTime, endsAt: event.endsAt });
+  const startsAt = (await ruleStart(event, positionId)) ?? event.callTime;
+  await db.insert(shifts).values({ eventId, positionId, startsAt, endsAt: event.endsAt });
   await audit("shift.added", `Added a ${await positionName(positionId)} spot to ${event.title}.`, { eventId });
   revalidatePath(`/events/${eventId}`);
 }
@@ -296,7 +361,8 @@ export async function addPositionShifts(eventId: number, positionId: number, cou
   await needSchedule(event.showTypeId, id.parse(positionId));
   const n = z.coerce.number().int().min(1).max(30).catch(1).parse(count);
   const base = event.shifts.find((s) => s.positionId === positionId && !s.pickup);
-  const startsAt = base?.startsAt ?? event.callTime;
+  // A position new to the game starts at its Call Time Rules call, when one fits (Jake, 2026-11-24).
+  const startsAt = base?.startsAt ?? (await ruleStart(event, positionId)) ?? event.callTime;
   const endsAt = base?.endsAt ?? event.endsAt;
   const db = await getDb();
   await db.insert(shifts).values(Array.from({ length: n }, () => ({ eventId, positionId, startsAt, endsAt })));
@@ -679,4 +745,10 @@ export async function copyCrewFrom(eventId: number, fromEventId: number): Promis
       skipped.length ? ` Left out because they aren't free or qualified: ${skipped.join(", ")}.` : ""
     } Check the crew, then publish when you're ready.`,
   };
+}
+
+/** The Call Time Rules for the New Game form, so it shows the call times the game will get (Jake, 2026-11-24). */
+export async function newGameCallRules() {
+  await requireRole("scheduler");
+  return activeCallRules();
 }

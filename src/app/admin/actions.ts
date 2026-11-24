@@ -21,7 +21,8 @@ import { EVENTS } from "@/lib/notify-options";
 import { emailHtml, emailText, fillTemplate, pushText, sampleData, STARTER_TEMPLATES } from "@/lib/notify-templates";
 import { sendEmail } from "@/lib/email";
 import { sendPush } from "@/lib/push";
-import { listShowTypes } from "@/lib/data";
+import { CALL_RULES_KEY, listPositions, listShowTypes } from "@/lib/data";
+import { cleanRules, MAX_CALL_MINUTES } from "@/lib/call-rules";
 import { sendWeekAheadPreview, setWeekAheadChoice, WEEK_AHEAD_CHOICES, type WeekAheadChoice } from "@/lib/week-ahead";
 import { isDemo } from "@/lib/demo-mode";
 import { CLOCK_IN_EARLY_CHOICES, duration, FIRST_REMINDER_CHOICES, LATE_CHOICES, PERIOD_LENGTHS, RULE_KEYS, SECOND_REMINDER_CHOICES, parseRules, rules, type Rules } from "@/lib/rules";
@@ -628,4 +629,36 @@ export async function saveGameDayContact(_prev: Result, form: FormData): Promise
   await audit("settings.game_day_contact", `${p.firstName} ${p.lastName} is now the Game Day Contact.`, { personId: p.id });
   revalidatePath("/", "layout");
   return { ok: `Saved. Crew see Call ${p.firstName} on game day.` };
+}
+
+/**
+ * Admin settings › Scheduling › Call Times (Jake, 2026-11-24): the rules that set each crew member's call time
+ * from the game time. `rules` is the editor's list as JSON; `reset` goes back to the starting rules.
+ */
+export async function saveCallRules(_prev: Result, form: FormData): Promise<Result> {
+  await requireRole("admin");
+  if (form.get("reset") === "1") {
+    await setSettings({ [CALL_RULES_KEY]: null });
+    await audit("settings.call_rules", "Put the Call Time Rules back to the starting rules.");
+    revalidatePath("/", "layout");
+    return { ok: "Back to the starting rules." };
+  }
+  let raw: unknown;
+  try {
+    raw = JSON.parse(String(form.get("rules") ?? "[]"));
+  } catch {
+    return { error: "Those rules couldn't be read. Refresh the page and try again." };
+  }
+  const [shows, places] = await Promise.all([listShowTypes(), listPositions()]);
+  const knownShows = new Set(shows.map((t) => t.id));
+  const knownPositions = new Set(places.map((p) => p.id));
+  const sent = Array.isArray(raw) ? raw.length : 0;
+  const list = cleanRules(raw);
+  if (list.some((r) => r.showTypeIds.some((id) => !knownShows.has(id)) || r.positionIds.some((id) => !knownPositions.has(id))))
+    return { error: "A show type or position in these rules was just deleted. Refresh the page and try again." };
+  if (list.length !== sent) return { error: `Give every rule a call between 0 and ${MAX_CALL_MINUTES / 60} hours before the game.` };
+  await setSettings({ [CALL_RULES_KEY]: JSON.stringify({ on: form.get("on") === "on", rules: list }) });
+  await audit("settings.call_rules", `Saved the Call Time Rules (${list.length} ${list.length === 1 ? "rule" : "rules"}${form.get("on") === "on" ? "" : ", off"}).`);
+  revalidatePath("/", "layout");
+  return { ok: "Saved." };
 }

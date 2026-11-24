@@ -61,7 +61,8 @@ describe("scheduling", () => {
     eventId = await newGame("Volleyball vs. LSU", day);
     const shifts = await shiftsOf(eventId);
     expect(shifts).toHaveLength(3);
-    expect(shifts.every((s) => s.startsAt === `${day} 17:00:00` && s.endsAt === `${day} 21:00:00`)).toBe(true);
+    // The Call Time Rules call a digital broadcast crew 3 hours before on air (Jake, 2026-11-24).
+    expect(shifts.every((s) => s.startsAt === `${day} 15:00:00` && s.endsAt === `${day} 21:00:00`)).toBe(true);
   });
 
   it("puts crew on a position and publishes it, telling them", async () => {
