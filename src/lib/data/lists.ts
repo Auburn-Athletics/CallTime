@@ -18,6 +18,7 @@ import {
   type Person,
 } from "@/db/schema";
 import { blocks, occursOn } from "@/lib/availability";
+import { historyTotals } from "./work-history";
 import { addDays, formatTime, hoursBetween } from "@/lib/time";
 
 export async function upcomingShiftsFor(personId: number, fromDay: string, opts: { publishedOnly?: boolean } = {}) {
@@ -239,7 +240,9 @@ export async function hoursWorked(personId: number, beforeDay: string) {
     .select({ startsAt: shifts.startsAt, endsAt: shifts.endsAt })
     .from(shifts)
     .where(and(eq(shifts.personId, personId), eq(shifts.status, "confirmed"), lt(shifts.startsAt, `${beforeDay} 00:00:00`)));
-  return { shifts: rows.length, hours: rows.reduce((n, r) => n + hoursBetween(r.startsAt, r.endsAt), 0) };
+  // Shifts worked before CallTime, imported from Humanity (Work History, 2026-11-23), count too.
+  const before = await historyTotals(personId, beforeDay);
+  return { shifts: rows.length + before.shifts, hours: rows.reduce((n, r) => n + hoursBetween(r.startsAt, r.endsAt), 0) + before.hours };
 }
 
 /** Shared documents, newest first, without their contents. */
