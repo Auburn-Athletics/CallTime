@@ -12,7 +12,8 @@ import { ActivityList } from "@/components/activity-list";
 import { ConfirmButton } from "@/components/confirm-button";
 import { listAudit } from "@/lib/audit";
 import { Avatar, Empty, SegmentTabs } from "@/components/ui";
-import { attendanceItems, getPerson, hoursWorked } from "@/lib/data";
+import { attendanceItems, getPerson, hoursWorked, workHistoryFor } from "@/lib/data";
+import { WorkHistorySection } from "@/components/work-history";
 import { graduationLabel } from "@/lib/staff-list";
 import { addDays, formatDay, timeSince, today, nowLocal } from "@/lib/time";
 import { AssignmentsSection, HourLimitSection, profileData, PscRateSection, ShiftSections } from "./profile-parts";
@@ -41,7 +42,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   const roles = admin ? await listCustomRoles() : [];
   const day = today();
   const seasonDates = seasonOf(day);
-  const [data, worked, certs, certTypes, missingCerts, earned, allAchievements, season, attendance] = await Promise.all([
+  const [data, worked, certs, certTypes, missingCerts, earned, allAchievements, season, attendance, pastWork] = await Promise.all([
     profileData(person, day),
     hoursWorked(person.id, addDays(day, 1)),
     certsOfPerson(person.id),
@@ -52,6 +53,8 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
     seasonStats(person.id, nowLocal()),
     // Late arrivals and no-shows this season, for administrators (Jake, 2026-11-13).
     admin ? attendanceItems(seasonDates.from.slice(0, 10), seasonDates.to.slice(0, 10), person.id) : [],
+    // Shifts worked before CallTime, imported from Humanity (Jake, 2026-11-23).
+    workHistoryFor(person.id),
   ]);
   const futureOff = person.unavailable.filter((u) => u.day >= day);
   const history = admin ? await listAudit({ personId: person.id, limit: 25 }) : [];
@@ -369,6 +372,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
             </section>
           )}
           <ShiftSections data={data} day={day} scheduleHref={`/schedule?view=list&person=${person.id}`} showPay={pay} />
+          <WorkHistorySection rows={pastWork} importHref={admin ? `/staff/import-history?person=${person.id}` : undefined} />
 
           <section className="card">
             <h2 className="border-b border-slate-100 p-4 font-semibold">Unavailable dates</h2>

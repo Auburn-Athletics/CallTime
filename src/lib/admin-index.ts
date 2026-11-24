@@ -197,6 +197,12 @@ const ENTRIES: SettingEntry[] = [
   },
   { title: "Show Types", where: "Staff › Show Types", href: "/staff/show-types", words: "linear digital videoboard training sports" },
   { title: "Positions and Pay Rates", where: "Staff › Positions", href: "/staff/positions", words: "camera director rates pay only some games" },
+  {
+    title: "Import Work History",
+    where: "Staff › Employees",
+    href: "/staff/import-history",
+    words: "humanity past shifts history import excel csv hours before calltime migrate old",
+  },
   { title: "Certifications", where: "Staff › Certifications", href: "/staff/certifications", words: "license required training expire" },
   { title: "Achievements", where: "Staff › Achievements", href: "/staff/achievements", words: "badges awards" },
   { title: "Pay Rates", where: "Payroll › Pay Rates", href: "/payroll/show-type-rates", words: "pay per game hourly rate types" },

@@ -19,6 +19,16 @@ export const CHANGES: Change[] = [
     text: "Call Time Rules in Admin settings › Scheduling › Call Times: how long before the game time each position is called, by show type, sport, position and game time, with a switch to turn them off and a button to go back to the starting rules.",
   },
   {
+    date: "2026-11-23",
+    for: "admin",
+    text: "Import Work History on Staff: bring in the shifts people worked before CallTime from Humanity's Excel or CSV export, one file for everyone or one employee's file. Anyone in the file who isn't in CallTime is left out. You can change which column is which before importing; shifts already imported or already on the CallTime schedule are left out, and an import can be undone. Imported shifts show under Shifts Before CallTime on each profile and count toward Hours Worked, Shifts Worked, Achievements and the Work History PDF, but never reach the Schedule, Payroll, Kronos or the Time Clock, and no one is notified.",
+  },
+  {
+    date: "2026-11-23",
+    for: "employee",
+    text: "My profile now shows Shifts Before CallTime: the shifts you worked before CallTime, brought in from Humanity, by school year. They count toward your hours, shifts, achievements and your Work History PDF.",
+  },
+  {
     date: "2026-11-21",
     for: "scheduler",
     text: "Season Templates: save what every game of a sport's season has in common (show types, sport, game name, crew call before the start, length, venue, network) on Schedule › Import Schedule. Then import the whole season from a file of just dates, opponents and start times, or from the sport's calendar (.ics) on the athletics site. Away games and TBA times are left out.",
