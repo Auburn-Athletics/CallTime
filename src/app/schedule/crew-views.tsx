@@ -200,7 +200,7 @@ export function PositionView({
           return (
             <Fragment key={showTypeId ?? "none"}>
               <GridSection type={type}>
-                {totals.hours.toFixed(2)} hrs{showPay && <> · {money(totals.budget)}</>}
+                {totals.hours.toFixed(2)} hrs{showPay && totals.budget > 0 && <> · {money(totals.budget)}</>}
               </GridSection>
               {positions
                 .filter((pos) => inGroup.some((p) => p.shift.positionId === pos.id))
@@ -228,7 +228,9 @@ export function PositionView({
                         <p className="font-medium">{pos.name}</p>
                         <PositionTotals hours={total} people={people} budget={!showPay || (unpriced && !budget) ? null : budget} />
                         {open > 0 && <p className="text-xs font-semibold text-amber-700">{open} open</p>}
-                        {showPay && unpriced && <p className="text-[11px] text-slate-500">{budget > 0 ? "Some shifts have no pay rate" : "No pay rate set"}</p>}
+                        {showPay && unpriced && (
+                          <p className="text-[11px] text-slate-500">{budget > 0 ? "Some shifts have no pay rate" : "No pay rate set"}</p>
+                        )}
                       </div>
                     </PositionRow>
                   );
@@ -239,7 +241,11 @@ export function PositionView({
         <RowLabel>
           <div className="min-w-0">
             <p className="font-semibold">Week total</p>
-            <PositionTotals hours={weekHours} people={new Set(placed.map((p) => p.shift.personId).filter(Boolean)).size} budget={showPay ? weekBudget : null} />
+            <PositionTotals
+              hours={weekHours}
+              people={new Set(placed.map((p) => p.shift.personId).filter(Boolean)).size}
+              budget={showPay ? weekBudget : null}
+            />
           </div>
         </RowLabel>
         {days.map((d) => {
@@ -251,7 +257,7 @@ export function PositionView({
               {dayShifts.length > 0 && (
                 <>
                   <p>{dayHours.toFixed(2)} hrs</p>
-                  {showPay && <p className="font-medium text-slate-800">{money(dayBudget)}</p>}
+                  {showPay && dayBudget > 0 && <p className="font-medium text-slate-800">{money(dayBudget)}</p>}
                 </>
               )}
             </div>
@@ -283,7 +289,8 @@ function PositionTotals({ hours: h, people, budget }: { hours: number; people: n
         {people}
         <span className="sr-only">{people === 1 ? "person" : "people"}</span>
       </span>
-      {budget != null && (
+      {/* No $0 when only full-time staff (who aren't paid per shift) are on it (Jake, 2026-11-26). */}
+      {budget != null && budget > 0 && (
         <span className="inline-flex items-center gap-1 font-medium text-slate-800" title="Budget">
           <svg viewBox="0 0 20 20" className={icon} fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
             <rect x="2.5" y="5" width="15" height="10" rx="1.5" />
