@@ -63,14 +63,24 @@ const MORE_ICON = "M4 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M10.5 12a1.5 1.5 0 1
 
 const RANK: Record<Role, number> = { employee: 0, scheduler: 1, admin: 2 };
 
-// Employees get their own schedule and availability (their My schedule link).
-const employeeItems = (token: string): Item[] => [
+// Employees get their own schedule, leave and availability, at plain addresses (Jake, 2026-11-26).
+const employeeItems = (): Item[] => [
   { ...ITEMS[0], min: "employee" },
-  { href: `/my/${token}`, label: "My Schedule", short: "Schedule", icon: ITEMS[1].icon, color: ITEMS[1].color, min: "employee" },
+  { href: "/my", label: "My Schedule", short: "Schedule", icon: ITEMS[1].icon, color: ITEMS[1].color, min: "employee" },
   // Their own Leave tab (walkthrough, 2026-11-13): Help said "Open Leave" but students had none.
-  { href: `/my/${token}/leave`, label: "Leave", icon: ITEMS[3].icon, color: ITEMS[3].color, min: "employee" },
-  { href: `/my/${token}/availability`, label: "Availability", short: "Availability", icon: ITEMS[4].icon, color: ITEMS[4].color, min: "employee" },
+  { href: "/my/leave", label: "Leave", icon: ITEMS[3].icon, color: ITEMS[3].color, min: "employee" },
+  { href: "/my/availability", label: "Availability", short: "Availability", icon: ITEMS[4].icon, color: ITEMS[4].color, min: "employee" },
 ];
+
+/**
+ * A My schedule link (/my/<token>/…) that isn't this person's own: no tabs, as when signed out. Their own tabs use the
+ * plain /my, /my/leave and /my/availability addresses (Jake, 2026-11-26), so the private link stays out of the address bar.
+ */
+export function someoneElsesLink(pathname: string, ownToken: string | null | undefined) {
+  const m = /^\/my\/([^/]+)/.exec(pathname);
+  if (!m || m[1] === "leave" || m[1] === "availability") return false;
+  return m[1] !== ownToken;
+}
 
 export type NavViewer = { role: Role; scheduleToken: string; powers?: string[] } | null;
 
@@ -128,7 +138,7 @@ export function Nav({
   const pathname = usePathname();
   // Signed-out pages (sign-in, new-hire sign-up, a crew link opened without signing in) have no tabs.
   if (!me || pathname.startsWith("/join") || pathname.startsWith("/sign-in")) return null;
-  if (pathname.startsWith("/my/") && !pathname.startsWith(`/my/${me.scheduleToken}`)) return null;
+  if (someoneElsesLink(pathname, me.scheduleToken)) return null;
   const named = (i: Item): Item => {
     const key = (
       i.href.startsWith("/my/") ? (i.href.endsWith("/availability") ? "/availability" : i.href.endsWith("/leave") ? "/leave" : "/my") : i.href
@@ -138,15 +148,13 @@ export function Nav({
   };
   const items = (
     me.role === "employee"
-      ? employeeItems(me.scheduleToken).filter((i) => !hidden.some((h) => h !== "/" && i.href.endsWith(h)))
+      ? employeeItems().filter((i) => !hidden.some((h) => h !== "/" && i.href.endsWith(h)))
       : ITEMS.filter((i) => (RANK[me.role] >= RANK[i.min] || (!!i.power && !!me.powers?.includes(i.power))) && !hidden.includes(i.href))
   )
     .map(named)
     .map((i) => (badges[i.href] && badgeLinks[i.href] ? { ...i, to: badgeLinks[i.href] } : i));
   const active = (href: string) =>
-    href === "/" || href === `/my/${me.scheduleToken}`
-      ? pathname === href
-      : pathname.startsWith(href) || (href === "/schedule" && pathname.startsWith("/events"));
+    href === "/" || href === "/my" ? pathname === href : pathname.startsWith(href) || (href === "/schedule" && pathname.startsWith("/events"));
   const colors = { background: branding.navColor, color: branding.navText };
 
   return (

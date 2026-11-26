@@ -773,7 +773,7 @@ async function EmployeeHome({
       {polls}
       <div className="mb-3 flex items-center justify-between">
         <SectionTitle icon="calendar">Upcoming Shifts</SectionTitle>
-        <Link href={`/my/${me.scheduleToken}`} className="text-sm font-medium text-brand hover:underline">
+        <Link href="/my" className="text-sm font-medium text-brand hover:underline">
           My schedule ›
         </Link>
       </div>

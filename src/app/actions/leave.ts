@@ -71,6 +71,7 @@ export async function requestLeave(_prev: { error?: string; ok?: string } | null
   }
   revalidatePath("/leave");
   if (token) revalidatePath(`/my/${token}`, "layout");
+  revalidatePath("/my", "layout");
   return { ok: "Leave request sent. An administrator will approve it." };
 }
 
