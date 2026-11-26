@@ -31,6 +31,7 @@ export function CopyWeek({
       <span role="status" className={`text-sm ${state?.error ? "text-red-700" : "text-emerald-700"}`}>
         {state?.error ?? state?.ok}
       </span>
+      {!count && !state && <span className="text-sm text-slate-500">Add a time this week, then copy it to the rest of the month.</span>}
     </form>
   );
 }
