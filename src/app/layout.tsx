@@ -53,7 +53,6 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     // The Content-Security-Policy's nonce for the inline scripts below (src/middleware.ts).
     headers().then((h) => h.get("x-nonce") ?? undefined),
   ]);
-  // Clock-outs waiting for approval show as a count on the Time Clock tab (administrators only).
   const admin = isAdmin(me);
   // Releases, open shift requests and leave for the buttons in the header bar of an administrator's dashboard.
   const clockIn = features().clockIn;
@@ -73,7 +72,9 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   ]);
   const waiting = waitingPunches.length;
   // Everything waiting on an administrator in one Requests menu (walkthrough, 2026-11-13): time sheets and new
-  // profiles too, each a link to where it's approved. The time sheets link starts at the oldest one waiting.
+  // profiles too, each a link to where it's approved. The Time Clock tab no longer has its own count, so the same
+  // time sheets aren't counted twice (review, Jake 2026-11-26); someone who may approve time sheets but not shift or
+  // leave requests still gets the Requests menu for them. The time sheets link starts at the oldest one waiting.
   const oldest = waitingPunches.reduce((d, p) => (p.clockIn.slice(0, 10) < d ? p.clockIn.slice(0, 10) : d), nowLocal().slice(0, 10));
   const timeSheetsHref = `/time-clock/manage?status=unapproved&from=${oldest}`;
   const requestLinks = [
@@ -89,7 +90,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
           swaps: shiftAsks ? all.swaps : [],
           leave: leaveAsks ? all.leave : [],
         }
-      : all;
+      : (all ?? (requestLinks.length ? { releases: [], open: [], swaps: [], leave: [] } : null));
   const requestKinds = { shifts: shiftAsks, leave: leaveAsks };
   return (
     <html lang="en" style={brandVars(branding)} data-bg={fullBackground ? "full" : undefined} suppressHydrationWarning>
@@ -131,8 +132,6 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
           <Nav
             me={me && { role: me.role, scheduleToken: me.scheduleToken, powers: [...me.powers] }}
             branding={branding}
-            badges={{ "/time-clock": waiting }}
-            badgeLinks={{ "/time-clock": timeSheetsHref }}
             names={tabs}
             hidden={[
               ...(clockIn ? [] : ["/time-clock"]),
