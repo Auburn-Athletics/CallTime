@@ -107,19 +107,32 @@ export function ProfileFields({
             {types.find((t) => t.id === typeId)?.name ?? "Not set"}
             {type === "student" && person?.bannerId && <span className="text-slate-500"> · Banner ID {person.bannerId}</span>}
           </p>
-          <p className="mt-1 text-xs text-slate-500">These decide how you&rsquo;re paid, so an administrator changes them. Ask one if they&rsquo;re wrong.</p>
+          <p className="mt-1 text-xs text-slate-500">
+            These decide how you&rsquo;re paid, so an administrator changes them. Ask one if they&rsquo;re wrong.
+          </p>
           {type === "student" && !person?.bannerId && (
             <label className="mt-3 block">
               <span className="label">Banner ID</span>
-              <input name="bannerId" required inputMode="numeric" pattern="\d{9}" title="9-digit Banner ID" placeholder="9 digits" className="input" />
+              <input
+                name="bannerId"
+                required
+                inputMode="numeric"
+                pattern="\d{9}"
+                title="9-digit Banner ID"
+                placeholder="9 digits"
+                className="input"
+              />
             </label>
           )}
         </div>
       ) : (
         <>
+          {/* A named, required radio group, so screen readers and tests find it by "Employee type" (review, 2026-11-26). */}
           <fieldset className="sm:col-span-2">
-            <legend className="label">Employee type</legend>
-            <div className="flex flex-wrap gap-2">
+            <legend id="employee-type-label" className="label">
+              Employee type
+            </legend>
+            <div role="radiogroup" aria-labelledby="employee-type-label" aria-required="true" className="flex flex-wrap gap-2">
               <input type="hidden" name="type" value={type} />
               {types.map((t) => (
                 <label
@@ -132,6 +145,7 @@ export function ProfileFields({
                     value={t.id}
                     checked={typeId === t.id}
                     onChange={() => setTypeId(t.id)}
+                    required
                     className="accent-brand"
                   />
                   {t.name}
@@ -207,8 +221,8 @@ export function ProfileFields({
           <span>
             <span className="font-medium">Show my birthday to coworkers</span>
             <span className="block text-xs text-slate-500">
-              On your birthday, coworkers see your first name and last initial on their Dashboard and can wish you a happy birthday;
-              administrators and schedulers also see it on a birthday calendar. Off unless you turn it on.
+              On your birthday, coworkers see your first name and last initial on their Dashboard and can wish you a happy birthday; administrators
+              and schedulers also see it on a birthday calendar. Off unless you turn it on.
             </span>
           </span>
         </label>
