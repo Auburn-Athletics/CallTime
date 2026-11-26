@@ -191,7 +191,7 @@ export function AddShift({
     </>
   );
 }
-function Modal({ title, close, wide, children }: { title: string; close: () => void; wide?: boolean; children: React.ReactNode }) {
+export function Modal({ title, close, wide, children }: { title: string; close: () => void; wide?: boolean; children: React.ReactNode }) {
   // A native modal dialog (as in the crew picker): Tab stays inside it, Escape closes it, and the rest of the page is
   // hidden from screen readers. Focus moves to the first field when it opens and goes back where it was when it closes.
   const box = useRef<HTMLDialogElement>(null);

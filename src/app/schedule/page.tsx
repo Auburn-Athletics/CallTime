@@ -7,6 +7,7 @@ import { ScheduleTools } from "@/components/schedule-tools";
 import { ShowFilter } from "@/components/show-filter";
 import { allows, parseFilter, type ScheduleFilter } from "@/lib/schedule-filter";
 import { byShowType, EmployeeView, ListView, PositionView, ShowTypeHeading } from "./crew-views";
+import { BulkEditButton, BulkEditProvider } from "./bulk-edit";
 import { AddShift } from "./add-shift";
 import { Empty, PageHeader, SeenEye, ShowTypeChip, StatusBadge } from "@/components/ui";
 import type { ShowType } from "@/db/schema";
@@ -199,8 +200,13 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
     focus && `Only ${focus.firstName} ${focus.lastName}'s shifts`,
   ].filter(Boolean);
 
+  // Bulk Edit (Jake, 2026-11-26): the Positions and Employees views can check shifts and change them together.
+  const bulkPositions = crew ? crew[0].filter((p) => showTypes.some((t) => canPick(t.id, p.id))) : [];
   return (
-    <>
+    <BulkEditProvider
+      positions={bulkPositions.map(({ id, name }) => ({ id, name }))}
+      people={people.map((p) => ({ id: p.id, name: `${p.lastName}, ${p.firstName}` }))}
+    >
       <Suspense>
         <PhoneDefaultView />
       </Suspense>
@@ -377,6 +383,11 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
               people={people.map(({ id, firstName, lastName, photoVersion }) => ({ id, firstName, lastName, photoVersion }))}
               selected={focus && { id: focus.id, firstName: focus.firstName, lastName: focus.lastName, photoVersion: focus.photoVersion }}
             />
+            {crew && bulkPositions.length > 0 && (
+              <span className="sm:ml-auto">
+                <BulkEditButton />
+              </span>
+            )}
           </div>
         </div>
 
@@ -464,7 +475,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
           )}
         </div>
       </div>
-    </>
+    </BulkEditProvider>
   );
 }
 
