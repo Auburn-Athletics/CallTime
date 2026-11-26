@@ -1,13 +1,13 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, gte, lte } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { features } from "@/lib/features";
 import { getDb } from "@/db";
 import { availabilitySlots } from "@/db/schema";
 import { actingPerson, signInFirst } from "@/lib/schedule-link";
 import { requireRole } from "@/lib/permissions";
-import { nowLocal, today } from "@/lib/time";
+import { addDays, formatShortDay, nowLocal, today } from "@/lib/time";
 import { parseClassCalendar } from "@/lib/class-import";
 
 import { id } from "./shared";
@@ -130,4 +130,67 @@ export async function importClasses(_prev: { error?: string; ok?: string } | nul
       : "",
   ];
   return { ok: parts.filter(Boolean).join(" ") };
+}
+
+/**
+ * Copy This Week (Jake, 2026-11-26): every one-off time in the week starting `weekStart` is added on the same
+ * weekday of each later week, up to `through` (the end of that month). Repeating times already cover later
+ * weeks, and notes the app added for released shifts aren't copied. A time already there isn't added twice.
+ */
+export async function copyAvailabilityWeek(_prev: { error?: string; ok?: string } | null, form: FormData) {
+  if (!features().availability) return { error: "Availability is turned off." };
+  const personId = await availabilityPerson(form);
+  if (!personId) return { error: form.get("token") ? signInFirst("change your availability") : "Pick the employee." };
+  const weekStart = String(form.get("weekStart") ?? "");
+  const through = String(form.get("through") ?? "");
+  if (!DAY.test(weekStart) || !DAY.test(through) || through <= addDays(weekStart, 6)) return { error: "Pick a week to copy." };
+  if (through > addDays(weekStart, 42)) return { error: "Copy up to the end of the month." };
+  const db = await getDb();
+  const week = await db
+    .select()
+    .from(availabilitySlots)
+    .where(
+      and(
+        eq(availabilitySlots.personId, personId),
+        eq(availabilitySlots.repeatDays, ""),
+        gte(availabilitySlots.startDay, weekStart),
+        lte(availabilitySlots.startDay, addDays(weekStart, 6)),
+      ),
+    );
+  const source = week.filter((s) => !s.notes?.startsWith("Released shift:"));
+  if (!source.length) return { error: "This week has no times to copy. Add one first." };
+  const later = await db
+    .select()
+    .from(availabilitySlots)
+    .where(
+      and(eq(availabilitySlots.personId, personId), gte(availabilitySlots.startDay, addDays(weekStart, 7)), lte(availabilitySlots.startDay, through)),
+    );
+  const have = new Set(later.map((s) => `${s.startDay}|${s.startTime}|${s.endTime}`));
+  const rows: (typeof availabilitySlots.$inferInsert)[] = [];
+  for (let k = 1; ; k++) {
+    const days = source.map((s) => ({ s, day: addDays(s.startDay, 7 * k) }));
+    if (days.every((d) => d.day > through)) break;
+    for (const { s, day } of days) {
+      const key = `${day}|${s.startTime}|${s.endTime}`;
+      if (day > through || have.has(key)) continue;
+      have.add(key);
+      rows.push({
+        personId,
+        startDay: day,
+        startTime: s.startTime,
+        endTime: s.endTime,
+        repeatDays: "",
+        untilDay: null,
+        notes: s.notes,
+        createdAt: nowLocal(),
+      });
+    }
+  }
+  if (rows.length) await db.insert(availabilitySlots).values(rows);
+  revalidatePath("/", "layout");
+  return {
+    ok: rows.length
+      ? `Copied ${rows.length} time${rows.length === 1 ? "" : "s"} through ${formatShortDay(`${through} 00:00:00`)}.`
+      : "Those weeks already match.",
+  };
 }

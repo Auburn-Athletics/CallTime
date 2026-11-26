@@ -9,6 +9,16 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-11-26",
+    for: "employee",
+    text: "My Availability shows when next month's availability is due and whether yours is in, shows your own shifts on the week in blue so you can spot a conflict, and has Copy This Week to repeat the week's times on every later week of the month. The small month calendar is gone, and Today no longer runs into the + button.",
+  },
+  {
+    date: "2026-11-26",
+    for: "scheduler",
+    text: "On Availability, an employee's week now shows their shifts in blue and whether they've put in the month's availability, and Copy This Week repeats their times through the end of the month.",
+  },
+  {
     date: "2026-11-24",
     for: "scheduler",
     text: "Call times from the game time: on New Game, each position's call time now comes from the Call Time Rules once you type the on air time (digital broadcast 3 hours before, linear broadcast 5 hours, Stage Manager, TOC and Logger 2 hours, videoboard by sport, football videoboard 6 hours or 5 for 11:00 and 11:45 AM games). Step 3 lists each position's call. Uncheck Use Call Time Rules to type one call time for everyone, and you can still change anyone's times on the game after. Positions added later and imported games use the rules too, and moving a game's time moves these calls with it.",

@@ -51,7 +51,6 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
         <AvailabilityBody
           base="/availability"
           query={`person=${personId}`}
-          date={date}
           today={today}
           person={{ id: week.person.id, name: week.person.name }}
           week={week}

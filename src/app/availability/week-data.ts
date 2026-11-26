@@ -4,22 +4,26 @@ import { and, gte, lte } from "drizzle-orm";
 import { getDb } from "@/db";
 import { unavailability } from "@/db/schema";
 import { blocks, occursOn, repeatLabel, repeatList } from "@/lib/availability";
-import { getPerson, listPeople, slotsBetween } from "@/lib/data";
+import { getPerson, listPeople, slotsBetween, upcomingShiftsFor } from "@/lib/data";
+import { availabilityDueFor } from "@/lib/availability-reminders";
 import { addDays, formatTime, weekStart } from "@/lib/time";
 
 const isDay = (v?: string) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
 /**
  * One person's unavailable times for the Sunday–Saturday week holding `date`:
- * their availability slots, plus whole days marked off or on approved leave.
+ * their availability slots, plus whole days marked off or on approved leave,
+ * and their own shifts that week so conflicts show (Jake, 2026-11-26). An
+ * employee's own page passes publishedOnly so unpublished shifts stay hidden.
  */
-export async function availabilityWeek(personId: number, date: string | undefined, today: string) {
+export async function availabilityWeek(personId: number, date: string | undefined, today: string, opts: { publishedOnly?: boolean } = {}) {
   const start = weekStart(isDay(date) ? date! : today);
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
-  const [person, slots, allSlots] = await Promise.all([
+  const [person, slots, allSlots, shifts] = await Promise.all([
     getPerson(personId),
     slotsBetween(days[0], addDays(days[6], 1), personId),
     slotsBetween(today, "9999-12-31", personId),
+    upcomingShiftsFor(personId, days[0], opts),
   ]);
   const entries: Record<string, DayEntry[]> = {};
   for (const d of days) {
@@ -44,6 +48,14 @@ export async function availabilityWeek(personId: number, date: string | undefine
         },
       });
     }
+    for (const sh of shifts.filter((sh) => sh.startsAt.startsWith(d))) {
+      list.push({
+        kind: "shift",
+        key: `sh${sh.id}`,
+        label: `${formatTime(sh.startsAt)} ${sh.positionName}`,
+        title: sh.title,
+      });
+    }
     entries[d] = list;
   }
   // Repeating times that are still going, for the summary under the week.
@@ -55,7 +67,27 @@ export async function availabilityWeek(personId: number, date: string | undefine
       repeat: repeatLabel(s),
       notes: s.notes,
     }));
-  return { person, days, entries, repeating, prev: addDays(start, -7), next: addDays(start, 7) };
+  const due = person ? await availabilityDueFor(person, today) : null;
+  // Copy This Week fills the rest of the month the week ends in.
+  const monthEnd = lastDayOfMonth(days[6]);
+  const copyable = slots.filter((s) => !repeatList(s).length && !s.notes?.startsWith("Released shift:")).length;
+  return {
+    person,
+    days,
+    entries,
+    repeating,
+    prev: addDays(start, -7),
+    next: addDays(start, 7),
+    due,
+    copy: monthEnd > days[6] ? { through: monthEnd, count: copyable } : null,
+  };
+}
+
+/** The last day of the month `day` is in. */
+export function lastDayOfMonth(day: string) {
+  const d = new Date(`${day.slice(0, 7)}-01T00:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() + 1);
+  return addDays(d.toISOString().slice(0, 10), -1);
 }
 
 /** The hours the "most available" grid covers: 6 AM to midnight, an hour at a time. */

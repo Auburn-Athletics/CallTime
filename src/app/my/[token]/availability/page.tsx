@@ -25,7 +25,7 @@ export default async function MyAvailabilityPage({
   const signedInHere = (await viewer())?.id === person.id;
   if (!signedInHere) redirect(signInHref(`/my/${token}/availability`));
   const today = todayFn();
-  const week = await availabilityWeek(person.id, (await searchParams).date, today);
+  const week = await availabilityWeek(person.id, (await searchParams).date, today, { publishedOnly: true });
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -36,7 +36,6 @@ export default async function MyAvailabilityPage({
       <AvailabilityBody
         base={`/my/${token}/availability`}
         query=""
-        date={week.days[0]}
         today={today}
         person={{ id: person.id, name: person.name }}
         token={token}
