@@ -6,7 +6,8 @@ import { revalidatePath } from "next/cache";
 import { getDb } from "@/db";
 import { events, people, positions, seasonTemplates, shifts, showTypePositions, showTypeSportPositions, showTypeSports } from "@/db/schema";
 import { audit } from "@/lib/audit";
-import { activeCallRules, listShowTypes, showLevels } from "@/lib/data";
+import { activeCallRules, listShowTypes, showFormats, showLevels } from "@/lib/data";
+import { formatsFor, pickedFormat, type ShowFormat } from "@/lib/show-formats";
 import { levelsOf, takenAway } from "@/lib/show-levels";
 import { crewCallTimes } from "@/lib/call-rules";
 import { planGames, type GameProblem } from "@/lib/game-import";
@@ -85,7 +86,7 @@ export async function importGames(_prev: GameImportResult, form: FormData): Prom
   plan.problems.unshift(...fromTemplate);
 
   const db = await getDb();
-  const [existing, needs, sportNeeds, levels] = await Promise.all([
+  const [existing, needs, sportNeeds, levels, formats] = await Promise.all([
     plan.games.length
       ? db
           .select({ title: events.title, callTime: events.callTime, startsAt: events.startsAt })
@@ -124,6 +125,7 @@ export async function importGames(_prev: GameImportResult, form: FormData): Prom
       .innerJoin(showTypeSports, eq(showTypeSports.id, showTypeSportPositions.sportId))
       .innerJoin(positions, eq(positions.id, showTypeSportPositions.positionId)),
     showLevels(),
+    showFormats(),
   ]);
   const key = (title: string, callTime: string) => `${title.toLowerCase()}|${callTime}`;
   const already = new Set(
@@ -133,6 +135,15 @@ export async function importGames(_prev: GameImportResult, form: FormData): Prom
   const seen = new Set<string>();
   // A show type with sports (videoboard) needs the game's sport, so its crew isn't every position (Jake, 2026-10-29).
   const sportsOf = (showTypeId: number) => [...new Set(sportNeeds.filter((n) => n.showTypeId === showTypeId).map((n) => n.sport))];
+  // The level a crew gets: the file's when its show type has that level, otherwise the show type's starting level.
+  const levelOfGame = (showTypeId: number, level: number | null) => {
+    const l = levelsOf(levels, showTypeId);
+    if (!l) return null;
+    return level != null && level >= 1 && level <= l.levels.length ? level : l.defaultLevel;
+  };
+  // The format a crew uses: the file's when its show type offers it for the game's sport, otherwise the usual crew.
+  const formatOfGame = (showTypeId: number, g: { format: string | null; sport: string | null }): ShowFormat | null =>
+    pickedFormat(formats, showTypeId, g.sport, sportsOf(showTypeId).length > 0, g.format);
   const games = plan.games.filter((g) => {
     for (const t of [g.showTypeId, g.showTypeId2]) {
       const list = t ? sportsOf(t) : [];
@@ -148,6 +159,30 @@ export async function importGames(_prev: GameImportResult, form: FormData): Prom
         return false;
       }
     }
+    // Show Levels and Show Formats (Jake, 2026-11-26): a level or format in the file goes on each crew whose show type
+    // has it (a linear crew's level, a digital crew's PCR-C), and has to fit at least one of them.
+    const crews = [g.showTypeId, g.showTypeId2].filter((t): t is number => t != null);
+    const names = crews.map((t) => (t === g.showTypeId ? g.showTypeName : g.showTypeName2)).join(" or ");
+    if (g.level != null && !crews.some((t) => levelOfGame(t, g.level) === g.level)) {
+      const most = Math.max(0, ...crews.map((t) => levelsOf(levels, t)?.levels.length ?? 0));
+      plan.problems.push({
+        line: g.line,
+        name: g.title,
+        message: most ? `${names} only has Level 1 to Level ${most}.` : `${names} doesn't use Show Levels. Leave Show Level blank.`,
+      });
+      return false;
+    }
+    if (g.format && !crews.some((t) => formatOfGame(t, g))) {
+      const offered = [...new Set(crews.flatMap((t) => formatsFor(formats, t, g.sport, sportsOf(t).length > 0).map((f) => f.name)))];
+      plan.problems.push({
+        line: g.line,
+        name: g.title,
+        message: offered.length
+          ? `${names} has no show format called "${g.format}"${g.sport ? ` for ${g.sport}` : ""}. Use Usual or ${offered.join(", ")}.`
+          : `${names} has no show format "${g.format}"${g.sport ? ` for ${g.sport}` : ""}. Leave Show Format blank or Usual.`,
+      });
+      return false;
+    }
     const k = key(g.title, g.callTime);
     const onAirKey = g.startsAt > g.callTime ? key(g.title, `on air ${g.startsAt}`) : null;
     const onSchedule = already.has(k) || (!!onAirKey && already.has(onAirKey));
@@ -158,19 +193,21 @@ export async function importGames(_prev: GameImportResult, form: FormData): Prom
     seen.add(k);
     return true;
   });
-  // Show Levels (Jake, 2026-11-26): an imported linear game gets its show type's starting level, without the
-  // positions that level takes away. The level can be changed on the game after.
-  const levelFor = (showTypeId: number) => levelsOf(levels, showTypeId)?.defaultLevel ?? null;
+  // Show Levels (Jake, 2026-11-26): an imported linear game gets the file's Show Level, or its show type's starting level,
+  // without the positions that level takes away. The level can be changed on the game after.
+  // A Show Format (like PCR-C) is exactly its own positions instead.
   // Observe and the like are added on select games, so imports leave them off (Jake, 2026-10-14).
-  const spotsFor = (showTypeId: number, sport: string | null) => {
-    const bySport = sportNeeds.filter((n) => n.showTypeId === showTypeId && n.sport.toLowerCase() === (sport ?? "").toLowerCase());
-    const away = takenAway(levels, showTypeId, levelFor(showTypeId));
+  const spotsFor = (showTypeId: number, g: { sport: string | null; level: number | null; format: string | null }) => {
+    const away = takenAway(levels, showTypeId, levelOfGame(showTypeId, g.level));
+    const format = formatOfGame(showTypeId, g);
+    if (format) return format.positions.filter((p) => !away.has(p.positionId));
+    const bySport = sportNeeds.filter((n) => n.showTypeId === showTypeId && n.sport.toLowerCase() === (g.sport ?? "").toLowerCase());
     return (sportsOf(showTypeId).length ? bySport : needs.filter((n) => n.showTypeId === showTypeId)).filter(
       (n) => !addedOnSelectGames(n) && !away.has(n.positionId),
     );
   };
   const spotsOf = (g: (typeof games)[number]) =>
-    [g.showTypeId, g.showTypeId2].reduce<number>((n, t) => n + (t ? spotsFor(t, g.sport).reduce((m, p) => m + p.count, 0) : 0), 0);
+    [g.showTypeId, g.showTypeId2].reduce<number>((n, t) => n + (t ? spotsFor(t, g).reduce((m, p) => m + p.count, 0) : 0), 0);
   const summary = {
     kind: "games" as const,
     file: file.name,
@@ -191,14 +228,15 @@ export async function importGames(_prev: GameImportResult, form: FormData): Prom
   const rules = await activeCallRules();
   // Every game in the file goes in together, or none do.
   await db.transaction(async (tx) => {
-    for (const { line, showTypeName, showTypeId2, showTypeName2, ...g } of games) {
+    for (const { line, showTypeName, showTypeId2, showTypeName2, level, format, ...g } of games) {
       void line;
       void showTypeName;
       void showTypeName2;
+      const picks = { sport: g.sport, level, format };
       // A second show type is a second crew on the same game, linked by groupId like New Game's (first crew first).
       let groupId: number | null = null;
       for (const showTypeId of showTypeId2 ? [g.showTypeId, showTypeId2] : [g.showTypeId]) {
-        const spots = spotsFor(showTypeId, g.sport);
+        const spots = spotsFor(showTypeId, picks);
         const calls =
           rules.length && g.startsAt > g.callTime
             ? crewCallTimes(
@@ -210,7 +248,14 @@ export async function importGames(_prev: GameImportResult, form: FormData): Prom
             : null;
         const [{ id: eventId }]: { id: number }[] = await tx
           .insert(events)
-          .values({ ...g, showTypeId, groupId, callTime: calls?.callTime ?? g.callTime, showLevel: levelFor(showTypeId) })
+          .values({
+            ...g,
+            showTypeId,
+            groupId,
+            callTime: calls?.callTime ?? g.callTime,
+            showLevel: levelOfGame(showTypeId, level),
+            showFormat: formatOfGame(showTypeId, picks)?.name ?? null,
+          })
           .returning({ id: events.id });
         if (showTypeId2 && groupId == null) {
           groupId = eventId;

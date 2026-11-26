@@ -11,6 +11,11 @@ export const CHANGES: Change[] = [
   {
     date: "2026-11-26",
     for: "scheduler",
+    text: "Import Schedule's games file reads Show Level and Show Format columns, so a month of games can come in as Level 2 linear shows or PCR-C digital games. The Excel template for games now has dropdowns for show type, sport, level, format, venue and network, filled with your department's own lists, plus a How To sheet and examples.",
+  },
+  {
+    date: "2026-11-26",
+    for: "scheduler",
     text: "PCR-C shows on digital baseball and softball: New Game has a Show choice next to the sport. Pick PCR-C and just a Director, 2 Cameras, EIC and Bug Op are checked. The game page shows the format.",
   },
   {

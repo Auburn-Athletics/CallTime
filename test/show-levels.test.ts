@@ -183,6 +183,26 @@ describe("Show Levels on games", () => {
     expect(spots.some((s) => s.positionId === pos.Director.id)).toBe(true);
   });
 
+  it("Import Schedule reads a Show Level column (Jake, 2026-11-26)", async () => {
+    const { importGames } = await import("@/app/schedule/import/actions");
+    const { eq } = await import("drizzle-orm");
+    const csv = [
+      "Date,Game,Show Type,Show Level,Call Time,On Air,End",
+      "12/20/2026,Linear Level One,Linear Broadcast,Level 1,1:00 PM,6:00 PM,9:00 PM",
+      "12/21/2026,Linear Level Five,Linear Broadcast,Level 5,1:00 PM,6:00 PM,9:00 PM",
+    ].join("\n");
+    const f = new FormData();
+    f.set("file", new File([csv], "games.csv", { type: "text/csv" }));
+    f.set("confirm", "1");
+    const result = await importGames(null, f);
+    expect(result).toMatchObject({ adding: 1, done: true });
+    expect(result!.problems.map((p) => p.message)).toEqual(["Linear Broadcast only has Level 1 to Level 3."]);
+    const [imported] = await d.db.select().from(d.s.events).where(eq(d.s.events.title, "Linear Level One"));
+    expect(imported.showLevel).toBe(1);
+    const spots = await d.db.select().from(d.s.shifts).where(eq(d.s.shifts.eventId, imported.id));
+    expect(spots.some((s) => s.positionId === pos.Director.id)).toBe(false);
+  });
+
   it("administrators set which positions each level takes away on Staff › Show Types", async () => {
     const { saveShowLevels } = await import("@/app/staff/show-types/level-actions");
     const { showLevels } = await import("@/lib/data");

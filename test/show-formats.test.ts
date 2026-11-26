@@ -186,6 +186,34 @@ describe("PCR-C games", () => {
     expect(after.showFormat).toBeNull();
   });
 
+  it("Import Schedule reads a Show Format column (Jake, 2026-11-26)", async () => {
+    const { importGames } = await import("@/app/schedule/import/actions");
+    const { eq } = await import("drizzle-orm");
+    const csv = [
+      "Date,Game,Show Type,Sport,Show Level,Show Format,Call Time,On Air,End",
+      `3/20/2027,Import PCR-C,${d.show.name},Baseball,,PCR-C,11:30 AM,1:00 PM,4:30 PM`,
+      `3/21/2027,Import Usual,${d.show.name},Baseball,,Usual,11:30 AM,1:00 PM,4:30 PM`,
+      `3/22/2027,Import Volleyball,${d.show.name},Volleyball,,PCR-C,11:30 AM,1:00 PM,4:30 PM`,
+      `3/23/2027,Import Level,${d.show.name},Baseball,Level 2,,11:30 AM,1:00 PM,4:30 PM`,
+    ].join("\n");
+    const f = new FormData();
+    f.set("file", new File([csv], "march.csv", { type: "text/csv" }));
+    f.set("confirm", "1");
+    const result = await importGames(null, f);
+    expect(result).toMatchObject({ adding: 2, done: true });
+    expect(result!.problems.map((p) => [p.name, p.message])).toEqual([
+      ["Import Volleyball", `${d.show.name} has no show format "PCR-C" for Volleyball. Leave Show Format blank or Usual.`],
+      ["Import Level", `${d.show.name} doesn't use Show Levels. Leave Show Level blank.`],
+    ]);
+    const { getEvent } = await import("@/lib/data");
+    const [pcr] = await d.db.select().from(d.s.events).where(eq(d.s.events.title, "Import PCR-C"));
+    expect(pcr.showFormat).toBe("PCR-C");
+    expect(crewOf((await getEvent(pcr.id))!)).toEqual(pcrc);
+    const [usual] = await d.db.select().from(d.s.events).where(eq(d.s.events.title, "Import Usual"));
+    expect(usual.showFormat).toBeNull();
+    expect(crewOf((await getEvent(usual.id))!).Camera).toBe(4);
+  });
+
   it("administrators set formats on Staff › Show Types", async () => {
     const { saveShowFormats } = await import("@/app/staff/show-types/format-actions");
     const { showFormats } = await import("@/lib/data");
