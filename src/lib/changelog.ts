@@ -9,6 +9,11 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-11-26",
+    for: "scheduler",
+    text: "Schedulers and administrators who are on upcoming shifts now get a My Schedule tab, right under Dashboard: your own shifts with Release Shift, Swap, Crew List, Shift Details and your calendar link, the same as crew. It shows only while you have a published shift coming up.",
+  },
+  {
     date: "2026-11-24",
     for: "scheduler",
     text: "Call times from the game time: on New Game, each position's call time now comes from the Call Time Rules once you type the on air time (digital broadcast 3 hours before, linear broadcast 5 hours, Stage Manager, TOC and Logger 2 hours, videoboard by sport, football videoboard 6 hours or 5 for 11:00 and 11:45 AM games). Step 3 lists each position's call. Uncheck Use Call Time Rules to type one call time for everyone, and you can still change anyone's times on the game after. Positions added later and imported games use the rules too, and moving a game's time moves these calls with it.",

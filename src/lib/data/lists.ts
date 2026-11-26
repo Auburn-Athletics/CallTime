@@ -21,6 +21,20 @@ import { blocks, occursOn } from "@/lib/availability";
 import { historyTotals } from "./work-history";
 import { addDays, formatTime, hoursBetween } from "@/lib/time";
 
+/**
+ * Whether someone has a published shift from `fromDay` on: schedulers and administrators who also work
+ * shifts get the My Schedule tab then (Jake, 2026-11-26).
+ */
+export async function hasUpcomingShifts(personId: number, fromDay: string) {
+  const db = await getDb();
+  const [row] = await db
+    .select({ id: shifts.id })
+    .from(shifts)
+    .where(and(eq(shifts.personId, personId), gte(shifts.startsAt, `${fromDay} 00:00:00`), isNotNull(shifts.publishedAt)))
+    .limit(1);
+  return !!row;
+}
+
 export async function upcomingShiftsFor(personId: number, fromDay: string, opts: { publishedOnly?: boolean } = {}) {
   const db = await getDb();
   return db
