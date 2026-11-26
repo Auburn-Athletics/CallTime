@@ -124,10 +124,11 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
                       {!s.releasedAt && (
                         <SwapShift shiftId={s.id} token={token} label={`${s.title} · ${s.positionName} · ${formatDay(s.startsAt)}`} />
                       )}
+                      {/* One tap, not inside More (review, 2026-11-26). */}
+                      {detailsOf(s) && <ShiftDetails details={detailsOf(s)!} label={s.title} />}
                       <ShiftMore>
                         <CrewList shiftId={s.id} token={token} label={s.title} />
                         {features().matchup && sportOf(s) && <MatchupPreview shiftId={s.id} token={token} label={s.title} />}
-                        {detailsOf(s) && <ShiftDetails details={detailsOf(s)!} label={s.title} />}
                       </ShiftMore>
                     </>
                   }
