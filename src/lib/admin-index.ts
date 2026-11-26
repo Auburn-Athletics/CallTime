@@ -199,7 +199,7 @@ const ENTRIES: SettingEntry[] = [
     title: "Show Types",
     where: "Staff › Show Types",
     href: "/staff/show-types",
-    words: "linear digital videoboard training sports show levels level 1 2 3",
+    words: "linear digital videoboard training sports show levels level 1 2 3 show formats pcr-c pcr c smaller crew",
   },
   { title: "Positions and Pay Rates", where: "Staff › Positions", href: "/staff/positions", words: "camera director rates pay only some games" },
   {

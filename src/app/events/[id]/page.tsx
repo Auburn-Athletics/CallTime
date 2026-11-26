@@ -153,6 +153,13 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
             {c.open > 0 && <span className="font-medium text-amber-700"> · {c.open} open</span>}
           </p>
         </div>
+        {/* Show Formats (Jake, 2026-11-26): a crew made as a smaller format, e.g. PCR-C. */}
+        {crew.showFormat && (
+          <p className="mb-3 text-sm text-slate-600">
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">{crew.showFormat}</span>{" "}
+            <span className="text-xs text-slate-500">show</span>
+          </p>
+        )}
         {/* Show Levels (Jake, 2026-11-26): a linear crew's level, which positions it takes away, and changing it. */}
         {(() => {
           const l = levelsOf(levelMap, crew.showTypeId);

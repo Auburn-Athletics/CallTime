@@ -7,7 +7,17 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { events, positions, shifts, showTypes } from "@/db/schema";
-import { activeCallRules, eligibleByPosition, lateByPosition, onShowByPosition, getEvent, listShowTypesWithPositions, showLevels } from "@/lib/data";
+import {
+  activeCallRules,
+  eligibleByPosition,
+  lateByPosition,
+  onShowByPosition,
+  getEvent,
+  listShowTypesWithPositions,
+  showFormats,
+  showLevels,
+} from "@/lib/data";
+import { pickedFormat } from "@/lib/show-formats";
 import { levelChange, levelsOf, pickedLevel, takenAway } from "@/lib/show-levels";
 import { crewCallTimes, ruleCallTime } from "@/lib/call-rules";
 import { audit } from "@/lib/audit";
@@ -166,6 +176,14 @@ export async function createEvent(form: FormData) {
   // unchecked on the form, so the crew is whatever was checked.
   const levels = await showLevels();
   const levelOf = [pickedLevel(levels, crews[0].showTypeId, form.get("level")), pickedLevel(levels, crews[1]?.showTypeId, form.get("level2"))];
+  // Show Formats (Jake, 2026-11-26): a crew made as a smaller format (PCR-C on digital baseball and softball) keeps
+  // the format's name. The form checks just the format's positions, so the crew is whatever was checked.
+  const [formats, typesWithSports] = await Promise.all([showFormats(), listShowTypesWithPositions()]);
+  const formatOf = crews.map((c, i) => {
+    const hasSports = !!typesWithSports.find((t) => t.id === c.showTypeId)?.sports.length;
+    const sport = sports[i] ?? sports[1 - i] ?? null;
+    return pickedFormat(formats, c.showTypeId, sport, hasSports, form.get(i ? "format2" : "format"))?.name ?? null;
+  });
   // Repeat (Jake, 2026-10-14, for weekly trainings): the same game on the picked weekdays through the last day.
   const days = repeatDaysFrom(form, dayKey(game.callTime));
   if ("error" in days) throw new Error(days.error);
@@ -197,7 +215,16 @@ export async function createEvent(form: FormData) {
         const times = calls ? { ...typed, callTime: calls.callTime } : typed;
         const [{ id: eventId }]: { id: number }[] = await tx
           .insert(events)
-          .values({ ...gameRow, ...times, showTypeId: crew.showTypeId, groupId, departmentId, showLevel: levelOf[i], ...(sport ? { sport } : {}) })
+          .values({
+            ...gameRow,
+            ...times,
+            showTypeId: crew.showTypeId,
+            groupId,
+            departmentId,
+            showLevel: levelOf[i],
+            showFormat: formatOf[i],
+            ...(sport ? { sport } : {}),
+          })
           .returning({ id: events.id });
         if (crews.length > 1 && groupId == null) {
           groupId = eventId;
@@ -245,10 +272,10 @@ export async function updateEvent(form: FormData) {
   // Moving the game time moves calls set by the Call Time Rules with it (Jake, 2026-11-24).
   const rules = before && before.startsAt !== startsAt ? await activeCallRules() : [];
   await db.transaction(async (tx) => {
-    // A new show type starts with no Show Level: the old level's positions were the old show type's.
+    // A new show type starts with no Show Level or Show Format: their positions were the old show type's.
     await tx
       .update(events)
-      .set({ ...data, ...(before && data.showTypeId !== before.showTypeId ? { showLevel: null } : {}) })
+      .set({ ...data, ...(before && data.showTypeId !== before.showTypeId ? { showLevel: null, showFormat: null } : {}) })
       .where(eq(events.id, eventId));
     const shared = { title, sport, venue, outlet, notes };
     const others = before?.groupId
@@ -757,6 +784,12 @@ export async function copyCrewFrom(eventId: number, fromEventId: number): Promis
 }
 
 /** The Call Time Rules for the New Game form, so it shows the call times the game will get (Jake, 2026-11-24). */
+/** Show Formats for New Game's format picker (Jake, 2026-11-26): PCR-C and the like. */
+export async function newGameShowFormats() {
+  await requireRole("scheduler");
+  return showFormats();
+}
+
 /** Show Levels for New Game's level picker (Jake, 2026-11-26). */
 export async function newGameShowLevels() {
   await requireRole("scheduler");

@@ -11,6 +11,16 @@ export const CHANGES: Change[] = [
   {
     date: "2026-11-26",
     for: "scheduler",
+    text: "PCR-C shows on digital baseball and softball: New Game has a Show choice next to the sport. Pick PCR-C and just a Director, 2 Cameras, EIC and Bug Op are checked. The game page shows the format.",
+  },
+  {
+    date: "2026-11-26",
+    for: "admin",
+    text: "Show Formats on Staff › Show Types: smaller named crews like PCR-C, each with exactly its positions and how many of each, offered only for the sports you pick. Digital show types start with PCR-C for Baseball and Softball.",
+  },
+  {
+    date: "2026-11-26",
+    for: "scheduler",
     text: "Show Levels for linear games: New Game asks for the level (starting at Level 3). Level 1 takes away Director, Producer, AD, Stage Manager and AP; Level 2 takes away Director and Stage Manager; Level 3 takes away Stage Manager. Those positions start unchecked. Change a game's level on the game: positions the new level takes away come off and the ones it keeps come back. If someone is on a spot that would come off, you're asked to unassign them first. Imported linear games start at Level 3.",
   },
   {

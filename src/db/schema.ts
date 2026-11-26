@@ -16,6 +16,7 @@ import {
   timestamp,
   unique,
   uniqueIndex,
+  varchar,
 } from "drizzle-orm/pg-core";
 
 // Times are stored as wall-clock local time (no time zone). The pilot runs in
@@ -383,6 +384,8 @@ export const events = pgTable(
     groupId: integer("group_id").references((): AnyPgColumn => events.id, { onDelete: "set null" }),
     // Show Levels (Jake, 2026-11-26): the level a linear show was given, 1 to 5 (src/lib/show-levels.ts). Null for none.
     showLevel: smallint("show_level"),
+    // Show Formats (Jake, 2026-11-26): the format a crew was made with, e.g. "PCR-C" (src/lib/show-formats.ts). Null for the usual crew.
+    showFormat: varchar("show_format", { length: 30 }),
   },
   (t) => [index("events_call_time").on(t.callTime), index("events_group").on(t.groupId)],
 );
