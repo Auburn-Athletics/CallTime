@@ -103,7 +103,7 @@ function WeekGrid({ days, corner, children }: { days: string[]; corner: string; 
 }
 
 function RowLabel({ children }: { children: React.ReactNode }) {
-  return <div className="sticky left-0 z-10 flex items-start gap-2 border-r border-b border-slate-200 bg-white px-3 py-2 text-sm">{children}</div>;
+  return <div className="sticky left-0 z-10 flex items-start gap-2 border-r border-b border-slate-200 bg-white px-3 py-1.5 text-sm">{children}</div>;
 }
 
 /**
@@ -228,7 +228,9 @@ export function PositionView({
                         <p className="font-medium">{pos.name}</p>
                         <PositionTotals hours={total} people={people} budget={!showPay || (unpriced && !budget) ? null : budget} />
                         {open > 0 && <p className="text-xs font-semibold text-amber-700">{open} open</p>}
-                        {showPay && unpriced && <p className="text-[11px] text-slate-500">{budget > 0 ? "Some shifts have no pay rate" : "No pay rate set"}</p>}
+                        {showPay && unpriced && (
+                          <p className="text-[11px] text-slate-500">{budget > 0 ? "Some shifts have no pay rate" : "No pay rate set"}</p>
+                        )}
                       </div>
                     </PositionRow>
                   );
@@ -239,7 +241,11 @@ export function PositionView({
         <RowLabel>
           <div className="min-w-0">
             <p className="font-semibold">Week total</p>
-            <PositionTotals hours={weekHours} people={new Set(placed.map((p) => p.shift.personId).filter(Boolean)).size} budget={showPay ? weekBudget : null} />
+            <PositionTotals
+              hours={weekHours}
+              people={new Set(placed.map((p) => p.shift.personId).filter(Boolean)).size}
+              budget={showPay ? weekBudget : null}
+            />
           </div>
         </RowLabel>
         {days.map((d) => {
@@ -323,7 +329,7 @@ function PositionRow({
     <>
       <RowLabel>{children}</RowLabel>
       {days.map((d) => (
-        <div key={d} className={`group border-b border-slate-100 p-1 ${cell(days)}`}>
+        <div key={d} className={`group relative border-b border-slate-100 p-1 sm:min-h-9 sm:pb-1 ${cell(days)}`}>
           {shifts
             .filter((p) => dayKey(p.shift.startsAt) === d)
             .map((p) => (

@@ -147,7 +147,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     anniversaries: () => Anniversaries(day),
     open: () => OpenPositions(day),
     files: () => SharedFiles(isAdmin(viewer)),
-    slack: async () => <SlackPanel feeds={await slackFeeds()} admin={isAdmin(viewer)} />,
+    // Nothing at all for schedulers while Slack isn't connected; administrators get one line to connect it.
+    slack: async () => {
+      const feeds = await slackFeeds();
+      return feeds || isAdmin(viewer) ? <SlackPanel feeds={feeds} admin={isAdmin(viewer)} /> : null;
+    },
     hourlimits: async () => <CloseToLimitsPanel rows={await closeToHourLimits(day)} weekOf={weekStart(day)} />,
     idle: async () => <IdlePanel rows={await idleStaff(day)} day={day} />,
   };
