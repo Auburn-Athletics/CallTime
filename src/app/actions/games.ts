@@ -9,6 +9,7 @@ import { getDb } from "@/db";
 import { events, positions, shifts, showTypes } from "@/db/schema";
 import { activeCallRules, eligibleByPosition, lateByPosition, onShowByPosition, getEvent } from "@/lib/data";
 import { crewCallTimes, ruleCallTime } from "@/lib/call-rules";
+import { hintsFrom, type NewGameHints } from "@/lib/new-game-hints";
 import { audit } from "@/lib/audit";
 import { canSchedule, isAdmin, publishCheck, requireRole, viewer } from "@/lib/permissions";
 import { notify } from "@/lib/notify";
@@ -87,6 +88,9 @@ const newGameInput = z
       .optional()
       .catch(undefined),
     notes: optional,
+    // Sport, venue and network on the game (fresh-eyes review, 2026-11-26), as Edit Game has them.
+    venue: z.string().trim().max(120).optional().catch(undefined),
+    outlet: z.string().trim().max(80).optional().catch(undefined),
   })
   .transform((g) => {
     const times = (start: string, onAir: string | undefined, end: string) => {
@@ -99,7 +103,14 @@ const newGameInput = z
       return { callTime, startsAt: startsAt > endsAt ? callTime : startsAt, endsAt, hasOnAir: !!onAir && startsAt <= endsAt };
     };
     return {
-      game: { title: g.title, showTypeId: g.showTypeId, notes: g.notes, ...times(g.start, g.onAir, g.end) },
+      game: {
+        title: g.title,
+        showTypeId: g.showTypeId,
+        notes: g.notes,
+        venue: g.venue || null,
+        outlet: g.outlet || null,
+        ...times(g.start, g.onAir, g.end),
+      },
       showTypeId2: g.showTypeId2 !== g.showTypeId ? g.showTypeId2 : undefined,
       times2: times(g.start2 ?? g.start, g.start2 ? g.onAir2 : g.onAir, g.end2 ?? g.end),
     };
@@ -751,4 +762,28 @@ export async function copyCrewFrom(eventId: number, fromEventId: number): Promis
 export async function newGameCallRules() {
   await requireRole("scheduler");
   return activeCallRules();
+}
+
+/**
+ * For New Game (fresh-eyes review, Jake 2026-11-26): the times, venue and network of the last games of each sport and
+ * show type, and the venues, networks and sports used before, so the form starts from them.
+ */
+export async function newGameHints(): Promise<NewGameHints> {
+  await requireRole("scheduler");
+  const db = await getDb();
+  const rows = await db
+    .select({
+      showTypeId: events.showTypeId,
+      sport: events.sport,
+      venue: events.venue,
+      outlet: events.outlet,
+      callTime: events.callTime,
+      startsAt: events.startsAt,
+      endsAt: events.endsAt,
+    })
+    .from(events)
+    .where(await inDepartment(events.departmentId))
+    .orderBy(desc(events.callTime))
+    .limit(1000);
+  return hintsFrom(rows);
 }

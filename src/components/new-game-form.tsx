@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
-import { createEvent, newGameCallRules } from "@/app/actions";
+import { createEvent, newGameCallRules, newGameHints } from "@/app/actions";
 import { minutesBefore, ruleFor, type CallRule } from "@/lib/call-rules";
 import type { ShowTypeWithPositions } from "@/lib/data";
 import { addedOnSelectGames, isTrainingType } from "@/lib/positions";
 import { showColor } from "@/lib/show-colors";
-import { addDays, formatTime, toDate } from "@/lib/time";
+import { addDays, formatDay, formatTime, toDate } from "@/lib/time";
+import { hintKey, lastGameFor, type NewGameHints } from "@/lib/new-game-hints";
 
 type Position = { id: number; name: string };
 
@@ -48,8 +49,20 @@ export function NewGameForm({
   const sport2 = showType2?.sports.find((x) => x.id === sportId2);
   const needSport = !!showType?.sports.length && !sport;
   const needSport2 = !!showType2?.sports.length && !sport2;
-  // The first crew's times; the second crew's follow them until changed.
-  const [times, setTimes] = useState<Times>({ start: "17:00", onAir: "18:00", end: "21:00" });
+  // Sport, venue and network (fresh-eyes review, Jake 2026-11-26), as Edit Game has them. A show type with a sports
+  // list picks one above; any other types it, with the sports used before offered.
+  const [hints, setHints] = useState<NewGameHints | null>(null);
+  const [sportText, setSportText] = useState("");
+  const sportName = sport?.name ?? (showType?.sports.length ? "" : sportText.trim());
+  const [venueTyped, setVenue] = useState<string | null>(null);
+  const [outlet, setOutlet] = useState("");
+  // The venue that sport was last played at, until the scheduler types one.
+  const venue = venueTyped ?? (sportName ? (hints?.venueBySport[sportName.toLowerCase()] ?? "") : "");
+  // The first crew's times start from the last game of that sport (or show type) instead of the same 5p/6p/9p for
+  // every game; the second crew's follow them until changed.
+  const lastGame = lastGameFor(hints, showTypeId, sportName);
+  const [typedTimes, setTimes] = useState<Times | null>(null);
+  const times: Times = typedTimes ?? (lastGame ? { start: lastGame.start, onAir: lastGame.onAir, end: lastGame.end } : DEFAULT_TIMES);
   const [times2, setTimes2] = useState<Partial<Times>>({});
   const [gameDay, setGameDay] = useState(day);
   // Call Time Rules (Jake, 2026-11-24): each position's call comes from the game time (on air). Until the scheduler
@@ -60,6 +73,9 @@ export function NewGameForm({
     newGameCallRules()
       .then((r) => live && setRules(r))
       .catch(() => {});
+    newGameHints()
+      .then((h) => live && setHints(h))
+      .catch(() => {});
     return () => {
       live = false;
     };
@@ -67,7 +83,7 @@ export function NewGameForm({
   const [useRules, setUseRules] = useState(true);
   const [useRules2, setUseRules2] = useState(true);
   const [startTyped, setStartTyped] = useState(false);
-  const plan = useRules ? rulePlan(rules, showType, sport?.name, sport?.positions, gameDay, times.onAir) : null;
+  const plan = useRules ? rulePlan(rules, showType, sportName || undefined, sport?.positions, gameDay, times.onAir) : null;
   const shownTimes = plan && !startTyped ? { ...times, start: plan.earliest } : times;
   const crew2Times = { ...shownTimes, ...times2 };
   const plan2 = useRules2 ? rulePlan(rules, showType2, (sport2 ?? sport)?.name, sport2?.positions, gameDay, crew2Times.onAir) : null;
@@ -182,6 +198,51 @@ export function NewGameForm({
               <input name="title" required placeholder="Football vs. Riverside" className="input" />
             </label>
           )}
+          {!training && (
+            <div className="grid gap-4 sm:col-span-2 sm:grid-cols-3">
+              {!showType?.sports.length && (
+                <label>
+                  <span className="label">Sport</span>
+                  <input
+                    name="sport"
+                    list="new-game-sports"
+                    value={sportText}
+                    onChange={(e) => setSportText(e.target.value)}
+                    maxLength={40}
+                    placeholder="Volleyball"
+                    className="input"
+                  />
+                </label>
+              )}
+              <label>
+                <span className="label">Venue</span>
+                <input
+                  name="venue"
+                  list="new-game-venues"
+                  value={venue}
+                  onChange={(e) => setVenue(e.target.value)}
+                  maxLength={120}
+                  placeholder="Main Arena"
+                  className="input"
+                />
+              </label>
+              <label>
+                <span className="label">Network</span>
+                <input
+                  name="outlet"
+                  list="new-game-outlets"
+                  value={outlet}
+                  onChange={(e) => setOutlet(e.target.value)}
+                  maxLength={80}
+                  placeholder="ESPN+"
+                  className="input"
+                />
+              </label>
+              <Suggestions id="new-game-sports" values={hints?.sports} />
+              <Suggestions id="new-game-venues" values={hints?.venues} />
+              <Suggestions id="new-game-outlets" values={hints?.outlets} />
+            </div>
+          )}
         </div>
       </Step>
 
@@ -220,6 +281,12 @@ export function NewGameForm({
 
       <Step n={3} title={training ? "Time" : "Call Time"}>
         <div className="space-y-4">
+          {lastGame && !typedTimes && (
+            <p className="text-xs text-slate-500">
+              Times from the {sportName && hints?.last[hintKey(showTypeId!, sportName)] ? sportName : showType?.name} {noun} on{" "}
+              {formatDay(`${lastGame.day} 00:00:00`)}. Change any of them.
+            </p>
+          )}
           <TimeRow
             label={showType2 ? `${showType?.name} crew` : undefined}
             times={shownTimes}
@@ -257,7 +324,7 @@ export function NewGameForm({
           placeholder={
             training
               ? "What the training covers, where, and anything to bring."
-              : "Sport, opponent, venue, and any directions.\ne.g. Volleyball vs. Lakeview at University Arena. Park in Lot B, wear the department polo."
+              : "Directions, parking and what to wear.\ne.g. Park in Lot B, wear the department polo."
           }
           className="input"
         />
@@ -293,6 +360,21 @@ export function NewGameForm({
 }
 
 type Times = { start: string; onAir: string; end: string };
+
+/** Before there's an earlier game of that sport or show type to start from. */
+const DEFAULT_TIMES: Times = { start: "17:00", onAir: "18:00", end: "21:00" };
+
+/** Earlier values offered as the scheduler types (a datalist), so the same venue is spelled the same way. */
+function Suggestions({ id, values }: { id: string; values?: string[] }) {
+  if (!values?.length) return null;
+  return (
+    <datalist id={id}>
+      {values.map((v) => (
+        <option key={v} value={v} />
+      ))}
+    </datalist>
+  );
+}
 
 type Plan = { earliest: string; groups: { time: string; names: string[] }[]; others: string[] };
 
