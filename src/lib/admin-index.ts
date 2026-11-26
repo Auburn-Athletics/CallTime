@@ -56,7 +56,7 @@ const ENTRIES: SettingEntry[] = [
     title: "Shift Releases and Pickups",
     where: "Admin settings › Scheduling",
     href: A("scheduling", "pickups"),
-    words: "release pick up open shifts approval automatic",
+    words: "release pick up open shifts approval automatic hours before call time cutoff window",
   },
   { title: "Shift Swaps", where: "Admin settings › Scheduling", href: A("scheduling", "swaps"), words: "trade swap coworker approval days ahead" },
   { title: "Crew Picker", where: "Admin settings › Scheduling", href: A("scheduling", "crew-picker"), words: "come late near limit warning" },

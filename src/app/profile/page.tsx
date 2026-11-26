@@ -157,7 +157,9 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             <p className="mb-3 text-sm text-slate-500">Dark mode for this device.</p>
             <Appearance />
             <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4">
-              <p className="text-sm text-slate-500">Each tab shows a few tips the first time you open it.</p>
+              <p className="text-sm text-slate-500">
+                Tips show once, on the first tab you open. The ? beside each page title opens that tab&apos;s tips any time.
+              </p>
               <ShowTipsAgain />
             </div>
           </section>

@@ -1,7 +1,7 @@
 "use server";
 
 import { requireHere } from "@/lib/department";
-import { rules } from "@/lib/rules";
+import { rules, tooLateToRelease } from "@/lib/rules";
 import { and, eq, inArray, isNotNull, isNull, ne } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { features } from "@/lib/features";
@@ -331,6 +331,10 @@ async function releasable(person: { id: number }, shiftId: number | undefined) {
     .where(eq(shifts.id, shiftId ?? 0));
   if (!shift || shift.personId !== person.id || !shift.publishedAt) return { error: "That shift isn't on your schedule anymore." };
   if (shift.startsAt <= nowLocal()) return { error: "That shift has already started, so it can't be released. Talk to your scheduler." };
+  // No releases close to call time (Jake, 2026-11-26): the hours are set in Admin settings › Scheduling.
+  const cutoff = rules().releaseCutoff;
+  if (tooLateToRelease(shift.startsAt, nowLocal(), cutoff))
+    return { error: `Shifts can't be released within ${cutoff} ${cutoff === 1 ? "hour" : "hours"} of call time. Talk to your scheduler.` };
   const open = await openPunch(person.id);
   if (open?.shiftId === shift.id) return { error: "You're clocked in for that shift, so it can't be released." };
   return { shift };

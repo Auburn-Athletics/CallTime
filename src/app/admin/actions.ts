@@ -12,7 +12,25 @@ import { FEATURE_KEYS, type Features } from "@/lib/features";
 import { geocode, parseCoords, type Place } from "@/lib/geo";
 import { DATE_FORMATS, isZone, TIME_FORMATS } from "@/lib/regions";
 import { formatTime, WEEKDAY_LONG } from "@/lib/time";
-import { DEFAULT_MATCHUP_SCHOOL, DEFAULT_WEATHER_PLACE, AUTO_CLOCK_OUT_MILES, autoClockOut, BACKUP_CLOCK_OUT_MINUTES, availabilityDueDates, schedulerAlertIds, setSchedulerAlertIds, setSchedulerPublish, setSettings, setWeeklyLimits, type WeeklyLimits, dashboardDepartment, saveDashboardOff, saveDashboardStart, saveTabNames, GAME_DAY_CONTACT_KEY } from "@/lib/settings";
+import {
+  DEFAULT_MATCHUP_SCHOOL,
+  DEFAULT_WEATHER_PLACE,
+  AUTO_CLOCK_OUT_MILES,
+  autoClockOut,
+  BACKUP_CLOCK_OUT_MINUTES,
+  availabilityDueDates,
+  schedulerAlertIds,
+  setSchedulerAlertIds,
+  setSchedulerPublish,
+  setSettings,
+  setWeeklyLimits,
+  type WeeklyLimits,
+  dashboardDepartment,
+  saveDashboardOff,
+  saveDashboardStart,
+  saveTabNames,
+  GAME_DAY_CONTACT_KEY,
+} from "@/lib/settings";
 import { WIDGETS, type WidgetId } from "@/lib/dashboard-prefs";
 import { MAX_TAB_NAME, TABS } from "@/lib/tab-names";
 import { checkSlack, removeSlackConnection, saveSlackConnection, savedSlackToken } from "@/lib/slack";
@@ -25,11 +43,20 @@ import { CALL_RULES_KEY, listPositions, listShowTypes } from "@/lib/data";
 import { cleanRules, MAX_CALL_MINUTES } from "@/lib/call-rules";
 import { sendWeekAheadPreview, setWeekAheadChoice, WEEK_AHEAD_CHOICES, type WeekAheadChoice } from "@/lib/week-ahead";
 import { isDemo } from "@/lib/demo-mode";
-import { CLOCK_IN_EARLY_CHOICES, duration, FIRST_REMINDER_CHOICES, LATE_CHOICES, PERIOD_LENGTHS, RULE_KEYS, SECOND_REMINDER_CHOICES, parseRules, rules, type Rules } from "@/lib/rules";
-
+import {
+  CLOCK_IN_EARLY_CHOICES,
+  duration,
+  FIRST_REMINDER_CHOICES,
+  LATE_CHOICES,
+  PERIOD_LENGTHS,
+  RULE_KEYS,
+  SECOND_REMINDER_CHOICES,
+  parseRules,
+  rules,
+  type Rules,
+} from "@/lib/rules";
 
 type Result = { error?: string; ok?: string } | null;
-
 
 /**
  * The department Slack channels on the Dashboard: a bot token and one or more
@@ -535,6 +562,7 @@ const CHOICE_RULES: Partial<Record<keyof Rules, string>> = {
   birthdayHour: "Birthday greeting hour",
   swapDays: "Swap reach",
   leaveMaxDays: "Longest leave",
+  releaseCutoff: "No releases within",
   pickupApproval: "Pickup approval",
   swapApproval: "Swap approval",
   leaveApproval: "Leave approval",
@@ -658,7 +686,10 @@ export async function saveCallRules(_prev: Result, form: FormData): Promise<Resu
     return { error: "A show type or position in these rules was just deleted. Refresh the page and try again." };
   if (list.length !== sent) return { error: `Give every rule a call between 0 and ${MAX_CALL_MINUTES / 60} hours before the game.` };
   await setSettings({ [CALL_RULES_KEY]: JSON.stringify({ on: form.get("on") === "on", rules: list }) });
-  await audit("settings.call_rules", `Saved the Call Time Rules (${list.length} ${list.length === 1 ? "rule" : "rules"}${form.get("on") === "on" ? "" : ", off"}).`);
+  await audit(
+    "settings.call_rules",
+    `Saved the Call Time Rules (${list.length} ${list.length === 1 ? "rule" : "rules"}${form.get("on") === "on" ? "" : ", off"}).`,
+  );
   revalidatePath("/", "layout");
   return { ok: "Saved." };
 }

@@ -9,6 +9,21 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-11-26",
+    for: "employee",
+    text: "A tidier Dashboard: on a phone your next-shift pass is smaller so the time clock fits on the first screen; the Clock In button always says how long until it opens (\"Clock In opens in 2 hr 38 min\"); Running Late is inside the time clock card; Upcoming Shifts show the venue and show type; and the cards now go shift and clock, swaps, released and open shifts, upcoming shifts, then polls and birthdays. Tips show once, on the first tab you open; the ? beside each title still has them.",
+  },
+  {
+    date: "2026-11-26",
+    for: "all",
+    text: "Shifts can't be released within 6 hours of call time. Release Shift is replaced by a short note to talk to the scheduler. Swaps aren't affected.",
+  },
+  {
+    date: "2026-11-26",
+    for: "admin",
+    text: "Admin settings › Scheduling › Shift Releases and Pickups has No Releases Within: how close to call time crew can still release a shift (Off, or 1 to 72 hours; 6 to start).",
+  },
+  {
     date: "2026-11-24",
     for: "scheduler",
     text: "Call times from the game time: on New Game, each position's call time now comes from the Call Time Rules once you type the on air time (digital broadcast 3 hours before, linear broadcast 5 hours, Stage Manager, TOC and Logger 2 hours, videoboard by sport, football videoboard 6 hours or 5 for 11:00 and 11:45 AM games). Step 3 lists each position's call. Uncheck Use Call Time Rules to type one call time for everyone, and you can still change anyone's times on the game after. Positions added later and imported games use the rules too, and moving a game's time moves these calls with it.",
