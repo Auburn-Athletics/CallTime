@@ -2,12 +2,12 @@
 
 import { requirePeopleHere } from "@/lib/department";
 import { rules } from "@/lib/rules";
-import { eq } from "drizzle-orm";
+import { and, eq, gt, gte, isNotNull, lt } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { features } from "@/lib/features";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { people, leaveRequests, unavailability } from "@/db/schema";
+import { people, leaveRequests, shifts, unavailability } from "@/db/schema";
 import { actingPerson, signInFirst } from "@/lib/schedule-link";
 import { audit } from "@/lib/audit";
 import { PermissionError, requireRole, viewer, requirePower } from "@/lib/permissions";
@@ -93,14 +93,38 @@ export async function approveLeave(form: FormData) {
   if (leave.status === "approved") return;
   await markLeaveApproved(leave);
   // The person hears the answer, as with pickups and swaps (Jake, 2026-11-17).
+  // Shifts they already have in it stay theirs, so say so and point to My Leave (review, 2026-11-26).
+  const kept = await shiftsDuringLeave(leave);
   await notify(leave.personId, "changed", {
     subject: "Leave approved",
-    text: `Your leave for ${leaveDates(leave)} was approved. Those days are marked unavailable.`,
+    text:
+      `Your leave for ${leaveDates(leave)} was approved. Those days are marked unavailable.` +
+      (kept
+        ? ` You're still on ${kept === 1 ? "1 shift" : `${kept} shifts`} during it. Release or swap ${kept === 1 ? "it" : "them"} from the Leave tab.`
+        : ""),
   });
   await audit("leave.approved", `Approved ${await personName(leave.personId)}'s leave, ${leave.startDay} to ${leave.endDay}.`, {
     personId: leave.personId,
   });
   revalidatePath("/", "layout");
+}
+
+/** How many published, not-yet-started shifts the person has inside their leave. */
+async function shiftsDuringLeave(leave: { personId: number; startDay: string; endDay: string }) {
+  const db = await getDb();
+  const rows = await db
+    .select({ id: shifts.id })
+    .from(shifts)
+    .where(
+      and(
+        eq(shifts.personId, leave.personId),
+        isNotNull(shifts.publishedAt),
+        gte(shifts.startsAt, `${leave.startDay} 00:00:00`),
+        lt(shifts.startsAt, `${addDays(leave.endDay, 1)} 00:00:00`),
+        gt(shifts.startsAt, nowLocal()),
+      ),
+    );
+  return rows.length;
 }
 
 /** Approves a leave request: every day in it becomes unavailable for that person. */

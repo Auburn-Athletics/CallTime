@@ -233,7 +233,8 @@ function LeaveForm({
         {token && <input type="hidden" name="token" value={token} />}
         <input type="hidden" name="startDay" value={start} />
         <input type="hidden" name="endDay" value={last} />
-        {person ? (
+        {person && token ? null : person ? (
+          // Employees asking for their own leave don't need their own name shown like a field (review, 2026-11-26).
           <div className="text-sm">
             <span className="label">Employee</span>
             <p className="font-medium">{person.name}</p>
