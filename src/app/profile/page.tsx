@@ -32,14 +32,19 @@ import { SeasonStatsCard } from "@/components/season-stats";
 import { nowLocal } from "@/lib/time";
 import { calendarFeedPath, calendarToken } from "@/lib/calendar-feed";
 import { CalendarFeedCard } from "@/components/calendar-feed";
+import { ProfileTabs } from "@/components/profile-tabs";
 
 export const metadata = { title: "My profile" };
 
 /** The signed-in person's own page: what they gave at sign-up, and their photo. */
-export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ saved?: string; email?: string; code?: string }> }) {
+export default async function ProfilePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ saved?: string; email?: string; code?: string; tab?: string }>;
+}) {
   const me = await currentPerson();
   if (!me) redirect("/sign-in?next=/profile");
-  const { saved, email, code } = await searchParams;
+  const { saved, email, code, tab } = await searchParams;
   // A new email waits for the code sent to it (security review, 2026-11-18).
   const newEmail = email === "sent" ? await pendingEmailChange(me.id) : null;
   const day = today();
@@ -79,13 +84,6 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
         </div>
       </header>
 
-      <SeasonStatsCard stats={season} name={me.firstName} badges={earned.length} />
-      <p className="-mt-2 mb-6 text-right text-sm">
-        <Link href="/wrap" className="font-medium text-brand hover:underline">
-          Semester Wrap ›
-        </Link>
-      </p>
-
       {saved && (
         <p className="mb-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">
           Your profile is saved.
@@ -107,105 +105,160 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
           </p>
         )}
       </div>
-      <div className="grid gap-6 lg:grid-cols-5">
-        <div className="min-w-0 space-y-6 lg:col-span-3">
-          <form action={updateMyProfile} className="card space-y-6 p-5">
-            <h2 className="font-semibold">My information</h2>
-            <ProfileFields
-              person={me}
-              locked={me.role !== "admin"}
-              own
-              photoUrl={me.photoVersion ? `/people/${me.id}/photo?v=${encodeURIComponent(me.photoVersion)}` : null}
-            />
-            <button className="btn-primary">Save</button>
-          </form>
-
-          <section id="notifications" className="card scroll-mt-4 p-5">
-            <div className="flex items-baseline justify-between gap-3">
-              <h2 className="font-semibold">Notifications</h2>
-              <Link href="/welcome?next=/profile%23notifications" className="text-sm font-medium whitespace-nowrap text-brand hover:underline">
-                Setup Guide
-              </Link>
-            </div>
-            <p className="mb-4 text-sm text-slate-500">How we let you know about your schedule. Tap one to choose what it tells you about.</p>
-            <NotificationSettings prefs={prefs} email={me.email} vapidKey={publicKey} admin={me.role === "admin"} />
-            <QuietHoursForm from={me.quietFrom} to={me.quietTo} />
-          </section>
-
-          {features().clockIn && (await autoClockOutOn()) && (
-            <section id="location" className="card scroll-mt-4 p-5">
-              <h2 className="font-semibold">Location for Automatic Clock-Out</h2>
-              <p className="mb-3 text-sm text-slate-500">
-                {me.locationConsentAt
-                  ? "On: while you're on the clock and CallTime is open, your phone sends its location so you can be clocked out if you leave. Only the distance is kept."
-                  : "Off: your location isn't used. You'll be asked again the next time you're on the clock."}
-              </p>
-              <form action={saveLocationConsent}>
-                <input type="hidden" name="on" value={me.locationConsentAt ? "0" : "1"} />
-                <button className="btn-secondary">{me.locationConsentAt ? "Turn Off" : "Turn On"}</button>
-              </form>
-            </section>
-          )}
-
-          <section id="sign-in" className="card scroll-mt-4 p-5">
-            <h2 className="mb-3 font-semibold">Sign-In</h2>
-            <SignInSettings hasPassword={signIn.hasPassword} keys={signIn.keys} min={rules().passwordMin} twoStep={signIn.twoStep} />
-          </section>
-
-          <section id="appearance" className="card scroll-mt-4 p-5">
-            <h2 className="font-semibold">Appearance</h2>
-            <p className="mb-3 text-sm text-slate-500">Dark mode for this device.</p>
-            <Appearance />
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4">
-              <p className="text-sm text-slate-500">Each tab shows a few tips the first time you open it.</p>
-              <ShowTipsAgain />
-            </div>
-          </section>
-        </div>
-
-        <div className="min-w-0 space-y-6 lg:col-span-2">
-          {(certs.length > 0 || missingCerts.length > 0) && (
-            <PersonCertifications personId={me.id} rows={certs} types={[]} missing={missingCerts} day={day} editable={false} mine />
-          )}
-          {earned.length > 0 && (
-            <section id="achievements" className="card scroll-mt-4">
-              <h2 className="border-b border-slate-100 p-4 font-semibold">
-                My Achievements <span className="font-normal text-slate-500">({earned.length})</span>
-              </h2>
-              <div className="p-4">
-                <Badges rows={earned} />
+      <ProfileTabs
+        initial={tab}
+        tabs={[
+          {
+            key: "about",
+            label: "About Me",
+            content: (
+              <div className="grid gap-6 lg:grid-cols-5">
+                <div className="min-w-0 lg:col-span-3">
+                  <form action={updateMyProfile} className="card space-y-6 p-5">
+                    <h2 className="font-semibold">My information</h2>
+                    <ProfileFields
+                      person={me}
+                      locked={me.role !== "admin"}
+                      own
+                      photoUrl={me.photoVersion ? `/people/${me.id}/photo?v=${encodeURIComponent(me.photoVersion)}` : null}
+                    />
+                    <button className="btn-primary">Save</button>
+                  </form>
+                </div>
+                <div className="min-w-0 space-y-6 lg:col-span-2">
+                  <section id="appearance" className="card scroll-mt-4 p-5">
+                    <h2 className="font-semibold">Appearance</h2>
+                    <p className="mb-3 text-sm text-slate-500">Dark mode for this device.</p>
+                    <Appearance />
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4">
+                      <p className="text-sm text-slate-500">Each tab shows a few tips the first time you open it.</p>
+                      <ShowTipsAgain />
+                    </div>
+                  </section>
+                </div>
               </div>
-            </section>
-          )}
-          <section id="work-history" className="card scroll-mt-4 p-5">
-            <h2 className="font-semibold">My Work History</h2>
-            <p className="mb-3 text-sm text-slate-500">
-              A one-page PDF of your games, hours, positions, certifications and achievements for a résumé or job application. It has a link an
-              employer can open to confirm it.
-            </p>
-            <a href="/profile/work-history.pdf" className="btn-secondary" download>
-              Download My Work History
-            </a>
-          </section>
-          {calToken && (
-            <section id="calendar" className="card scroll-mt-4 p-5">
-              <h2 className="font-semibold">My Calendar Feed</h2>
-              <CalendarFeedCard feedUrl={`${origin}${calendarFeedPath(calToken)}`} />
-            </section>
-          )}
-          <section id="schedule-link" className="card scroll-mt-4 p-5">
-            <h2 className="font-semibold">My Schedule Link</h2>
-            <p className="mb-3 text-sm text-slate-500">
-              Shows your schedule without signing in. Keep it private. It only shows things: to clock in or make changes, sign in. It works until{" "}
-              {formatDay(`${linkUntil} 00:00:00`)}, {linkUntil.slice(0, 4)}, then you get a new one here.
-            </p>
-            <code className="block rounded-lg bg-slate-100 px-3 py-2 text-xs break-all select-all">{`${origin}/my/${me.scheduleToken}`}</code>
-          </section>
-          <DownloadShifts day={day} joinedOn={me.joinedOn} />
-          <ShiftSections data={data} day={day} scheduleHref={`/my/${me.scheduleToken}`} own />
-          <WorkHistorySection rows={pastWork} />
-        </div>
-      </div>
+            ),
+          },
+          {
+            key: "notifications",
+            label: "Notifications",
+            short: "Alerts",
+            content: (
+              <div className="grid gap-6 lg:grid-cols-5">
+                <div className="min-w-0 lg:col-span-3">
+                  <section id="notifications" className="card scroll-mt-4 p-5">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <h2 className="font-semibold">Notifications</h2>
+                      <Link
+                        href="/welcome?next=/profile%23notifications"
+                        className="text-sm font-medium whitespace-nowrap text-brand hover:underline"
+                      >
+                        Setup Guide
+                      </Link>
+                    </div>
+                    <p className="mb-4 text-sm text-slate-500">How we let you know about your schedule. Tap one to choose what it tells you about.</p>
+                    <NotificationSettings prefs={prefs} email={me.email} vapidKey={publicKey} admin={me.role === "admin"} />
+                    <QuietHoursForm from={me.quietFrom} to={me.quietTo} />
+                  </section>
+                </div>
+                <div className="min-w-0 space-y-6 lg:col-span-2">
+                  {calToken && (
+                    <section id="calendar" className="card scroll-mt-4 p-5">
+                      <h2 className="font-semibold">My Calendar Feed</h2>
+                      <CalendarFeedCard feedUrl={`${origin}${calendarFeedPath(calToken)}`} />
+                    </section>
+                  )}
+                </div>
+              </div>
+            ),
+          },
+          {
+            key: "security",
+            label: "Sign-In and Security",
+            short: "Security",
+            content: (
+              <div className="grid gap-6 lg:grid-cols-5">
+                <div className="min-w-0 space-y-6 lg:col-span-3">
+                  <section id="sign-in" className="card scroll-mt-4 p-5">
+                    <h2 className="mb-3 font-semibold">Sign-In</h2>
+                    <SignInSettings hasPassword={signIn.hasPassword} keys={signIn.keys} min={rules().passwordMin} twoStep={signIn.twoStep} />
+                  </section>
+                  {features().clockIn && (await autoClockOutOn()) && (
+                    <section id="location" className="card scroll-mt-4 p-5">
+                      <h2 className="font-semibold">Location for Automatic Clock-Out</h2>
+                      <p className="mb-3 text-sm text-slate-500">
+                        {me.locationConsentAt
+                          ? "On: while you're on the clock and CallTime is open, your phone sends its location so you can be clocked out if you leave. Only the distance is kept."
+                          : "Off: your location isn't used. You'll be asked again the next time you're on the clock."}
+                      </p>
+                      <form action={saveLocationConsent}>
+                        <input type="hidden" name="on" value={me.locationConsentAt ? "0" : "1"} />
+                        <button className="btn-secondary">{me.locationConsentAt ? "Turn Off" : "Turn On"}</button>
+                      </form>
+                    </section>
+                  )}
+                </div>
+                <div className="min-w-0 space-y-6 lg:col-span-2">
+                  <section id="schedule-link" className="card scroll-mt-4 p-5">
+                    <h2 className="font-semibold">My Schedule Link</h2>
+                    <p className="mb-3 text-sm text-slate-500">
+                      Shows your schedule without signing in. Keep it private. It only shows things: to clock in or make changes, sign in. It works
+                      until {formatDay(`${linkUntil} 00:00:00`)}, {linkUntil.slice(0, 4)}, then you get a new one here.
+                    </p>
+                    <code className="block rounded-lg bg-slate-100 px-3 py-2 text-xs break-all select-all">{`${origin}/my/${me.scheduleToken}`}</code>
+                  </section>
+                </div>
+              </div>
+            ),
+          },
+          {
+            key: "record",
+            label: "My Record",
+            content: (
+              <>
+                <SeasonStatsCard stats={season} name={me.firstName} badges={earned.length} />
+                <p className="-mt-2 mb-6 text-right text-sm">
+                  <Link href="/wrap" className="font-medium text-brand hover:underline">
+                    Semester Wrap ›
+                  </Link>
+                </p>
+                <div className="grid gap-6 lg:grid-cols-5">
+                  <div className="min-w-0 space-y-6 lg:col-span-3">
+                    <DownloadShifts day={day} joinedOn={me.joinedOn} />
+                    <ShiftSections data={data} day={day} scheduleHref={`/my/${me.scheduleToken}`} own />
+                    <WorkHistorySection rows={pastWork} />
+                  </div>
+                  <div className="min-w-0 space-y-6 lg:col-span-2">
+                    {(certs.length > 0 || missingCerts.length > 0) && (
+                      <PersonCertifications personId={me.id} rows={certs} types={[]} missing={missingCerts} day={day} editable={false} mine />
+                    )}
+                    {earned.length > 0 && (
+                      <section id="achievements" className="card scroll-mt-4">
+                        <h2 className="border-b border-slate-100 p-4 font-semibold">
+                          My Achievements <span className="font-normal text-slate-500">({earned.length})</span>
+                        </h2>
+                        <div className="p-4">
+                          <Badges rows={earned} />
+                        </div>
+                      </section>
+                    )}
+                    <section id="work-history" className="card scroll-mt-4 p-5">
+                      <h2 className="font-semibold">My Work History</h2>
+                      <p className="mb-3 text-sm text-slate-500">
+                        A one-page PDF of your games, hours, positions, certifications and achievements for a résumé or job application. It has a link
+                        an employer can open to confirm it.
+                      </p>
+                      <a href="/profile/work-history.pdf" className="btn-secondary" download>
+                        Download My Work History
+                      </a>
+                    </section>
+                  </div>
+                </div>
+              </>
+            ),
+          },
+        ]}
+      />
     </>
   );
 }
