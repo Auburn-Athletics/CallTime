@@ -140,7 +140,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
             )}
           </div>
           <p className="text-sm text-slate-500">
-            {c.confirmed}/{c.total} confirmed
+            {c.confirmed}/{c.total} filled
             {c.open > 0 && <span className="font-medium text-amber-700"> · {c.open} open</span>}
           </p>
         </div>
