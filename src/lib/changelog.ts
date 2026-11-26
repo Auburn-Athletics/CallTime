@@ -9,6 +9,16 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-11-26",
+    for: "scheduler",
+    text: "Show Levels for linear games: New Game asks for the level (starting at Level 3). Level 1 takes away Director, Producer, AD, Stage Manager and AP; Level 2 takes away Director and Stage Manager; Level 3 takes away Stage Manager. Those positions start unchecked. Change a game's level on the game: positions the new level takes away come off and the ones it keeps come back. If someone is on a spot that would come off, you're asked to unassign them first. Imported linear games start at Level 3.",
+  },
+  {
+    date: "2026-11-26",
+    for: "admin",
+    text: "Show Levels on Staff › Show Types: open a show type to choose which positions each level takes away, add or remove levels, pick the level new games start at, or turn levels off. Linear show types start with Level 1 to 3.",
+  },
+  {
     date: "2026-11-24",
     for: "scheduler",
     text: "Call times from the game time: on New Game, each position's call time now comes from the Call Time Rules once you type the on air time (digital broadcast 3 hours before, linear broadcast 5 hours, Stage Manager, TOC and Logger 2 hours, videoboard by sport, football videoboard 6 hours or 5 for 11:00 and 11:45 AM games). Step 3 lists each position's call. Uncheck Use Call Time Rules to type one call time for everyone, and you can still change anyone's times on the game after. Positions added later and imported games use the rules too, and moving a game's time moves these calls with it.",

@@ -381,6 +381,8 @@ export const events = pgTable(
     // A game with two crews (e.g. broadcast and videoboard) is one event per
     // show type, sharing groupId = the first event's id. Null for a single crew.
     groupId: integer("group_id").references((): AnyPgColumn => events.id, { onDelete: "set null" }),
+    // Show Levels (Jake, 2026-11-26): the level a linear show was given, 1 to 5 (src/lib/show-levels.ts). Null for none.
+    showLevel: smallint("show_level"),
   },
   (t) => [index("events_call_time").on(t.callTime), index("events_group").on(t.groupId)],
 );

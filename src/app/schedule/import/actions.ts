@@ -6,7 +6,8 @@ import { revalidatePath } from "next/cache";
 import { getDb } from "@/db";
 import { events, people, positions, seasonTemplates, shifts, showTypePositions, showTypeSportPositions, showTypeSports } from "@/db/schema";
 import { audit } from "@/lib/audit";
-import { activeCallRules, listShowTypes } from "@/lib/data";
+import { activeCallRules, listShowTypes, showLevels } from "@/lib/data";
+import { levelsOf, takenAway } from "@/lib/show-levels";
 import { crewCallTimes } from "@/lib/call-rules";
 import { planGames, type GameProblem } from "@/lib/game-import";
 import { addedOnSelectGames } from "@/lib/positions";
@@ -84,7 +85,7 @@ export async function importGames(_prev: GameImportResult, form: FormData): Prom
   plan.problems.unshift(...fromTemplate);
 
   const db = await getDb();
-  const [existing, needs, sportNeeds] = await Promise.all([
+  const [existing, needs, sportNeeds, levels] = await Promise.all([
     plan.games.length
       ? db
           .select({ title: events.title, callTime: events.callTime, startsAt: events.startsAt })
@@ -122,6 +123,7 @@ export async function importGames(_prev: GameImportResult, form: FormData): Prom
       .from(showTypeSportPositions)
       .innerJoin(showTypeSports, eq(showTypeSports.id, showTypeSportPositions.sportId))
       .innerJoin(positions, eq(positions.id, showTypeSportPositions.positionId)),
+    showLevels(),
   ]);
   const key = (title: string, callTime: string) => `${title.toLowerCase()}|${callTime}`;
   const already = new Set(
@@ -156,10 +158,16 @@ export async function importGames(_prev: GameImportResult, form: FormData): Prom
     seen.add(k);
     return true;
   });
+  // Show Levels (Jake, 2026-11-26): an imported linear game gets its show type's starting level, without the
+  // positions that level takes away. The level can be changed on the game after.
+  const levelFor = (showTypeId: number) => levelsOf(levels, showTypeId)?.defaultLevel ?? null;
   // Observe and the like are added on select games, so imports leave them off (Jake, 2026-10-14).
   const spotsFor = (showTypeId: number, sport: string | null) => {
     const bySport = sportNeeds.filter((n) => n.showTypeId === showTypeId && n.sport.toLowerCase() === (sport ?? "").toLowerCase());
-    return (sportsOf(showTypeId).length ? bySport : needs.filter((n) => n.showTypeId === showTypeId)).filter((n) => !addedOnSelectGames(n));
+    const away = takenAway(levels, showTypeId, levelFor(showTypeId));
+    return (sportsOf(showTypeId).length ? bySport : needs.filter((n) => n.showTypeId === showTypeId)).filter(
+      (n) => !addedOnSelectGames(n) && !away.has(n.positionId),
+    );
   };
   const spotsOf = (g: (typeof games)[number]) =>
     [g.showTypeId, g.showTypeId2].reduce<number>((n, t) => n + (t ? spotsFor(t, g.sport).reduce((m, p) => m + p.count, 0) : 0), 0);
@@ -202,7 +210,7 @@ export async function importGames(_prev: GameImportResult, form: FormData): Prom
             : null;
         const [{ id: eventId }]: { id: number }[] = await tx
           .insert(events)
-          .values({ ...g, showTypeId, groupId, callTime: calls?.callTime ?? g.callTime })
+          .values({ ...g, showTypeId, groupId, callTime: calls?.callTime ?? g.callTime, showLevel: levelFor(showTypeId) })
           .returning({ id: events.id });
         if (showTypeId2 && groupId == null) {
           groupId = eventId;

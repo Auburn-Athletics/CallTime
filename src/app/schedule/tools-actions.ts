@@ -164,6 +164,7 @@ export async function copyGames(input: {
           title: e.title,
           showTypeId: e.showTypeId,
           sport: e.sport,
+          showLevel: e.showLevel,
           venue: e.venue,
           outlet: e.outlet,
           callTime: moveDays(e.callTime, offset),

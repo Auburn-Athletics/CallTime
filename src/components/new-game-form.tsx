@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
-import { createEvent, newGameCallRules } from "@/app/actions";
+import { createEvent, newGameCallRules, newGameShowLevels } from "@/app/actions";
 import { minutesBefore, ruleFor, type CallRule } from "@/lib/call-rules";
 import type { ShowTypeWithPositions } from "@/lib/data";
 import { addedOnSelectGames, isTrainingType } from "@/lib/positions";
+import { levelsOf, takenAway, type ShowLevelMap } from "@/lib/show-levels";
 import { showColor } from "@/lib/show-colors";
 import { addDays, formatTime, toDate } from "@/lib/time";
 
@@ -48,6 +49,24 @@ export function NewGameForm({
   const sport2 = showType2?.sports.find((x) => x.id === sportId2);
   const needSport = !!showType?.sports.length && !sport;
   const needSport2 = !!showType2?.sports.length && !sport2;
+  // Show Levels (Jake, 2026-11-26): a linear show is Level 1, 2 or 3, and each level takes positions away. Until the
+  // scheduler picks one, a crew is at its show type's starting level.
+  const [levels, setLevels] = useState<ShowLevelMap>({});
+  useEffect(() => {
+    let live = true;
+    newGameShowLevels()
+      .then((l) => live && setLevels(l))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+  const [pickedLevel, setPickedLevel] = useState<number | null>(null);
+  const [pickedLevel2, setPickedLevel2] = useState<number | null>(null);
+  const level = levelsOf(levels, showType?.id) ? (pickedLevel ?? levelsOf(levels, showType?.id)!.defaultLevel) : null;
+  const level2 = levelsOf(levels, showType2?.id) ? (pickedLevel2 ?? levelsOf(levels, showType2?.id)!.defaultLevel) : null;
+  const away = takenAway(levels, showType?.id, level);
+  const away2 = takenAway(levels, showType2?.id, level2);
   // The first crew's times; the second crew's follow them until changed.
   const [times, setTimes] = useState<Times>({ start: "17:00", onAir: "18:00", end: "21:00" });
   const [times2, setTimes2] = useState<Partial<Times>>({});
@@ -67,10 +86,10 @@ export function NewGameForm({
   const [useRules, setUseRules] = useState(true);
   const [useRules2, setUseRules2] = useState(true);
   const [startTyped, setStartTyped] = useState(false);
-  const plan = useRules ? rulePlan(rules, showType, sport?.name, sport?.positions, gameDay, times.onAir) : null;
+  const plan = useRules ? rulePlan(rules, showType, sport?.name, sport?.positions, gameDay, times.onAir, away) : null;
   const shownTimes = plan && !startTyped ? { ...times, start: plan.earliest } : times;
   const crew2Times = { ...shownTimes, ...times2 };
-  const plan2 = useRules2 ? rulePlan(rules, showType2, (sport2 ?? sport)?.name, sport2?.positions, gameDay, crew2Times.onAir) : null;
+  const plan2 = useRules2 ? rulePlan(rules, showType2, (sport2 ?? sport)?.name, sport2?.positions, gameDay, crew2Times.onAir, away2) : null;
   const shownTimes2 = plan2 && !("start" in times2) ? { ...crew2Times, start: plan2.earliest } : crew2Times;
   const ruled = (n: 1 | 2) => !training && rules.length > 0 && !!(n === 1 ? showType : showType2);
   // Repeat on weekdays through a last day, like Availability (Jake, 2026-10-14). Trainings only: games don't repeat.
@@ -111,6 +130,7 @@ export function NewGameForm({
               onChange={(e) => {
                 setShowTypeId(Number(e.target.value) || null);
                 setSportId(null);
+                setPickedLevel(null);
               }}
               className="input"
             >
@@ -126,6 +146,24 @@ export function NewGameForm({
           </label>
           {showType && showType.sports.length > 0 && <SportSelect name="sport" showType={showType} value={sportId} onChange={setSportId} />}
           {showType2 && showType2.sports.length > 0 && <SportSelect name="sport2" showType={showType2} value={sportId2} onChange={setSportId2} />}
+          {showType && level != null && (
+            <LevelSelect
+              name="level"
+              showType={showType}
+              count={levelsOf(levels, showType.id)!.levels.length}
+              value={level}
+              onChange={setPickedLevel}
+            />
+          )}
+          {showType2 && level2 != null && (
+            <LevelSelect
+              name="level2"
+              showType={showType2}
+              count={levelsOf(levels, showType2.id)!.levels.length}
+              value={level2}
+              onChange={setPickedLevel2}
+            />
+          )}
           {second ? (
             <label className="sm:col-start-2">
               <span className="flex items-baseline justify-between">
@@ -148,6 +186,7 @@ export function NewGameForm({
                 onChange={(e) => {
                   setShowTypeId2(Number(e.target.value) || null);
                   setSportId2(null);
+                  setPickedLevel2(null);
                 }}
                 className="input"
               >
@@ -193,9 +232,11 @@ export function NewGameForm({
               <p className="text-sm text-slate-500">Choose the {showType.name} sport to see its positions.</p>
             ) : (
               <PositionPicker
-                key={`${showType.id}-${sport?.id ?? ""}`}
+                key={`${showType.id}-${sport?.id ?? ""}-${level ?? ""}`}
                 showType={showType}
                 sport={sport}
+                level={level}
+                away={away}
                 allPositions={allPositions}
                 crew={showType2 ? 1 : undefined}
               />
@@ -205,9 +246,11 @@ export function NewGameForm({
                 <p className="text-sm text-slate-500">Choose the {showType2.name} sport to see its positions.</p>
               ) : (
                 <PositionPicker
-                  key={`2-${showType2.id}-${sport2?.id ?? ""}`}
+                  key={`2-${showType2.id}-${sport2?.id ?? ""}-${level2 ?? ""}`}
                   showType={showType2}
                   sport={sport2}
+                  level={level2}
+                  away={away2}
                   allPositions={allPositions}
                   crew={2}
                 />
@@ -307,12 +350,15 @@ function rulePlan(
   sportPositions: ShowTypeWithPositions["positions"] | undefined,
   day: string,
   onAir: string,
+  away: Set<number>,
 ): Plan | null {
   if (!rules.length || !showType || isTrainingType(showType) || !/^\d{2}:\d{2}$/.test(onAir) || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
   const game = { showTypeId: showType.id, sport: sportName ?? null, startsAt: `${day} ${onAir}:00` };
   const byTime = new Map<string, string[]>();
   const others: string[] = [];
-  for (const p of (sportPositions ?? showType.positions).filter((p) => !addedOnSelectGames({ name: p.positionName, someGames: p.someGames }))) {
+  for (const p of (sportPositions ?? showType.positions).filter(
+    (p) => !addedOnSelectGames({ name: p.positionName, someGames: p.someGames }) && !away.has(p.positionId),
+  )) {
     const rule = ruleFor(rules, game, p.positionId);
     if (!rule) others.push(p.positionName);
     else {
@@ -509,6 +555,34 @@ function TimeRow({
   );
 }
 
+/** Show Level for a show type with levels (linear): each level takes some positions away. The level is saved on the game. */
+function LevelSelect({
+  name,
+  showType,
+  count,
+  value,
+  onChange,
+}: {
+  name: string;
+  showType: ShowTypeWithPositions;
+  count: number;
+  value: number;
+  onChange: (level: number) => void;
+}) {
+  return (
+    <label>
+      <span className="label">{showType.name} level</span>
+      <select name={name} value={value} onChange={(e) => onChange(Number(e.target.value))} className="input">
+        {Array.from({ length: count }, (_, i) => (
+          <option key={i + 1} value={i + 1}>
+            Level {i + 1}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 /** Which sport, for a show type whose crews differ by sport (videoboard). The sport is saved on the game. */
 function SportSelect({
   name,
@@ -556,11 +630,16 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
 function PositionPicker({
   showType,
   sport,
+  level,
+  away,
   allPositions,
   crew,
 }: {
   showType: ShowTypeWithPositions;
   sport?: ShowTypeWithPositions["sports"][number];
+  /** The crew's Show Level, and the positions it takes away (they start unchecked). */
+  level?: number | null;
+  away?: Set<number>;
   allPositions: Position[];
   crew?: 1 | 2;
 }) {
@@ -574,7 +653,9 @@ function PositionPicker({
     () =>
       new Set(
         defaults
-          .filter((p) => isTrainingType(showType) || addedOnSelectGames({ name: p.positionName, someGames: p.someGames }))
+          .filter(
+            (p) => isTrainingType(showType) || addedOnSelectGames({ name: p.positionName, someGames: p.someGames }) || !!away?.has(p.positionId),
+          )
           .map((p) => p.positionId),
       ),
   );
@@ -610,6 +691,14 @@ function PositionPicker({
               : `${showType.name} positions. Uncheck any this game doesn't need.`
             : `${showType.name} has no positions set up yet. Add them below, or set defaults under Staff › Show Types.`}
       </p>
+      {level != null && (
+        <p className="-mt-2 mb-3 text-xs text-slate-500">
+          {(() => {
+            const names = defaults.filter((p) => away?.has(p.positionId)).map((p) => p.positionName);
+            return names.length ? `Level ${level} takes away ${names.join(", ")}, so they start unchecked.` : `Level ${level} keeps every position.`;
+          })()}
+        </p>
+      )}
       <ul className="grid gap-2 sm:grid-cols-2">
         {listed.map((p) => (
           <PositionRow

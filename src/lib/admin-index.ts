@@ -195,7 +195,12 @@ const ENTRIES: SettingEntry[] = [
     href: "/staff/employee-types",
     words: "student tes psc full-time paid kronos id hour limit",
   },
-  { title: "Show Types", where: "Staff › Show Types", href: "/staff/show-types", words: "linear digital videoboard training sports" },
+  {
+    title: "Show Types",
+    where: "Staff › Show Types",
+    href: "/staff/show-types",
+    words: "linear digital videoboard training sports show levels level 1 2 3",
+  },
   { title: "Positions and Pay Rates", where: "Staff › Positions", href: "/staff/positions", words: "camera director rates pay only some games" },
   {
     title: "Import Work History",
