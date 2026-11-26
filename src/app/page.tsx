@@ -60,7 +60,9 @@ import { tardiesInTerm } from "@/lib/data/attendance";
 import { TARDY_WARN_AT } from "@/lib/tardies";
 import { rules } from "@/lib/rules";
 import { addDays, addMinutes, formatDay, formatShortDay, formatTime, nowLocal, today, weekStart } from "@/lib/time";
-import { isAdmin, requirePage, type Viewer } from "@/lib/permissions";
+import { isAdmin, previewViewer, requirePage, type Viewer } from "@/lib/permissions";
+import { SeeWhatTheySee } from "@/components/see-what-they-see";
+import { audit } from "@/lib/audit";
 
 /** The birthday banner shows coworkers by first name and last initial (privacy page, Birthdays). */
 const shortName = <T extends { firstName: string; lastName: string; name: string }>(b: T): T => ({
@@ -69,8 +71,22 @@ const shortName = <T extends { firstName: string; lastName: string; name: string
   name: `${b.firstName} ${b.lastName.slice(0, 1)}.`,
 });
 
-export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ bmonth?: string }> }) {
-  const viewer = await requirePage("employee");
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ bmonth?: string; as?: string }> }) {
+  const me = await requirePage("employee");
+  const { bmonth, as } = await searchParams;
+  // See What They See (Jake, 2026-11-26): an administrator's read-only look at someone's Dashboard. Nothing on it
+  // can be clicked, and anything the page does still runs as the administrator, never as the person.
+  const target = as ? await previewViewer(Number(as)) : null;
+  if (!target) return <Dashboard viewer={me} bmonth={bmonth} />;
+  await audit("staff.see_what_they_see", `Saw ${target.name}'s Dashboard as they see it (read-only).`, { personId: target.id });
+  return (
+    <SeeWhatTheySee person={target}>
+      <Dashboard viewer={target} bmonth={bmonth} preview />
+    </SeeWhatTheySee>
+  );
+}
+
+async function Dashboard({ viewer, bmonth, preview = false }: { viewer: Viewer; bmonth?: string; preview?: boolean }) {
   const day = today();
   const [clock, offers, birthdaysToday, polls, signIn, late] = await Promise.all([
     clockState(viewer.id, nowLocal()),
@@ -120,9 +136,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     </>
   );
   // The month the birthday calendar shows: this month unless its arrows picked another.
-  const { bmonth } = await searchParams;
   const month = bmonth && /^\d{4}-(0[1-9]|1[0-2])$/.test(bmonth) ? bmonth : day.slice(0, 7);
-  if (viewer.role === "employee") return <EmployeeHome me={viewer} clock={clock} offers={offers} day={day} banner={banner} polls={pollsPanel} />;
+  if (viewer.role === "employee")
+    return <EmployeeHome me={viewer} clock={clock} offers={offers} day={day} banner={banner} polls={pollsPanel} preview={preview} />;
   const [cookieJar, weatherOn, dept] = await Promise.all([cookies(), weatherEnabled(), dashboardDepartment()]);
   const ownLayout = !!cookieJar.get(PREFS_COOKIE)?.value;
   const saved = parsePrefs(cookieJar.get(PREFS_COOKIE)?.value, dept.start);
@@ -682,6 +698,7 @@ async function EmployeeHome({
   day,
   banner,
   polls,
+  preview,
 }: {
   me: Viewer;
   clock: ClockState;
@@ -689,6 +706,8 @@ async function EmployeeHome({
   day: string;
   banner: React.ReactNode;
   polls: React.ReactNode;
+  /** See What They See: an administrator is looking, so shifts aren't marked seen. */
+  preview?: boolean;
 }) {
   const [weatherSetting, { off }] = await Promise.all([weatherEnabled(), dashboardDepartment()]);
   // Panels an administrator hid for everyone (Admin settings › Customization, Jake 2026-11-01) are left out.
@@ -714,7 +733,7 @@ async function EmployeeHome({
   // Opening the Dashboard counts as seeing the shifts on it, so the scheduler gets the eye (Jake, 2026-11-13).
   // Before, only the My schedule link did this.
   const unseen = shifts.filter((s) => !s.seenAt).map((s) => s.id);
-  if (unseen.length) await markShiftsSeen(me.id, day, nowLocal(), unseen);
+  if (unseen.length && !preview) await markShiftsSeen(me.id, day, nowLocal(), unseen);
   const ownDetails = await gameShiftDetails(shifts.map((s) => s.eventId));
   const detailsOf = (s: (typeof shifts)[number]) => shiftDetailsFor(detailTemplates, s, ownDetails.get(s.eventId));
   const now = nowLocal();

@@ -110,6 +110,15 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
               {!person.approved && <span className="rounded-full bg-amber-400 px-2 py-0.5 text-xs font-medium text-amber-950">Needs approval</span>}
             </p>
           </div>
+          {/* See What They See (Jake, 2026-11-26): their Dashboard, read-only. The Dashboard checks it again. */}
+          {admin && person.active && person.approved && person.role !== "admin" && person.id !== me.id && (
+            <Link
+              href={`/?as=${person.id}`}
+              className="rounded-lg bg-white/15 px-3 py-1.5 text-sm font-medium text-white ring-1 ring-white/30 hover:bg-white/25"
+            >
+              See What They See
+            </Link>
+          )}
           {/* Disable Account up top on each profile, administrators only (Jake, 2026-11-20). setPersonActive checks it again. */}
           {admin && person.approved && person.id !== me.id && (
             <form action={setPersonActive}>
