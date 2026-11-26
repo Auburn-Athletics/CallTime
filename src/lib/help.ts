@@ -26,7 +26,7 @@ export const HELP: HelpTopic[] = [
       },
       {
         q: "What do the colored lights mean?",
-        a: "Red means live or on the clock, green means confirmed or ready, and amber means waiting on someone.",
+        a: "Red means live or on the clock, green means filled or ready, and amber means waiting on someone.",
       },
     ],
   },

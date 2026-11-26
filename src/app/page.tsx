@@ -452,7 +452,7 @@ async function UpcomingEvents(day: string) {
                       </span>
                       {c.total > 0 && (
                         <span className={`tally ${c.confirmed >= c.total ? "tally-ready" : "tally-wait"} mt-1 !font-medium text-slate-600`}>
-                          {c.confirmed}/{c.total} confirmed
+                          {c.confirmed}/{c.total} filled
                           {c.open > 0 && ` · ${c.open} open`}
                         </span>
                       )}

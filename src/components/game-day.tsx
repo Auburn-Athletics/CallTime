@@ -94,7 +94,7 @@ export function GameDayCard({
             </span>
           )}
           <span className="on-dark-muted text-sm">
-            {c.confirmed}/{c.total} confirmed{c.open > 0 && <span className="font-semibold text-[#fdba74]"> · {c.open} open</span>}
+            {c.confirmed}/{c.total} filled{c.open > 0 && <span className="font-semibold text-[#fdba74]"> · {c.open} open</span>}
           </span>
         </div>
         {mine && (
@@ -145,10 +145,7 @@ export function Credential({
   const sameDay = shift.startsAt.slice(0, 10) === now.slice(0, 10);
   const sport = sportOf({ sport: shift.sport ?? null, title: shift.title, showTypeName: shift.showTypeName ?? undefined });
   return (
-    <Link
-      href={`/events/${shift.eventId}`}
-      className="pass mx-auto mb-6 block max-w-sm transition hover:-translate-y-0.5 hover:shadow-xl md:mx-0"
-    >
+    <Link href={`/events/${shift.eventId}`} className="pass mx-auto mb-6 block max-w-sm transition hover:-translate-y-0.5 hover:shadow-xl md:mx-0">
       {/* The link's name is this short summary; the pass itself is seen, not read out. */}
       <span className="sr-only">
         Your next shift: {shift.positionName}, {shift.title}
