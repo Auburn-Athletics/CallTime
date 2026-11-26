@@ -158,9 +158,9 @@ function BulkEditBar({
       <div
         role="region"
         aria-label="Bulk Edit"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 px-4 py-3 shadow-[0_-4px_12px_rgba(0,0,0,0.08)] backdrop-blur print:hidden"
+        className="fixed bottom-3 left-1/2 z-40 w-[min(46rem,calc(100vw-1.5rem))] -translate-x-1/2 rounded-xl border border-slate-200 bg-white/95 px-4 py-3 shadow-lg backdrop-blur print:hidden"
       >
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <p className="mr-auto text-sm font-medium" aria-live="polite">
             {count ? `${count} ${count === 1 ? "shift" : "shifts"} selected` : "Check shifts to change, or use Select All on a day."}
             {message?.ok && !open && <span className="ml-2 font-normal text-emerald-700">{message.ok}</span>}
