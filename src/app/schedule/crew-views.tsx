@@ -121,8 +121,12 @@ function chipTitle(title: string, sport: ReturnType<typeof sportOf>) {
 /** One shift as a small colored block that opens its game, or with `pick`, that position's crew picker. */
 function ShiftBlock({ p, detail, pick, ids }: { p: Placed; detail: string; pick?: boolean; ids?: number[] }) {
   const colors = showColor(p.type?.color);
-  // A colored stripe for the show type and the sport's icon in place of its name (Jake, 2026-11-02).
-  const className = `block rounded-md border-l-4 px-2 py-1 text-xs ring-1 ring-inset hover:brightness-95 ${colors.chip} ${colors.edge}`;
+  // A colored stripe for the show type and the sport's icon in place of its name (Jake, 2026-11-02). An empty spot is
+  // a dashed amber outline, so the week reads as a to-do list (review, Jake 2026-11-26).
+  const empty = !p.shift.personId;
+  const className = empty
+    ? "block rounded-md border-2 border-dashed border-amber-400 bg-white/70 px-2 py-1 text-xs text-amber-900 hover:bg-amber-50"
+    : `block rounded-md border-l-4 px-2 py-1 text-xs ring-1 ring-inset hover:brightness-95 ${colors.chip} ${colors.edge}`;
   const title = `${p.event.title} · ${p.shift.positionName} · ${timeRange(p.shift)}`;
   const sport = sportOf({ sport: p.event.sport, title: p.event.title, showTypeName: p.type?.name });
   const body = (
@@ -134,7 +138,7 @@ function ShiftBlock({ p, detail, pick, ids }: { p: Placed; detail: string; pick?
         </span>
         {p.shift.personId && <SeenEye seenAt={p.shift.seenAt} className="mt-0.5" />}
       </span>
-      <span className="block truncate">{detail}</span>
+      <span className={`block truncate ${empty ? "font-semibold" : ""}`}>{detail}</span>
       <span className="time block text-[11px] opacity-80">{timeRange(p.shift)}</span>
     </>
   );
@@ -338,10 +342,14 @@ function PositionRow({
       {days.map((d) => (
         <div key={d} className={`group border-b border-slate-100 p-1 ${cell(days)}`}>
           {shifts
-            .filter((p) => dayKey(p.shift.startsAt) === d)
+            .filter((p) => p.shift.personId && dayKey(p.shift.startsAt) === d)
             .map((p) => (
-              <ShiftBlock key={p.shift.id} p={p} detail={p.shift.personName ?? "Open"} pick={canPick(p.event.showTypeId, p.shift.positionId)} />
+              <ShiftBlock key={p.shift.id} p={p} detail={p.shift.personName!} pick={canPick(p.event.showTypeId, p.shift.positionId)} />
             ))}
+          {/* Empty spots after the crew, one dashed chip per game and time with how many are open. */}
+          {groupOpen(shifts.filter((p) => !p.shift.personId && dayKey(p.shift.startsAt) === d)).map(({ p, count }) => (
+            <ShiftBlock key={p.shift.id} p={p} detail={count > 1 ? `${count} open` : "Open"} pick={canPick(p.event.showTypeId, p.shift.positionId)} />
+          ))}
           {/* Add a forgotten shift for this position on one of the day's games, or a new game that day. */}
           <AddShift
             games={games.filter((g) => g.day === d && (g.positionIds === "all" || g.positionIds.includes(position.id)))}
