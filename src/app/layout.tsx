@@ -2,7 +2,7 @@ import { THEME_SCRIPT } from "@/lib/theme";
 import type { Metadata, Viewport } from "next";
 import { AccountMenu } from "@/components/account-menu";
 import { Nav } from "@/components/nav";
-import { adminRequests, clockOutsWaiting, listPeople, openPunch } from "@/lib/data";
+import { adminRequests, clockOutsWaiting, hasUpcomingShifts, listPeople, openPunch } from "@/lib/data";
 import { LegalFooter } from "@/components/legal";
 import { SortableTables } from "@/components/sortable-tables";
 import { OfflineSaver } from "@/components/offline-saver";
@@ -71,6 +71,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     shiftAsks || leaveAsks ? adminRequests(nowLocal()) : null,
     admin ? listPeople({ pendingOnly: true }).then((p) => p.length) : 0,
   ]);
+  // Schedulers and administrators who work shifts too get My Schedule, with Release and Swap (Jake, 2026-11-26).
+  const myShifts = !!me && me.role !== "employee" && (await hasUpcomingShifts(me.id, nowLocal().slice(0, 10)));
   const waiting = waitingPunches.length;
   // Everything waiting on an administrator in one Requests menu (walkthrough, 2026-11-13): time sheets and new
   // profiles too, each a link to where it's approved. The time sheets link starts at the oldest one waiting.
@@ -129,7 +131,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <SubmitGuard />
         <div className="md:flex md:min-h-screen">
           <Nav
-            me={me && { role: me.role, scheduleToken: me.scheduleToken, powers: [...me.powers] }}
+            me={me && { role: me.role, scheduleToken: me.scheduleToken, powers: [...me.powers], myShifts }}
             branding={branding}
             badges={{ "/time-clock": waiting }}
             badgeLinks={{ "/time-clock": timeSheetsHref }}
