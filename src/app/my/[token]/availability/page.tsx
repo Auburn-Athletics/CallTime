@@ -33,14 +33,7 @@ export default async function MyAvailabilityPage({
       <p className="mt-1 mb-5 text-sm text-slate-500">
         Pick a day to add a time you can&rsquo;t work, like a class. Schedulers won&rsquo;t put you on shifts then.
       </p>
-      <AvailabilityBody
-        base="/my/availability"
-        query=""
-        today={today}
-        person={{ id: person.id, name: person.name }}
-        token={token}
-        week={week}
-      />
+      <AvailabilityBody base="/my/availability" query="" today={today} person={{ id: person.id, name: person.name }} token={token} week={week} />
     </div>
   );
 }

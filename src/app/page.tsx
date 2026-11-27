@@ -138,7 +138,9 @@ async function Dashboard({ viewer, bmonth, preview = false }: { viewer: Viewer; 
   // The month the birthday calendar shows: this month unless its arrows picked another.
   const month = bmonth && /^\d{4}-(0[1-9]|1[0-2])$/.test(bmonth) ? bmonth : day.slice(0, 7);
   if (viewer.role === "employee")
-    return <EmployeeHome me={viewer} clock={clock} offers={offers} day={day} notices={notices} birthday={birthday} polls={pollsPanel} preview={preview} />;
+    return (
+      <EmployeeHome me={viewer} clock={clock} offers={offers} day={day} notices={notices} birthday={birthday} polls={pollsPanel} preview={preview} />
+    );
   const [cookieJar, weatherOn, dept] = await Promise.all([cookies(), weatherEnabled(), dashboardDepartment()]);
   const ownLayout = !!cookieJar.get(PREFS_COOKIE)?.value;
   const saved = parsePrefs(cookieJar.get(PREFS_COOKIE)?.value, dept.start);
