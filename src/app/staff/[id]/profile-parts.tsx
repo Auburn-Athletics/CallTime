@@ -2,7 +2,19 @@ import Link from "next/link";
 import { SeenEye, StatusBadge } from "@/components/ui";
 import { gamePayRates, getPerson, hourLimitFor, listPositions, listShowTypesWithPositions, recentShiftsFor, upcomingShiftsFor } from "@/lib/data";
 import { money } from "@/lib/money";
-import { gameRate, payBasis, payFor, paysNothing, personRate, rateKinds, rateLabel, ratesOf, startingHourly, type Rate, type RateSet } from "@/lib/pay";
+import {
+  gameRate,
+  payBasis,
+  payFor,
+  paysNothing,
+  personRate,
+  rateKinds,
+  rateLabel,
+  ratesOf,
+  startingHourly,
+  type Rate,
+  type RateSet,
+} from "@/lib/pay";
 import { formatTime, hoursBetween, toDate, weekSpan } from "@/lib/time";
 import { HourLimitPicker } from "./hour-limit";
 import { PscRateForm } from "./psc-rate";
@@ -91,7 +103,7 @@ function ShiftItem({ s, rateOf, link, aside }: { s: ShiftLine; rateOf: Data["rat
           )}{" "}
           · {s.positionName}
         </p>
-        {rate != null && (
+        {rate != null && rate.cents > 0 && (
           <p className="text-xs text-slate-500 time">
             {rateLabel(rate)} · {money(payFor(rate, hoursBetween(s.startsAt, s.endsAt)))}
           </p>
