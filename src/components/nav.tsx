@@ -151,7 +151,13 @@ export function Nav({
     me.role === "employee"
       ? employeeItems().filter((i) => !hidden.some((h) => h !== "/" && i.href.endsWith(h)))
       : ITEMS.filter((i) => (RANK[me.role] >= RANK[i.min] || (!!i.power && !!me.powers?.includes(i.power))) && !hidden.includes(i.href)).flatMap(
-          (i) => (i.href === "/" && me.myShifts ? [i, { ...employeeItems()[1], short: "Mine" }] : [i]),
+          (i) =>
+            i.href === "/" && me.myShifts
+              ? [i, { ...employeeItems()[1], short: "Mine" }]
+              : // Schedulers without the Time Clock get the Game Day Board, read-only (Jake, 2026-11-26).
+                i.href === "/schedule" && me.role === "scheduler" && !me.powers?.includes("timeClock") && !hidden.includes("/time-clock")
+                ? [i, { ...ITEMS[2], href: "/time-clock/board", label: "Game Day Board", short: "Game Day", min: "scheduler" as Role }]
+                : [i],
         )
   )
     .map(named)
