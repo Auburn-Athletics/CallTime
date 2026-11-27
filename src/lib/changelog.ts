@@ -74,6 +74,11 @@ export const CHANGES: Change[] = [
     text: "My Leave lists any shifts you still have during a leave you asked for, with Release Shift and Swap right there, and the approval message says how many there are. Request Leave no longer shows your own name as a field.",
   },
   {
+    date: "2026-11-26",
+    for: "employee",
+    text: "Shift Details (where to start, pass and dress code) is now its own button under each upcoming shift on the Dashboard and My Schedule, so it opens in one tap instead of being inside More.",
+  },
+  {
     date: "2026-11-24",
     for: "scheduler",
     text: "Call times from the game time: on New Game, each position's call time now comes from the Call Time Rules once you type the on air time (digital broadcast 3 hours before, linear broadcast 5 hours, Stage Manager, TOC and Logger 2 hours, videoboard by sport, football videoboard 6 hours or 5 for 11:00 and 11:45 AM games). Step 3 lists each position's call. Uncheck Use Call Time Rules to type one call time for everyone, and you can still change anyone's times on the game after. Positions added later and imported games use the rules too, and moving a game's time moves these calls with it.",
