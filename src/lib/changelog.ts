@@ -134,6 +134,11 @@ export const CHANGES: Change[] = [
     text: "Check Schedule now starts with everything unpublished: from today through the last unpublished game, not just the week on screen. Tap Dates on Screen to check only the week you're looking at, or pick any dates.",
   },
   {
+    date: "2026-11-26",
+    for: "scheduler",
+    text: "Free at Game Times: on Availability, All Employees now lists each game this week with every position that has empty spots and how many qualified people are free at its call time, like \"Camera: 3 free · 1 open\". Red means not enough people are free to fill it, amber means exactly enough. It replaces Most Available Times; the hour grid and Who's Unavailable stay.",
+  },
+  {
     date: "2026-11-24",
     for: "scheduler",
     text: "Call times from the game time: on New Game, each position's call time now comes from the Call Time Rules once you type the on air time (digital broadcast 3 hours before, linear broadcast 5 hours, Stage Manager, TOC and Logger 2 hours, videoboard by sport, football videoboard 6 hours or 5 for 11:00 and 11:45 AM games). Step 3 lists each position's call. Uncheck Use Call Time Rules to type one call time for everyone, and you can still change anyone's times on the game after. Positions added later and imported games use the rules too, and moving a game's time moves these calls with it.",
