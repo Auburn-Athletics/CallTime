@@ -10,7 +10,8 @@ const STATUS_TALLY: Record<ShiftStatus, TallyTone> = { open: "wait", offered: "w
 const STATUS_LABEL: Record<ShiftStatus, string> = {
   open: "Open",
   offered: "Awaiting reply",
-  confirmed: "Confirmed",
+  // "Filled", since nobody confirms a shift: being scheduled is enough (Jake, 2026-11-26).
+  confirmed: "Filled",
   declined: "Declined",
 };
 
@@ -74,7 +75,7 @@ export function PageHeader({
 export function CoverageBar({ confirmed, offered, total }: { confirmed: number; offered: number; total: number }) {
   if (total === 0) return <div className="h-1.5 rounded-full bg-slate-100" />;
   return (
-    <div className="flex h-1.5 overflow-hidden rounded-full bg-amber-200" title={`${confirmed} confirmed, ${total - confirmed - offered} open`}>
+    <div className="flex h-1.5 overflow-hidden rounded-full bg-amber-200" title={`${confirmed} filled, ${total - confirmed - offered} open`}>
       <div className="bg-emerald-500" style={{ width: `${(confirmed / total) * 100}%` }} />
       <div className="bg-sky-400" style={{ width: `${(offered / total) * 100}%` }} />
     </div>

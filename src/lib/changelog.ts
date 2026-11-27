@@ -109,6 +109,11 @@ export const CHANGES: Change[] = [
     text: "Schedulers now have a Game Day Board tab: today's games live, with who's in, due, running late or missing and a Call button for each crew member. Clock In and No-show on the board stay with administrators and roles that have the Time Clock job.",
   },
   {
+    date: "2026-11-26",
+    for: "scheduler",
+    text: "\"Filled\" instead of \"Confirmed\" for shifts: games show \"4/6 filled\", a shift's status reads Filled, and Reports and the Coverage spreadsheet say Filled. Nobody has to confirm a shift; being scheduled is enough.",
+  },
+  {
     date: "2026-11-24",
     for: "scheduler",
     text: "Call times from the game time: on New Game, each position's call time now comes from the Call Time Rules once you type the on air time (digital broadcast 3 hours before, linear broadcast 5 hours, Stage Manager, TOC and Logger 2 hours, videoboard by sport, football videoboard 6 hours or 5 for 11:00 and 11:45 AM games). Step 3 lists each position's call. Uncheck Use Call Time Rules to type one call time for everyone, and you can still change anyone's times on the game after. Positions added later and imported games use the rules too, and moving a game's time moves these calls with it.",

@@ -550,7 +550,7 @@ function DayView({ events, typeById, focused }: { events: EventWithShifts[]; typ
                     <ShowTypeChip showType={type} />
                     {!focused && (
                       <span className="text-xs text-slate-500">
-                        {c.confirmed}/{c.total} confirmed
+                        {c.confirmed}/{c.total} filled
                       </span>
                     )}
                   </div>
@@ -633,7 +633,7 @@ function WeekEvent({ event, showType, focused }: { event: EventWithShifts; showT
           focusLine(event)
         ) : (
           <>
-            {c.confirmed}/{c.total} confirmed
+            {c.confirmed}/{c.total} filled
           </>
         )}
         {!focused && c.open > 0 && <span className="font-semibold text-amber-700"> · {c.open} open</span>}

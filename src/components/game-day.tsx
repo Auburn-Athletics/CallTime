@@ -94,7 +94,7 @@ export function GameDayCard({
             </span>
           )}
           <span className="on-dark-muted text-sm">
-            {c.confirmed}/{c.total} confirmed{c.open > 0 && <span className="font-semibold text-[#fdba74]"> · {c.open} open</span>}
+            {c.confirmed}/{c.total} filled{c.open > 0 && <span className="font-semibold text-[#fdba74]"> · {c.open} open</span>}
           </span>
         </div>
         {mine && (

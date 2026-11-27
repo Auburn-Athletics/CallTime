@@ -293,7 +293,7 @@ export default async function ReportsPage({
         <section className="card">
           <div className="flex items-baseline justify-between border-b border-slate-100 p-4">
             <h2 className="font-semibold">Hours by Person</h2>
-            <p className="text-sm text-slate-500">{totalHours.toFixed(1)} confirmed hours</p>
+            <p className="text-sm text-slate-500">{totalHours.toFixed(1)} scheduled hours</p>
           </div>
           {totals.length ? (
             <div className="relative overflow-x-auto">
@@ -324,11 +324,11 @@ export default async function ReportsPage({
             </div>
           ) : (
             <div className="p-4">
-              <Empty>No confirmed shifts in this range.</Empty>
+              <Empty>No filled shifts in this range.</Empty>
             </div>
           )}
           <p className="border-t border-slate-100 p-4 text-xs text-slate-500">
-            Hours run from each shift&apos;s start to its end and count only confirmed shifts. The CSV has one row per shift, ready to bring into
+            Hours run from each shift&apos;s start to its end and count only filled shifts. The CSV has one row per shift, ready to bring into
             payroll.
           </p>
         </section>
@@ -397,7 +397,7 @@ export default async function ReportsPage({
                       </th>
                       <th className="px-4 py-2">Event</th>
                       <th className="hidden px-4 py-2 sm:table-cell">Show type</th>
-                      <th className="px-4 py-2 text-right">Confirmed</th>
+                      <th className="px-4 py-2 text-right">Filled</th>
                       <th className="px-4 py-2 text-right">Open</th>
                     </tr>
                   </thead>
@@ -456,7 +456,7 @@ export default async function ReportsPage({
               {showId && <span className="font-normal text-slate-500"> · {typeById.get(showId)?.name ?? "One show type"}</span>}
             </h2>
             <p className="text-sm text-slate-500">
-              {totals.reduce((n, t) => n + t.shifts, 0)} confirmed shifts · {totalHours.toFixed(1)} hours
+              {totals.reduce((n, t) => n + t.shifts, 0)} filled shifts · {totalHours.toFixed(1)} hours
             </p>
           </div>
           {byGraduation.length ? (
@@ -487,11 +487,11 @@ export default async function ReportsPage({
             </div>
           ) : (
             <div className="p-4">
-              <Empty>No confirmed shifts in this range.</Empty>
+              <Empty>No filled shifts in this range.</Empty>
             </div>
           )}
           <p className="border-t border-slate-100 p-4 text-xs text-slate-500">
-            Confirmed shifts in the range{showId ? " for this show type" : ""}, by each person&apos;s expected graduation. TES and full-time staff
+            Filled shifts in the range{showId ? " for this show type" : ""}, by each person&apos;s expected graduation. TES and full-time staff
             without a date count as TES and Full-time; anyone else without one counts as Blank.
           </p>
         </section>
