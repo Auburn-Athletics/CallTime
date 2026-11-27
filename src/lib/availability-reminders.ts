@@ -5,6 +5,7 @@ import { appSettings, availabilitySlots, people } from "@/db/schema";
 import { features } from "@/lib/features";
 import { notify } from "@/lib/notify";
 import { availabilityDueDates } from "@/lib/settings";
+import { dueMonths } from "@/lib/due-months";
 import { addDays, dateLocale, formatDay, nowLocal } from "@/lib/time";
 
 // Availability Reminders (Jake, 2026-11-18): 3 days and 1 day before a month's availability is due
@@ -36,15 +37,20 @@ const lastDayOf = (month: string) => {
  */
 export async function missingAvailability(month: string) {
   const db = await getDb();
-  const first = `${month}-01`;
-  const last = lastDayOf(month);
-
   const staff = await db
     .select({ id: people.id, firstName: people.firstName })
     .from(people)
     .where(and(eq(people.active, true), eq(people.approved, true), isNull(people.removedAt), ne(people.role, "admin"), ne(people.type, "full_time")));
   if (!staff.length) return [];
+  const done = await putInFor(month);
+  return staff.filter((p) => !done.has(p.id));
+}
 
+/** Who has a one-off entry (not a repeat, not an untouched released-shift note) on a day in `month`. */
+async function putInFor(month: string, personId?: number) {
+  const db = await getDb();
+  const first = `${month}-01`;
+  const last = lastDayOf(month);
   const slots = await db
     .select({
       personId: availabilitySlots.personId,
@@ -53,6 +59,7 @@ export async function missingAvailability(month: string) {
     .where(
       and(
         eq(availabilitySlots.repeatDays, ""),
+        personId ? eq(availabilitySlots.personId, personId) : undefined,
         sql`${availabilitySlots.startDay} between ${first} and ${last}`,
         or(
           isNull(availabilitySlots.notes),
@@ -61,8 +68,22 @@ export async function missingAvailability(month: string) {
         ),
       ),
     );
-  const done = new Set(slots.map((s) => s.personId));
-  return staff.filter((p) => !done.has(p.id));
+  return new Set(slots.map((s) => s.personId));
+}
+
+/**
+ * The next month's availability due date for one person, and whether they've put it in (Jake, 2026-11-26:
+ * the Availability page shows it). Null when due dates are off, no month has a date set, or the person
+ * isn't asked for availability (administrators and full-time staff).
+ */
+export async function availabilityDueFor(person: { id: number; role: string; type: string }, day: string) {
+  const f = features();
+  if (!f.availability || !f.availabilityDue || person.role === "admin" || person.type === "full_time") return null;
+  const dates = await availabilityDueDates();
+  const month = dueMonths(dates, day).find((m) => dates[m]);
+  if (!month) return null;
+  const done = (await putInFor(month, person.id)).has(person.id);
+  return { month, monthName: monthName(month).split(" ")[0], due: dates[month], dueText: formatDay(`${dates[month]} 00:00:00`), done };
 }
 
 /**

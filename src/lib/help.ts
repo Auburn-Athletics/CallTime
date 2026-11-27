@@ -99,7 +99,7 @@ export const HELP: HelpTopic[] = [
     items: [
       {
         q: "How do I mark when I can't work?",
-        a: "Open Availability, pick a day and add the times you can't work. For classes, tap Import Classes and pick the calendar file from Outlook, Google Calendar or Canvas, or pick the weekdays under Repeat on. It repeats until the end of the semester unless you change the Repeat until date.",
+        a: "Open Availability, pick a day and add the times you can't work. For classes, tap Import Classes and pick the calendar file from Outlook, Google Calendar or Canvas, or pick the weekdays under Repeat on. It repeats until the end of the semester unless you change the Repeat until date. To use the same times every week of a month, fill in one week and tap Copy This Week. The top of the page says when the month is due and whether yours is in.",
       },
       {
         q: "How do I ask for a day off?",

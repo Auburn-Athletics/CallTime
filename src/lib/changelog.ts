@@ -35,6 +35,11 @@ export const CHANGES: Change[] = [
   },
   {
     date: "2026-11-26",
+    for: "employee",
+    text: "My Availability shows when next month's availability is due and whether yours is in, shows your own shifts on the week in blue so you can spot a conflict, and has Copy This Week to repeat the week's times on every later week of the month. The small month calendar is gone, and Today no longer runs into the + button.",
+  },
+  {
+    date: "2026-11-26",
     for: "scheduler",
     text: "Show Levels for linear games: New Game asks for the level (starting at Level 3). Level 1 takes away Director, Producer, AD, Stage Manager and AP; Level 2 takes away Director and Stage Manager; Level 3 takes away Stage Manager. Those positions start unchecked. Change a game's level on the game: positions the new level takes away come off and the ones it keeps come back. If someone is on a spot that would come off, you're asked to unassign them first. Imported linear games start at Level 3.",
   },
@@ -57,6 +62,11 @@ export const CHANGES: Change[] = [
     date: "2026-11-26",
     for: "employee",
     text: "My Schedule, Leave and Availability now open at plain addresses (/my, /my/leave, /my/availability), so your private schedule link no longer shows in the address bar or in screenshots. The link still works for opening your schedule without signing in. My Schedule also says it plainly: your calendar link doesn't expire (reset it on Profile if it was shared); only the schedule link lasts a year.",
+  },
+  {
+    date: "2026-11-26",
+    for: "scheduler",
+    text: "On Availability, an employee's week now shows their shifts in blue and whether they've put in the month's availability, and Copy This Week repeats their times through the end of the month.",
   },
   {
     date: "2026-11-24",
