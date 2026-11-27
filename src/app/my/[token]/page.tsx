@@ -169,11 +169,20 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
         <div className="mt-3">
           <SubscribeButtons feedUrl={feed} />
         </div>
+        {/* The calendar link doesn't expire (Jake, 2026-11-21); only the My schedule link does (Jake, 2026-11-26). */}
+        <p className="mt-3 text-xs text-slate-500">
+          {calToken
+            ? "Your calendar link keeps working until you reset it on Profile. Keep it private: anyone who has it can see your shifts."
+            : "Keep your calendar link private: anyone who has it can see your shifts."}
+        </p>
       </section>
 
-      <p className="mt-6 text-center text-xs text-slate-500">
-        Keep this link private. It shows your schedule without signing in, and stops working after a year.
-      </p>
+      {!signedInHere && (
+        <p className="mt-6 text-center text-xs text-slate-500">
+          Keep this page&rsquo;s link private. It shows your schedule without signing in, and works for a year; your calendar link above doesn&rsquo;t
+          expire.
+        </p>
+      )}
     </div>
   );
 }

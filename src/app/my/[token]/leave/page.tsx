@@ -22,7 +22,7 @@ export default async function MyLeavePage({ params }: { params: Promise<{ token:
   const { token } = await params;
   const person = await personByScheduleToken(token);
   if (!person) return <ScheduleLinkGone />;
-  if (!features().leave) redirect(`/my/${token}`);
+  if (!features().leave) redirect("/my");
   // Changes need a sign-in; the link alone only shows the schedule (security review, 2026-11-18).
   const signedInHere = (await viewer())?.id === person.id;
   if (!signedInHere) redirect(signInHref(`/my/${token}/leave`));

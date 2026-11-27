@@ -20,7 +20,7 @@ export default async function MyAvailabilityPage({
   const { token } = await params;
   const person = await personByScheduleToken(token);
   if (!person) return <ScheduleLinkGone />;
-  if (!features().availability) redirect(`/my/${token}`);
+  if (!features().availability) redirect("/my");
   // Changes need a sign-in; the link alone only shows the schedule (security review, 2026-11-18).
   const signedInHere = (await viewer())?.id === person.id;
   if (!signedInHere) redirect(signInHref(`/my/${token}/availability`));
@@ -34,7 +34,7 @@ export default async function MyAvailabilityPage({
         Pick a day to add a time you can&rsquo;t work, like a class. Schedulers won&rsquo;t put you on shifts then.
       </p>
       <AvailabilityBody
-        base={`/my/${token}/availability`}
+        base="/my/availability"
         query=""
         date={week.days[0]}
         today={today}

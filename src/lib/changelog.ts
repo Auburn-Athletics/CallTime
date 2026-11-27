@@ -54,6 +54,11 @@ export const CHANGES: Change[] = [
     text: "Admin settings › Scheduling › Shift Releases and Pickups has No Releases Within: how close to call time crew can still release a shift (Off, or 1 to 72 hours; 6 to start).",
   },
   {
+    date: "2026-11-26",
+    for: "employee",
+    text: "My Schedule, Leave and Availability now open at plain addresses (/my, /my/leave, /my/availability), so your private schedule link no longer shows in the address bar or in screenshots. The link still works for opening your schedule without signing in. My Schedule also says it plainly: your calendar link doesn't expire (reset it on Profile if it was shared); only the schedule link lasts a year.",
+  },
+  {
     date: "2026-11-24",
     for: "scheduler",
     text: "Call times from the game time: on New Game, each position's call time now comes from the Call Time Rules once you type the on air time (digital broadcast 3 hours before, linear broadcast 5 hours, Stage Manager, TOC and Logger 2 hours, videoboard by sport, football videoboard 6 hours or 5 for 11:00 and 11:45 AM games). Step 3 lists each position's call. Uncheck Use Call Time Rules to type one call time for everyone, and you can still change anyone's times on the game after. Positions added later and imported games use the rules too, and moving a game's time moves these calls with it.",

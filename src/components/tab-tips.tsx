@@ -101,9 +101,9 @@ const EMPLOYEE_TIPS: Record<string, Tip> = {
 
 function tipFor(path: string, role: Role, token: string): [string, Tip] | null {
   const tips = role === "employee" ? EMPLOYEE_TIPS : role === "scheduler" ? SCHEDULER_TIPS : STAFF_TIPS;
-  if (role === "employee" && path === `/my/${token}`) return ["/my", tips["/my"]];
-  if (role === "employee" && path === `/my/${token}/availability`) return ["/availability", tips["/availability"]];
-  if (role === "employee" && path === `/my/${token}/leave`) return ["/leave", tips["/leave"]];
+  if (role === "employee" && (path === "/my" || path === `/my/${token}`)) return ["/my", tips["/my"]];
+  if (role === "employee" && (path === "/my/availability" || path === `/my/${token}/availability`)) return ["/availability", tips["/availability"]];
+  if (role === "employee" && (path === "/my/leave" || path === `/my/${token}/leave`)) return ["/leave", tips["/leave"]];
   if (path === "/") return ["/", tips["/"]];
   const key = Object.keys(tips).find((k) => k !== "/" && (path === k || path.startsWith(`${k}/`) || path.startsWith(`${k}?`)));
   return key ? [key, tips[key]] : null;
