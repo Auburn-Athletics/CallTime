@@ -84,6 +84,11 @@ export const CHANGES: Change[] = [
     text: "My Profile is split into tabs: About Me (your info and dark mode), Notifications (with your calendar feed), Sign-In and Security (password, 2-step, schedule link and location), and My Record (season stats, shifts, certifications, achievements and downloads). Expected Graduation starts at the current term, and hours and shifts no longer count up when the page opens.",
   },
   {
+    date: "2026-11-26",
+    for: "admin",
+    text: "See What They See on each employee's and scheduler's profile: their Dashboard exactly as it looks to them, under a yellow Read-Only banner with an Exit button. Nothing on it can be clicked, you can't act as them, their shifts aren't marked seen, and each look is saved in Admin settings › Activity.",
+  },
+  {
     date: "2026-11-24",
     for: "scheduler",
     text: "Call times from the game time: on New Game, each position's call time now comes from the Call Time Rules once you type the on air time (digital broadcast 3 hours before, linear broadcast 5 hours, Stage Manager, TOC and Logger 2 hours, videoboard by sport, football videoboard 6 hours or 5 for 11:00 and 11:45 AM games). Step 3 lists each position's call. Uncheck Use Call Time Rules to type one call time for everyone, and you can still change anyone's times on the game after. Positions added later and imported games use the rules too, and moving a game's time moves these calls with it.",

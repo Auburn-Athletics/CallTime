@@ -3,11 +3,11 @@ import { isTrainingType } from "@/lib/positions";
 import { asc, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db";
-import { customRoles, schedulerPositions, schedulerShowTypes, type Role } from "@/db/schema";
+import { customRoles, people, schedulerPositions, schedulerShowTypes, type Role } from "@/db/schema";
 import { isPower, type CustomRole, type Power } from "@/lib/role-powers";
 import { currentPerson } from "@/lib/session";
 import { currentDepartmentId, membership } from "@/lib/department";
-import { listPositions, listShowTypes } from "@/lib/data";
+import { getPerson, getPhoto, listPositions, listShowTypes } from "@/lib/data";
 import { schedulerPublish } from "@/lib/settings";
 
 // Who may do what:
@@ -48,7 +48,27 @@ export async function viewer(): Promise<Viewer | null> {
   const person = await currentPerson();
   if (!person) return null;
   // Their role is the one they have in the department they're working in (departments, phase 2).
-  const departmentId = (await currentDepartmentId()) ?? 1;
+  return viewerOf(person, (await currentDepartmentId()) ?? 1);
+}
+
+/**
+ * See What They See (Jake, 2026-11-26): the view an administrator previews of one employee or scheduler in their
+ * department, for showing a page read-only. Null for anyone else asking, for administrators, and for people who
+ * are turned off or not in the department. Never use it to decide what someone may do: that's always viewer().
+ */
+export async function previewViewer(personId: number): Promise<Viewer | null> {
+  const me = await viewer();
+  if (!isAdmin(me) || !Number.isInteger(personId) || personId === me!.id) return null;
+  const found = await getPerson(personId, { here: true });
+  if (!found || !found.active || !found.approved || found.removedAt) return null;
+  const db = await getDb();
+  const [person] = await db.select().from(people).where(eq(people.id, personId));
+  const photo = await getPhoto(personId);
+  const them = await viewerOf({ ...person, photoVersion: photo?.updatedAt ?? null }, (await currentDepartmentId()) ?? 1);
+  return them.role === "admin" ? null : them;
+}
+
+async function viewerOf(person: NonNullable<Awaited<ReturnType<typeof currentPerson>>>, departmentId: number): Promise<Viewer> {
   const member = await membership(person.id, departmentId);
   const me = { ...person, role: member?.role ?? person.role, customRoleId: member ? member.customRoleId : person.customRoleId, departmentId };
   const role = me.customRoleId != null && me.role !== "admin" ? await customRoleOf(me.customRoleId) : null;
