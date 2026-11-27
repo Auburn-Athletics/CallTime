@@ -4,7 +4,16 @@ import Link from "next/link";
 import { celebrate } from "./celebrate";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { copyGames, deleteGames, gamesInRange, publishPreview, publishSchedule, scheduleCheck, type ToolGame } from "@/app/schedule/tools-actions";
+import {
+  copyGames,
+  deleteGames,
+  gamesInRange,
+  publishPreview,
+  publishSchedule,
+  scheduleCheck,
+  unpublishedRange,
+  type ToolGame,
+} from "@/app/schedule/tools-actions";
 import { CHECK_KINDS, type CheckIssue } from "@/lib/check-kinds";
 import { showColor } from "@/lib/show-colors";
 import { MONTHS, monthWeeks } from "./mini-calendar";
@@ -449,11 +458,14 @@ function CheckDialog({
   open,
   onClose,
   onPublish,
+  auto,
 }: {
   dialogRef: React.RefObject<HTMLDialogElement | null>;
   from: string;
   to: string;
   open: boolean;
+  /** Start from today through the last unpublished shift (fresh-eyes review, 2026-11-26), not the dates on screen. */
+  auto?: boolean;
   onClose: () => void;
   /** Administrators can go on to Publish from here, keeping the dates picked. */
   onPublish?: (from: string, to: string) => void;
@@ -461,17 +473,43 @@ function CheckDialog({
   const [from, setFrom] = useState(initialFrom);
   const [last, setLast] = useState(initialTo);
   const [result, setResult] = useState<CheckResult | null>(null);
+  // Today through the last unpublished shift; until it's known, nothing is checked.
+  const [ahead, setAhead] = useState<{ from: string; to: string } | null | undefined>(auto ? undefined : null);
+  useEffect(() => {
+    if (!auto) return;
+    let stale = false;
+    unpublishedRange()
+      .then((r) => {
+        if (stale) return;
+        setAhead(r);
+        if (r) {
+          setFrom(r.from);
+          setLast(r.to);
+        }
+      })
+      .catch(() => !stale && setAhead(null));
+    return () => {
+      stale = true;
+    };
+  }, [auto]);
   const valid = !!from && !!last && last >= from;
+  const ready = ahead !== undefined;
+  const pick = (f: string, t: string) => {
+    setFrom(f);
+    setLast(t);
+  };
+  const onAhead = !!ahead && from === ahead.from && last === ahead.to;
+  const onScreen = from === initialFrom && last === initialTo;
 
   useEffect(() => {
-    if (!open || !valid) return;
+    if (!open || !valid || !ready) return;
     let stale = false;
     setResult(null);
     scheduleCheck({ from, to: nextDay(last) }).then((r) => !stale && setResult(r));
     return () => {
       stale = true;
     };
-  }, [open, from, last, valid]);
+  }, [open, from, last, valid, ready]);
 
   const groups = CHECK_KINDS.map((k) => ({ ...k, items: result?.issues.filter((i) => i.kind === k.kind) ?? [] }));
   return (
@@ -487,7 +525,27 @@ function CheckDialog({
             <input type="date" className="input" value={last} onChange={(e) => setLast(e.target.value)} />
           </label>
         </div>
-        {!valid ? (
+        {ahead && (
+          <div className="flex flex-wrap gap-1.5 text-xs" role="group" aria-label="Dates to check">
+            <button
+              type="button"
+              aria-pressed={onAhead}
+              onClick={() => pick(ahead.from, ahead.to)}
+              className={`rounded-full px-3 py-1 font-medium ${onAhead ? "bg-brand text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
+            >
+              Everything Unpublished (through {shortDay(ahead.to)})
+            </button>
+            <button
+              type="button"
+              aria-pressed={onScreen}
+              onClick={() => pick(initialFrom, initialTo)}
+              className={`rounded-full px-3 py-1 font-medium ${onScreen ? "bg-brand text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
+            >
+              Dates on Screen
+            </button>
+          </div>
+        )}
+        {!valid && ready ? (
           <p className="text-sm text-slate-500">Pick a start date on or before the end date.</p>
         ) : !result ? (
           <p className="rounded-lg bg-slate-50 px-3 py-3 text-sm text-slate-500">Checking…</p>
@@ -839,6 +897,7 @@ export function ScheduleTools({
           dialogRef={refs.check}
           from={range?.from ?? from}
           to={range?.to ?? lastDay}
+          auto={!range}
           open
           onClose={close}
           onPublish={canPublish ? (f, t) => show("publish", { from: f, to: t }) : undefined}

@@ -130,7 +130,7 @@ export const HELP: HelpTopic[] = [
       },
       {
         q: "How do I check the week before publishing?",
-        a: "Check Schedule (under Tools on a phone) finds open spots and people booked twice before you publish.",
+        a: "Check Schedule (under Tools on a phone) finds open spots and people booked twice before you publish. It starts with everything unpublished, from today through the last unpublished game; tap Dates on Screen to check just the week you're looking at.",
       },
       {
         q: "Can I copy last week?",
