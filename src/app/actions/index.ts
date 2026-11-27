@@ -1,6 +1,7 @@
 // Every server action from the main app, split by area (2026-11-03) so each file stays a manageable size.
 // Import from "@/app/actions" as before.
 export * from "./games";
+export * from "./bulk-shifts";
 export * from "./staff";
 export * from "./setup";
 export * from "./clock";

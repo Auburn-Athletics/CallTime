@@ -11,6 +11,7 @@ import { SportIcon } from "@/components/sport-icon";
 import { dateLocale, dayKey, formatNumericDate, formatTime, hoursBetween, toDate, today } from "@/lib/time";
 import { PickBlock } from "./pick-block";
 import { AddShift, type AddShiftGame } from "./add-shift";
+import { DaySelectAll, SelectableShift } from "./bulk-edit";
 
 // Week views that answer "who and what": one row per position or per person,
 // one column per day, plus a plain list grouped by day.
@@ -67,12 +68,14 @@ function GridSection({ type, children }: { type?: ShowType; children?: React.Rea
   );
 }
 
-function DayHeader({ day }: { day: string }) {
+function DayHeader({ day, ids }: { day: string; ids?: number[] }) {
   const d = toDate(day);
   const isToday = day === today();
   return (
     <div className={`border-b border-slate-200 bg-slate-50 px-2 py-2 text-xs font-medium ${isToday ? "text-accent" : "text-slate-500"}`}>
       {d.toLocaleDateString(dateLocale(), { weekday: "short", timeZone: "UTC" })} {formatNumericDate(day, false)}
+      {/* Bulk Edit: Select All for the day's shifts the viewer schedules (Jake, 2026-11-26). */}
+      {ids && <DaySelectAll ids={ids} day={formatNumericDate(day, false)} />}
     </div>
   );
 }
@@ -81,7 +84,7 @@ function DayHeader({ day }: { day: string }) {
 const cell = (days: string[]) => (days.length === 1 ? "grid content-start gap-1 sm:grid-cols-[repeat(auto-fill,minmax(12rem,1fr))]" : "space-y-1");
 
 /** A sticky grid with a label column and one column per day; scrolls sideways on phones. */
-function WeekGrid({ days, corner, children }: { days: string[]; corner: string; children: React.ReactNode }) {
+function WeekGrid({ days, corner, picked, children }: { days: string[]; corner: string; picked?: Placed[]; children: React.ReactNode }) {
   return (
     <div className="card overflow-x-auto print:overflow-visible">
       {/* A week: a narrow name column on phones so a day or two fits beside it. One day gets the full width. */}
@@ -94,7 +97,7 @@ function WeekGrid({ days, corner, children }: { days: string[]; corner: string; 
       >
         <div className="sticky left-0 z-10 border-r border-b border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-500">{corner}</div>
         {days.map((d) => (
-          <DayHeader key={d} day={d} />
+          <DayHeader key={d} day={d} ids={picked?.filter((p) => dayKey(p.shift.startsAt) === d).map((p) => p.shift.id)} />
         ))}
         {children}
       </div>
@@ -116,7 +119,7 @@ function chipTitle(title: string, sport: ReturnType<typeof sportOf>) {
 }
 
 /** One shift as a small colored block that opens its game, or with `pick`, that position's crew picker. */
-function ShiftBlock({ p, detail, pick }: { p: Placed; detail: string; pick?: boolean }) {
+function ShiftBlock({ p, detail, pick, ids }: { p: Placed; detail: string; pick?: boolean; ids?: number[] }) {
   const colors = showColor(p.type?.color);
   // A colored stripe for the show type and the sport's icon in place of its name (Jake, 2026-11-02).
   const className = `block rounded-md border-l-4 px-2 py-1 text-xs ring-1 ring-inset hover:brightness-95 ${colors.chip} ${colors.edge}`;
@@ -137,9 +140,12 @@ function ShiftBlock({ p, detail, pick }: { p: Placed; detail: string; pick?: boo
   );
   if (pick)
     return (
-      <PickBlock eventId={p.event.id} positionId={p.shift.positionId} className={`w-full ${className}`} title={`${title}. Select Crew`}>
-        {body}
-      </PickBlock>
+      // In Bulk Edit mode the box gets a check box instead of opening the picker (Jake, 2026-11-26).
+      <SelectableShift ids={ids ?? [p.shift.id]} label={`${p.event.title}, ${p.shift.positionName}, ${detail}`}>
+        <PickBlock eventId={p.event.id} positionId={p.shift.positionId} className={`w-full ${className}`} title={`${title}. Select Crew`}>
+          {body}
+        </PickBlock>
+      </SelectableShift>
     );
   return (
     <Link href={`/events/${p.event.id}`} className={className} title={title}>
@@ -194,7 +200,7 @@ export function PositionView({
   });
   return (
     <>
-      <WeekGrid days={days} corner="Position">
+      <WeekGrid days={days} corner="Position" picked={placed.filter((p) => canPick(p.event.showTypeId, p.shift.positionId))}>
         {byShowType(placed, (p) => p.event.showTypeId ?? null, typeById).map(({ showTypeId, type, items: inGroup }) => {
           const totals = sum(inGroup);
           return (
@@ -228,7 +234,9 @@ export function PositionView({
                         <p className="font-medium">{pos.name}</p>
                         <PositionTotals hours={total} people={people} budget={!showPay || (unpriced && !budget) ? null : budget} />
                         {open > 0 && <p className="text-xs font-semibold text-amber-700">{open} open</p>}
-                        {showPay && unpriced && <p className="text-[11px] text-slate-500">{budget > 0 ? "Some shifts have no pay rate" : "No pay rate set"}</p>}
+                        {showPay && unpriced && (
+                          <p className="text-[11px] text-slate-500">{budget > 0 ? "Some shifts have no pay rate" : "No pay rate set"}</p>
+                        )}
                       </div>
                     </PositionRow>
                   );
@@ -239,7 +247,11 @@ export function PositionView({
         <RowLabel>
           <div className="min-w-0">
             <p className="font-semibold">Week total</p>
-            <PositionTotals hours={weekHours} people={new Set(placed.map((p) => p.shift.personId).filter(Boolean)).size} budget={showPay ? weekBudget : null} />
+            <PositionTotals
+              hours={weekHours}
+              people={new Set(placed.map((p) => p.shift.personId).filter(Boolean)).size}
+              budget={showPay ? weekBudget : null}
+            />
           </div>
         </RowLabel>
         {days.map((d) => {
@@ -347,12 +359,14 @@ function PositionRow({
 
 /** Open spots for the same game, position, and times, as one block with a count. */
 function groupOpen(open: Placed[]) {
-  const groups = new Map<string, { p: Placed; count: number }>();
+  const groups = new Map<string, { p: Placed; count: number; ids: number[] }>();
   for (const p of open) {
     const k = `${p.event.id}|${p.shift.positionId}|${p.shift.startsAt}|${p.shift.endsAt}`;
     const g = groups.get(k);
-    if (g) g.count++;
-    else groups.set(k, { p, count: 1 });
+    if (g) {
+      g.count++;
+      g.ids.push(p.shift.id);
+    } else groups.set(k, { p, count: 1, ids: [p.shift.id] });
   }
   return [...groups.values()];
 }
@@ -399,7 +413,7 @@ export function EmployeeView({
   const working = new Set(placed.map((p) => p.shift.personId));
   const idle = people.filter((p) => !working.has(p.id));
   return (
-    <WeekGrid days={days} corner="Employee">
+    <WeekGrid days={days} corner="Employee" picked={placed.filter((p) => canPick(p.event.showTypeId, p.shift.positionId))}>
       {byShowType(placed, (p) => p.event.showTypeId ?? null, typeById).map(({ showTypeId, type, items }) => {
         const open = items.filter((p) => !p.shift.personId);
         const crew = people.filter((person) => items.some((p) => p.shift.personId === person.id));
@@ -420,10 +434,11 @@ export function EmployeeView({
                 </RowLabel>
                 {days.map((d) => (
                   <div key={d} className={`border-b border-slate-200 bg-amber-50/40 p-1 ${cell(days)}`}>
-                    {groupOpen(open.filter((p) => dayKey(p.shift.startsAt) === d)).map(({ p, count }) => (
+                    {groupOpen(open.filter((p) => dayKey(p.shift.startsAt) === d)).map(({ p, count, ids }) => (
                       <ShiftBlock
                         key={p.shift.id}
                         p={p}
+                        ids={ids}
                         detail={count > 1 ? `${p.shift.positionName} ×${count}` : p.shift.positionName}
                         pick={canPick(p.event.showTypeId, p.shift.positionId)}
                       />
