@@ -106,7 +106,7 @@ function WeekGrid({ days, corner, picked, children }: { days: string[]; corner: 
 }
 
 function RowLabel({ children }: { children: React.ReactNode }) {
-  return <div className="sticky left-0 z-10 flex items-start gap-2 border-r border-b border-slate-200 bg-white px-3 py-2 text-sm">{children}</div>;
+  return <div className="sticky left-0 z-10 flex items-start gap-2 border-r border-b border-slate-200 bg-white px-3 py-1.5 text-sm">{children}</div>;
 }
 
 /**
@@ -340,7 +340,7 @@ function PositionRow({
     <>
       <RowLabel>{children}</RowLabel>
       {days.map((d) => (
-        <div key={d} className={`group border-b border-slate-100 p-1 ${cell(days)}`}>
+        <div key={d} className={`group relative border-b border-slate-100 p-1 sm:min-h-9 sm:pb-1 ${cell(days)}`}>
           {shifts
             .filter((p) => p.shift.personId && dayKey(p.shift.startsAt) === d)
             .map((p) => (

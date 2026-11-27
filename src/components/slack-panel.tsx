@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Empty } from "@/components/ui";
 import type { SlackChannelFeed } from "@/lib/slack";
 import { dateLocale, hourOpts } from "@/lib/time";
 
@@ -36,20 +35,19 @@ function SlackLogo({ className = "h-5 w-5" }: { className?: string }) {
 /** The newest messages in the department's Slack channels, one tab per channel. */
 export function SlackPanel({ feeds, admin }: { feeds: SlackChannelFeed[] | null; admin: boolean }) {
   const [pick, setPick] = useState(0);
+  // Not connected: nothing for crew, one slim line for administrators, not a whole empty card (review, Jake 2026-11-26).
   if (!feeds)
-    return (
-      <Empty icon={<SlackLogo className="mx-auto mb-2 h-7 w-7" />}>
-        Slack isn&apos;t connected yet.
-        {admin && (
-          <>
-            {" "}
-            <Link href="/admin?section=integration" className="font-medium text-brand hover:underline">
-              Connect it in Admin settings
-            </Link>
-          </>
-        )}
-      </Empty>
-    );
+    return admin ? (
+      <p className="card flex items-center gap-2 px-4 py-2.5 text-sm text-slate-500">
+        <SlackLogo className="h-4 w-4 shrink-0" />
+        <span>
+          Slack isn&apos;t connected.{" "}
+          <Link href="/admin?section=integration" className="font-medium text-brand hover:underline">
+            Connect it in Admin settings
+          </Link>
+        </span>
+      </p>
+    ) : null;
   const feed = feeds[Math.min(pick, feeds.length - 1)];
   return (
     <div className="card overflow-hidden">
