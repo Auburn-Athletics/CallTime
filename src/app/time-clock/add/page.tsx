@@ -52,8 +52,8 @@ export default async function AddClockTimePage() {
   return (
     <>
       <p className="mb-4 max-w-2xl text-sm text-slate-600">
-        For someone who forgot to clock in. Pick the date, the employee (people scheduled that day are at the top), when they started and finished,
-        and what they worked.
+        For someone who forgot to clock in. Pick the employee, then the shift they worked, and the date, times, show type and position fill in. Change
+        any of them before you add it.
       </p>
       <AddClockTimeForm people={options} scheduled={scheduled} today={day} />
     </>
