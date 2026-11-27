@@ -44,6 +44,8 @@ export type Rules = {
   swapDays: number;
   /** The longest one leave request can be, in days. */
   leaveMaxDays: number;
+  /** Crew can't release a shift that starts within this many hours; 0 = off (Jake, 2026-11-26). */
+  releaseCutoff: number;
   /** Whether pickups, swaps and leave wait for an administrator ("admin") or go through on their own ("auto"). */
   pickupApproval: Approval;
   swapApproval: Approval;
@@ -81,6 +83,7 @@ export const DEFAULT_RULES: Rules = {
   birthdayHour: 8,
   swapDays: 60,
   leaveMaxDays: 120,
+  releaseCutoff: 6,
   pickupApproval: "admin",
   swapApproval: "admin",
   leaveApproval: "admin",
@@ -115,6 +118,7 @@ export const RULE_KEYS: Record<keyof Rules, string> = {
   birthdayHour: "birthdayHour",
   swapDays: "swapDays",
   leaveMaxDays: "leaveMaxDays",
+  releaseCutoff: "releaseCutoffHours",
   pickupApproval: "pickupApproval",
   swapApproval: "swapApproval",
   leaveApproval: "leaveApproval",
@@ -143,6 +147,7 @@ export const COME_LATE_CHOICES = [0, 15, 30, 45, 60, 90, 120] as const;
 export const NEAR_LIMIT_CHOICES = [0, 1, 2, 3, 4, 5, 8] as const;
 export const CERT_WARN_CHOICES = [7, 14, 21, 30, 45, 60, 90] as const;
 export const SWAP_DAYS_CHOICES = [7, 14, 30, 60, 90, 120, 180] as const;
+export const RELEASE_CUTOFF_CHOICES = [0, 1, 2, 3, 4, 6, 8, 12, 24, 48, 72] as const;
 export const LEAVE_MAX_CHOICES = [7, 14, 30, 60, 90, 120, 180, 365] as const;
 export const SESSION_DAY_CHOICES = [1, 3, 7, 14, 30, 60, 90] as const;
 export const LOCK_ATTEMPT_CHOICES = [3, 5, 7, 10] as const;
@@ -193,6 +198,7 @@ export function parseRules(v: Record<string, string | undefined>): Rules {
     birthdayHour: num(v[RULE_KEYS.birthdayHour], (n) => Number.isInteger(n) && n >= 0 && n <= 23) ?? d.birthdayHour,
     swapDays: num(v[RULE_KEYS.swapDays], among(SWAP_DAYS_CHOICES)) ?? d.swapDays,
     leaveMaxDays: num(v[RULE_KEYS.leaveMaxDays], among(LEAVE_MAX_CHOICES)) ?? d.leaveMaxDays,
+    releaseCutoff: num(v[RULE_KEYS.releaseCutoff], among(RELEASE_CUTOFF_CHOICES)) ?? d.releaseCutoff,
     pickupApproval: v[RULE_KEYS.pickupApproval] === "auto" ? "auto" : "admin",
     swapApproval: v[RULE_KEYS.swapApproval] === "auto" ? "auto" : "admin",
     leaveApproval: v[RULE_KEYS.leaveApproval] === "auto" ? "auto" : "admin",
@@ -213,3 +219,13 @@ export function setRules(r: Rules) {
 
 /** A shift's pay in cents as units: pay ÷ the unit's dollars, to the cent. */
 export const toUnits = (cents: number) => Math.round((cents / 100 / rules().unitDollars) * 100) / 100;
+
+/**
+ * Whether a shift starting at `startsAt` is too close to release at `now` (both department-local
+ * "YYYY-MM-DD HH:MM:SS"): it starts within `cutoffHours` hours. 0 hours = no cutoff.
+ */
+export function tooLateToRelease(startsAt: string, now: string, cutoffHours: number) {
+  if (cutoffHours <= 0) return false;
+  const ms = (t: string) => Date.parse(`${t.replace(" ", "T")}Z`);
+  return ms(startsAt) - ms(now) < cutoffHours * 3600_000;
+}

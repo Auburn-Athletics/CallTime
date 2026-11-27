@@ -16,6 +16,7 @@ export function ReleaseShift({
   token,
   label,
   extra,
+  closedHours,
 }: {
   shiftId: number;
   released: boolean;
@@ -23,6 +24,8 @@ export function ReleaseShift({
   label?: string;
   /** Shown to the right of the Release Shift button, like Crew List. */
   extra?: React.ReactNode;
+  /** Set when the shift starts inside the release window (Admin settings › Scheduling): its hours, shown instead of the button. */
+  closedHours?: number;
 }) {
   const [releaseState, release, releasing] = useActionState(releaseShift, null);
   const [backState, takeBack, takingBack] = useActionState(takeBackShift, null);
@@ -68,6 +71,17 @@ export function ReleaseShift({
 
   // With releases and pickups turned off (Admin settings › Scheduling, Jake 2026-11-01), only the other buttons show.
   if (!features().pickups) return extra ? <div className="mt-3 flex flex-wrap gap-2">{extra}</div> : null;
+
+  // Too close to call time to release (Jake, 2026-11-26): say why instead of offering a button that would fail.
+  if (closedHours)
+    return (
+      <div className="mt-3">
+        {extra && <div className="flex flex-wrap gap-2">{extra}</div>}
+        <p className="mt-2 text-xs text-slate-500">
+          Within {closedHours} {closedHours === 1 ? "hour" : "hours"} of call time, shifts can&rsquo;t be released. Talk to your scheduler.
+        </p>
+      </div>
+    );
 
   const open = () => {
     setPeople(null);

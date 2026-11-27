@@ -12,7 +12,18 @@ type Shift = { id: number; title: string | null; startsAt: string; runningLateMi
  * Running Late tells the producers how late they'll be (it shows on the Game Day Board), and Call Producer rings
  * the department's Game Day Contact (Admin settings › Scheduling). `token` is for the My schedule link.
  */
-export function GameDayHelp({ shift, contact, token }: { shift: Shift; contact: { name: string; phone: string } | null; token?: string }) {
+export function GameDayHelp({
+  shift,
+  contact,
+  token,
+  inline = false,
+}: {
+  shift: Shift;
+  contact: { name: string; phone: string } | null;
+  token?: string;
+  /** Inside the time clock card, under Clock In (Jake, 2026-11-26), instead of a card of its own. */
+  inline?: boolean;
+}) {
   const [state, action, pending] = useActionState(reportRunningLate, null);
   const [open, setOpen] = useState(false);
   const told =
@@ -20,7 +31,7 @@ export function GameDayHelp({ shift, contact, token }: { shift: Shift; contact: 
       ? formatTime(addMinutes(shift.runningLateAt > shift.startsAt ? shift.runningLateAt : shift.startsAt, shift.runningLateMinutes))
       : null;
   return (
-    <section aria-label="Game day help" className="card mt-4 p-4 text-sm">
+    <section aria-label="Game day help" className={inline ? "mt-4 border-t border-slate-100 pt-4 text-sm" : "card mt-4 p-4 text-sm"}>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className="btn-secondary" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
           {told ? "Change Running Late" : "Running Late"}

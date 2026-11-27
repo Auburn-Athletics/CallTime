@@ -41,7 +41,7 @@ export const HELP: HelpTopic[] = [
       },
       {
         q: "I can't work a shift. What do I do?",
-        a: "Under the shift, tap Release Shift and give a reason. It stays yours until a coworker picks it up and an administrator approves, so keep it until you hear back. Crew List, Matchup Preview and Shift Details are under More.",
+        a: "Under the shift, tap Release Shift and give a reason. It stays yours until a coworker picks it up and an administrator approves, so keep it until you hear back. Close to call time (6 hours, unless your department changed it) shifts can't be released; talk to your scheduler instead. Crew List, Matchup Preview and Shift Details are under More.",
       },
       {
         q: "How do I swap a shift with someone?",

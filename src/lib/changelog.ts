@@ -20,6 +20,16 @@ export const CHANGES: Change[] = [
   },
   {
     date: "2026-11-26",
+    for: "employee",
+    text: "A tidier Dashboard: on a phone your next-shift pass is smaller so the time clock fits on the first screen; the Clock In button always says how long until it opens (\"Clock In opens in 2 hr 38 min\"); Running Late is inside the time clock card; Upcoming Shifts show the venue and show type; and the cards now go shift and clock, swaps, released and open shifts, upcoming shifts, then polls and birthdays. Tips show once, on the first tab you open; the ? beside each title still has them.",
+  },
+  {
+    date: "2026-11-26",
+    for: "all",
+    text: "Shifts can't be released within 6 hours of call time. Release Shift is replaced by a short note to talk to the scheduler. Swaps aren't affected.",
+  },
+  {
+    date: "2026-11-26",
     for: "admin",
     text: "Show Formats on Staff › Show Types: smaller named crews like PCR-C, each with exactly its positions and how many of each, offered only for the sports you pick. Digital show types start with PCR-C for Baseball and Softball.",
   },
@@ -37,6 +47,11 @@ export const CHANGES: Change[] = [
     date: "2026-11-26",
     for: "scheduler",
     text: "Bulk Edit on the Schedule: in the Positions or Employees view, press Edit and every shift box gets a check box, with Select All under each day. Check the shifts you want, then Edit Shifts to change their call time, end time, position, who's working, or whether empty ones are posted as Open Shifts. Anything left blank stays the same. Changed shifts wait for Publish to notify the crew, and anyone taken off a shift they could already see is told right away. Delete removes the checked shifts.",
+  },
+  {
+    date: "2026-11-26",
+    for: "admin",
+    text: "Admin settings › Scheduling › Shift Releases and Pickups has No Releases Within: how close to call time crew can still release a shift (Off, or 1 to 72 hours; 6 to start).",
   },
   {
     date: "2026-11-24",

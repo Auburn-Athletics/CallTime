@@ -2,6 +2,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { Avatar, ShowTypeChip } from "@/components/ui";
 import { features } from "@/lib/features";
+import { rules, tooLateToRelease } from "@/lib/rules";
 import { OfflineSaver } from "@/components/offline-saver";
 import { viewer } from "@/lib/permissions";
 import { ReleaseShift } from "@/components/release-shift";
@@ -119,6 +120,7 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
                   released={!!s.releasedAt}
                   token={token}
                   label={`${s.title} · ${s.positionName}`}
+                  closedHours={!s.releasedAt && tooLateToRelease(s.startsAt, now, rules().releaseCutoff) ? rules().releaseCutoff : undefined}
                   extra={
                     <>
                       {!s.releasedAt && (
