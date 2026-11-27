@@ -23,7 +23,8 @@ export function SeasonStatsCard({ stats, name, badges }: { stats: SeasonStats; n
           <div key={t.label} className="px-5 py-4">
             <dt className="font-score text-[10px] tracking-widest text-slate-500 uppercase">{t.label}</dt>
             <dd className="font-display text-4xl leading-tight font-extrabold">
-              <CountUp value={t.value} decimals={t.decimals} />
+              {/* Only Badges counts up; hours and shifts show as they are (review, 2026-11-26). */}
+              {t.label === "Badges" ? <CountUp value={t.value} decimals={t.decimals} /> : t.value.toFixed(t.decimals ?? 0)}
             </dd>
           </div>
         ))}

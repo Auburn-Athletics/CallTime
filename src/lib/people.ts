@@ -20,15 +20,18 @@ const termMonths = () => {
   return { Spring: r.gradSpring, Summer: r.gradSummer, Fall: r.gradFall } as const;
 };
 
-/** The graduation terms to pick from, last year through six years ahead, as { value: "YYYY-MM", label }. */
+/**
+ * The graduation terms to pick from, the current term through six years ahead, as { value: "YYYY-MM", label }.
+ * Terms already over aren't offered (review, 2026-11-26); a saved one stays on the person's form.
+ */
 export function graduationTerms(day: string = today()) {
   const year = Number(day.slice(0, 4));
   const months = termMonths();
   const out: { value: string; label: string }[] = [];
-  for (let y = year - 1; y <= year + 6; y++)
+  for (let y = year; y <= year + 6; y++)
     for (const term of Object.keys(months) as (keyof typeof months)[])
       out.push({ value: `${y}-${String(months[term]).padStart(2, "0")}`, label: `${term} ${y}` });
-  return out.sort((a, b) => a.value.localeCompare(b.value));
+  return out.filter((t) => t.value >= day.slice(0, 7)).sort((a, b) => a.value.localeCompare(b.value));
 }
 
 /** "Fall 2027" for a stored graduation date ("2027-12-01" or "2027-12"); other months as "Jun 2027". */
