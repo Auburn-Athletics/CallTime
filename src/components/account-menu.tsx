@@ -9,7 +9,7 @@ import { FeedbackDialog } from "@/components/feedback-dialog";
 import { HeaderRequests, type RequestLink } from "@/components/header-requests";
 import { GlobalSearch } from "@/components/global-search";
 import { pillText } from "@/lib/colors";
-import { Brand } from "@/components/nav";
+import { Brand, someoneElsesLink } from "@/components/nav";
 import { Avatar } from "@/components/ui";
 import type { Role } from "@/db/schema";
 import type { AdminRequests } from "@/lib/data";
@@ -69,7 +69,7 @@ export function AccountMenu({
 
   const spacer = <div className="h-4" />;
   if (pathname.startsWith("/join") || pathname.startsWith("/sign-in")) return spacer;
-  if (pathname.startsWith("/my/") && !(me && pathname.startsWith(`/my/${me.scheduleToken}`))) return spacer;
+  if (someoneElsesLink(pathname, me?.scheduleToken)) return spacer;
 
   // Without a secondary color the row sits on the page background on computers, as before.
   const bar = (inner: React.ReactNode) => (

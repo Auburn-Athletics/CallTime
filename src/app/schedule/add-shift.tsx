@@ -87,7 +87,8 @@ export function AddShift({
         <button
           type="button"
           onClick={begin}
-          className="w-full rounded-md border border-dashed border-slate-300 py-0.5 text-xs max-sm:py-2.5 max-sm:text-sm font-medium text-slate-500 hover:border-brand hover:text-brand sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100"
+          // On wider screens the + floats in the cell's corner instead of taking a line of its own (review, Jake 2026-11-26).
+          className="w-full rounded-md border border-dashed border-slate-300 py-0.5 text-xs font-medium text-slate-500 hover:border-brand hover:text-brand max-sm:py-2.5 max-sm:text-sm sm:absolute sm:right-1 sm:bottom-1 sm:w-6 sm:bg-white sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100"
           aria-label={`Add a ${positions.find((p) => p.id === positionId)?.name ?? ""} shift`}
         >
           +
@@ -191,7 +192,7 @@ export function AddShift({
     </>
   );
 }
-function Modal({ title, close, wide, children }: { title: string; close: () => void; wide?: boolean; children: React.ReactNode }) {
+export function Modal({ title, close, wide, children }: { title: string; close: () => void; wide?: boolean; children: React.ReactNode }) {
   // A native modal dialog (as in the crew picker): Tab stays inside it, Escape closes it, and the rest of the page is
   // hidden from screen readers. Focus moves to the first field when it opens and goes back where it was when it closes.
   const box = useRef<HTMLDialogElement>(null);

@@ -94,7 +94,7 @@ export function GameDayCard({
             </span>
           )}
           <span className="on-dark-muted text-sm">
-            {c.confirmed}/{c.total} confirmed{c.open > 0 && <span className="font-semibold text-[#fdba74]"> · {c.open} open</span>}
+            {c.confirmed}/{c.total} filled{c.open > 0 && <span className="font-semibold text-[#fdba74]"> · {c.open} open</span>}
           </span>
         </div>
         {mine && (
@@ -147,20 +147,20 @@ export function Credential({
   return (
     <Link
       href={`/events/${shift.eventId}`}
-      className="pass mx-auto mb-6 block max-w-sm transition hover:-translate-y-0.5 hover:shadow-xl md:mx-0"
+      className="pass mx-auto mb-4 block max-w-sm md:mb-6 transition hover:-translate-y-0.5 hover:shadow-xl md:mx-0"
     >
       {/* The link's name is this short summary; the pass itself is seen, not read out. */}
       <span className="sr-only">
         Your next shift: {shift.positionName}, {shift.title}
       </span>
       <span className="pass-stripes pass-stripes-top" aria-hidden />
-      <div className="flex items-center justify-between gap-3 px-5 pt-3" aria-hidden>
+      <div className="flex items-center justify-between gap-3 px-4 pt-2 md:px-5 md:pt-3" aria-hidden>
         <span className="min-w-0">
           {logoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={logoUrl} alt={department || "CallTime"} className="max-h-14 w-auto max-w-[10rem] object-contain" />
           ) : (
-            <span className="block truncate font-display text-2xl leading-none font-extrabold tracking-wide uppercase">
+            <span className="block truncate font-display text-xl md:text-2xl leading-none font-extrabold tracking-wide uppercase">
               {department || "CallTime"}
             </span>
           )}
@@ -168,27 +168,27 @@ export function Credential({
         <span className="pass-date time shrink-0">{sameDay ? "TODAY" : formatShortDay(shift.startsAt).toUpperCase()}</span>
       </div>
 
-      <div className="pass-panel relative mx-4 mt-4 flex gap-3 p-3" aria-hidden>
+      <div className="pass-panel relative mx-3 mt-2 flex gap-3 p-2 md:mx-4 md:mt-4 md:p-3" aria-hidden>
         <PassPhoto person={person} />
         <div className="min-w-0 flex-1 self-center">
           <p className="pass-first truncate">{person.firstName}</p>
           <p className="pass-last truncate">{person.lastName}</p>
           {/* Only a department that set its name: "CallTime" already heads the pass (walkthrough, 2026-11-13). */}
           {department && <p className="mt-1 truncate text-xs font-semibold text-[#334155]">{department}</p>}
-          <p className="pass-season time mt-2">{season(shift.startsAt.slice(0, 10))}</p>
+          <p className="pass-season time mt-1 md:mt-2">{season(shift.startsAt.slice(0, 10))}</p>
         </div>
         <span className="pass-seal" aria-hidden>
           <SportIcon sport={sport} className="h-6 w-6" />
         </span>
       </div>
 
-      <div className="mx-3 mt-4 overflow-hidden rounded-[3px]" aria-hidden>
+      <div className="mx-3 mt-2 overflow-hidden rounded-[3px] md:mt-4" aria-hidden>
         <p className="pass-band pass-band-light">{shift.title}</p>
         <p className="pass-band pass-band-accent">{shift.positionName}</p>
         <p className="pass-band pass-band-dark">{shift.venue || shift.showTypeName || "Call Time"}</p>
       </div>
 
-      <dl className="grid grid-cols-3 gap-2 px-5 pt-4 pb-2 text-center" aria-hidden>
+      <dl className="grid grid-cols-3 gap-2 px-4 pt-2 pb-1 text-center md:px-5 md:pt-4 md:pb-2" aria-hidden>
         <div>
           <dt className="on-dark-label">Call</dt>
           <dd className="time text-lg font-semibold">{formatTime(shift.startsAt)}</dd>
@@ -221,12 +221,12 @@ function PassPhoto({ person }: { person: { id: number; firstName: string; lastNa
       <img
         src={`/people/${person.id}/photo?v=${encodeURIComponent(person.photoVersion)}`}
         alt=""
-        className="h-28 w-24 shrink-0 rounded-[2px] object-cover"
+        className="h-16 w-14 shrink-0 rounded-[2px] object-cover md:h-28 md:w-24"
       />
     );
   return (
     <span
-      className="flex h-28 w-24 shrink-0 items-center justify-center rounded-[2px] font-display text-4xl font-bold text-white"
+      className="flex h-16 w-14 shrink-0 items-center justify-center rounded-[2px] font-display text-2xl font-bold text-white md:h-28 md:w-24 md:text-4xl"
       style={{ background: personColor(person.id) }}
       aria-hidden
     >

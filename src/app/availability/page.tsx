@@ -21,7 +21,7 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
   if (!v) redirect("/sign-in");
   // The department can turn the Availability tab off (Admin settings › Scheduling, Jake 2026-10-21).
   if (!features().availability) redirect("/");
-  if (v.role === "employee") redirect(`/my/${v.scheduleToken}/availability`);
+  if (v.role === "employee") redirect("/my/availability");
   const search = await searchParams;
   const today = todayFn();
   const people = (await listPeople()).map((p) => ({ id: p.id, name: p.name }));
@@ -51,7 +51,6 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
         <AvailabilityBody
           base="/availability"
           query={`person=${personId}`}
-          date={date}
           today={today}
           person={{ id: week.person.id, name: week.person.name }}
           week={week}

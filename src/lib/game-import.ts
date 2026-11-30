@@ -20,6 +20,9 @@ export const GAME_COLUMNS = [
   { key: "sport", header: "Sport", aliases: [] },
   { key: "outlet", header: "Network", aliases: ["outlet", "tv", "stream", "broadcast", "channel"] },
   { key: "notes", header: "Notes", aliases: ["note", "comments", "details"] },
+  // Show Levels and Show Formats (Jake, 2026-11-26): blank uses the show type's starting level and its usual crew.
+  { key: "level", header: "Show Level", aliases: ["level", "linear level"] },
+  { key: "format", header: "Show Format", aliases: ["format", "crew format", "crew size"] },
 ] as const;
 type Key = (typeof GAME_COLUMNS)[number]["key"];
 
@@ -52,6 +55,19 @@ export function parseTime(v: Cell | undefined): string | null | undefined {
   return `${pad(h)}:${pad(min)}`;
 }
 
+/** A Show Level as typed: "Level 2", "L2", "2" or a number cell. Undefined when blank, null when it can't be read. */
+export function parseLevel(v: Cell | undefined): number | null | undefined {
+  if (v == null || v === "" || v instanceof Date) return v instanceof Date ? null : undefined;
+  const m = v
+    .trim()
+    .toLowerCase()
+    .match(/^(?:level|lvl|l)?\s*(\d)$/);
+  return m && Number(m[1]) >= 1 ? Number(m[1]) : null;
+}
+
+/** "Usual", "Usual crew", "Full" or blank mean the show type's usual crew, not a Show Format. */
+const USUAL_FORMAT = new Set(["usual", "usualcrew", "full", "fullcrew", "none", "standard"]);
+
 export type GameDraft = {
   line: number;
   title: string;
@@ -67,6 +83,10 @@ export type GameDraft = {
   sport: string | null;
   outlet: string | null;
   notes: string | null;
+  /** The Show Level picked in the file (1, 2, 3...), or null for the show type's starting level. */
+  level: number | null;
+  /** The Show Format picked in the file, like "PCR-C", or null for the usual crew. */
+  format: string | null;
 };
 export type GameProblem = { line: number; name: string; message: string };
 
@@ -133,6 +153,12 @@ export function planGames(grid: Cell[][], showTypes: { id: number; name: string;
       fail(`Couldn't read the on-air time "${String(cells.onAir)}". Use a time like 6:00 PM, or leave it blank.`);
       continue;
     }
+    const level = parseLevel(cells.level);
+    if (level === null) {
+      fail(`Couldn't read the show level "${String(cells.level)}". Use Level 1, Level 2 or Level 3, or leave it blank.`);
+      continue;
+    }
+    const format = text("format");
     const at = (t: string) => `${t < call ? addDays(day, 1) : day} ${t}:00`;
     const callTime = `${day} ${call}:00`;
     const endsAt = end === call ? `${addDays(day, 1)} ${end}:00` : at(end);
@@ -151,6 +177,8 @@ export function planGames(grid: Cell[][], showTypes: { id: number; name: string;
       sport: text("sport"),
       outlet: text("outlet"),
       notes: text("notes")?.slice(0, 2000) ?? null,
+      level: level ?? null,
+      format: format && !USUAL_FORMAT.has(squash(format)) ? format.slice(0, 30) : null,
     });
   }
   return { games, problems };

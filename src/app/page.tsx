@@ -28,7 +28,7 @@ import { slackFeeds } from "@/lib/slack";
 import { loadForecast, weatherAt } from "@/lib/weather";
 import { dashboardDepartment, gameDayContact, getBranding, weatherEnabled } from "@/lib/settings";
 import { features } from "@/lib/features";
-import { Avatar, Empty, PageHeader, SectionTitle } from "@/components/ui";
+import { Avatar, Empty, PageHeader, SectionTitle, ShowTypeChip } from "@/components/ui";
 import { showColor } from "@/lib/show-colors";
 import { NO_POSITION_COLOR, positionColors } from "@/lib/position-colors";
 import {
@@ -58,9 +58,11 @@ import { semesterWrap, wrapTerm } from "@/lib/semester-wrap";
 import { LATE_OPEN_AFTER, LATE_OPENS_BEFORE } from "@/lib/clock";
 import { tardiesInTerm } from "@/lib/data/attendance";
 import { TARDY_WARN_AT } from "@/lib/tardies";
-import { rules } from "@/lib/rules";
+import { rules, tooLateToRelease } from "@/lib/rules";
 import { addDays, addMinutes, formatDay, formatShortDay, formatTime, nowLocal, today, weekStart } from "@/lib/time";
-import { isAdmin, requirePage, type Viewer } from "@/lib/permissions";
+import { isAdmin, previewViewer, requirePage, type Viewer } from "@/lib/permissions";
+import { SeeWhatTheySee } from "@/components/see-what-they-see";
+import { audit } from "@/lib/audit";
 
 /** The birthday banner shows coworkers by first name and last initial (privacy page, Birthdays). */
 const shortName = <T extends { firstName: string; lastName: string; name: string }>(b: T): T => ({
@@ -69,8 +71,22 @@ const shortName = <T extends { firstName: string; lastName: string; name: string
   name: `${b.firstName} ${b.lastName.slice(0, 1)}.`,
 });
 
-export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ bmonth?: string }> }) {
-  const viewer = await requirePage("employee");
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ bmonth?: string; as?: string }> }) {
+  const me = await requirePage("employee");
+  const { bmonth, as } = await searchParams;
+  // See What They See (Jake, 2026-11-26): an administrator's read-only look at someone's Dashboard. Nothing on it
+  // can be clicked, and anything the page does still runs as the administrator, never as the person.
+  const target = as ? await previewViewer(Number(as)) : null;
+  if (!target) return <Dashboard viewer={me} bmonth={bmonth} />;
+  await audit("staff.see_what_they_see", `Saw ${target.name}'s Dashboard as they see it (read-only).`, { personId: target.id });
+  return (
+    <SeeWhatTheySee person={target}>
+      <Dashboard viewer={target} bmonth={bmonth} preview />
+    </SeeWhatTheySee>
+  );
+}
+
+async function Dashboard({ viewer, bmonth, preview = false }: { viewer: Viewer; bmonth?: string; preview?: boolean }) {
   const day = today();
   const [clock, offers, birthdaysToday, polls, signIn, late] = await Promise.all([
     clockState(viewer.id, nowLocal()),
@@ -86,7 +102,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const canPoll = isAdmin(viewer) || viewer.role === "scheduler";
   const pollPositions = canPoll ? (await listPositions()).map((p) => ({ id: p.id, name: p.name })) : [];
   const pollsPanel = <Polls polls={polls} canStart={canPoll} positions={pollPositions} now={nowLocal()} />;
-  const banner = (
+  const notices = (
     <>
       {/* People who signed in before passwords existed (Jake, 2026-10-21) get asked here instead. */}
       {signIn && !signIn.hasPassword && (
@@ -114,15 +130,17 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           </p>
         </div>
       )}
-      {features().birthdays && (
-        <BirthdayBanner today={birthdaysToday} meId={viewer.id} wishes={birthdaysToday.length ? await wishesToday(viewer.id, day) : undefined} />
-      )}
     </>
   );
+  const birthday = features().birthdays && (
+    <BirthdayBanner today={birthdaysToday} meId={viewer.id} wishes={birthdaysToday.length ? await wishesToday(viewer.id, day) : undefined} />
+  );
   // The month the birthday calendar shows: this month unless its arrows picked another.
-  const { bmonth } = await searchParams;
   const month = bmonth && /^\d{4}-(0[1-9]|1[0-2])$/.test(bmonth) ? bmonth : day.slice(0, 7);
-  if (viewer.role === "employee") return <EmployeeHome me={viewer} clock={clock} offers={offers} day={day} banner={banner} polls={pollsPanel} />;
+  if (viewer.role === "employee")
+    return (
+      <EmployeeHome me={viewer} clock={clock} offers={offers} day={day} notices={notices} birthday={birthday} polls={pollsPanel} preview={preview} />
+    );
   const [cookieJar, weatherOn, dept] = await Promise.all([cookies(), weatherEnabled(), dashboardDepartment()]);
   const ownLayout = !!cookieJar.get(PREFS_COOKIE)?.value;
   const saved = parsePrefs(cookieJar.get(PREFS_COOKIE)?.value, dept.start);
@@ -147,7 +165,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     anniversaries: () => Anniversaries(day),
     open: () => OpenPositions(day),
     files: () => SharedFiles(isAdmin(viewer)),
-    slack: async () => <SlackPanel feeds={await slackFeeds()} admin={isAdmin(viewer)} />,
+    // Nothing at all for schedulers while Slack isn't connected; administrators get one line to connect it.
+    slack: async () => {
+      const feeds = await slackFeeds();
+      return feeds || isAdmin(viewer) ? <SlackPanel feeds={feeds} admin={isAdmin(viewer)} /> : null;
+    },
     hourlimits: async () => <CloseToLimitsPanel rows={await closeToHourLimits(day)} weekOf={weekStart(day)} />,
     idle: async () => <IdlePanel rows={await idleStaff(day)} day={day} />,
   };
@@ -241,7 +263,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     <>
       {/* Customize sits beside the title (Jake, 2026-11-03); its panel drops down over the page. */}
       <PageHeader title="Dashboard" subtitle={formatDay(`${day} 00:00:00`)} beside={customize} />
-      {banner}
+      {notices}
+      {birthday}
       {await NextGameAndClock(day, viewer.id, clock)}
       <OpenShifts offers={offers} />
       {pollsPanel}
@@ -452,7 +475,7 @@ async function UpcomingEvents(day: string) {
                       </span>
                       {c.total > 0 && (
                         <span className={`tally ${c.confirmed >= c.total ? "tally-ready" : "tally-wait"} mt-1 !font-medium text-slate-600`}>
-                          {c.confirmed}/{c.total} confirmed
+                          {c.confirmed}/{c.total} filled
                           {c.open > 0 && ` · ${c.open} open`}
                         </span>
                       )}
@@ -680,21 +703,26 @@ async function EmployeeHome({
   clock,
   offers,
   day,
-  banner,
+  notices,
+  birthday,
   polls,
+  preview,
 }: {
   me: Viewer;
   clock: ClockState;
   offers: OpenShiftOffer[];
   day: string;
-  banner: React.ReactNode;
+  notices: React.ReactNode;
+  birthday: React.ReactNode;
   polls: React.ReactNode;
+  /** See What They See: an administrator is looking, so shifts aren't marked seen. */
+  preview?: boolean;
 }) {
   const [weatherSetting, { off }] = await Promise.all([weatherEnabled(), dashboardDepartment()]);
   // Panels an administrator hid for everyone (Admin settings › Customization, Jake 2026-11-01) are left out.
   const shown = (id: WidgetId) => !off.includes(id);
   const weatherOn = weatherSetting && shown("weather");
-  const [all, slack, forecast, weather, birthdays, files, swaps, detailTemplates, hours, contact] = await Promise.all([
+  const [all, slack, forecast, weather, birthdays, files, swaps, detailTemplates, hours, contact, types] = await Promise.all([
     upcomingShiftsFor(me.id, day, { publishedOnly: true }),
     features().slack && shown("slack") ? slackFeeds() : null,
     weatherSetting ? loadForecast() : null,
@@ -706,7 +734,10 @@ async function EmployeeHome({
     listShiftDetailTemplates(),
     hourLimitFor(me, day),
     gameDayContact(),
+    listShowTypes(),
   ]);
+  const typeById = new Map(types.map((t) => [t.id, t]));
+  const cutoff = rules().releaseCutoff;
   // Semester Wrap (Jake, 2026-11-17): from 3 weeks before a semester ends to 4 weeks after, once they've worked a game.
   const wrapFor = wrapTerm(day);
   const wrap = wrapFor ? await semesterWrap(me.id, wrapFor, nowLocal()) : null;
@@ -714,7 +745,7 @@ async function EmployeeHome({
   // Opening the Dashboard counts as seeing the shifts on it, so the scheduler gets the eye (Jake, 2026-11-13).
   // Before, only the My schedule link did this.
   const unseen = shifts.filter((s) => !s.seenAt).map((s) => s.id);
-  if (unseen.length) await markShiftsSeen(me.id, day, nowLocal(), unseen);
+  if (unseen.length && !preview) await markShiftsSeen(me.id, day, nowLocal(), unseen);
   const ownDetails = await gameShiftDetails(shifts.map((s) => s.eventId));
   const detailsOf = (s: (typeof shifts)[number]) => shiftDetailsFor(detailTemplates, s, ownDetails.get(s.eventId));
   const now = nowLocal();
@@ -734,46 +765,33 @@ async function EmployeeHome({
         {body}
       </section>
     );
+  const runningLate = help && <GameDayHelp shift={help} contact={contact && { name: contact.firstName, phone: contact.phone }} inline />;
+  // Card order (fresh-eyes review, Jake 2026-11-26): the next shift and the clock, then what's waiting on them (swaps,
+  // released and open shifts), their upcoming shifts, then polls, birthdays, weather and files.
   return (
     <div className="mx-auto max-w-5xl">
       <PageHeader title={`Hi, ${me.firstName}`} subtitle={formatDay(`${day} 00:00:00`)} />
-      {/* Next shift first, then the clock; birthdays and notices after (look upgrade, Jake 2026-11-05). On a laptop the
-          clock sits beside the pass, and on a phone it comes first once it can be used (walkthrough, 2026-11-13). */}
+      {/* Next shift first, then the clock (look upgrade, Jake 2026-11-05). On a laptop the clock sits beside the pass;
+          on a phone the pass is a smaller version (Jake, 2026-11-26), and the clock comes first once it can be used. */}
       <div className="flex flex-col md:grid md:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] md:items-start md:gap-6">
         {next && <Credential shift={next} now={now} department={departmentName} logoUrl={logoUrl} person={me} />}
         {features().clockIn && (
           <div className={clock.open || clock.shift?.canClockIn ? "-order-1 md:order-none" : ""}>
-            <ClockCard state={clock} />
+            {/* Running Late sits in the clock card, beside Clock In (Jake, 2026-11-26). */}
+            <ClockCard state={clock} extra={runningLate || undefined} />
           </div>
         )}
       </div>
-      {help && <GameDayHelp shift={help} contact={contact && { name: contact.firstName, phone: contact.phone }} />}
-      <HoursThisWeek scheduled={hours.scheduled} limit={hours.limit} />
-      {wrap && wrap.games > 0 && (
-        <Link
-          href={`/wrap?term=${wrap.term.from}`}
-          className="card mt-4 flex items-center justify-between gap-3 bg-gradient-to-r from-slate-900 to-brand px-4 py-3 text-white hover:opacity-95"
-        >
-          <span>
-            <span className="block font-display text-xl font-bold tracking-wide uppercase">Your {wrap.term.label} Wrap</span>
-            <span className="text-sm text-white/85">
-              {wrap.games} {wrap.games === 1 ? "game" : "games"} · {wrap.hours} hours. See your semester and share it.
-            </span>
-          </span>
-          <span aria-hidden className="text-2xl">
-            ›
-          </span>
-        </Link>
-      )}
-      {banner}
-      {/* Released shifts get their own board (Jake, 2026-11-20); open spots stay in the list above it. */}
-      <OpenShifts offers={offers.filter((o) => !o.released)} />
-      {features().pickups && <ReleasedShiftBoard offers={offers.filter((o) => o.released)} />}
+      {!features().clockIn && help && <GameDayHelp shift={help} contact={contact && { name: contact.firstName, phone: contact.phone }} />}
+      {notices}
       <SwapRequests items={swaps} />
-      {polls}
-      <div className="mb-3 flex items-center justify-between">
+      {features().pickups && <ReleasedShiftBoard offers={offers.filter((o) => o.released)} />}
+      {/* Released shifts get their own board (Jake, 2026-11-20); open spots stay in their own list. */}
+      <OpenShifts offers={offers.filter((o) => !o.released)} />
+      <HoursThisWeek scheduled={hours.scheduled} limit={hours.limit} />
+      <div className="mt-8 mb-3 flex items-center justify-between">
         <SectionTitle icon="calendar">Upcoming Shifts</SectionTitle>
-        <Link href={`/my/${me.scheduleToken}`} className="text-sm font-medium text-brand hover:underline">
+        <Link href="/my" className="text-sm font-medium text-brand hover:underline">
           My schedule ›
         </Link>
       </div>
@@ -781,24 +799,33 @@ async function EmployeeHome({
         <ul className="card divide-y divide-slate-100">
           {shifts.map((s) => (
             <li key={s.id} className="p-4 text-sm">
-              <p className="font-semibold text-brand">{formatDay(s.startsAt)}</p>
-              <p className="font-medium">{s.title}</p>
-              <p className="text-slate-600">
-                {s.positionName} · {formatTime(s.startsAt)} – {formatTime(s.endsAt)}
-              </p>
+              {/* Venue and show type, as on My Schedule (Jake, 2026-11-26). */}
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-semibold text-brand">{formatDay(s.startsAt)}</p>
+                  <p className="font-medium">{s.title}</p>
+                  <p className="text-slate-600">
+                    {s.positionName} · {formatTime(s.startsAt)} – {formatTime(s.endsAt)}
+                    {s.venue && ` · ${s.venue}`}
+                  </p>
+                </div>
+                <ShowTypeChip showType={typeById.get(s.showTypeId ?? -1)} />
+              </div>
               <ShiftWeather w={forecast && weatherAt(forecast.hours, s.gameStartsAt)} />
               {s.startsAt > now ? (
                 <ReleaseShift
                   shiftId={s.id}
                   released={!!s.releasedAt}
                   label={`${s.title} · ${s.positionName}`}
+                  closedHours={!s.releasedAt && tooLateToRelease(s.startsAt, now, cutoff) ? cutoff : undefined}
                   extra={
                     <>
                       {!s.releasedAt && <SwapShift shiftId={s.id} label={`${s.title} · ${s.positionName} · ${formatShortDay(s.startsAt)}`} />}
+                      {/* One tap, not inside More (review, 2026-11-26). */}
+                      {detailsOf(s) && <ShiftDetails details={detailsOf(s)!} label={s.title} />}
                       <ShiftMore>
                         <CrewList shiftId={s.id} label={s.title} />
                         {features().matchup && sportOf(s) && <MatchupPreview shiftId={s.id} label={s.title} />}
-                        {detailsOf(s) && <ShiftDetails details={detailsOf(s)!} label={s.title} />}
                       </ShiftMore>
                     </>
                   }
@@ -816,6 +843,24 @@ async function EmployeeHome({
       ) : (
         <Empty>You have no upcoming shifts.</Empty>
       )}
+      <div className="mt-8">{polls}</div>
+      {wrap && wrap.games > 0 && (
+        <Link
+          href={`/wrap?term=${wrap.term.from}`}
+          className="card mt-8 flex items-center justify-between gap-3 bg-gradient-to-r from-slate-900 to-brand px-4 py-3 text-white hover:opacity-95"
+        >
+          <span>
+            <span className="block font-display text-xl font-bold tracking-wide uppercase">Your {wrap.term.label} Wrap</span>
+            <span className="text-sm text-white/85">
+              {wrap.games} {wrap.games === 1 ? "game" : "games"} · {wrap.hours} hours. See your semester and share it.
+            </span>
+          </span>
+          <span aria-hidden className="text-2xl">
+            ›
+          </span>
+        </Link>
+      )}
+      {birthday && <div className="mt-8">{birthday}</div>}
       {panel("weather", "Game Day Weather", weather)}
       {panel("birthdays", "Birthdays", birthdays)}
       {panel("files", "Shared Files", files)}

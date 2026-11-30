@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseTime, planGames } from "@/lib/game-import";
+import { parseLevel, parseTime, planGames } from "@/lib/game-import";
 
 describe("parseTime", () => {
   it("reads the ways times get typed", () => {
@@ -77,5 +77,37 @@ describe("planGames", () => {
 
   it("asks for the columns it needs", () => {
     expect(planGames([["Date", "Game", "Show type", "Venue"]], types)).toEqual({ error: "The file needs these columns: Call time, End." });
+  });
+
+  it("reads Show Level and Show Format (Jake, 2026-11-26)", () => {
+    const grid = [
+      ["Date", "Game", "Show Type", "Sport", "Show Level", "Show Format", "Call Time", "End"],
+      ["3/7/2027", "Baseball vs. Georgia", "Digital broadcast", "Baseball", "", "PCR-C", "11:30 AM", "4:30 PM"],
+      ["3/9/2027", "Softball vs. Florida", "Digital broadcast", "Softball", "Level 2", "Usual", "3:00 PM", "9:30 PM"],
+      ["3/10/2027", "Plain game", "Digital broadcast", "", "2", "", "3:00 PM", "9:30 PM"],
+      ["3/11/2027", "Bad level", "Digital broadcast", "", "Level ten", "", "3:00 PM", "9:30 PM"],
+    ];
+    const r = planGames(grid, types);
+    if ("error" in r) throw new Error(r.error);
+    expect(r.games.map((g) => [g.level, g.format])).toEqual([
+      [null, "PCR-C"],
+      [2, null],
+      [2, null],
+    ]);
+    expect(r.problems.map((p) => p.message)).toEqual([
+      'Couldn\'t read the show level "Level ten". Use Level 1, Level 2 or Level 3, or leave it blank.',
+    ]);
+  });
+});
+
+describe("parseLevel", () => {
+  it("reads the ways a level gets typed", () => {
+    expect(parseLevel("Level 1")).toBe(1);
+    expect(parseLevel("level3")).toBe(3);
+    expect(parseLevel("L2")).toBe(2);
+    expect(parseLevel("2")).toBe(2);
+    expect(parseLevel("")).toBeUndefined();
+    expect(parseLevel("Level 0")).toBeNull();
+    expect(parseLevel("high")).toBeNull();
   });
 });

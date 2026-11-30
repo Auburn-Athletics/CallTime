@@ -63,13 +63,13 @@ export type CrewPickerData = NonNullable<Awaited<ReturnType<typeof loadCrewPicke
 // The Activity log entries that can account for each kind of change.
 const ACTIONS_FOR: Record<string, string[]> = {
   created: ["game.created", "shift.added", "crew.saved", "games.imported", "schedule.imported", "games.copied", "coverage.posted"],
-  assigned: ["crew.saved", "schedule.imported", "games.copied", "shift.swapped"],
-  removed: ["crew.saved", "games.crew_cleared", "shift.swapped"],
-  times: ["crew.saved", "shift.times", "game.updated"],
-  posted_open: ["crew.saved", "coverage.posted"],
+  assigned: ["crew.saved", "shifts.bulk_edited", "schedule.imported", "games.copied", "shift.swapped"],
+  removed: ["crew.saved", "shifts.bulk_edited", "games.crew_cleared", "shift.swapped"],
+  times: ["crew.saved", "shifts.bulk_edited", "shift.times", "game.updated"],
+  posted_open: ["crew.saved", "shifts.bulk_edited", "coverage.posted"],
   published: ["schedule.published", "crew.saved", "shift.swapped"],
   picked_up: ["shift.picked_up"],
-  deleted: ["crew.saved", "shift.removed", "game.deleted", "games.deleted"],
+  deleted: ["crew.saved", "shifts.bulk_deleted", "shift.removed", "game.deleted", "games.deleted"],
 };
 
 export type HistoryEntry = { at: string | null; text: string; by: string | null; note: string | null };

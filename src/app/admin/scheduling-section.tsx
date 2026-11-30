@@ -31,6 +31,7 @@ import {
   NO_SHIFT_LIMIT_CHOICES,
   rules,
   SWAP_DAYS_CHOICES,
+  RELEASE_CUTOFF_CHOICES,
 } from "@/lib/rules";
 import { RuleChoices } from "./rule-choices";
 import { WorkPlaces } from "./work-places";
@@ -222,9 +223,19 @@ export async function Scheduling({ meId, group }: { meId: number; group: AdminGr
           </FeatureHeader>
           {on.pickups && (
             <div className="mt-4">
-              <RuleChoices fields={[field("pickupApproval", "When someone picks up a shift", APPROVAL)]} />
+              <RuleChoices
+                fields={[
+                  field("pickupApproval", "When someone picks up a shift", APPROVAL),
+                  field(
+                    "releaseCutoff",
+                    "No releases within",
+                    opts(RELEASE_CUTOFF_CHOICES, (h) => (h === 0 ? "Off (until call time)" : `${count(h, "hour")} of call time`)),
+                  ),
+                ]}
+              />
               <p className="mt-2 text-xs text-slate-500">
-                Automatic puts the shift on their schedule right away. Hour limits and certifications still apply.
+                Automatic puts the shift on their schedule right away. Hour limits and certifications still apply. Inside the release window, crew see
+                why Release Shift is gone and are told to talk to their scheduler; swaps aren&rsquo;t affected.
               </p>
             </div>
           )}

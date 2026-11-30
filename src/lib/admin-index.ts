@@ -56,7 +56,7 @@ const ENTRIES: SettingEntry[] = [
     title: "Shift Releases and Pickups",
     where: "Admin settings › Scheduling",
     href: A("scheduling", "pickups"),
-    words: "release pick up open shifts approval automatic",
+    words: "release pick up open shifts approval automatic hours before call time cutoff window",
   },
   { title: "Shift Swaps", where: "Admin settings › Scheduling", href: A("scheduling", "swaps"), words: "trade swap coworker approval days ahead" },
   { title: "Crew Picker", where: "Admin settings › Scheduling", href: A("scheduling", "crew-picker"), words: "come late near limit warning" },
@@ -195,7 +195,12 @@ const ENTRIES: SettingEntry[] = [
     href: "/staff/employee-types",
     words: "student tes psc full-time paid kronos id hour limit",
   },
-  { title: "Show Types", where: "Staff › Show Types", href: "/staff/show-types", words: "linear digital videoboard training sports" },
+  {
+    title: "Show Types",
+    where: "Staff › Show Types",
+    href: "/staff/show-types",
+    words: "linear digital videoboard training sports show levels level 1 2 3 show formats pcr-c pcr c smaller crew",
+  },
   { title: "Positions and Pay Rates", where: "Staff › Positions", href: "/staff/positions", words: "camera director rates pay only some games" },
   {
     title: "Import Work History",

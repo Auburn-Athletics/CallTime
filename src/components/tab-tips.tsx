@@ -4,8 +4,8 @@ import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { Role } from "@/db/schema";
 
-// First-run tips (Jake, 2026-11-03): the first time someone opens a tab, a short card says what the tab is
-// for and the two or three things to try. "Got It" hides it for good on this device; Profile › Appearance
+// First-run tips (Jake, 2026-11-03): the first tab someone opens shows a short card saying what the tab is
+// for and the two or three things to try (only the first since 2026-11-26). "Got It" hides it for good on this device; Profile › Appearance
 // has Show Tab Tips Again.
 
 type Tip = { title: string; lines: string[] };
@@ -101,9 +101,9 @@ const EMPLOYEE_TIPS: Record<string, Tip> = {
 
 function tipFor(path: string, role: Role, token: string): [string, Tip] | null {
   const tips = role === "employee" ? EMPLOYEE_TIPS : role === "scheduler" ? SCHEDULER_TIPS : STAFF_TIPS;
-  if (role === "employee" && path === `/my/${token}`) return ["/my", tips["/my"]];
-  if (role === "employee" && path === `/my/${token}/availability`) return ["/availability", tips["/availability"]];
-  if (role === "employee" && path === `/my/${token}/leave`) return ["/leave", tips["/leave"]];
+  if (role === "employee" && (path === "/my" || path === `/my/${token}`)) return ["/my", tips["/my"]];
+  if (role === "employee" && (path === "/my/availability" || path === `/my/${token}/availability`)) return ["/availability", tips["/availability"]];
+  if (role === "employee" && (path === "/my/leave" || path === `/my/${token}/leave`)) return ["/leave", tips["/leave"]];
   if (path === "/") return ["/", tips["/"]];
   const key = Object.keys(tips).find((k) => k !== "/" && (path === k || path.startsWith(`${k}/`) || path.startsWith(`${k}?`)));
   return key ? [key, tips[key]] : null;
@@ -131,7 +131,9 @@ export function TipsProvider({ role, token, children }: { role: Role; token: str
   const key = found && `${role === "employee" ? "e" : role === "scheduler" ? "c" : "s"}:${found[0]}`;
   // null until the browser has read what was seen, so neither the card nor the ? flashes.
   const [dismissed, setDismissed] = useState<boolean | null>(null);
-  useEffect(() => setDismissed(!key || seen().includes(key) || seen().includes(ALL)), [key]);
+  // One card is enough (fresh-eyes review, Jake 2026-11-26): once Got It is clicked on any tab, the other tabs don't open
+  // with a card either. Their tips stay one tap away under the ? beside the page title.
+  useEffect(() => setDismissed(!key || seen().length > 0), [key]);
   const dismiss = () => {
     try {
       if (key) localStorage.setItem(TIPS_KEY, JSON.stringify([...seen(), key]));

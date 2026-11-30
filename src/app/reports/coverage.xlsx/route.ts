@@ -3,7 +3,7 @@ import { coverage, getEvents, listShowTypes } from "@/lib/data";
 import { viewer, can } from "@/lib/permissions";
 import { formatTime } from "@/lib/time";
 
-const STATUS: Record<string, string> = { confirmed: "Confirmed", offered: "Offered", open: "Open", declined: "Declined" };
+const STATUS: Record<string, string> = { confirmed: "Filled", offered: "Offered", open: "Open", declined: "Declined" };
 const asDate = (at: string) => new Date(`${at.slice(0, 10)}T00:00:00Z`);
 
 /**
@@ -36,7 +36,7 @@ export async function GET(req: Request) {
     { header: "On air", key: "air", width: 10 },
     { header: "End", key: "end", width: 10 },
     { header: "Spots", key: "total", width: 8 },
-    { header: "Confirmed", key: "confirmed", width: 11 },
+    { header: "Filled", key: "confirmed", width: 11 },
     { header: "Offered", key: "offered", width: 9 },
     { header: "Open", key: "open", width: 8 },
     { header: "Open positions", key: "openPositions", width: 34 },

@@ -2,7 +2,7 @@ import { THEME_SCRIPT } from "@/lib/theme";
 import type { Metadata, Viewport } from "next";
 import { AccountMenu } from "@/components/account-menu";
 import { Nav } from "@/components/nav";
-import { adminRequests, clockOutsWaiting, listPeople, openPunch } from "@/lib/data";
+import { adminRequests, clockOutsWaiting, hasUpcomingShifts, listPeople, openPunch } from "@/lib/data";
 import { LegalFooter } from "@/components/legal";
 import { SortableTables } from "@/components/sortable-tables";
 import { OfflineSaver } from "@/components/offline-saver";
@@ -53,7 +53,6 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     // The Content-Security-Policy's nonce for the inline scripts below (src/middleware.ts).
     headers().then((h) => h.get("x-nonce") ?? undefined),
   ]);
-  // Clock-outs waiting for approval show as a count on the Time Clock tab (administrators only).
   const admin = isAdmin(me);
   // Releases, open shift requests and leave for the buttons in the header bar of an administrator's dashboard.
   const clockIn = features().clockIn;
@@ -71,9 +70,13 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     shiftAsks || leaveAsks ? adminRequests(nowLocal()) : null,
     admin ? listPeople({ pendingOnly: true }).then((p) => p.length) : 0,
   ]);
+  // Schedulers and administrators who work shifts too get My Schedule, with Release and Swap (Jake, 2026-11-26).
+  const myShifts = !!me && me.role !== "employee" && (await hasUpcomingShifts(me.id, nowLocal().slice(0, 10)));
   const waiting = waitingPunches.length;
   // Everything waiting on an administrator in one Requests menu (walkthrough, 2026-11-13): time sheets and new
-  // profiles too, each a link to where it's approved. The time sheets link starts at the oldest one waiting.
+  // profiles too, each a link to where it's approved. The Time Clock tab no longer has its own count, so the same
+  // time sheets aren't counted twice (review, Jake 2026-11-26); someone who may approve time sheets but not shift or
+  // leave requests still gets the Requests menu for them. The time sheets link starts at the oldest one waiting.
   const oldest = waitingPunches.reduce((d, p) => (p.clockIn.slice(0, 10) < d ? p.clockIn.slice(0, 10) : d), nowLocal().slice(0, 10));
   const timeSheetsHref = `/time-clock/manage?status=unapproved&from=${oldest}`;
   const requestLinks = [
@@ -89,7 +92,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
           swaps: shiftAsks ? all.swaps : [],
           leave: leaveAsks ? all.leave : [],
         }
-      : all;
+      : (all ?? (requestLinks.length ? { releases: [], open: [], swaps: [], leave: [] } : null));
   const requestKinds = { shifts: shiftAsks, leave: leaveAsks };
   return (
     <html lang="en" style={brandVars(branding)} data-bg={fullBackground ? "full" : undefined} suppressHydrationWarning>
@@ -129,10 +132,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <SubmitGuard />
         <div className="md:flex md:min-h-screen">
           <Nav
-            me={me && { role: me.role, scheduleToken: me.scheduleToken, powers: [...me.powers] }}
+            me={me && { role: me.role, scheduleToken: me.scheduleToken, powers: [...me.powers], myShifts }}
             branding={branding}
-            badges={{ "/time-clock": waiting }}
-            badgeLinks={{ "/time-clock": timeSheetsHref }}
             names={tabs}
             hidden={[
               ...(clockIn ? [] : ["/time-clock"]),

@@ -85,7 +85,11 @@ describe("status", () => {
     expect((await systemStatus()).reminders).toBe(true);
     expect((await systemStatus(time.addMinutes(time.nowLocal(), 30))).reminders).toBe(false);
     const { GET } = await import("@/app/api/health/route");
-    expect((await GET()).status).toBe(200);
+    expect((await GET(new Request("http://x/api/health"))).status).toBe(200);
+    const strict = await GET(new Request("http://x/api/health?strict=1"));
+    const body = await strict.json();
+    expect(body.reminders).toBe(true);
+    expect(strict.status).toBe(body.email ? 200 : 503);
   });
 });
 

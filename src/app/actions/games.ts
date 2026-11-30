@@ -7,8 +7,20 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { events, positions, shifts, showTypes } from "@/db/schema";
-import { activeCallRules, eligibleByPosition, lateByPosition, onShowByPosition, getEvent } from "@/lib/data";
+import {
+  activeCallRules,
+  eligibleByPosition,
+  lateByPosition,
+  onShowByPosition,
+  getEvent,
+  listShowTypesWithPositions,
+  showFormats,
+  showLevels,
+} from "@/lib/data";
+import { pickedFormat } from "@/lib/show-formats";
+import { levelChange, levelsOf, pickedLevel, takenAway } from "@/lib/show-levels";
 import { crewCallTimes, ruleCallTime } from "@/lib/call-rules";
+import { hintsFrom, type NewGameHints } from "@/lib/new-game-hints";
 import { audit } from "@/lib/audit";
 import { canSchedule, isAdmin, publishCheck, requireRole, viewer } from "@/lib/permissions";
 import { notify } from "@/lib/notify";
@@ -87,6 +99,9 @@ const newGameInput = z
       .optional()
       .catch(undefined),
     notes: optional,
+    // Sport, venue and network on the game (fresh-eyes review, 2026-11-26), as Edit Game has them.
+    venue: z.string().trim().max(120).optional().catch(undefined),
+    outlet: z.string().trim().max(80).optional().catch(undefined),
   })
   .transform((g) => {
     const times = (start: string, onAir: string | undefined, end: string) => {
@@ -99,7 +114,14 @@ const newGameInput = z
       return { callTime, startsAt: startsAt > endsAt ? callTime : startsAt, endsAt, hasOnAir: !!onAir && startsAt <= endsAt };
     };
     return {
-      game: { title: g.title, showTypeId: g.showTypeId, notes: g.notes, ...times(g.start, g.onAir, g.end) },
+      game: {
+        title: g.title,
+        showTypeId: g.showTypeId,
+        notes: g.notes,
+        venue: g.venue || null,
+        outlet: g.outlet || null,
+        ...times(g.start, g.onAir, g.end),
+      },
       showTypeId2: g.showTypeId2 !== g.showTypeId ? g.showTypeId2 : undefined,
       times2: times(g.start2 ?? g.start, g.start2 ? g.onAir2 : g.onAir, g.end2 ?? g.end),
     };
@@ -161,6 +183,18 @@ export async function createEvent(form: FormData) {
       .trim()
       .slice(0, 40) || null;
   const sports = [sportOf("sport"), sportOf("sport2")];
+  // Show Levels (Jake, 2026-11-26): a linear crew's level is saved on the game. The positions it takes away come
+  // unchecked on the form, so the crew is whatever was checked.
+  const levels = await showLevels();
+  const levelOf = [pickedLevel(levels, crews[0].showTypeId, form.get("level")), pickedLevel(levels, crews[1]?.showTypeId, form.get("level2"))];
+  // Show Formats (Jake, 2026-11-26): a crew made as a smaller format (PCR-C on digital baseball and softball) keeps
+  // the format's name. The form checks just the format's positions, so the crew is whatever was checked.
+  const [formats, typesWithSports] = await Promise.all([showFormats(), listShowTypesWithPositions()]);
+  const formatOf = crews.map((c, i) => {
+    const hasSports = !!typesWithSports.find((t) => t.id === c.showTypeId)?.sports.length;
+    const sport = sports[i] ?? sports[1 - i] ?? null;
+    return pickedFormat(formats, c.showTypeId, sport, hasSports, form.get(i ? "format2" : "format"))?.name ?? null;
+  });
   // Repeat (Jake, 2026-10-14, for weekly trainings): the same game on the picked weekdays through the last day.
   const days = repeatDaysFrom(form, dayKey(game.callTime));
   if ("error" in days) throw new Error(days.error);
@@ -192,7 +226,16 @@ export async function createEvent(form: FormData) {
         const times = calls ? { ...typed, callTime: calls.callTime } : typed;
         const [{ id: eventId }]: { id: number }[] = await tx
           .insert(events)
-          .values({ ...gameRow, ...times, showTypeId: crew.showTypeId, groupId, departmentId, ...(sport ? { sport } : {}) })
+          .values({
+            ...gameRow,
+            ...times,
+            showTypeId: crew.showTypeId,
+            groupId,
+            departmentId,
+            showLevel: levelOf[i],
+            showFormat: formatOf[i],
+            ...(sport ? { sport } : {}),
+          })
           .returning({ id: events.id });
         if (crews.length > 1 && groupId == null) {
           groupId = eventId;
@@ -240,7 +283,11 @@ export async function updateEvent(form: FormData) {
   // Moving the game time moves calls set by the Call Time Rules with it (Jake, 2026-11-24).
   const rules = before && before.startsAt !== startsAt ? await activeCallRules() : [];
   await db.transaction(async (tx) => {
-    await tx.update(events).set(data).where(eq(events.id, eventId));
+    // A new show type starts with no Show Level or Show Format: their positions were the old show type's.
+    await tx
+      .update(events)
+      .set({ ...data, ...(before && data.showTypeId !== before.showTypeId ? { showLevel: null, showFormat: null } : {}) })
+      .where(eq(events.id, eventId));
     const shared = { title, sport, venue, outlet, notes };
     const others = before?.groupId
       ? await tx
@@ -748,7 +795,97 @@ export async function copyCrewFrom(eventId: number, fromEventId: number): Promis
 }
 
 /** The Call Time Rules for the New Game form, so it shows the call times the game will get (Jake, 2026-11-24). */
+/** Show Formats for New Game's format picker (Jake, 2026-11-26): PCR-C and the like. */
+export async function newGameShowFormats() {
+  await requireRole("scheduler");
+  return showFormats();
+}
+
+/** Show Levels for New Game's level picker (Jake, 2026-11-26). */
+export async function newGameShowLevels() {
+  await requireRole("scheduler");
+  return showLevels();
+}
+
+/**
+ * Changes a crew's Show Level on the game page (Jake, 2026-11-26). Positions the new level takes away come off,
+ * and ones the old level took away come back with the show type's usual count. When someone is on a spot that
+ * would come off, nothing changes and the scheduler is told who to unassign first.
+ */
+export async function setShowLevel(eventId: number, level: number): Promise<{ error?: string; ok?: string }> {
+  const event = await getEvent(id.parse(eventId));
+  if (!event) return { error: "That game is gone. Refresh the page." };
+  await needGames(event.showTypeId);
+  const levels = await showLevels();
+  const next = pickedLevel(levels, event.showTypeId, level);
+  if (next == null) return { error: levelsOf(levels, event.showTypeId) ? "Pick one of the levels." : "This show type has no levels." };
+  if (next === event.showLevel) return { ok: `Already Level ${next}.` };
+  // The usual positions: the game's sport's, when its show type has sports, else the show type's.
+  const type = (await listShowTypesWithPositions()).find((t) => t.id === event.showTypeId);
+  const sport = type?.sports.find((x) => x.name.toLowerCase() === (event.sport ?? "").toLowerCase());
+  const usual = (sport?.positions ?? type?.positions ?? []).map((p) => ({ positionId: p.positionId, count: p.count }));
+  const change = levelChange(event.shifts, usual, takenAway(levels, event.showTypeId, event.showLevel), takenAway(levels, event.showTypeId, next));
+  if (change.blocked.length)
+    return {
+      error: `Level ${next} takes away ${[...new Set(change.blocked.map((b) => b.positionName))].join(", ")}. Unassign ${change.blocked
+        .map((b) => `${b.personName} (${b.positionName})`)
+        .join(", ")} first, then change the level.`,
+    };
+  const db = await getDb();
+  const starts = new Map<number, string>();
+  for (const a of change.add) starts.set(a.positionId, (await ruleStart(event, a.positionId)) ?? event.callTime);
+  await db.transaction(async (tx) => {
+    if (change.remove.length) await tx.delete(shifts).where(inArray(shifts.id, change.remove));
+    const added = change.add.flatMap((a) =>
+      Array.from({ length: a.count }, () => ({
+        eventId: event.id,
+        positionId: a.positionId,
+        startsAt: starts.get(a.positionId)!,
+        endsAt: event.endsAt,
+      })),
+    );
+    if (added.length) await tx.insert(shifts).values(added);
+    await tx.update(events).set({ showLevel: next }).where(eq(events.id, event.id));
+  });
+  const removedNames = [...new Set(event.shifts.filter((s) => change.remove.includes(s.id)).map((s) => s.positionName))];
+  await audit(
+    "game.level",
+    `Made ${event.title} Level ${next}${removedNames.length ? `, taking away ${removedNames.join(", ")}` : ""}${
+      change.add.length
+        ? `${removedNames.length ? " and" : ","} adding back ${change.add.length} ${change.add.length === 1 ? "position" : "positions"}`
+        : ""
+    }.`,
+    { eventId: event.groupId ?? event.id },
+  );
+  revalidatePath("/", "layout");
+  return { ok: `Now Level ${next}.` };
+}
+
 export async function newGameCallRules() {
   await requireRole("scheduler");
   return activeCallRules();
+}
+
+/**
+ * For New Game (fresh-eyes review, Jake 2026-11-26): the times, venue and network of the last games of each sport and
+ * show type, and the venues, networks and sports used before, so the form starts from them.
+ */
+export async function newGameHints(): Promise<NewGameHints> {
+  await requireRole("scheduler");
+  const db = await getDb();
+  const rows = await db
+    .select({
+      showTypeId: events.showTypeId,
+      sport: events.sport,
+      venue: events.venue,
+      outlet: events.outlet,
+      callTime: events.callTime,
+      startsAt: events.startsAt,
+      endsAt: events.endsAt,
+    })
+    .from(events)
+    .where(await inDepartment(events.departmentId))
+    .orderBy(desc(events.callTime))
+    .limit(1000);
+  return hintsFrom(rows);
 }

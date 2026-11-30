@@ -27,6 +27,7 @@ import {
   type PickupCandidate,
   type ShiftRow,
   weekHours,
+  showLevels,
 } from "@/lib/data";
 import { dayKey, formatDay, formatTime, nowLocal, toInputValue } from "@/lib/time";
 import { can, canManageGames, canSchedule, isAdmin, publishCheck, requirePage } from "@/lib/permissions";
@@ -35,6 +36,8 @@ import { GameShiftDetailsForm } from "./game-shift-details";
 import { payBasis, perHour, pickRate, rateLabel, ratesOf, type Rate } from "@/lib/pay";
 import { GamePay, type GamePayRow } from "./game-pay";
 import { UseCrewFrom } from "@/components/use-crew-from";
+import { ShowLevelPicker } from "@/components/show-level-picker";
+import { levelsOf } from "@/lib/show-levels";
 
 export default async function EventPage({ params }: { params: Promise<{ id: string }> }) {
   const viewer = await requirePage("scheduler");
@@ -45,7 +48,13 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   // A game with two crews (broadcast and videoboard) shows both, first crew first.
   const crews = await getEventGroup(opened);
   const event = crews[0];
-  const [allPositions, showTypes, staff] = await Promise.all([listPositions(), listShowTypes(), listPeople({ includeInactive: true })]);
+  const [allPositions, showTypes, staff, levelMap] = await Promise.all([
+    listPositions(),
+    listShowTypes(),
+    listPeople({ includeInactive: true }),
+    showLevels(),
+  ]);
+  const positionNameOf = new Map(allPositions.map((p) => [p.id, p.name]));
   const nameOf = new Map(staff.map((p) => [p.id, p.name]));
   // Hours each available person is scheduled the week of the game, and their weekly limit, for the crew picker.
   const [week, limits] = await Promise.all([
@@ -140,10 +149,32 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
             )}
           </div>
           <p className="text-sm text-slate-500">
-            {c.confirmed}/{c.total} confirmed
+            {c.confirmed}/{c.total} filled
             {c.open > 0 && <span className="font-medium text-amber-700"> · {c.open} open</span>}
           </p>
         </div>
+        {/* Show Formats (Jake, 2026-11-26): a crew made as a smaller format, e.g. PCR-C. */}
+        {crew.showFormat && (
+          <p className="mb-3 text-sm text-slate-600">
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">{crew.showFormat}</span>{" "}
+            <span className="text-xs text-slate-500">show</span>
+          </p>
+        )}
+        {/* Show Levels (Jake, 2026-11-26): a linear crew's level, which positions it takes away, and changing it. */}
+        {(() => {
+          const l = levelsOf(levelMap, crew.showTypeId);
+          if (!l) return null;
+          return (
+            <div className="mb-3">
+              <ShowLevelPicker
+                eventId={crew.id}
+                level={crew.showLevel}
+                levels={l.levels.map((ids) => ids.flatMap((pid) => positionNameOf.get(pid) ?? []))}
+                canChange={canManageGames(viewer, crew.showTypeId)}
+              />
+            </div>
+          );
+        })()}
         <div className="mb-4">
           <CoverageBar confirmed={c.confirmed} offered={c.offered} total={c.total} />
         </div>

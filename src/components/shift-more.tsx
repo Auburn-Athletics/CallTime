@@ -3,9 +3,9 @@
 import { useState } from "react";
 
 /**
- * Crew List, Matchup Preview and Shift Details behind one "More" button under a shift, so each shift
- * shows two choices instead of five (walkthrough, 2026-11-13). Once opened they stay, since each one
- * opens its own pop-up.
+ * Crew List and Matchup Preview behind one "More" button under a shift, so each shift shows fewer
+ * choices (walkthrough, 2026-11-13). Shift Details sits beside it, one tap away (review, 2026-11-26).
+ * Once opened they stay, since each one opens its own pop-up.
  */
 export function ShiftMore({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);

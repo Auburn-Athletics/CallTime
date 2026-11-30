@@ -5,7 +5,10 @@ import Link from "next/link";
 import { addShowTypePosition, deleteShowType, removeShowTypePosition, setShowTypeOwnUnits, setShowTypeTraining } from "@/app/actions";
 import { ConfirmButton } from "@/components/confirm-button";
 import { PageHeader } from "@/components/ui";
-import { listPeople, listPositions, listShowTypesWithPositions } from "@/lib/data";
+import { listPeople, listPositions, listShowTypesWithPositions, showFormats, showLevels } from "@/lib/data";
+import { levelsOf } from "@/lib/show-levels";
+import { LevelEditor } from "./level-editor";
+import { FormatEditor } from "./format-editor";
 import { showColor } from "@/lib/show-colors";
 import { StaffTabs } from "../tabs";
 import { AddShowType } from "./add-show-type";
@@ -22,7 +25,13 @@ export const metadata = { title: "Show Types" };
  */
 export default async function ShowTypesPage() {
   await requirePage("admin");
-  const [showTypes, positions, people] = await Promise.all([listShowTypesWithPositions(), listPositions(), listPeople()]);
+  const [showTypes, positions, people, levels, formats] = await Promise.all([
+    listShowTypesWithPositions(),
+    listPositions(),
+    listPeople(),
+    showLevels(),
+    showFormats(),
+  ]);
   const staffIn = (typeId: number, positionId?: number) =>
     people.filter((p) => (positionId ? worksAt(p, positionId, typeId) : p.showTypeIds.includes(typeId))).length;
 
@@ -166,6 +175,43 @@ export default async function ShowTypesPage() {
                     </div>
                   </details>
                 </div>
+
+                {/* Show Levels (Jake, 2026-11-26): each level of a show type (linear) takes some positions away. */}
+                {!t.isTraining && (
+                  <div className="border-t border-slate-100 px-4 py-3">
+                    <p className="mb-1 text-sm font-semibold">Show Levels</p>
+                    <LevelEditor
+                      key={JSON.stringify(levelsOf(levels, t.id))}
+                      showTypeId={t.id}
+                      showTypeName={t.name}
+                      start={levelsOf(levels, t.id)}
+                      positions={(() => {
+                        // The show type's positions, its sports' positions, then any a level already names.
+                        const ids = [
+                          ...t.positions.map((p) => p.positionId),
+                          ...t.sports.flatMap((sp) => sp.positions.map((p) => p.positionId)),
+                          ...(levelsOf(levels, t.id)?.levels.flat() ?? []),
+                        ];
+                        return positions.filter((p) => ids.includes(p.id)).map((p) => ({ id: p.id, name: p.name }));
+                      })()}
+                    />
+                  </div>
+                )}
+
+                {/* Show Formats (Jake, 2026-11-26): smaller named crews, e.g. PCR-C on digital baseball and softball. */}
+                {!t.isTraining && (
+                  <div className="border-t border-slate-100 px-4 py-3">
+                    <p className="mb-1 text-sm font-semibold">Show Formats</p>
+                    <FormatEditor
+                      key={JSON.stringify(formats[t.id] ?? [])}
+                      showTypeId={t.id}
+                      showTypeName={t.name}
+                      start={formats[t.id] ?? []}
+                      sports={t.sports.map((sp) => sp.name)}
+                      positions={positions.map((p) => ({ id: p.id, name: p.name }))}
+                    />
+                  </div>
+                )}
 
                 <form
                   action={setShowTypeOwnUnits}

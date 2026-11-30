@@ -2,6 +2,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { Avatar, ShowTypeChip } from "@/components/ui";
 import { features } from "@/lib/features";
+import { rules, tooLateToRelease } from "@/lib/rules";
 import { OfflineSaver } from "@/components/offline-saver";
 import { viewer } from "@/lib/permissions";
 import { ReleaseShift } from "@/components/release-shift";
@@ -119,15 +120,17 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
                   released={!!s.releasedAt}
                   token={token}
                   label={`${s.title} · ${s.positionName}`}
+                  closedHours={!s.releasedAt && tooLateToRelease(s.startsAt, now, rules().releaseCutoff) ? rules().releaseCutoff : undefined}
                   extra={
                     <>
                       {!s.releasedAt && (
                         <SwapShift shiftId={s.id} token={token} label={`${s.title} · ${s.positionName} · ${formatDay(s.startsAt)}`} />
                       )}
+                      {/* One tap, not inside More (review, 2026-11-26). */}
+                      {detailsOf(s) && <ShiftDetails details={detailsOf(s)!} label={s.title} />}
                       <ShiftMore>
                         <CrewList shiftId={s.id} token={token} label={s.title} />
                         {features().matchup && sportOf(s) && <MatchupPreview shiftId={s.id} token={token} label={s.title} />}
-                        {detailsOf(s) && <ShiftDetails details={detailsOf(s)!} label={s.title} />}
                       </ShiftMore>
                     </>
                   }
@@ -167,11 +170,20 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
         <div className="mt-3">
           <SubscribeButtons feedUrl={feed} />
         </div>
+        {/* The calendar link doesn't expire (Jake, 2026-11-21); only the My schedule link does (Jake, 2026-11-26). */}
+        <p className="mt-3 text-xs text-slate-500">
+          {calToken
+            ? "Your calendar link keeps working until you reset it on Profile. Keep it private: anyone who has it can see your shifts."
+            : "Keep your calendar link private: anyone who has it can see your shifts."}
+        </p>
       </section>
 
-      <p className="mt-6 text-center text-xs text-slate-500">
-        Keep this link private. It shows your schedule without signing in, and stops working after a year.
-      </p>
+      {!signedInHere && (
+        <p className="mt-6 text-center text-xs text-slate-500">
+          Keep this page&rsquo;s link private. It shows your schedule without signing in, and works for a year; your calendar link above doesn&rsquo;t
+          expire.
+        </p>
+      )}
     </div>
   );
 }

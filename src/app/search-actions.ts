@@ -14,12 +14,11 @@ export type SearchHit = { group: "Pages" | "People" | "Games" | "Settings" | "He
 
 /** The tabs and pages someone can open, with other words for them. */
 function pagesFor(v: NonNullable<Awaited<ReturnType<typeof viewer>>>) {
-  const token = v.scheduleToken;
   const pages: { title: string; href: string; words: string; ok: boolean }[] = [
     { title: "Dashboard", href: "/", words: "home", ok: true },
-    { title: "My Schedule", href: `/my/${token}`, words: "shifts upcoming calendar", ok: true },
-    { title: "My Availability", href: `/my/${token}/availability`, words: "unavailable classes import", ok: true },
-    { title: "My Leave", href: `/my/${token}/leave`, words: "time off vacation request", ok: true },
+    { title: "My Schedule", href: "/my", words: "shifts upcoming calendar", ok: true },
+    { title: "My Availability", href: "/my/availability", words: "unavailable classes import", ok: true },
+    { title: "My Leave", href: "/my/leave", words: "time off vacation request", ok: true },
     { title: "Profile", href: "/profile", words: "account photo notifications password face id work history", ok: true },
     { title: "Semester Wrap", href: "/wrap", words: "stats share recap", ok: true },
     { title: "Help", href: "/help", words: "questions how", ok: true },

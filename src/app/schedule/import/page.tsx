@@ -55,8 +55,10 @@ export default async function ImportSchedulePage() {
           <h2 className="font-semibold text-slate-900">Games Only</h2>
           <p>
             One game per row: <strong>Date</strong>, <strong>Game</strong>, <strong>Show type</strong>, <strong>Call time</strong> and{" "}
-            <strong>End</strong> are needed; On air, Venue, Sport, Network and Notes are optional. Each game gets its show type&apos;s usual
-            positions, empty and ready for crew.
+            <strong>End</strong> are needed; On air, Venue, Sport, Network, Notes, Show Level and Show Format are optional. Each game gets its show
+            type&apos;s usual positions, empty and ready for crew: its sport&apos;s crew, without what its Show Level takes away, or exactly its Show
+            Format&apos;s crew (like PCR-C). The Excel template has dropdowns with your show types, sports, levels, formats, venues and networks, so
+            you can fill in a month at a time.
           </p>
           <p>
             Template: {template("games", "xlsx", "Excel")} · {template("games", "csv", "CSV")}

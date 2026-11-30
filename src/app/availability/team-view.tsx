@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { dateLocale, formatShortDay } from "@/lib/time";
+import { dateLocale, formatShortDay, formatTime } from "@/lib/time";
 import { TEAM_HOURS, type teamAvailabilityWeek } from "./week-data";
 
 type Team = Awaited<ReturnType<typeof teamAvailabilityWeek>>;
@@ -42,9 +42,11 @@ export function TeamAvailability({
         </h2>
       </div>
 
+      <GameCoverage team={team} picked={picked} />
+
       <section className="card">
         <div className="border-b border-slate-100 p-4">
-          <h2 className="font-semibold">Most available times</h2>
+          <h2 className="font-semibold">Free by Hour</h2>
           <p className="text-sm text-slate-500">
             How many of the {team.total} {picked ? "employees you picked" : "active employees"} are free each hour, counting their unavailable times,
             days off and approved leave. Darker is more people free.
@@ -52,24 +54,7 @@ export function TeamAvailability({
         </div>
         {team.total ? (
           <>
-            <ol className="grid gap-2 p-4 sm:grid-cols-2 lg:grid-cols-3">
-              {team.best.map((w, i) => (
-                <li key={`${w.day}-${w.from}`} className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-xs font-bold text-white">
-                    {i + 1}
-                  </span>
-                  <span className="min-w-0 text-sm">
-                    <span className="block font-semibold">
-                      {dayLabel(w.day)}, {hourLabel(w.from)} – {hourLabel(w.to)}
-                    </span>
-                    <span className="text-emerald-800">
-                      {w.count} of {team.total} free
-                    </span>
-                  </span>
-                </li>
-              ))}
-            </ol>
-            <div className="overflow-x-auto border-t border-slate-100" tabIndex={0} role="region" aria-label="Free people by hour">
+            <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Free people by hour">
               <table data-nosort className="w-full min-w-[36rem] border-separate border-spacing-0.5 p-3 text-center text-xs time">
                 <thead>
                   <tr>
@@ -139,6 +124,66 @@ export function TeamAvailability({
       </section>
     </div>
   );
+}
+
+/**
+ * Free at Game Times (review, Jake 2026-11-26): each game this week with each position's empty spots and how many
+ * qualified people are free at its call time. Red when there aren't enough free to fill the spots, amber when it's
+ * exactly enough, green otherwise. Filled positions fold into one line so the open ones stand out.
+ */
+function GameCoverage({ team, picked }: { team: Team; picked: boolean }) {
+  return (
+    <section className="card">
+      <div className="border-b border-slate-100 p-4">
+        <h2 className="font-semibold">Free at Game Times</h2>
+        <p className="text-sm text-slate-500">
+          For each game from today on, how many {picked ? "of the employees you picked" : "people"} are qualified and free at call time for each
+          position with empty spots.
+        </p>
+      </div>
+      {team.games.length ? (
+        <ul className="divide-y divide-slate-100">
+          {team.games.map((g) => {
+            const openings = g.positions.filter((p) => p.open > 0);
+            const filled = g.positions.length - openings.length;
+            return (
+              <li key={g.id} className="px-4 py-3">
+                <p className="text-sm">
+                  <Link href={`/events/${g.id}`} className="font-semibold hover:underline">
+                    {g.title}
+                  </Link>
+                  <span className="text-slate-500">
+                    {" "}
+                    · {dayLabel(g.day)}, call <span className="time">{formatTime(g.callTime)}</span>
+                  </span>
+                </p>
+                {openings.length ? (
+                  <ul className="mt-1.5 flex flex-wrap gap-1.5">
+                    {openings.map((p) => (
+                      <li key={p.positionId} className={`rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${tone(p)}`}>
+                        {p.name}: {p.free} free · {p.open} open
+                      </li>
+                    ))}
+                    {filled > 0 && <li className="px-1 py-0.5 text-xs text-slate-500">{filled} filled</li>}
+                  </ul>
+                ) : (
+                  <p className="mt-0.5 text-xs text-emerald-700">All {g.positions.length} positions filled</p>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="p-4 text-sm text-slate-500">No games left this week.</p>
+      )}
+    </section>
+  );
+}
+
+function tone(p: { free: number; open: number }) {
+  if (p.free < p.open) return "bg-red-50 text-red-800 ring-red-200";
+  if (p.free === p.open) return "bg-amber-50 text-amber-900 ring-amber-200";
+  return "bg-emerald-50 text-emerald-800 ring-emerald-200";
 }
 
 /**

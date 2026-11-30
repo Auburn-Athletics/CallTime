@@ -9,6 +9,146 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-11-26",
+    for: "scheduler",
+    text: "Import Schedule's games file reads Show Level and Show Format columns, so a month of games can come in as Level 2 linear shows or PCR-C digital games. The Excel template for games now has dropdowns for show type, sport, level, format, venue and network, filled with your department's own lists, plus a How To sheet and examples.",
+  },
+  {
+    date: "2026-11-26",
+    for: "scheduler",
+    text: "PCR-C shows on digital baseball and softball: New Game has a Show choice next to the sport. Pick PCR-C and just a Director, 2 Cameras, EIC and Bug Op are checked. The game page shows the format.",
+  },
+  {
+    date: "2026-11-26",
+    for: "employee",
+    text: "A tidier Dashboard: on a phone your next-shift pass is smaller so the time clock fits on the first screen; the Clock In button always says how long until it opens (\"Clock In opens in 2 hr 38 min\"); Running Late is inside the time clock card; Upcoming Shifts show the venue and show type; and the cards now go shift and clock, swaps, released and open shifts, upcoming shifts, then polls and birthdays. Tips show once, on the first tab you open; the ? beside each title still has them.",
+  },
+  {
+    date: "2026-11-26",
+    for: "all",
+    text: "Shifts can't be released within 6 hours of call time. Release Shift is replaced by a short note to talk to the scheduler. Swaps aren't affected.",
+  },
+  {
+    date: "2026-11-26",
+    for: "admin",
+    text: "Show Formats on Staff › Show Types: smaller named crews like PCR-C, each with exactly its positions and how many of each, offered only for the sports you pick. Digital show types start with PCR-C for Baseball and Softball.",
+  },
+  {
+    date: "2026-11-26",
+    for: "employee",
+    text: "My Availability shows when next month's availability is due and whether yours is in, shows your own shifts on the week in blue so you can spot a conflict, and has Copy This Week to repeat the week's times on every later week of the month. The small month calendar is gone, and Today no longer runs into the + button.",
+  },
+  {
+    date: "2026-11-26",
+    for: "scheduler",
+    text: "Show Levels for linear games: New Game asks for the level (starting at Level 3). Level 1 takes away Director, Producer, AD, Stage Manager and AP; Level 2 takes away Director and Stage Manager; Level 3 takes away Stage Manager. Those positions start unchecked. Change a game's level on the game: positions the new level takes away come off and the ones it keeps come back. If someone is on a spot that would come off, you're asked to unassign them first. Imported linear games start at Level 3.",
+  },
+  {
+    date: "2026-11-26",
+    for: "admin",
+    text: "Show Levels on Staff › Show Types: open a show type to choose which positions each level takes away, add or remove levels, pick the level new games start at, or turn levels off. Linear show types start with Level 1 to 3.",
+  },
+  {
+    date: "2026-11-26",
+    for: "scheduler",
+    text: "Bulk Edit on the Schedule: in the Positions or Employees view, press Edit and every shift box gets a check box, with Select All under each day. Check the shifts you want, then Edit Shifts to change their call time, end time, position, who's working, or whether empty ones are posted as Open Shifts. Anything left blank stays the same. Changed shifts wait for Publish to notify the crew, and anyone taken off a shift they could already see is told right away. Delete removes the checked shifts.",
+  },
+  {
+    date: "2026-11-26",
+    for: "admin",
+    text: "Admin settings › Scheduling › Shift Releases and Pickups has No Releases Within: how close to call time crew can still release a shift (Off, or 1 to 72 hours; 6 to start).",
+  },
+  {
+    date: "2026-11-26",
+    for: "employee",
+    text: "My Schedule, Leave and Availability now open at plain addresses (/my, /my/leave, /my/availability), so your private schedule link no longer shows in the address bar or in screenshots. The link still works for opening your schedule without signing in. My Schedule also says it plainly: your calendar link doesn't expire (reset it on Profile if it was shared); only the schedule link lasts a year.",
+  },
+  {
+    date: "2026-11-26",
+    for: "scheduler",
+    text: "On Availability, an employee's week now shows their shifts in blue and whether they've put in the month's availability, and Copy This Week repeats their times through the end of the month.",
+  },
+  {
+    date: "2026-11-26",
+    for: "employee",
+    text: "My Leave lists any shifts you still have during a leave you asked for, with Release Shift and Swap right there, and the approval message says how many there are. Request Leave no longer shows your own name as a field.",
+  },
+  {
+    date: "2026-11-26",
+    for: "employee",
+    text: "Shift Details (where to start, pass and dress code) is now its own button under each upcoming shift on the Dashboard and My Schedule, so it opens in one tap instead of being inside More.",
+  },
+  {
+    date: "2026-11-26",
+    for: "all",
+    text: "My Profile is split into tabs: About Me (your info and dark mode), Notifications (with your calendar feed), Sign-In and Security (password, 2-step, schedule link and location), and My Record (season stats, shifts, certifications, achievements and downloads). Expected Graduation starts at the current term, and hours and shifts no longer count up when the page opens.",
+  },
+  {
+    date: "2026-11-26",
+    for: "admin",
+    text: "See What They See on each employee's and scheduler's profile: their Dashboard exactly as it looks to them, under a yellow Read-Only banner with an Exit button. Nothing on it can be clicked, you can't act as them, their shifts aren't marked seen, and each look is saved in Admin settings › Activity.",
+  },
+  {
+    date: "2026-11-26",
+    for: "admin",
+    text: "No more $0.00 on the Schedule's Positions view when only full-time staff are on a position, show type, day or week, and no $0.00 under a full-timer's shifts on their profile. Positions with student or TES pay still show their budget.",
+  },
+  {
+    date: "2026-11-26",
+    for: "admin",
+    text: "Edit Details: the Employee Type choices are now one named, required group, so screen readers announce them as Employee Type and the form won't save without one.",
+  },
+  {
+    date: "2026-11-26",
+    for: "scheduler",
+    text: "Schedulers and administrators who are on upcoming shifts now get a My Schedule tab, right under Dashboard: your own shifts with Release Shift, Swap, Crew List, Shift Details and your calendar link, the same as crew. It shows only while you have a published shift coming up.",
+  },
+  {
+    date: "2026-11-26",
+    for: "scheduler",
+    text: "Schedulers now have a Game Day Board tab: today's games live, with who's in, due, running late or missing and a Call button for each crew member. Clock In and No-show on the board stay with administrators and roles that have the Time Clock job.",
+  },
+  {
+    date: "2026-11-26",
+    for: "scheduler",
+    text: "\"Filled\" instead of \"Confirmed\" for shifts: games show \"4/6 filled\", a shift's status reads Filled, and Reports and the Coverage spreadsheet say Filled. Nobody has to confirm a shift; being scheduled is enough.",
+  },
+  {
+    date: "2026-11-26",
+    for: "scheduler",
+    text: "Empty spots stand out on the Schedule: on the Positions and Employees views each open spot is a dashed amber chip after the crew, and several open spots for the same game and time show as one chip, like \"4 open\". Tap it to pick crew.",
+  },
+  {
+    date: "2026-11-26",
+    for: "scheduler",
+    text: "Less empty space: on the Schedule's Positions view the + for adding a shift floats in the corner of each day instead of taking its own line, so rows are shorter and a week fits on fewer screens. The Dashboard's Slack card is gone until Slack is connected (administrators see one line to connect it).",
+  },
+  {
+    date: "2026-11-26",
+    for: "scheduler",
+    text: "New Game now asks for the Sport, Venue and Network, like Edit Game, and suggests the ones used before as you type. Each sport's venue fills in from its last game. The call, on air and end times start from the last game of that sport (or show type) instead of 5, 6 and 9 PM every time, and the form says which game they came from.",
+  },
+  {
+    date: "2026-11-26",
+    for: "scheduler",
+    text: "Check Schedule now starts with everything unpublished: from today through the last unpublished game, not just the week on screen. Tap Dates on Screen to check only the week you're looking at, or pick any dates.",
+  },
+  {
+    date: "2026-11-26",
+    for: "scheduler",
+    text: "Free at Game Times: on Availability, All Employees now lists each game this week with every position that has empty spots and how many qualified people are free at its call time, like \"Camera: 3 free · 1 open\". Red means not enough people are free to fill it, amber means exactly enough. It replaces Most Available Times; the hour grid and Who's Unavailable stay.",
+  },
+  {
+    date: "2026-11-26",
+    for: "admin",
+    text: "Requests in one spot: time sheets waiting for approval are counted only in the Requests menu at the top, which already listed them, so the Time Clock tab no longer shows its own number. Anyone who may approve time sheets gets the Requests menu, even if they don't handle shift or leave requests.",
+  },
+  {
+    date: "2026-11-26",
+    for: "admin",
+    text: "Add Clock Time is quicker: pick the employee, then the shift they forgot to clock in for, and the date, times, show type and position fill in. The two month calendars are now one date box, and the clock-out date matches it unless you check Ends the Next Day. People who worked in the last 3 days are at the top of the list.",
+  },
+  {
     date: "2026-11-24",
     for: "scheduler",
     text: "Call times from the game time: on New Game, each position's call time now comes from the Call Time Rules once you type the on air time (digital broadcast 3 hours before, linear broadcast 5 hours, Stage Manager, TOC and Logger 2 hours, videoboard by sport, football videoboard 6 hours or 5 for 11:00 and 11:45 AM games). Step 3 lists each position's call. Uncheck Use Call Time Rules to type one call time for everyone, and you can still change anyone's times on the game after. Positions added later and imported games use the rules too, and moving a game's time moves these calls with it.",

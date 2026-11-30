@@ -21,7 +21,11 @@ export type SlotData = {
   notes: string | null;
 };
 
-export type DayEntry = { kind: "slot"; key: string; label: string; repeat: string; slot: SlotData } | { kind: "day"; key: string; label: string };
+export type DayEntry =
+  | { kind: "slot"; key: string; label: string; repeat: string; slot: SlotData }
+  | { kind: "day"; key: string; label: string }
+  // Their own shift that day, so a conflict is easy to spot (Jake, 2026-11-26).
+  | { kind: "shift"; key: string; label: string; title: string };
 
 const dayLabel = (d: string, opts: Intl.DateTimeFormatOptions) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString(dateLocale(), { ...opts, timeZone: "UTC" });
@@ -63,13 +67,12 @@ export function AvailabilityWeek({
             >
               <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-2">
                 <p className="flex min-w-0 items-baseline gap-1.5 text-sm md:flex-col md:gap-0">
-                  <span className="font-semibold">
-                    {dayLabel(d, { weekday: "short" })}
-                    {d === today && (
-                      <span className="ml-1.5 rounded-full bg-brand px-1.5 py-0.5 align-middle text-[10px] font-medium text-white">Today</span>
-                    )}
+                  <span className="font-semibold">{dayLabel(d, { weekday: "short" })}</span>
+                  {/* Today sits under the date on wide screens, so it can't run into the + (review, 2026-11-26). */}
+                  <span className={d === today ? "font-semibold text-brand" : "text-slate-500"}>
+                    {dayLabel(d, { month: "numeric", day: "numeric" })}
+                    {d === today && <span className="ml-1.5 text-[11px] font-medium tracking-wide uppercase">Today</span>}
                   </span>
-                  <span className="text-slate-500">{dayLabel(d, { month: "numeric", day: "numeric" })}</span>
                 </p>
                 <button
                   type="button"
@@ -118,6 +121,13 @@ export function AvailabilityWeek({
                       </span>
                       {e.slot.notes && <span className="mt-0.5 block truncate text-red-800/80">{e.slot.notes}</span>}
                     </button>
+                  ) : e.kind === "shift" ? (
+                    <p key={e.key} className="rounded-lg border border-sky-200 bg-sky-50 px-2 py-1.5 text-xs text-sky-900" title={e.title}>
+                      <span className="block font-semibold">
+                        {token ? "Your shift" : "Shift"} · {e.label}
+                      </span>
+                      <span className="block truncate text-sky-800/80">{e.title}</span>
+                    </p>
                   ) : (
                     <p key={e.key} className="rounded-lg bg-slate-100 px-2 py-1.5 text-xs font-medium text-slate-600">
                       {e.label}

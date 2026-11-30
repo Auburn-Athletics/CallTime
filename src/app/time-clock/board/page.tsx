@@ -5,7 +5,7 @@ import { AttendanceActions, ATTENDANCE_TEXT } from "@/components/attendance";
 import { LiveRefresh } from "@/components/live-refresh";
 import { Empty, Tally } from "@/components/ui";
 import { listEvents, listPeople, listShowTypes, punchesFor, minutesLate } from "@/lib/data";
-import { requirePagePower } from "@/lib/permissions";
+import { can, requirePage } from "@/lib/permissions";
 import { addDays, addMinutes, formatTime, hoursBetween, nowLocal, today } from "@/lib/time";
 import { FullScreenButton } from "./full-screen";
 
@@ -19,7 +19,9 @@ type Status = "in" | "out" | "late-missing" | "due" | "running-late" | "no_show"
  * It refreshes itself every 10 seconds. Scheduled vs. Actual (Reports) is the same picture after the fact.
  */
 export default async function GameDayBoardPage({ searchParams }: { searchParams: Promise<{ all?: string }> }) {
-  await requirePagePower("timeClock");
+  // Schedulers see the board too, read-only (Jake, 2026-11-26); clocking someone in and No-show stay with Time Clock.
+  const me = await requirePage("scheduler");
+  const manage = can(me, "timeClock");
   const { all } = await searchParams;
   const now = nowLocal();
   const day = today();
@@ -142,7 +144,7 @@ export default async function GameDayBoardPage({ searchParams }: { searchParams:
                             Call {phone}
                           </a>
                         )}
-                        {(status === "late-missing" || (status === "running-late" && shift.startsAt <= now)) && (
+                        {manage && (status === "late-missing" || (status === "running-late" && shift.startsAt <= now)) && (
                           <PunchForm action={clockForPerson} dark>
                             <input type="hidden" name="personId" value={shift.personId!} />
                             <input type="hidden" name="intent" value="in" />
@@ -151,10 +153,11 @@ export default async function GameDayBoardPage({ searchParams }: { searchParams:
                             </button>
                           </PunchForm>
                         )}
-                        {(status === "late-missing" ||
-                          (status === "running-late" && shift.startsAt <= now) ||
-                          status === "no_show" ||
-                          status === "excused") && <AttendanceActions shiftId={shift.id} attendance={shift.attendance} dark />}
+                        {manage &&
+                          (status === "late-missing" ||
+                            (status === "running-late" && shift.startsAt <= now) ||
+                            status === "no_show" ||
+                            status === "excused") && <AttendanceActions shiftId={shift.id} attendance={shift.attendance} dark />}
                       </li>
                     );
                   })}

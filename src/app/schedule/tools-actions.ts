@@ -1,6 +1,6 @@
 "use server";
 
-import { and, asc, eq, gt, gte, inArray, isNull, lt } from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray, isNull, lt, max } from "drizzle-orm";
 import { inDepartment, requireHere } from "@/lib/department";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -12,7 +12,7 @@ import { notify } from "@/lib/notify";
 import type { TemplateShift } from "@/lib/notify-templates";
 import { canManageGames, isAdmin, publishCheck, requireRole, type Viewer } from "@/lib/permissions";
 import { checkSchedule } from "@/lib/schedule-check";
-import { addDays, formatDay, formatShortDay, formatTime, nowLocal, toDate, weekStart } from "@/lib/time";
+import { addDays, formatDay, formatShortDay, formatTime, nowLocal, toDate, today, weekStart } from "@/lib/time";
 
 // The schedule's Tools menu: delete a day, week or month of games, or copy
 // them to another day or week, with or without the crew on them.
@@ -164,6 +164,8 @@ export async function copyGames(input: {
           title: e.title,
           showTypeId: e.showTypeId,
           sport: e.sport,
+          showLevel: e.showLevel,
+          showFormat: e.showFormat,
           venue: e.venue,
           outlet: e.outlet,
           callTime: moveDays(e.callTime, offset),
@@ -227,6 +229,35 @@ async function isFree(personId: number, startsAt: string, endsAt: string) {
       and(eq(shifts.personId, personId), inArray(shifts.status, ["offered", "confirmed"]), lt(shifts.startsAt, endsAt), gt(shifts.endsAt, startsAt)),
     );
   return !busy;
+}
+
+/** The most days Check Schedule starts with: today through the last unpublished shift, up to this many days. */
+const CHECK_AHEAD_DAYS = 180;
+
+/**
+ * Where Check Schedule starts (fresh-eyes review, Jake 2026-11-26): today through the last day with an unpublished
+ * shift a scheduler runs, instead of only the week on screen. Null when nothing from today on is unpublished.
+ */
+export async function unpublishedRange(): Promise<{ from: string; to: string } | null> {
+  const v = await requireRole("scheduler");
+  const from = today();
+  const db = await getDb();
+  const ids = isAdmin(v) ? null : [...v.showTypeIds];
+  if (ids && !ids.length) return null;
+  const [row] = await db
+    .select({ last: max(shifts.startsAt) })
+    .from(shifts)
+    .innerJoin(events, eq(events.id, shifts.eventId))
+    .where(
+      and(
+        isNull(shifts.publishedAt),
+        gte(shifts.startsAt, `${from} 00:00:00`),
+        lt(shifts.startsAt, `${addDays(from, CHECK_AHEAD_DAYS)} 00:00:00`),
+        ids ? inArray(events.showTypeId, ids) : undefined,
+        await inDepartment(events.departmentId),
+      ),
+    );
+  return row?.last ? { from, to: row.last.slice(0, 10) } : null;
 }
 
 /** Check Schedule (Jake, 2026-10-20): what to fix in [from, to) before publishing. Schedulers see their own show types. */

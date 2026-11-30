@@ -4,22 +4,26 @@ import { and, gte, lte } from "drizzle-orm";
 import { getDb } from "@/db";
 import { unavailability } from "@/db/schema";
 import { blocks, occursOn, repeatLabel, repeatList } from "@/lib/availability";
-import { getPerson, listPeople, slotsBetween } from "@/lib/data";
-import { addDays, formatTime, weekStart } from "@/lib/time";
+import { eligibleByPosition, getPerson, listEvents, listPeople, slotsBetween, upcomingShiftsFor } from "@/lib/data";
+import { availabilityDueFor } from "@/lib/availability-reminders";
+import { addDays, dayKey, formatTime, weekStart } from "@/lib/time";
 
 const isDay = (v?: string) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
 /**
  * One person's unavailable times for the Sunday–Saturday week holding `date`:
- * their availability slots, plus whole days marked off or on approved leave.
+ * their availability slots, plus whole days marked off or on approved leave,
+ * and their own shifts that week so conflicts show (Jake, 2026-11-26). An
+ * employee's own page passes publishedOnly so unpublished shifts stay hidden.
  */
-export async function availabilityWeek(personId: number, date: string | undefined, today: string) {
+export async function availabilityWeek(personId: number, date: string | undefined, today: string, opts: { publishedOnly?: boolean } = {}) {
   const start = weekStart(isDay(date) ? date! : today);
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
-  const [person, slots, allSlots] = await Promise.all([
+  const [person, slots, allSlots, shifts] = await Promise.all([
     getPerson(personId),
     slotsBetween(days[0], addDays(days[6], 1), personId),
     slotsBetween(today, "9999-12-31", personId),
+    upcomingShiftsFor(personId, days[0], opts),
   ]);
   const entries: Record<string, DayEntry[]> = {};
   for (const d of days) {
@@ -44,6 +48,14 @@ export async function availabilityWeek(personId: number, date: string | undefine
         },
       });
     }
+    for (const sh of shifts.filter((sh) => sh.startsAt.startsWith(d))) {
+      list.push({
+        kind: "shift",
+        key: `sh${sh.id}`,
+        label: `${formatTime(sh.startsAt)} ${sh.positionName}`,
+        title: sh.title,
+      });
+    }
     entries[d] = list;
   }
   // Repeating times that are still going, for the summary under the week.
@@ -55,19 +67,37 @@ export async function availabilityWeek(personId: number, date: string | undefine
       repeat: repeatLabel(s),
       notes: s.notes,
     }));
-  return { person, days, entries, repeating, prev: addDays(start, -7), next: addDays(start, 7) };
+  const due = person ? await availabilityDueFor(person, today) : null;
+  // Copy This Week fills the rest of the month the week ends in.
+  const monthEnd = lastDayOfMonth(days[6]);
+  const copyable = slots.filter((s) => !repeatList(s).length && !s.notes?.startsWith("Released shift:")).length;
+  return {
+    person,
+    days,
+    entries,
+    repeating,
+    prev: addDays(start, -7),
+    next: addDays(start, 7),
+    due,
+    copy: monthEnd > days[6] ? { through: monthEnd, count: copyable } : null,
+  };
 }
 
-/** The hours the "most available" grid covers: 6 AM to midnight, an hour at a time. */
+/** The last day of the month `day` is in. */
+export function lastDayOfMonth(day: string) {
+  const d = new Date(`${day.slice(0, 7)}-01T00:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() + 1);
+  return addDays(d.toISOString().slice(0, 10), -1);
+}
+
+/** The hours the Free by Hour grid covers: 6 AM to midnight, an hour at a time. */
 export const TEAM_HOURS = Array.from({ length: 18 }, (_, i) => i + 6);
 
 /**
- * Everyone's availability for the Sunday–Saturday week holding `date`
- * (administrators' All employees view): how many active staff are free in
- * each hour of each day, the best stretches of the week, and who is
+ * Everyone's availability for the Sunday–Saturday week holding `date` (All employees view, or just `only`, the
+ * employees picked on Availability): who is free at each game's call time, how many are free each hour, and who is
  * unavailable when.
  */
-/** When the most people are free in a week: everyone active, or just `only` (the employees picked on Availability). */
 export async function teamAvailabilityWeek(date: string | undefined, today: string, only?: number[]) {
   const start = weekStart(isDay(date) ? date! : today);
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
@@ -99,19 +129,6 @@ export async function teamAvailabilityWeek(date: string | undefined, today: stri
     });
   }
 
-  // The best stretches: neighbouring hours on a day with the same count joined, most people first, then longest.
-  const windows: { day: string; from: number; to: number; count: number }[] = [];
-  for (const d of days) {
-    TEAM_HOURS.forEach((h, i) => {
-      const last = windows.at(-1);
-      if (last && last.day === d && last.to === h && last.count === grid[d][i]) last.to = h + 1;
-      else windows.push({ day: d, from: h, to: h + 1, count: grid[d][i] });
-    });
-  }
-  const best = windows
-    .sort((a, b) => b.count - a.count || b.to - b.from - (a.to - a.from) || a.day.localeCompare(b.day) || a.from - b.from)
-    .slice(0, 6);
-
   // Who can't work when, day by day.
   const out: Record<string, { personId: number; name: string; label: string }[]> = {};
   for (const d of days) {
@@ -132,5 +149,44 @@ export async function teamAvailabilityWeek(date: string | undefined, today: stri
     }
     out[d] = list.sort((a, b) => a.name.localeCompare(b.name));
   }
-  return { days, total: staff.length, grid, best, unavailable: out, prev: addDays(start, -7), next: addDays(start, 7) };
+  const games = await gameCoverWeek(days, today, only);
+  return { days, total: staff.length, grid, games, unavailable: out, prev: addDays(start, -7), next: addDays(start, 7) };
+}
+
+/** One position on one game: spots still empty, and how many qualified people are free at its call time. */
+export type PositionCover = { positionId: number; name: string; open: number; free: number };
+export type GameCover = { id: number; title: string; day: string; callTime: string; positions: PositionCover[] };
+
+/**
+ * Free at Game Times (review, Jake 2026-11-26): for each game in the week from `today` on, each position's empty
+ * spots next to how many people could still take one — qualified and approved for the show type, not off that day,
+ * not blocked by an unavailable time, and not working anything else then (the same rules as the crew picker).
+ * With `only`, just the employees picked on Availability are counted.
+ */
+export async function gameCoverWeek(days: string[], today: string, only?: number[]): Promise<GameCover[]> {
+  const from = days[0] > today ? days[0] : today;
+  if (from > days[6]) return [];
+  const games = await listEvents(from, addDays(days[6], 1));
+  const out: GameCover[] = [];
+  for (const g of games) {
+    const eligible = await eligibleByPosition(g);
+    const positions = new Map<number, PositionCover>();
+    for (const s of g.shifts) {
+      const row = positions.get(s.positionId) ?? { positionId: s.positionId, name: s.positionName, open: 0, free: 0 };
+      if (!s.personId) row.open++;
+      positions.set(s.positionId, row);
+    }
+    for (const row of positions.values()) {
+      const onIt = new Set(g.shifts.filter((s) => s.positionId === row.positionId && s.personId).map((s) => s.personId));
+      row.free = (eligible[row.positionId] ?? []).filter((p) => !onIt.has(p.id) && (!only || only.includes(p.id))).length;
+    }
+    out.push({
+      id: g.id,
+      title: g.title,
+      day: dayKey(g.callTime),
+      callTime: g.callTime,
+      positions: [...positions.values()].sort((a, b) => b.open - a.open || a.name.localeCompare(b.name)),
+    });
+  }
+  return out.sort((a, b) => a.callTime.localeCompare(b.callTime));
 }

@@ -26,7 +26,7 @@ export const HELP: HelpTopic[] = [
       },
       {
         q: "What do the colored lights mean?",
-        a: "Red means live or on the clock, green means confirmed or ready, and amber means waiting on someone.",
+        a: "Red means live or on the clock, green means filled or ready, and amber means waiting on someone.",
       },
     ],
   },
@@ -41,7 +41,7 @@ export const HELP: HelpTopic[] = [
       },
       {
         q: "I can't work a shift. What do I do?",
-        a: "Under the shift, tap Release Shift and give a reason. It stays yours until a coworker picks it up and an administrator approves, so keep it until you hear back. Crew List, Matchup Preview and Shift Details are under More.",
+        a: "Under the shift, tap Release Shift and give a reason. It stays yours until a coworker picks it up and an administrator approves, so keep it until you hear back. Close to call time (6 hours, unless your department changed it) shifts can't be released; talk to your scheduler instead. Crew List, Matchup Preview and Shift Details are under More.",
       },
       {
         q: "How do I swap a shift with someone?",
@@ -99,7 +99,7 @@ export const HELP: HelpTopic[] = [
     items: [
       {
         q: "How do I mark when I can't work?",
-        a: "Open Availability, pick a day and add the times you can't work. For classes, tap Import Classes and pick the calendar file from Outlook, Google Calendar or Canvas, or pick the weekdays under Repeat on. It repeats until the end of the semester unless you change the Repeat until date.",
+        a: "Open Availability, pick a day and add the times you can't work. For classes, tap Import Classes and pick the calendar file from Outlook, Google Calendar or Canvas, or pick the weekdays under Repeat on. It repeats until the end of the semester unless you change the Repeat until date. To use the same times every week of a month, fill in one week and tap Copy This Week. The top of the page says when the month is due and whether yours is in.",
       },
       {
         q: "How do I ask for a day off?",
@@ -130,7 +130,7 @@ export const HELP: HelpTopic[] = [
       },
       {
         q: "How do I check the week before publishing?",
-        a: "Check Schedule (under Tools on a phone) finds open spots and people booked twice before you publish.",
+        a: "Check Schedule (under Tools on a phone) finds open spots and people booked twice before you publish. It starts with everything unpublished, from today through the last unpublished game; tap Dates on Screen to check just the week you're looking at.",
       },
       {
         q: "Can I copy last week?",

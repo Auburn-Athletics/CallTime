@@ -5,6 +5,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { clockIn, clockOut, takeBreak } from "@/app/actions";
 import type { ClockState } from "@/lib/data";
 import { formatDay, formatShortDay, formatTime } from "@/lib/time";
+import { opensInText } from "@/lib/opens-in";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const clock = (s: number) => `${Math.floor(s / 3600)}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`;
@@ -44,12 +45,24 @@ function Notice({ state }: { state: { error?: string; ok?: string } | null }) {
  * before the shift, per Admin settings), watch the timer, then clock out with a confirmation.
  * `token` is set on a My schedule link page; otherwise it's the signed-in person.
  */
-export function ClockCard({ state, token, bare = false }: { state: ClockState; token?: string; bare?: boolean }) {
+export function ClockCard({
+  state,
+  token,
+  bare = false,
+  extra,
+}: {
+  state: ClockState;
+  token?: string;
+  bare?: boolean;
+  /** Shown under Clock In while clocked out, like Running Late (Jake, 2026-11-26). */
+  extra?: React.ReactNode;
+}) {
   // On the clock, the card matches the Game Day countdown card (Jake, 2026-11-03; a dark scoreboard before that).
   // `bare`: it shares the Dashboard's control strip with the next game (look upgrade, Jake 2026-11-05).
   return (
     <section className={bare ? "p-5" : state.open ? "gameday mb-6 rounded-xl p-5 shadow-sm" : "card mb-6 p-5"} aria-label="Time clock">
       {state.open ? <OnTheClock key={state.open.clockIn} open={state.open} token={token} /> : <ClockInStep state={state} token={token} />}
+      {!state.open && extra}
     </section>
   );
 }
@@ -208,7 +221,7 @@ function ClockInStep({ state, token }: { state: ClockState; token?: string }) {
           <p className="mt-2 text-center text-sm text-slate-500">
             {shift.earlyMinutes === null
               ? `Clock in opens on ${formatDay(shift.startsAt)}, the day of your shift.`
-              : `Clock in opens at ${formatTime(shift.opensAt)}, ${shift.earlyMinutes} minutes before your shift.`}
+              : `Opens at ${formatTime(shift.opensAt)}, ${shift.earlyMinutes} minutes before your shift.`}
           </p>
         </>
       )}
@@ -301,21 +314,18 @@ function AnytimeClockIn({ positions, token }: { positions: ClockState["anytime"]
   );
 }
 
-/** The waiting Clock In button counts down the last hour before clock-in opens (Jake, 2026-11-02). */
+/**
+ * The waiting Clock In button always says how long until it opens (Jake, 2026-11-26; before, only the last hour):
+ * "Clock In opens in 2 hr 38 min", then minutes and seconds in the last hour.
+ */
 function OpensIn({ now, opensAt }: { now: string; opensAt: string }) {
   const left = secondsBetween(now, opensAt);
   const [start] = useState(() => Date.now());
   const [tick, setTick] = useState(0);
   useEffect(() => {
-    if (left > 3600) return;
-    const id = setInterval(() => setTick(Math.floor((Date.now() - start) / 1000)), 1000);
+    // Every second in the last hour; every 15 seconds before that, which is plenty for minutes.
+    const id = setInterval(() => setTick(Math.floor((Date.now() - start) / 1000)), left > 3600 ? 15_000 : 1000);
     return () => clearInterval(id);
   }, [left, start]);
-  const remaining = Math.max(0, Math.round(left - tick));
-  if (left > 3600) return <>Clock in</>;
-  return (
-    <span className="time">
-      Clock In opens in {Math.floor(remaining / 60)}:{pad(remaining % 60)}
-    </span>
-  );
+  return <span className="time">Clock In opens in {opensInText(Math.max(0, Math.round(left - tick)))}</span>;
 }
