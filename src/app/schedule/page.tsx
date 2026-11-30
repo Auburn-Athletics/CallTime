@@ -406,20 +406,6 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
           {view === "month" && (
             <MonthView days={daysIn(from, to)} month={date.slice(0, 7)} byDay={byDay} typeById={typeById} showId={showId} focused={!!focus} />
           )}
-          {/* Phones get the day-by-day list instead of the wide week grid (Nov 27 list, Jake); tablets and up keep the grid. */}
-          {(view === "positions" || view === "employees") && crew && !noShifts && (
-            <div className="sm:hidden print:hidden">
-              <p className="mb-2 text-xs text-slate-600">
-                Showing the list on a phone. Turn your phone sideways or use a bigger screen for the grid.
-              </p>
-              <ListView
-                days={daysIn(from, to)}
-                events={focus ? events.filter((e) => e.shifts.some((s) => s.personId === focus.id)) : events}
-                typeById={typeById}
-                canPick={canPick}
-              />
-            </div>
-          )}
           <div className="hidden sm:block print:block">
             {view === "positions" &&
               crew &&
@@ -480,6 +466,20 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
                 </ChunkHeading>
               ))}
           </div>
+          {/* After the grid, so its buttons come first on the page. Phones get the day-by-day list instead of the wide week grid (Nov 27 list, Jake); tablets and up keep the grid. */}
+          {(view === "positions" || view === "employees") && crew && !noShifts && (
+            <div className="sm:hidden print:hidden">
+              <p className="mb-2 text-xs text-slate-600">
+                Showing the list on a phone. Turn your phone sideways or use a bigger screen for the grid.
+              </p>
+              <ListView
+                days={daysIn(from, to)}
+                events={focus ? events.filter((e) => e.shifts.some((s) => s.personId === focus.id)) : events}
+                typeById={typeById}
+                canPick={canPick}
+              />
+            </div>
+          )}
           {view === "list" && !noShifts && <ListView days={daysIn(from, to)} events={events} typeById={typeById} canPick={canPick} />}
           {view === "timeline" && (
             <TimelineView
