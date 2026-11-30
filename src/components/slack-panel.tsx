@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { SlackChannelFeed } from "@/lib/slack";
-import { dateLocale, hourOpts } from "@/lib/time";
+import { formatStamp, localOf } from "@/lib/time";
 
-const stamp = (d: Date) =>
-  new Date(d).toLocaleString(dateLocale(), { ...hourOpts(), month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+// In the department's time zone, like every other time in CallTime, not the browser's (Nov 30 list, Jake).
+const stamp = (d: Date) => formatStamp(localOf(new Date(d).getTime()));
 
 /** Slack's four-color mark, beside the channel names. */
 function SlackLogo({ className = "h-5 w-5" }: { className?: string }) {

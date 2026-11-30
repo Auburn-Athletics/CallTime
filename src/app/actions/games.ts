@@ -13,10 +13,12 @@ import {
   lateByPosition,
   onShowByPosition,
   getEvent,
+  listShowTypes,
   listShowTypesWithPositions,
   showFormats,
   showLevels,
 } from "@/lib/data";
+import { isTrainingType } from "@/lib/positions";
 import { pickedFormat } from "@/lib/show-formats";
 import { levelChange, levelsOf, pickedLevel, takenAway } from "@/lib/show-levels";
 import { crewCallTimes, ruleCallTime } from "@/lib/call-rules";
@@ -40,8 +42,17 @@ const eventInput = z
     venue: optional,
     outlet: optional,
     // Opponent and home or away as their own fields (Nov 27 list, Jake).
-    opponent: z.string().trim().max(80).optional().transform((v) => v || null),
-    homeAway: z.enum(["home", "away"]).optional().catch(undefined).transform((v) => v ?? null),
+    opponent: z
+      .string()
+      .trim()
+      .max(80)
+      .optional()
+      .transform((v) => v || null),
+    homeAway: z
+      .enum(["home", "away"])
+      .optional()
+      .catch(undefined)
+      .transform((v) => v ?? null),
     callTime: z.string().min(1).transform(fromInputValue),
     startsAt: z.string().min(1).transform(fromInputValue),
     endsAt: z.string().min(1).transform(fromInputValue),
@@ -166,6 +177,12 @@ export async function createEvent(form: FormData) {
   await requireHere(showTypes, game.showTypeId, showTypeId2);
   await needGames(game.showTypeId);
   if (showTypeId2) await needGames(showTypeId2);
+  // Schedulers add trainings only; an administrator adds games (Nov 30 list, Jake).
+  const adder = await requireRole("scheduler");
+  if (!isAdmin(adder)) {
+    const trainingTypes = new Set((await listShowTypes()).filter(isTrainingType).map((t) => t.id));
+    if (![game.showTypeId, showTypeId2].every((id) => !id || trainingTypes.has(id))) throw new Error("As a scheduler, you can add trainings only.");
+  }
   const db = await getDb();
   // Call Time Rules (Jake, 2026-11-24): each position's call comes from the game time (on air), unless the
   // scheduler unchecked Use Call Time Rules for that crew. Positions no rule covers use the typed call time.
@@ -375,7 +392,8 @@ export async function deleteEvent(form: FormData) {
     .where(eq(events.id, eventId));
   await needGames(event?.showTypeId ?? null);
   // Schedulers delete only the trainings they oversee (Nov 27 list, Jake).
-  if (!(await deleteCheck(await viewer()))(event?.showTypeId ?? null)) throw new Error("As a scheduler, you can delete only the trainings you oversee.");
+  if (!(await deleteCheck(await viewer()))(event?.showTypeId ?? null))
+    throw new Error("As a scheduler, you can delete only the trainings you oversee.");
   // Deleting a game deletes all its crews.
   if (event?.groupId) {
     const crews = await db.select({ showTypeId: events.showTypeId }).from(events).where(eq(events.groupId, event.groupId));

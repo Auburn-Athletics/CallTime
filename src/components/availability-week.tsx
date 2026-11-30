@@ -11,6 +11,7 @@ const lastDayOfTerm = (day: string) => new Date(Date.parse(`${termOf(day).end}T0
 const addOneDay = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 import { dateLocale } from "@/lib/time";
 import { XIcon } from "@/components/ui";
+import { useActionDone } from "@/components/toaster";
 
 export type SlotData = {
   id: number;
@@ -196,10 +197,10 @@ function SlotForm({
   }, [startDay, untilPicked]);
   const thisTermEnd = lastDayOfTerm(startDay || day);
   const nextTermEnd = lastDayOfTerm(addOneDay(thisTermEnd));
-  useEffect(() => {
-    // A save that overlaps one of their shifts stays open so they can read the warning (Nov 27 list, Jake).
-    if ((state?.ok && !state.ok.includes("Heads up")) || delState?.ok) setTimeout(close, 700);
-  }, [state, delState, close]);
+  // The window closes as soon as the save finishes, and a toast says it worked (Nov 30 list, Jake). A save that
+  // overlaps one of their shifts stays open so they can read the warning (Nov 27 list, Jake).
+  useActionDone(state, { onOk: () => !state?.ok?.includes("Heads up") && close(), refresh: false });
+  useActionDone(delState, { onOk: close, refresh: false });
 
   const toggleDay = (d: number) => setRepeat((r) => (r.includes(d) ? r.filter((x) => x !== d) : [...r, d].sort()));
   const badTimes = !allDay && to <= from;
@@ -375,7 +376,7 @@ function SlotForm({
         <button type="button" className="btn-secondary ml-auto" onClick={close}>
           Cancel
         </button>
-        <button className="btn-primary" disabled={pending || badTimes || !!message}>
+        <button className="btn-primary" disabled={pending || badTimes || deleting || !!message}>
           {pending ? "Saving…" : "Save"}
         </button>
       </div>

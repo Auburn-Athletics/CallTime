@@ -10,6 +10,7 @@ import { BulkEditButton, BulkProvider, SelectAvatar } from "./bulk-edit";
 import { StaffTabs } from "./tabs";
 import { ImportStaff } from "./import-staff";
 import { isAdmin, requirePage } from "@/lib/permissions";
+import { ToastForm } from "@/components/toast-form";
 import { approvePeople, deletePeople, deletePerson, resetJoinLink } from "@/app/actions";
 import { joinCode } from "@/lib/settings";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -183,7 +184,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                   New hires who signed up or were imported. Open a profile to review it, or approve everyone here.
                 </p>
                 {admin && (
-                  <form action={approvePeople}>
+                  <ToastForm action={approvePeople} message="Approved everyone listed.">
                     {people.map((p) => (
                       <input key={p.id} type="hidden" name="ids" value={p.id} />
                     ))}
@@ -193,7 +194,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                     >
                       Approve all ({people.length})
                     </ConfirmButton>
-                  </form>
+                  </ToastForm>
                 )}
               </div>
             )}

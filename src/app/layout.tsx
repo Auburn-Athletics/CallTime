@@ -94,8 +94,10 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
           open: shiftAsks ? all.open : [],
           swaps: shiftAsks ? all.swaps : [],
           leave: leaveAsks ? all.leave : [],
+          // Ready to Publish is for administrators and added roles that may publish.
+          publish: can(me, "publish") ? all.publish : [],
         }
-      : (all ?? (requestLinks.length ? { releases: [], open: [], swaps: [], leave: [] } : null));
+      : (all ?? (requestLinks.length ? { releases: [], open: [], swaps: [], leave: [], publish: [] } : null));
   const requestKinds = { shifts: shiftAsks, leave: leaveAsks };
   return (
     <html lang="en" style={brandVars(branding)} data-bg={fullBackground ? "full" : undefined} suppressHydrationWarning>

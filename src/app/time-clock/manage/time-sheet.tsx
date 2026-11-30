@@ -9,6 +9,7 @@ import type { Punch } from "@/lib/data";
 import { dateLocale, formatTime } from "@/lib/time";
 import { workedHours } from "@/lib/clock";
 import { CheckIcon } from "@/components/ui";
+import { toast } from "@/components/toaster";
 
 const toDate = (local: string) => new Date(`${local.replace(" ", "T")}Z`);
 const clock = (local: string) => formatTime(local);
@@ -37,7 +38,9 @@ export function TimeSheet({ punches }: { punches: Punch[] }) {
     startTransition(async () => {
       const form = new FormData();
       ids.forEach((id) => form.append("punchIds", String(id)));
-      setSaid(await approvePunches(form));
+      const r = await approvePunches(form);
+      setSaid(r);
+      if (r?.ok) toast(r.ok);
       setChecked((c) => new Set([...c].filter((id) => !ids.includes(id))));
     });
   const toggle = (id: number) =>

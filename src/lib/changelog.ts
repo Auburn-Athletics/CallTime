@@ -10,6 +10,21 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 export const CHANGES: Change[] = [
   {
     date: "2026-11-30",
+    for: "admin",
+    text: "Ready to Publish: when a scheduler finishes a stretch of schedule, they ask you to publish it and it shows under Requests. Approve on a Shift Swap is greyed out, with the reason, when the trade can't happen. Publishing lists every game and position so you can uncheck any you want to hold back. Delete Schedule is yours alone.",
+  },
+  {
+    date: "2026-11-30",
+    for: "scheduler",
+    text: "Add Game is now Add Training for schedulers, and the window offers only trainings. Delete Schedule is gone from your Tools menu. You publish the trainings you oversee, and ask an administrator to publish the rest with one button in Publish.",
+  },
+  {
+    date: "2026-11-30",
+    for: "all",
+    text: "Games that aren't published yet no longer show on Game Day Weather. Times everywhere (Slack posts, the Live updated time, the seen eye) follow the department's time zone and 12 or 24-hour choice. Saving availability closes its window and confirms with a message, Check Schedule opens faster, and approvals on Leave, Time Sheets and Staff confirm with a message.",
+  },
+  {
+    date: "2026-11-30",
     for: "all",
     text: 'Shift Swaps no longer get lost: after a coworker accepts, the swap shows "Waiting for admin approval" until an administrator approves, and if it can no longer go through you\'re told why. Approve, Release, Leave and Save buttons show a spinner, close their window when done, refresh the page and confirm with a short message. Messages and emails now send in the background, so these take about a second instead of 4 to 9.',
   },

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ShiftStatus } from "@/db/schema";
 import { showColor } from "@/lib/show-colors";
-import { dateLocale, hourOpts } from "@/lib/time";
+import { formatStamp } from "@/lib/time";
 import { TipButton } from "@/components/tab-tips";
 
 // Shift status as a tally light (look upgrade, Jake 2026-11-05): green confirmed, amber waiting, gray declined.
@@ -195,14 +195,7 @@ export function ShowTypeChip({ showType }: { showType?: { name: string; color: s
 /** The eye that shows a crew member has seen a shift they are on. */
 export function SeenEye({ seenAt, className = "" }: { seenAt: string | null; className?: string }) {
   if (!seenAt) return null;
-  const when = new Date(`${seenAt.replace(" ", "T")}Z`).toLocaleString(dateLocale(), {
-    ...hourOpts(),
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone: "UTC",
-  });
+  const when = formatStamp(seenAt);
   return (
     <span className={`inline-flex shrink-0 align-middle ${className}`} title={`Seen ${when}`} aria-label={`Seen ${when}`} role="img">
       <svg viewBox="0 0 20 20" fill="currentColor" className="h-3.5 w-3.5" aria-hidden>

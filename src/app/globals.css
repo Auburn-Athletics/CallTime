@@ -523,7 +523,8 @@ form[aria-busy="true"] :is(button:not([type="button"]), input[type="submit"]) {
   cursor: progress;
 }
 /* The pressed button spins while its save runs (Nov 27 list, Jake). */
-form[aria-busy="true"] [data-busy="true"]::after {
+form[aria-busy="true"] [data-busy="true"]::after,
+button[data-pending="true"]::after {
   content: "";
   display: inline-block;
   width: 0.9em;
@@ -560,7 +561,8 @@ body:has(form[aria-busy="true"])::before {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  form[aria-busy="true"] [data-busy="true"]::after {
+  form[aria-busy="true"] [data-busy="true"]::after,
+  button[data-pending="true"]::after {
     animation-duration: 2s;
   }
   body:has(form[aria-busy="true"])::before {
