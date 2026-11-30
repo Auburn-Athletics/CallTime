@@ -2,7 +2,15 @@
 
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { browserSupportsWebAuthn, platformAuthenticatorIsAvailable, startAuthentication, startRegistration } from "@simplewebauthn/browser";
-import { passkeyRegistrationOptions, passkeySignInOptions, removePasskey, savePasskey, setPassword, signInWithPasskey } from "@/app/auth-actions";
+import {
+  passkeyRegistrationOptions,
+  passkeySignInOptions,
+  removePasskey,
+  saveSignInMethod,
+  savePasskey,
+  setPassword,
+  signInWithPasskey,
+} from "@/app/auth-actions";
 import { confirmEmailChange, signOutEverywhere } from "@/app/actions";
 import { MIN_PASSWORD } from "@/lib/auth-rules";
 import { TwoStepSettings } from "@/components/two-step";
@@ -269,11 +277,14 @@ export function SignInSettings({
   keys,
   min,
   twoStep,
+  method,
 }: {
   hasPassword: boolean;
   keys: Key[];
   min?: number;
   twoStep?: { on: boolean; backupLeft: number };
+  /** Only for administrators and schedulers: how they finish signing in now. */
+  method?: "email" | "app" | "face_id";
 }) {
   const [changing, setChanging] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -282,6 +293,7 @@ export function SignInSettings({
   const name = useBiometricName();
   return (
     <div className="space-y-4 text-sm">
+      {method && <SignInMethodChoice method={method} faceName={name} />}
       {message && (
         <p className="rounded-lg bg-emerald-50 px-3 py-2 text-emerald-800" role="status">
           {message}
@@ -415,6 +427,53 @@ export function ConfirmEmailChange({ newEmail, testCode }: { newEmail: string; t
       <button className="btn-primary" disabled={pending}>
         {pending ? "Checking…" : "Confirm New Email"}
       </button>
+    </form>
+  );
+}
+
+const METHODS: { value: "email" | "app" | "face_id"; label: string; help: string }[] = [
+  { value: "email", label: "Password, then an emailed code", help: "The default. After your password, a 6-digit code is emailed to you." },
+  { value: "app", label: "Password, then my authenticator app", help: "Needs 2-Step Sign-In below. The app's code replaces the emailed one." },
+  {
+    value: "face_id",
+    label: "Face ID only",
+    help: "Needs Face ID turned on below. A password alone won't sign you in. Lost the device? Email yourself a code.",
+  },
+];
+
+/** Administrators and schedulers pick how they sign in (Jake, 2026-11-30). */
+function SignInMethodChoice({ method, faceName }: { method: "email" | "app" | "face_id"; faceName: string }) {
+  const [state, save, saving] = useActionState(saveSignInMethod, null);
+  return (
+    <form action={save} className="rounded-lg border border-slate-200 p-3">
+      <fieldset>
+        <legend className="font-medium">How I Sign In</legend>
+        <p className="mb-2 text-slate-500">Administrators and schedulers pick one. The others stay available as backups.</p>
+        <div className="space-y-2">
+          {METHODS.map((m) => (
+            <label key={m.value} className="flex items-start gap-2">
+              <input type="radio" name="method" value={m.value} defaultChecked={m.value === method} className="mt-1" />
+              <span>
+                <span className="font-medium">{m.value === "face_id" ? `${faceName} only` : m.label}</span>
+                <span className="block text-xs text-slate-500">{m.help}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <button className="btn-secondary mt-3" disabled={saving}>
+        {saving ? "Saving…" : "Save"}
+      </button>
+      {state?.error && (
+        <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-red-800" role="alert">
+          {state.error}
+        </p>
+      )}
+      {state?.ok && (
+        <p className="mt-2 rounded-lg bg-emerald-50 px-3 py-2 text-emerald-800" role="status">
+          {state.ok}
+        </p>
+      )}
     </form>
   );
 }
