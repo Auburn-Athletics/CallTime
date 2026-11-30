@@ -13,7 +13,7 @@ import { schedulerAlertIds } from "@/lib/settings";
  * (Jake, 2026-10-21). Whoever did it isn't told about their own.
  */
 export async function notifySchedulers(
-  event: Extract<NotifyEvent, "released" | "pickup_asked">,
+  event: Extract<NotifyEvent, "released" | "pickup_asked" | "changed">,
   shift: { eventId: number; positionId: number },
   message: { subject: string; text: string; shifts?: TemplateShift[]; sender?: string },
   exceptId?: number,

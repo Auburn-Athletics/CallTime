@@ -30,7 +30,8 @@ export default async function LeavePage() {
   // The department can turn the Leave tab off (Admin settings › Scheduling, Jake 2026-10-21).
   if (!features().leave) redirect("/");
   const day = today();
-  const [requests, people] = await Promise.all([listLeave(), listPeople()]);
+  // Schedulers don't see or approve other people's leave (Nov 27 list, Jake): only their own requests, and only for themselves.
+  const [requests, people] = await Promise.all([admin ? listLeave() : listLeave({ personId: me.id }), admin ? listPeople() : []]);
   const pending = requests.filter((r) => r.status === "pending");
   const approved = requests.filter((r) => r.status === "approved" && r.endDay >= day).sort((a, b) => a.startDay.localeCompare(b.startDay));
   const history = requests.filter((r) => r.status === "denied" || (r.status === "approved" && r.endDay < day));
@@ -39,8 +40,16 @@ export default async function LeavePage() {
     <>
       <PageHeader
         title="Leave"
-        subtitle="Requests go to administrators. Approved leave marks the person unavailable."
-        actions={<RequestLeave people={people.map((p) => ({ id: p.id, name: `${p.lastName}, ${p.firstName}` }))} today={day} />}
+        subtitle={
+          admin ? "Requests go to administrators. Approved leave marks the person unavailable." : "Your leave requests. An administrator approves them."
+        }
+        actions={
+          admin ? (
+            <RequestLeave people={people.map((p) => ({ id: p.id, name: `${p.lastName}, ${p.firstName}` }))} today={day} />
+          ) : (
+            <RequestLeave person={{ id: me.id, name: `${me.firstName} ${me.lastName}` }} today={day} />
+          )
+        }
       />
 
       <section className="mb-8">

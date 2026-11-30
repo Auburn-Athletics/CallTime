@@ -2,11 +2,12 @@ import { THEME_SCRIPT } from "@/lib/theme";
 import type { Metadata, Viewport } from "next";
 import { AccountMenu } from "@/components/account-menu";
 import { Nav } from "@/components/nav";
-import { adminRequests, clockOutsWaiting, hasUpcomingShifts, listPeople, openPunch } from "@/lib/data";
+import { adminRequests, clockOutsWaiting, hasUpcomingShifts, listPeople, openPunch, unreadNotifications } from "@/lib/data";
 import { LegalFooter } from "@/components/legal";
 import { SortableTables } from "@/components/sortable-tables";
 import { OfflineSaver } from "@/components/offline-saver";
 import { SubmitGuard } from "@/components/submit-guard";
+import { Toaster } from "@/components/toaster";
 import { LocationWatcher } from "@/components/location-watcher";
 import { can, isAdmin, viewer } from "@/lib/permissions";
 import { autoClockOutOn, getBranding, tabNames } from "@/lib/settings";
@@ -65,10 +66,12 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const timeClock = can(me, "timeClock");
   const shiftAsks = can(me, "requests");
   const leaveAsks = can(me, "leave") && features().leave;
-  const [waitingPunches, all, pendingProfiles] = await Promise.all([
+  const [waitingPunches, all, pendingProfiles, unread] = await Promise.all([
     timeClock && clockIn ? clockOutsWaiting() : [],
     shiftAsks || leaveAsks ? adminRequests(nowLocal()) : null,
     admin ? listPeople({ pendingOnly: true }).then((p) => p.length) : 0,
+    // The Notifications inbox's count, beside the account menu (Nov 27 list, Jake).
+    me ? unreadNotifications(me.id) : 0,
   ]);
   // Schedulers and administrators who work shifts too get My Schedule, with Release and Swap (Jake, 2026-11-26).
   const myShifts = !!me && me.role !== "employee" && (await hasUpcomingShifts(me.id, nowLocal().slice(0, 10)));
@@ -130,6 +133,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         {watchLocation && <LocationWatcher active={onTheClock} consented={!!me!.locationConsentAt} />}
         {me && <OfflineSaver />}
         <SubmitGuard />
+        <Toaster />
         <div className="md:flex md:min-h-screen">
           <Nav
             me={me && { role: me.role, scheduleToken: me.scheduleToken, powers: [...me.powers], myShifts }}
@@ -162,6 +166,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
               requests={requests}
               requestKinds={requestKinds}
               requestLinks={requestLinks}
+              unread={unread}
             />
             <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl px-4 pb-8 outline-none md:px-8">
               {me ? (

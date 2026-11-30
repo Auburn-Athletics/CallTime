@@ -4,6 +4,7 @@ import { useActionState, useRef, useState, useTransition } from "react";
 import { releaseCandidates, releaseShift, takeBackShift, type ReleaseCandidate } from "@/app/actions";
 import { Avatar } from "@/components/ui";
 import { features } from "@/lib/features";
+import { useActionDone } from "@/components/toaster";
 
 /**
  * Under one of the person's upcoming shifts: release it to the coworkers they
@@ -29,6 +30,9 @@ export function ReleaseShift({
 }) {
   const [releaseState, release, releasing] = useActionState(releaseShift, null);
   const [backState, takeBack, takingBack] = useActionState(takeBackShift, null);
+  // A toast and fresh lists once it's done, so nobody has to reload (Nov 27 list, Jake).
+  useActionDone(releaseState);
+  useActionDone(backState);
   const dialog = useRef<HTMLDialogElement>(null);
   const [people, setPeople] = useState<ReleaseCandidate[] | null>(null);
   const [loadError, setLoadError] = useState<string>();

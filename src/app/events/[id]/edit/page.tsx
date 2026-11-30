@@ -5,7 +5,7 @@ import { EventFields } from "@/components/event-form";
 import { ConfirmButton } from "@/components/confirm-button";
 import { PageHeader } from "@/components/ui";
 import { getEvent, listShowTypes } from "@/lib/data";
-import { canManageGames, isAdmin, requirePage } from "@/lib/permissions";
+import { canManageGames, deleteCheck, isAdmin, requirePage } from "@/lib/permissions";
 
 export const metadata = { title: "Edit event" };
 
@@ -15,6 +15,8 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
   const [event, showTypes] = await Promise.all([getEvent(Number(id)), listShowTypes()]);
   if (!event) notFound();
   if (!canManageGames(viewer, event.showTypeId)) redirect(`/events/${event.id}`);
+  // Schedulers delete only the trainings they oversee (Nov 27 list, Jake).
+  const mayDelete = (await deleteCheck(viewer))(event.showTypeId);
   return (
     <>
       <PageHeader
@@ -36,6 +38,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
           </Link>
         </div>
       </form>
+      {mayDelete && (
       <form action={deleteEvent} className="mt-6 max-w-3xl">
         <input type="hidden" name="id" value={event.id} />
         <ConfirmButton
@@ -45,6 +48,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
           Delete Game
         </ConfirmButton>
       </form>
+      )}
     </>
   );
 }

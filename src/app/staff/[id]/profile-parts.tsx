@@ -15,7 +15,7 @@ import {
   type Rate,
   type RateSet,
 } from "@/lib/pay";
-import { formatTime, hoursBetween, toDate, weekSpan } from "@/lib/time";
+import { formatTime, hoursBetween, nowLocal, toDate, weekSpan } from "@/lib/time";
 import { HourLimitPicker } from "./hour-limit";
 import { PscRateForm } from "./psc-rate";
 import { PositionAssignments } from "./position-assignments";
@@ -42,8 +42,9 @@ export async function profileData(person: Person, day: string) {
   const [positions, showTypes, upcoming, recent, hourLimit] = await Promise.all([
     listPositions(),
     listShowTypesWithPositions(),
-    upcomingShiftsFor(person.id, day),
-    recentShiftsFor(person.id, day),
+    // Ended shifts are past as soon as they end (Nov 27 list, Jake).
+    upcomingShiftsFor(person.id, day).then((list) => list.filter((s) => s.endsAt > nowLocal())),
+    recentShiftsFor(person.id, nowLocal()),
     hourLimitFor(person, day),
   ]);
   const special = await gamePayRates([...new Set([...upcoming, ...recent].map((s) => s.eventId))]);

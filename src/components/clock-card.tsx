@@ -87,6 +87,18 @@ function OnTheClock({ open, token }: { open: NonNullable<ClockState["open"]>; to
           <p className="mt-2 font-display text-3xl leading-none font-extrabold tracking-wide uppercase sm:text-4xl">
             {open.positionName ?? "Clocked In"}
           </p>
+          {/* Clocked in with no shift (Nov 27 list, Jake): said plainly, and a scheduled shift they're missing is named. */}
+          {open.noShift && (
+            <p className="mt-2 inline-block rounded-md bg-amber-300/90 px-2 py-0.5 text-xs font-semibold text-slate-900">
+              No shift: this time isn&rsquo;t tied to a scheduled shift
+            </p>
+          )}
+          {open.missedShift && (
+            <p className="mt-2 text-sm font-medium text-[#fcd34d]" role="status">
+              Your shift ({open.missedShift}) has started, but this clock-in isn&rsquo;t for it. Clock out, then clock in for your
+              shift, or ask a scheduler to fix it on Time Clock.
+            </p>
+          )}
           <p className="on-dark-muted mt-1.5 text-sm">
             {onBreak ? (
               <>Paused since {formatTime(open.onBreakSince!)}. Your time picks up again when you clock back in.</>

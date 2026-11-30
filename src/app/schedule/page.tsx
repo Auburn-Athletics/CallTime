@@ -9,7 +9,7 @@ import { allows, parseFilter, type ScheduleFilter } from "@/lib/schedule-filter"
 import { byShowType, EmployeeView, ListView, PositionView, ShowTypeHeading } from "./crew-views";
 import { BulkEditButton, BulkEditProvider } from "./bulk-edit";
 import { AddShift } from "./add-shift";
-import { Empty, PageHeader, SeenEye, ShowTypeChip, StatusBadge } from "@/components/ui";
+import { Empty, isReleased, PageHeader, SeenEye, ShiftTag, ShowTypeChip } from "@/components/ui";
 import type { ShowType } from "@/db/schema";
 import {
   coverage,
@@ -569,7 +569,7 @@ function DayView({ events, typeById, focused }: { events: EventWithShifts[]; typ
                             </span>
                           )}
                           {s.personId && <SeenEye seenAt={s.seenAt} className="text-slate-500" />}
-                          <StatusBadge status={s.status} />
+                          <ShiftTag shift={s} />
                         </span>
                       </li>
                     ))}
@@ -637,6 +637,9 @@ function WeekEvent({ event, showType, focused }: { event: EventWithShifts; showT
           </>
         )}
         {!focused && c.open > 0 && <span className="font-semibold text-amber-700"> · {c.open} open</span>}
+        {!focused && event.shifts.some(isReleased) && (
+          <span className="font-semibold text-violet-800"> · {event.shifts.filter(isReleased).length} released</span>
+        )}
       </span>
     </Link>
   );

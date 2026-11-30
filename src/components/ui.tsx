@@ -19,6 +19,24 @@ export function StatusBadge({ status }: { status: ShiftStatus }) {
   return <Tally tone={STATUS_TALLY[status]}>{STATUS_LABEL[status]}</Tally>;
 }
 
+/** Whether a shift is released and waiting for someone to pick it up: still theirs, but on offer. */
+export const isReleased = (s: { releasedAt: string | null; releasedById: number | null; personId: number | null }) =>
+  !!s.releasedAt && s.personId != null && s.personId === s.releasedById;
+
+/**
+ * A shift's state on the schedule (Nov 27 list, Jake): Released and Open show here too, not just on Coverage,
+ * so a released shift doesn't look like a filled one.
+ */
+export function ShiftTag({
+  shift,
+}: {
+  shift: { status: ShiftStatus; releasedAt: string | null; releasedById: number | null; personId: number | null; pickup: boolean };
+}) {
+  if (isReleased(shift)) return <Tally tone="wait">Released</Tally>;
+  if (!shift.personId && shift.pickup) return <Tally tone="wait">Open for Pickup</Tally>;
+  return <StatusBadge status={shift.status} />;
+}
+
 export type TallyTone = "live" | "ready" | "wait" | "off";
 
 /** A status light: red live or late, green confirmed or ready, amber waiting on someone, gray off. */

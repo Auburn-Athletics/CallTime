@@ -36,7 +36,8 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
   const day = today();
   await markShiftsSeen(person.id, day, nowLocal());
   const [shifts, showTypes, photo, notes, detailTemplates] = await Promise.all([
-    upcomingShiftsFor(person.id, day, { publishedOnly: true }),
+    // A shift that has ended moves to Past Shifts (Nov 27 list, Jake).
+    upcomingShiftsFor(person.id, day, { publishedOnly: true }).then((list) => list.filter((s) => s.endsAt > nowLocal())),
     listShowTypes(),
     getPhoto(person.id),
     notificationsFor(person.id, 1),
@@ -48,9 +49,9 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
   // just the schedule (walkthrough, 2026-11-13). The link alone only shows it (security review, 2026-11-18).
   const me = await viewer();
   const signedInHere = me?.id === person.id;
-  const past = (await recentShiftsFor(person.id, day, 8)).filter((s) => s.status !== "declined");
-  const typeById = new Map(showTypes.map((t) => [t.id, t]));
   const now = nowLocal();
+  const past = (await recentShiftsFor(person.id, now, 8)).filter((s) => s.status !== "declined");
+  const typeById = new Map(showTypes.map((t) => [t.id, t]));
   // The synced calendar link (Jake, 2026-11-20), separate from this link so it doesn't expire with it.
   const h = await headers();
   const calToken = await calendarToken(person);

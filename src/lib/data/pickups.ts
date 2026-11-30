@@ -269,14 +269,14 @@ export type AdminRequests = {
   /** Leave waiting for a decision, with how many shifts the person is on during it. */
   leave: { id: number; person: Who; startDay: string; endDay: string; notes: string | null; createdAt: string; shifts: LeaveRow["conflicts"] }[];
   /** Shift swaps both employees agreed to, waiting for an administrator (Jake, 2026-10-20). */
-  swaps: { id: number; note: string | null; createdAt: string; requester: Who; partner: Who; from: SwapSide; to: SwapSide }[];
+  swaps: { id: number; note: string | null; createdAt: string; requester: Who; partner: Who; from: SwapSide; to: SwapSide; problem: string | null }[];
 };
 export type SwapSide = { eventId: number; title: string; positionName: string; startsAt: string; endsAt: string };
 
 export async function adminRequests(now: string): Promise<AdminRequests> {
   const db = await getDb();
   // Loaded here rather than imported at the top: src/lib/swaps.ts uses this file.
-  const { openSwaps } = await import("@/lib/swaps");
+  const { openSwaps, swapProblem } = await import("@/lib/swaps");
   const [released, asks, leave, photos, openSpots, swaps] = await Promise.all([
     releasedShifts(now),
     db
@@ -364,9 +364,10 @@ export async function adminRequests(now: string): Promise<AdminRequests> {
       createdAt: l.createdAt,
       shifts: l.conflicts,
     })),
-    swaps: swaps
-      .filter((s) => s.from.startsAt > now && s.to.startsAt > now)
-      .map((s) => {
+    swaps: await Promise.all(
+      swaps
+        .filter((s) => s.from.startsAt > now && s.to.startsAt > now)
+        .map(async (s) => {
         const side = ({ eventId, title, positionName, startsAt, endsAt }: SwapSide) => ({ eventId, title, positionName, startsAt, endsAt });
         return {
           id: s.id,
@@ -376,7 +377,10 @@ export async function adminRequests(now: string): Promise<AdminRequests> {
           partner: who(s.partner.id, s.partner.firstName, s.partner.lastName),
           from: side(s.from),
           to: side(s.to),
+          // Shown on the swap so the administrator knows why Approve would fail (Nov 27 list, Jake).
+          problem: await swapProblem(s.from, s.to, now),
         };
       }),
+    ),
   };
 }

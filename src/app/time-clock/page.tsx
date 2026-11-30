@@ -32,11 +32,15 @@ export default async function TimeClockPage({ searchParams }: { searchParams: Pr
   const onClock = punches.filter((p) => !p.clockOut);
   const punchedShiftIds = new Set(punches.map((p) => p.shiftId).filter(Boolean));
   const onClockIds = new Set(onClock.map((p) => p.personId));
+  // On the clock with no shift: their shift that day shows under them, not as "should be clocked in" with no button (Nov 27 list).
+  const noShiftOn = new Map(onClock.filter((p) => !p.shiftId).map((p) => [p.personId, p]));
   // Crew whose shift has started (or, on other days, any shift that day) with no clock-in for it.
-  const missing = games
+  const missingAll = games
     .flatMap((g) => g.shifts.map((s) => ({ ...s, title: g.title })))
     .filter((s) => s.personId && s.status !== "declined" && !punchedShiftIds.has(s.id) && (!isToday || s.startsAt <= now))
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  const missing = missingAll.filter((s) => !noShiftOn.has(s.personId!));
+  const elsewhere = new Map(missingAll.filter((s) => noShiftOn.has(s.personId!)).map((s) => [s.personId!, s]));
   const late = punches.filter((p) => lateBy(p) > 0).length;
   const total = punches.reduce((sum, p) => sum + workedHours(p, now), 0);
 
@@ -101,6 +105,14 @@ export default async function TimeClockPage({ searchParams }: { searchParams: Pr
                         {punchLabel(p)} · in at {formatTime(p.clockIn)}
                         {lateBy(p) > 0 && <span className="font-medium text-amber-700"> · {lateBy(p)} min late</span>}
                       </p>
+                      {!p.shiftId && (
+                        <p className="mt-0.5 text-xs font-medium text-amber-800">
+                          No shift
+                          {elsewhere.get(p.personId)
+                            ? `, but scheduled for ${elsewhere.get(p.personId)!.title} (${elsewhere.get(p.personId)!.positionName}) at ${formatTime(elsewhere.get(p.personId)!.startsAt)}. Clock them out and back in for it, or fix the clock-in.`
+                            : "."}
+                        </p>
+                      )}
                       {forgotClockOut(p, now) && (
                         <p className="mt-0.5 text-xs font-medium text-red-700">
                           {p.shiftEnd ? `Shift ended at ${formatTime(p.shiftEnd)}.` : "On the clock over 12 hours."} Forgot to clock out?

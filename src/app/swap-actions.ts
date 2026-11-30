@@ -9,11 +9,11 @@ import { getDb } from "@/db";
 import { requireHere } from "@/lib/department";
 import { shifts, shiftSwaps } from "@/db/schema";
 import { audit } from "@/lib/audit";
-import { notify } from "@/lib/notify";
+import { notify, notifyAdmins } from "@/lib/notify";
 import { canSchedule, isAdmin, requirePower } from "@/lib/permissions";
 import { mayActOnOwn } from "@/lib/payroll-rules";
 import { actingPerson } from "@/lib/schedule-link";
-import { canSwap, cancelSwapsFor, swapOptions, swapShift, type SwapShift } from "@/lib/swaps";
+import { canSwap, cancelSwapsFor, swapOptions, swapProblem, swapShift, type SwapShift } from "@/lib/swaps";
 import { formatDay, formatTime, nowLocal } from "@/lib/time";
 
 // Shift swaps (Jake, 2026-10-20): an employee offers one of their shifts for a
@@ -113,10 +113,25 @@ export async function answerSwap(_prev: Result, form: FormData): Promise<Result>
   const accept = form.get("answer") === "accept";
   const now = nowLocal();
   const db = await getDb();
-  if (accept && (!from || !to || !(await canSwap(from, to, now)))) {
+  const auto = rules().swapApproval === "auto";
+  if (accept && (!from || !to)) {
     await db.update(shiftSwaps).set({ status: "cancelled", answeredAt: now }).where(eq(shiftSwaps.id, swap.id));
     revalidatePath("/", "layout");
-    return { error: "Those shifts can't be swapped anymore, so the request was cancelled." };
+    return { error: "One of those shifts changed hands, so the swap was cancelled." };
+  }
+  // Accepting used to cancel the swap quietly when a check failed, so it never reached an administrator or the
+  // Activity log (Nov 27 list, Jake). Now, when an administrator approves swaps, it always goes to them with the
+  // reason shown; when swaps trade on their own, the reason is logged and both people hear why.
+  const problem = accept && from && to ? await swapProblem(from, to, now) : null;
+  if (accept && problem && auto) {
+    await db.update(shiftSwaps).set({ status: "cancelled", answeredAt: now }).where(eq(shiftSwaps.id, swap.id));
+    await audit("shift.swap_cancelled", `Couldn't swap ${line(to!)} for ${line(from!)}: ${problem}.`, { eventId: to!.eventId, personId: person.id }, person);
+    await notify(swap.requesterId, "changed", {
+      subject: "Your shift swap couldn't go through",
+      text: `${person.firstName} ${person.lastName} accepted trading ${line(from!)} for ${line(to!)}, but ${problem}. Your shifts stay as they were.`,
+    });
+    revalidatePath("/", "layout");
+    return { error: `That swap can't go through: ${problem}. It was cancelled, and the person who asked was told.` };
   }
   const [answered] = await db
     .update(shiftSwaps)
@@ -125,29 +140,38 @@ export async function answerSwap(_prev: Result, form: FormData): Promise<Result>
     .returning({ id: shiftSwaps.id });
   if (!answered) return { error: "That swap was already answered or cancelled." };
   // Swaps that need no administrator (Admin settings › Scheduling, Jake 2026-11-01) trade as soon as the coworker says yes.
-  if (accept && rules().swapApproval === "auto") {
+  if (accept && auto) {
     const traded = await tradeAccepted({ ...swap, status: "accepted" }, person);
     return traded?.ok ? { ok: "Accepted. The two shifts have traded." } : traded;
   }
   if (from && to) {
     await audit(
       accept ? "shift.swap_accepted" : "shift.swap_declined",
-      `${accept ? "accepted" : "declined"} swapping ${line(to)} for ${line(from)}.`,
-      {
-        eventId: to.eventId,
-        personId: person.id,
-      },
+      accept
+        ? `accepted swapping ${line(to)} for ${line(from)}. Waiting for admin approval.`
+        : `declined swapping ${line(to)} for ${line(from)}.`,
+      { eventId: to.eventId, personId: person.id },
       person,
     );
     await notify(swap.requesterId, "changed", {
       subject: accept ? "Your shift swap was accepted" : "Your shift swap was declined",
       text: accept
-        ? `${person.firstName} ${person.lastName} said yes to trading ${line(from)} for ${line(to)}. It goes to an administrator to approve.`
+        ? `${person.firstName} ${person.lastName} said yes to trading ${line(from)} for ${line(to)}. It's waiting for admin approval.`
         : `${person.firstName} ${person.lastName} said no to trading ${line(from)} for ${line(to)}.`,
     });
+    if (accept) {
+      await notifyAdmins(
+        "changed",
+        {
+          subject: "Shift swap waiting for approval",
+          text: `${line(from)} and ${line(to)}.${problem ? `\nHeads up: ${problem}.` : ""}\n\nApprove or decline it under Requests › Shift Swaps.`,
+        },
+        person.id,
+      );
+    }
   }
   revalidatePath("/", "layout");
-  return { ok: accept ? "Accepted. An administrator approves it next." : "Declined." };
+  return { ok: accept ? "Accepted. Waiting for admin approval." : "Declined." };
 }
 
 /** The asker taking back a swap request before it's approved. */
@@ -159,6 +183,7 @@ export async function cancelSwap(_prev: Result, form: FormData): Promise<Result>
     return { error: "That swap was already approved, declined or cancelled." };
   const db = await getDb();
   await db.update(shiftSwaps).set({ status: "cancelled" }).where(eq(shiftSwaps.id, swap.id));
+  await audit("shift.swap_cancelled", "cancelled a shift swap request.", { personId: person.id }, person);
   revalidatePath("/", "layout");
   return { ok: "Swap request cancelled." };
 }
@@ -190,7 +215,11 @@ async function tradeAccepted(swap: NonNullable<Awaited<ReturnType<typeof loadSwa
   const [from, to] = await Promise.all([swapShift(swap.fromShiftId), swapShift(swap.toShiftId)]);
   const now = nowLocal();
   const db = await getDb();
-  if (!from || !to || from.personId !== swap.requesterId || to.personId !== swap.partnerId || !(await canSwap(from, to, now))) {
+  const problem =
+    !from || !to || from.personId !== swap.requesterId || to.personId !== swap.partnerId
+      ? "a shift changed hands"
+      : await swapProblem(from, to, now);
+  if (problem) {
     // Only while it's still waiting: a second tap right after an approval must not undo it.
     const [cancelled] = await db
       .update(shiftSwaps)
@@ -198,9 +227,15 @@ async function tradeAccepted(swap: NonNullable<Awaited<ReturnType<typeof loadSwa
       .where(and(eq(shiftSwaps.id, swap.id), eq(shiftSwaps.status, "accepted")))
       .returning({ id: shiftSwaps.id });
     if (!cancelled) return { error: "That swap was already handled." };
+    await audit("shift.swap_cancelled", `A shift swap couldn't go through: ${problem}.`, { eventId: from?.eventId, personId: swap.requesterId }, actor);
+    for (const pid of [swap.requesterId, swap.partnerId])
+      await notify(pid, "changed", {
+        subject: "Your shift swap couldn't go through",
+        text: `The swap was cancelled because ${problem}. Your shifts stay as they were.`,
+      });
     revalidatePath("/", "layout");
     return {
-      error: "They can't trade anymore: a shift changed, or one of them is no longer free, approved or under their hours. The swap was cancelled.",
+      error: `They can't trade anymore: ${problem}. The swap was cancelled and both were told.`,
     };
   }
   const traded = await db

@@ -10,7 +10,7 @@ import { blockedDuring, coverage, eligibleByPosition, getEvent, listEvents } fro
 import { audit } from "@/lib/audit";
 import { notify } from "@/lib/notify";
 import type { TemplateShift } from "@/lib/notify-templates";
-import { canManageGames, isAdmin, publishCheck, requireRole, type Viewer } from "@/lib/permissions";
+import { canManageGames, deleteCheck, isAdmin, publishCheck, requireRole, type Viewer } from "@/lib/permissions";
 import { checkSchedule } from "@/lib/schedule-check";
 import { addDays, formatDay, formatShortDay, formatTime, nowLocal, toDate, today, weekStart } from "@/lib/time";
 
@@ -31,6 +31,8 @@ export type ToolGame = {
   endsAt: string;
   total: number;
   filled: number;
+  /** Whether this person may delete it: schedulers only trainings they oversee (Nov 27 list, Jake). */
+  deletable: boolean;
 };
 
 /** First day of the range a tool works on: the day itself, the Sunday of its week, or the 1st of its month. */
@@ -53,6 +55,7 @@ export async function gamesInRange(input: { mode: string; date: string }): Promi
   // Schedulers only see (and so only delete or copy) games of their show types.
   const v = await requireRole("scheduler");
   const list = (await listEvents(from, to)).filter((e) => canManageGames(v, e.showTypeId));
+  const mayDelete = await deleteCheck(v);
   return {
     from,
     to,
@@ -67,6 +70,7 @@ export async function gamesInRange(input: { mode: string; date: string }): Promi
         endsAt: e.endsAt,
         total: c.total,
         filled: c.total - c.open,
+        deletable: mayDelete(e.showTypeId),
       };
     }),
   };
@@ -82,6 +86,10 @@ export async function deleteGames(input: { eventIds: number[]; what: string }): 
   if (!eventIds.length) return { count: 0 };
   await needGames(eventIds);
   const db = await getDb();
+  // Schedulers delete only the trainings they oversee (Nov 27 list, Jake).
+  const mayDelete = await deleteCheck(await requireRole("scheduler"));
+  const kinds = await db.select({ showTypeId: events.showTypeId }).from(events).where(inArray(events.id, eventIds));
+  if (!kinds.every((k) => mayDelete(k.showTypeId))) throw new Error("As a scheduler, you can delete only the trainings you oversee.");
   const titles = await db.select({ title: events.title, callTime: events.callTime }).from(events).where(inArray(events.id, eventIds));
   const list = titles.map((t) => `${t.title} (${formatShortDay(t.callTime)})`).join(", ");
   if (what === "games") {

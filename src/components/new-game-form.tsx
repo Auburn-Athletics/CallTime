@@ -1,5 +1,7 @@
 "use client";
 
+import { toast } from "@/components/toaster";
+
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { createEvent, newGameCallRules, newGameHints, newGameShowFormats, newGameShowLevels } from "@/app/actions";
@@ -106,6 +108,14 @@ export function NewGameForm({
   const times: Times = typedTimes ?? (lastGame ? { start: lastGame.start, onAir: lastGame.onAir, end: lastGame.end } : DEFAULT_TIMES);
   const [times2, setTimes2] = useState<Partial<Times>>({});
   const [gameDay, setGameDay] = useState(day);
+  // Opponent, home or away, and the game's name made from them until the scheduler types one (Nov 27 list, Jake).
+  const [opponent, setOpponent] = useState("");
+  const [homeAway, setHomeAway] = useState<"home" | "away" | "">("");
+  const [typedTitle, setTypedTitle] = useState<string | null>(null);
+  const titleTyped = typedTitle !== null;
+  const suggestedTitle = opponent.trim() ? `${sportName || showType?.name || "Game"} ${homeAway === "away" ? "at" : "vs."} ${opponent.trim()}` : "";
+  const title = typedTitle ?? suggestedTitle;
+  const setTitle = (t: string) => setTypedTitle(t);
   // Call Time Rules (Jake, 2026-11-24): each position's call comes from the game time (on air). Until the scheduler
   // types a call time, the call time box shows the earliest one; positions no rule covers start then.
   const [rules, setRules] = useState<CallRule[]>([]);
@@ -141,6 +151,18 @@ export function NewGameForm({
     if (days.length && !until) setUntil(addDays(gameDay, 28));
   };
 
+  const blockedBy = !showType
+    ? "Pick a show type to choose positions, then you can create it."
+    : second && !showType2
+      ? "Pick the second crew's show type, or remove the second crew."
+      : needSport || needSport2
+        ? "Pick the sport: it decides which positions the crew needs."
+        : count > MAX_REPEATS
+          ? `That repeats ${count} times; ${MAX_REPEATS} is the most at once.`
+          : training && repeat.length > 0 && !until
+            ? "Pick the last day it repeats."
+            : null;
+
   return (
     <form
       action={
@@ -148,6 +170,8 @@ export function NewGameForm({
           ? (form: FormData) =>
               startSaving(async () => {
                 await createEvent(form);
+                // Confirms it was saved, as a draft until it's published (Nov 27 list, Jake).
+                toast(`Saved ${noun === "game" ? "the game" : noun} as a draft. Crew won't see it until you publish.`);
                 onDone();
               })
           : createEvent
@@ -298,10 +322,54 @@ export function NewGameForm({
           {training ? (
             <input type="hidden" name="title" value={showType?.name ?? ""} />
           ) : (
-            <label className="sm:col-span-2">
-              <span className="label">Game</span>
-              <input name="title" required placeholder="Football vs. Riverside" className="input" />
-            </label>
+            <>
+              {/* Opponent and home or away as their own fields (Nov 27 list, Jake); the game's name fills in from them. */}
+              <label>
+                <span className="label">Opponent</span>
+                <input
+                  name="opponent"
+                  list="new-game-opponents"
+                  value={opponent}
+                  onChange={(e) => setOpponent(e.target.value)}
+                  maxLength={80}
+                  placeholder="Riverside"
+                  className="input"
+                />
+              </label>
+              <fieldset>
+                <legend className="label">Home or away</legend>
+                <div className="flex gap-1.5" role="radiogroup">
+                  {(["home", "away"] as const).map((h) => (
+                    <label
+                      key={h}
+                      className="flex h-10 flex-1 cursor-pointer items-center justify-center rounded-lg border border-slate-300 text-sm font-medium capitalize has-[:checked]:border-brand has-[:checked]:bg-brand has-[:checked]:text-white"
+                    >
+                      <input
+                        type="radio"
+                        name="homeAway"
+                        value={h}
+                        checked={homeAway === h}
+                        onChange={() => setHomeAway(h)}
+                        className="sr-only"
+                      />
+                      {h}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <label className="sm:col-span-2">
+                <span className="label">Game</span>
+                <input
+                  name="title"
+                  required
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="Football vs. Riverside"
+                  className="input"
+                />
+                {!titleTyped && suggestedTitle && <span className="mt-1 block text-xs text-slate-600">Filled in from the sport and opponent. Change it if you like.</span>}
+              </label>
+            </>
           )}
           {!training && (
             <div className="grid gap-4 sm:col-span-2 sm:grid-cols-3">
@@ -346,6 +414,7 @@ export function NewGameForm({
               <Suggestions id="new-game-sports" values={hints?.sports} />
               <Suggestions id="new-game-venues" values={hints?.venues} />
               <Suggestions id="new-game-outlets" values={hints?.outlets} />
+              <Suggestions id="new-game-opponents" values={hints?.opponents} />
             </div>
           )}
         </div>
@@ -441,19 +510,14 @@ export function NewGameForm({
         />
       </Step>
 
-      <div className="flex gap-2 p-5">
-        <button
-          className="btn-primary"
-          disabled={
-            !showType ||
-            (second && !showType2) ||
-            needSport ||
-            needSport2 ||
-            saving ||
-            count > MAX_REPEATS ||
-            (training && repeat.length > 0 && !until)
-          }
-        >
+      {/* Why Create is greyed out, said beside it (Nov 27 list, Jake). */}
+      {blockedBy && (
+        <p className="px-5 pt-4 text-sm text-amber-900" role="status">
+          {blockedBy}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-2 p-5">
+        <button className="btn-primary" disabled={!!blockedBy || saving}>
           {saving ? "Creating…" : count > 1 ? `Create ${count} ${noun}s` : `Create ${noun}`}
         </button>
         {onCancel ? (

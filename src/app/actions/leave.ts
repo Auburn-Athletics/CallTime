@@ -10,7 +10,7 @@ import { getDb } from "@/db";
 import { people, leaveRequests, shifts, unavailability } from "@/db/schema";
 import { actingPerson, signInFirst } from "@/lib/schedule-link";
 import { audit } from "@/lib/audit";
-import { PermissionError, requireRole, viewer, requirePower } from "@/lib/permissions";
+import { can, PermissionError, requireRole, viewer, requirePower } from "@/lib/permissions";
 import { mayActOnOwn } from "@/lib/payroll-rules";
 import { notify, notifyAdmins } from "@/lib/notify";
 import { addDays, formatDay, nowLocal } from "@/lib/time";
@@ -36,10 +36,12 @@ export async function requestLeave(_prev: { error?: string; ok?: string } | null
     .safeParse(Object.fromEntries([...form.entries()].filter(([, v]) => v !== "")));
   if (!parsed.success) return { error: "Pick the employee and the dates of leave." };
   const { startDay, endDay, notes, token } = parsed.data;
-  if (!token) await requireRole("scheduler");
+  const me = token ? null : await requireRole("scheduler");
   // From a My schedule page it must be the signed-in person's own (security review, 2026-11-18).
   const personId = token ? (await actingPerson(token))?.id : parsed.data.personId;
   if (!personId) return { error: token ? signInFirst("request leave") : "Pick the employee." };
+  // Schedulers handle only their own leave; other people's goes through an administrator (Nov 27 list, Jake).
+  if (me && !can(me, "leave") && personId !== me.id) return { error: "Only an administrator can request leave for someone else." };
   if (endDay < startDay) return { error: "The last day can't be before the first day." };
   if (addDays(startDay, rules().leaveMaxDays) <= endDay)
     return { error: `Leave can be at most ${rules().leaveMaxDays} days. Split longer leave into parts.` };

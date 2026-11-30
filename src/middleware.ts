@@ -91,6 +91,8 @@ export function middleware(req: NextRequest) {
   // Next.js reads the nonce from the request's policy for its own scripts; layout.tsx reads x-nonce.
   const headers = new Headers(req.headers);
   if (nonce) headers.set("x-nonce", nonce);
+  // The No Access page names the page someone tried to open (src/lib/permissions.ts).
+  headers.set("x-pathname", pathname);
   headers.set("Content-Security-Policy", csp);
   const res = searchTags(
     gate(req, () => NextResponse.next({ request: { headers } })),

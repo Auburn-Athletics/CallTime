@@ -7,6 +7,8 @@ import { approveLeave, approvePickup, declinePickup, denyLeave } from "@/app/act
 import { approveSwap, declineSwap } from "@/app/swap-actions";
 import { Avatar } from "@/components/ui";
 import { celebrate } from "./celebrate";
+import { toast, useActionDone } from "./toaster";
+import { useRouter } from "next/navigation";
 import type { AdminRequests } from "@/lib/data";
 import { formatDay, formatShortDay, formatTime } from "@/lib/time";
 
@@ -57,11 +59,16 @@ export function HeaderRequests({
     };
   }, [menu]);
   const waitingPickups = data.releases.filter((r) => r.requests.length).length;
+  // An approval or decline closes the pop-up; the toast says what happened (Nov 27 list, Jake).
+  const done = () => setWhich(null);
   // One Requests button with a menu instead of a pill per kind (look upgrade, Jake 2026-11-05).
   const items: { id: Which; label: string; count: number; waiting: boolean }[] = [
     ...(kinds.shifts ? [{ id: "releases" as const, label: "Shift Releases", count: data.releases.length, waiting: waitingPickups > 0 }] : []),
     ...(data.open.length > 0 ? [{ id: "open" as const, label: "Open Shift Requests", count: data.open.length, waiting: true }] : []),
-    ...(data.swaps.length > 0 ? [{ id: "swaps" as const, label: "Shift Swaps", count: data.swaps.length, waiting: true }] : []),
+    // Always listed, like Shift Releases, so an accepted swap waiting on approval is easy to find (Nov 27 list, Jake).
+    ...(kinds.shifts && features().swaps
+      ? [{ id: "swaps" as const, label: "Shift Swaps", count: data.swaps.length, waiting: data.swaps.length > 0 }]
+      : []),
     ...(kinds.leave ? [{ id: "leave" as const, label: "Leave Requests", count: data.leave.length, waiting: data.leave.length > 0 }] : []),
   ];
   const total = items.reduce((n, i) => n + i.count, 0) + links.reduce((n, l) => n + l.count, 0);
@@ -91,7 +98,7 @@ export function HeaderRequests({
                   }}
                 >
                   <span className={`tally ${i.waiting ? "tally-wait" : "tally-off"} !text-sm !font-medium`}>{i.label}</span>
-                  <span className="time text-slate-600">{i.count}</span>
+                  <span className="time text-slate-600">{i.count} ›</span>
                 </button>
               </li>
             ))}
@@ -111,10 +118,10 @@ export function HeaderRequests({
         )}
       </div>
       <RequestsDialog which={which} onClose={() => setWhich(null)}>
-        {which === "releases" && <Releases releases={data.releases} />}
-        {which === "open" && <OpenRequests requests={data.open} />}
-        {which === "leave" && <LeaveRequests leave={data.leave} />}
-        {which === "swaps" && <Swaps swaps={data.swaps} />}
+        {which === "releases" && <Releases releases={data.releases} done={done} />}
+        {which === "open" && <OpenRequests requests={data.open} done={done} />}
+        {which === "leave" && <LeaveRequests leave={data.leave} done={done} />}
+        {which === "swaps" && <Swaps swaps={data.swaps} done={done} />}
       </RequestsDialog>
     </>
   );
@@ -184,7 +191,7 @@ function RequestsDialog({ which, onClose, children }: { which: Which | null; onC
     if (which) {
       setShown(which);
       if (!dialog.current?.open) dialog.current?.showModal();
-    }
+    } else if (dialog.current?.open) dialog.current.close();
   }, [which]);
   const copy = shown && TITLES[shown];
   return (
@@ -271,10 +278,12 @@ function useCheckOnApprove(state: { ok?: string } | null) {
   }, [state]);
 }
 
-function usePickupActions() {
+function usePickupActions(done: () => void) {
   const [approved, approve, approving] = useActionState(approvePickup, null);
   useCheckOnApprove(approved);
+  useActionDone(approved, { onOk: done });
   const [declined, decline, declining] = useActionState(declinePickup, null);
+  useActionDone(declined, { onOk: done });
   // Whichever was used last decides the message.
   const [last, setLast] = useState<"approve" | "decline" | null>(null);
   return {
@@ -285,8 +294,8 @@ function usePickupActions() {
   };
 }
 
-function Releases({ releases }: { releases: AdminRequests["releases"] }) {
-  const { state, approve, decline, pending } = usePickupActions();
+function Releases({ releases, done }: { releases: AdminRequests["releases"]; done: () => void }) {
+  const { state, approve, decline, pending } = usePickupActions(done);
   return (
     <>
       <Message state={state} />
@@ -342,8 +351,8 @@ function Releases({ releases }: { releases: AdminRequests["releases"] }) {
   );
 }
 
-function OpenRequests({ requests }: { requests: AdminRequests["open"] }) {
-  const { state, approve, decline, pending } = usePickupActions();
+function OpenRequests({ requests, done }: { requests: AdminRequests["open"]; done: () => void }) {
+  const { state, approve, decline, pending } = usePickupActions(done);
   return (
     <>
       <Message state={state} />
@@ -378,10 +387,12 @@ function OpenRequests({ requests }: { requests: AdminRequests["open"] }) {
   );
 }
 
-function Swaps({ swaps }: { swaps: AdminRequests["swaps"] }) {
+function Swaps({ swaps, done }: { swaps: AdminRequests["swaps"]; done: () => void }) {
   const [approved, approve, approving] = useActionState(approveSwap, null);
   useCheckOnApprove(approved);
+  useActionDone(approved, { onOk: done });
   const [declined, decline, declining] = useActionState(declineSwap, null);
+  useActionDone(declined, { onOk: done });
   const [last, setLast] = useState<"approve" | "decline" | null>(null);
   const side = (p: AdminRequests["swaps"][number]["requester"], s: AdminRequests["swaps"][number]["from"]) => (
     <div className="flex min-w-0 items-start gap-2.5">
@@ -402,7 +413,7 @@ function Swaps({ swaps }: { swaps: AdminRequests["swaps"] }) {
     <>
       <Message state={last === "approve" ? approved : last === "decline" ? declined : null} />
       {swaps.length === 0 ? (
-        <Empty>No shift swaps waiting.</Empty>
+        <Empty>No shift swaps waiting. Swaps show here once the coworker accepts.</Empty>
       ) : (
         <ul className="space-y-3">
           {swaps.map((s) => (
@@ -413,7 +424,10 @@ function Swaps({ swaps }: { swaps: AdminRequests["swaps"] }) {
               </div>
               {s.note && <p className="mt-2 text-xs text-slate-600">&ldquo;{s.note}&rdquo;</p>}
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
-                <p className="text-xs text-slate-500">Asked {when(s.createdAt)}. Both agreed.</p>
+                <p className="text-xs text-slate-500">
+                  Asked {when(s.createdAt)}. Both agreed.
+                  {s.problem && <span className="mt-1 block font-medium text-amber-800">Can&rsquo;t trade as it stands: {s.problem}</span>}
+                </p>
                 <div className="flex gap-2">
                   <form action={(f) => (setLast("decline"), decline(f))}>
                     <input type="hidden" name="id" value={s.id} />
@@ -437,7 +451,14 @@ function Swaps({ swaps }: { swaps: AdminRequests["swaps"] }) {
   );
 }
 
-function LeaveRequests({ leave }: { leave: AdminRequests["leave"] }) {
+function LeaveRequests({ leave, done }: { leave: AdminRequests["leave"]; done: () => void }) {
+  const router = useRouter();
+  // Approve and Decline close the pop-up, refresh the lists and confirm (Nov 27 list, Jake).
+  const finish = (text: string) => {
+    toast(text);
+    router.refresh();
+    done();
+  };
   return leave.length === 0 ? (
     <Empty>No leave requests waiting.</Empty>
   ) : (
@@ -455,7 +476,12 @@ function LeaveRequests({ leave }: { leave: AdminRequests["leave"] }) {
               </div>
             </div>
             <div className="flex shrink-0 gap-2">
-              <form action={denyLeave}>
+              <form
+                action={async (f) => {
+                  await denyLeave(f);
+                  finish(`Declined ${name(l.person)}'s leave.`);
+                }}
+              >
                 <input type="hidden" name="id" value={l.id} />
                 <button className="btn-secondary btn-sm">Decline</button>
               </form>
@@ -463,6 +489,7 @@ function LeaveRequests({ leave }: { leave: AdminRequests["leave"] }) {
                 action={async (f) => {
                   await approveLeave(f);
                   celebrate("check");
+                  finish(`Approved ${name(l.person)}'s leave.`);
                 }}
               >
                 <input type="hidden" name="id" value={l.id} />

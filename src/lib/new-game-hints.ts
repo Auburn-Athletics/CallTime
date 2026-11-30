@@ -13,6 +13,8 @@ export type NewGameHints = {
   venues: string[];
   outlets: string[];
   sports: string[];
+  /** Teams played before (Nov 27 list, Jake). */
+  opponents: string[];
 };
 
 type Row = {
@@ -20,6 +22,7 @@ type Row = {
   sport: string | null;
   venue: string | null;
   outlet: string | null;
+  opponent?: string | null;
   callTime: string;
   startsAt: string;
   endsAt: string;
@@ -37,7 +40,10 @@ export function hintsFrom(rows: Row[]): NewGameHints {
   const venues = new Map<string, string>();
   const outlets = new Map<string, string>();
   const sports = new Map<string, string>();
+  const opponents = new Map<string, string>();
   for (const r of rows) {
+    const opponent = r.opponent?.trim() ?? "";
+    if (opponent && !opponents.has(opponent.toLowerCase())) opponents.set(opponent.toLowerCase(), opponent);
     const venue = r.venue?.trim() ?? "";
     const outlet = r.outlet?.trim() ?? "";
     const sport = r.sport?.trim() ?? "";
@@ -57,7 +63,7 @@ export function hintsFrom(rows: Row[]): NewGameHints {
     for (const key of sport ? [hintKey(r.showTypeId, sport), hintKey(r.showTypeId)] : [hintKey(r.showTypeId)]) if (!(key in last)) last[key] = game;
   }
   const sorted = (m: Map<string, string>) => [...m.values()].sort((a, b) => a.localeCompare(b));
-  return { last, venueBySport, venues: sorted(venues), outlets: sorted(outlets), sports: sorted(sports) };
+  return { last, venueBySport, venues: sorted(venues), outlets: sorted(outlets), sports: sorted(sports), opponents: sorted(opponents) };
 }
 
 /** The last game to copy times from: that sport's for the show type, else the show type's newest. */

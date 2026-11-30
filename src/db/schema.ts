@@ -386,6 +386,9 @@ export const events = pgTable(
     showLevel: smallint("show_level"),
     // Show Formats (Jake, 2026-11-26): the format a crew was made with, e.g. "PCR-C" (src/lib/show-formats.ts). Null for the usual crew.
     showFormat: varchar("show_format", { length: 30 }),
+    // Add Game (Nov 27 list, Jake): the other team, and "home" or "away". Null when not a sports game.
+    opponent: varchar("opponent", { length: 80 }),
+    homeAway: varchar("home_away", { length: 4 }),
   },
   (t) => [index("events_call_time").on(t.callTime), index("events_group").on(t.groupId)],
 );
@@ -610,6 +613,8 @@ export const notifications = pgTable(
     message: text("message").notNull(),
     createdAt: localTime("created_at").notNull(),
     emailedAt: localTime("emailed_at"),
+    // When they saw it on the Notifications page (Nov 27 list, Jake); null while unread.
+    readAt: localTime("read_at"),
   },
   (t) => [index("notifications_person_created").on(t.personId, t.createdAt)],
 );

@@ -7,7 +7,7 @@ import { customRoles, people, schedulerPositions, schedulerShowTypes, type Role 
 import { isPower, type CustomRole, type Power } from "@/lib/role-powers";
 import { currentPerson } from "@/lib/session";
 import { currentDepartmentId, membership } from "@/lib/department";
-import { getPerson, getPhoto, listPositions, listShowTypes } from "@/lib/data";
+import { getPerson, getPhoto, listShowTypes } from "@/lib/data";
 import { schedulerPublish } from "@/lib/settings";
 
 // Who may do what:
@@ -104,8 +104,8 @@ export async function requirePagePower(power: Power): Promise<Viewer> {
   const v = await viewer();
   if (!v) redirect("/sign-in");
   if (can(v, power)) return v;
-  // The Dashboard says why, so a link that bounced doesn't look broken (walkthrough, 2026-11-13).
-  redirect("/?denied=admin");
+  // Its own page says why (Nov 27 list, Jake), instead of the Dashboard with a banner.
+  redirect(await noAccess("admin"));
 }
 
 /** For server actions and downloads: throws unless the signed-in person can do `power`. */
@@ -139,7 +139,14 @@ export async function requirePage(role: Role): Promise<Viewer> {
   const v = await viewer();
   if (!v) redirect("/sign-in");
   if (atLeast(v, role)) return v;
-  redirect(`/?denied=${role}`);
+  redirect(await noAccess(role));
+}
+
+/** Where a page someone can't open sends them: the No Access page, naming the page they tried. */
+async function noAccess(need: Role) {
+  const { headers } = await import("next/headers");
+  const from = (await headers()).get("x-pathname");
+  return `/no-access?need=${need}${from ? `&from=${encodeURIComponent(from)}` : ""}`;
 }
 
 export class PermissionError extends Error {
@@ -156,6 +163,17 @@ export async function requireRole(role: Role): Promise<Viewer> {
 }
 
 /**
+ * Which games someone may delete (Nov 27 list, Jake): administrators any; schedulers only the trainings they
+ * oversee, never a game or broadcast. Returns a check for one game's show type.
+ */
+export async function deleteCheck(v: Viewer | null): Promise<(showTypeId: number | null) => boolean> {
+  if (isAdmin(v)) return () => true;
+  if (v?.role !== "scheduler") return () => false;
+  const training = new Set((await listShowTypes()).filter(isTrainingType).map((t) => t.id));
+  return (showTypeId) => showTypeId != null && training.has(showTypeId) && canManageGames(v, showTypeId);
+}
+
+/**
  * Who may publish what: administrators publish everything; schedulers publish what Admin settings ›
  * Scheduling › Scheduler Publishing allows (to start, trainings and Office Hours; Jake, 2026-10-21),
  * and only within what they schedule. Returns a check for one shift's show type and position.
@@ -165,9 +183,10 @@ export async function publishCheck(v: Viewer | null): Promise<(showTypeId: numbe
   if (v?.role !== "scheduler") return () => false;
   // An added role with Publish Schedules publishes everything they schedule.
   if (v.powers.has("publish")) return (showTypeId, positionId) => canSchedule(v, showTypeId, positionId);
-  const [types, positions, rules] = await Promise.all([listShowTypes(), listPositions(), schedulerPublish()]);
-  const allowedTypes = new Set(rules.showTypeIds ?? types.filter(isTrainingType).map((t) => t.id));
-  const hourly = new Set(rules.hourlyOnly ? positions.filter((p) => p.hourlyOnly).map((p) => p.id) : []);
-  return (showTypeId, positionId) =>
-    canSchedule(v, showTypeId, positionId) && ((showTypeId != null && allowedTypes.has(showTypeId)) || hourly.has(positionId));
+  // Schedulers publish only the training positions they oversee (Nov 27 list, Jake): a training show type that
+  // Admin settings allows, and a shift they schedule. Office Hours and games stay with an administrator.
+  const [types, rules] = await Promise.all([listShowTypes(), schedulerPublish()]);
+  const training = types.filter(isTrainingType).map((t) => t.id);
+  const allowedTypes = new Set((rules.showTypeIds ?? training).filter((id) => training.includes(id)));
+  return (showTypeId, positionId) => canSchedule(v, showTypeId, positionId) && showTypeId != null && allowedTypes.has(showTypeId);
 }

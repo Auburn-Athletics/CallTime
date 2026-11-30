@@ -35,6 +35,18 @@ export function EventFields({
         <input name="sport" defaultValue={event?.sport ?? ""} placeholder="Football" className="input" />
       </label>
       <label>
+        <span className="label">Opponent</span>
+        <input name="opponent" maxLength={80} defaultValue={event?.opponent ?? ""} placeholder="Riverside" className="input" />
+      </label>
+      <label>
+        <span className="label">Home or away</span>
+        <select name="homeAway" defaultValue={event?.homeAway ?? ""} className="input">
+          <option value="">Not set</option>
+          <option value="home">Home</option>
+          <option value="away">Away</option>
+        </select>
+      </label>
+      <label>
         <span className="label">Venue</span>
         <input name="venue" defaultValue={event?.venue ?? ""} placeholder="Memorial Stadium" className="input" />
       </label>
