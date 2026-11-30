@@ -36,6 +36,7 @@ import {
   coverage,
   birthdaysWithin,
   hourLimitFor,
+  isPublishedGame,
   clockState,
   type ClockState,
   listDocuments,
@@ -497,7 +498,8 @@ async function UpcomingEvents(day: string) {
  * On days without a game the panel is left off the Dashboard.
  */
 async function GameDayWeather(day: string) {
-  const games = await listEvents(day, addDays(day, 1));
+  // Unpublished games stay off the weather panel for everyone (Nov 30 list, Jake).
+  const games = (await listEvents(day, addDays(day, 1))).filter(isPublishedGame);
   if (!games.length) return null;
   const forecast = await loadForecast();
   if (!forecast) return <Empty>The weather forecast isn&apos;t available right now. Try again in a few minutes.</Empty>;

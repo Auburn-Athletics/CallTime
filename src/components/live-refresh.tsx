@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { dateLocale, hourOpts } from "@/lib/time";
+import { formatTime, nowLocal } from "@/lib/time";
 
 /**
  * Re-renders the page from the server every few seconds while it is open, so
@@ -14,7 +14,7 @@ export function LiveRefresh({ seconds = 5 }: { seconds?: number }) {
   useEffect(() => {
     const tick = () => {
       if (document.visibilityState === "visible") router.refresh();
-      setAt(new Date().toLocaleTimeString(dateLocale(), { ...hourOpts(), hour: "numeric", minute: "2-digit", second: "2-digit" }));
+      setAt(formatTime(nowLocal()));
     };
     tick();
     const timer = setInterval(tick, seconds * 1000);

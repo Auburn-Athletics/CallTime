@@ -97,7 +97,7 @@ const ENTRIES: SettingEntry[] = [
     href: A("scheduling", "availability-reminders"),
     words: "remind reminder due soon notify email push availability 3 days 1 day",
   },
-  { title: "Weekly Hour Limits", where: "Admin settings › Scheduling", href: A("scheduling", "hours"), words: "max hours cap student tes 20 29" },
+  { title: "Weekly Hour Limits", where: "Admin settings › Scheduling", href: A("scheduling", "hours"), words: "max hours cap student tes 20 29 dates without limits not enforced break school not in session semester" },
   {
     title: "Scheduler Publishing",
     where: "Admin settings › Scheduling",

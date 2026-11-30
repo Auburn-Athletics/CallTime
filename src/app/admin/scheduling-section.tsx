@@ -41,7 +41,7 @@ import { PayPeriodStartForm } from "@/app/payroll/pay-period/start-form";
 import { DEFAULT_PERIOD_START } from "@/lib/pay-period";
 import { groupOf, type AdminGroup } from "@/lib/admin-groups";
 import { APPROVAL, count, field, MILES_LABEL, MONTHS, opts } from "./choices";
-import { WeeklyLimitsForm } from "./weekly-limits";
+import { LimitOffDatesForm, WeeklyLimitsForm } from "./weekly-limits";
 import { AvailabilityDueForm } from "./availability-due";
 import { weekSpan } from "@/lib/time";
 import { FeatureHeader, Toggle } from "./toggle";
@@ -387,6 +387,9 @@ export async function Scheduling({ meId, group }: { meId: number; group: AdminGr
           {on.hourLimits && (
             <div className="mt-4">
               <WeeklyLimitsForm limits={limits} />
+              <div className="mt-6 border-t border-slate-100 pt-4">
+                <LimitOffDatesForm ranges={limits.off ?? []} />
+              </div>
             </div>
           )}
         </section>
@@ -396,8 +399,8 @@ export async function Scheduling({ meId, group }: { meId: number; group: AdminGr
         <section id="scheduler-publishing" className="card mb-6 scroll-mt-4 p-5">
           <h2 className="font-semibold">Scheduler Publishing</h2>
           <p className="mb-4 text-sm text-slate-500">
-            Schedulers publish only the trainings they oversee (Jake, Nov 27): pick which training show types. Games, broadcasts and Office Hours
-            wait for an administrator to publish.
+            Schedulers publish only the trainings they oversee (Jake, Nov 27): pick which training show types. Games, broadcasts and Office Hours wait
+            for an administrator to publish.
           </p>
           <SchedulerPublishForm
             showTypes={showTypes.filter(isTrainingType).map(({ id, name }) => ({ id, name }))}

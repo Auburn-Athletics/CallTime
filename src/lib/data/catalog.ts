@@ -52,6 +52,12 @@ export type ShiftRow = {
 
 export type EventWithShifts = Event & { shifts: ShiftRow[] };
 
+/**
+ * A game crew has been shown to at least some of the crew (Nov 30 list, Jake). Until a shift of it is published, the game is a
+ * draft: it stays off Game Day Weather, the Week Ahead and anything else employees see.
+ */
+export const isPublishedGame = (e: Pick<EventWithShifts, "shifts">) => e.shifts.some((s) => !!s.publishedAt);
+
 export type PersonWithPositions = Person & {
   positionIds: number[];
   /** Show types they're approved for in at least one position. */

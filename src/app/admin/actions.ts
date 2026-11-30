@@ -24,6 +24,8 @@ import {
   setSchedulerPublish,
   setSettings,
   setWeeklyLimits,
+  setLimitOffRanges,
+  type LimitOffRange,
   type WeeklyLimits,
   dashboardDepartment,
   saveDashboardOff,
@@ -204,6 +206,30 @@ export async function saveWeeklyLimits(_prev: Result, form: FormData): Promise<R
   await setWeeklyLimits(limits as WeeklyLimits);
   revalidatePath("/", "layout");
   return { ok: "Saved." };
+}
+
+/** Dates when weekly hour limits aren't enforced, like breaks when school isn't in session (Nov 30 list, Jake). */
+export async function saveLimitOffDates(_prev: Result, form: FormData): Promise<Result> {
+  await requireRole("admin");
+  const from = form.getAll("from").map(String);
+  const to = form.getAll("to").map(String);
+  const note = form.getAll("note").map((n) => String(n).trim().slice(0, 80));
+  const day = /^\d{4}-\d{2}-\d{2}$/;
+  const ranges: LimitOffRange[] = [];
+  for (let i = 0; i < from.length; i++) {
+    if (!from[i] && !to[i]) continue;
+    if (!day.test(from[i]) || !day.test(to[i])) return { error: "Pick both a first and a last day for each row." };
+    if (to[i] < from[i]) return { error: "A last day can't come before its first day." };
+    ranges.push({ from: from[i], to: to[i], ...(note[i] ? { note: note[i] } : {}) });
+  }
+  if (ranges.length > 40) return { error: "That's more than 40 stretches. Combine some." };
+  await setLimitOffRanges(ranges);
+  await audit(
+    "settings.hours_limit_off",
+    ranges.length ? `Hour limits are off on ${ranges.length} stretch(es) of dates.` : "Hour limits are enforced on every date.",
+  );
+  revalidatePath("/", "layout");
+  return { ok: ranges.length ? "Saved. Limits aren't enforced on those dates." : "Saved. Limits are enforced on every date." };
 }
 
 /** Admin settings › Scheduling › Pay Period (moved from Payroll, 2026-11-14): how long pay periods are, and for weekly and 2-week ones, the first day of any of them. */

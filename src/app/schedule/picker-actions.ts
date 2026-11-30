@@ -36,7 +36,7 @@ export async function loadCrewPicker(eventId: number, positionId: number) {
   const hours: CrewHours = Object.fromEntries(
     ids.map((id) => {
       const p = staff.find((x) => x.id === id);
-      return [id, { week: week.get(id) ?? 0, limit: p ? personLimit(p, limits) : null }];
+      return [id, { week: week.get(id) ?? 0, limit: p ? personLimit(p, limits, dayKey(event.callTime)) : null }];
     }),
   );
   return {

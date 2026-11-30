@@ -344,14 +344,7 @@ export function NewGameForm({
                       key={h}
                       className="flex h-10 flex-1 cursor-pointer items-center justify-center rounded-lg border border-slate-300 text-sm font-medium capitalize has-[:checked]:border-brand has-[:checked]:bg-brand has-[:checked]:text-white"
                     >
-                      <input
-                        type="radio"
-                        name="homeAway"
-                        value={h}
-                        checked={homeAway === h}
-                        onChange={() => setHomeAway(h)}
-                        className="sr-only"
-                      />
+                      <input type="radio" name="homeAway" value={h} checked={homeAway === h} onChange={() => setHomeAway(h)} className="sr-only" />
                       {h}
                     </label>
                   ))}
@@ -367,7 +360,9 @@ export function NewGameForm({
                   placeholder="Football vs. Riverside"
                   className="input"
                 />
-                {!titleTyped && suggestedTitle && <span className="mt-1 block text-xs text-slate-600">Filled in from the sport and opponent. Change it if you like.</span>}
+                {!titleTyped && suggestedTitle && (
+                  <span className="mt-1 block text-xs text-slate-600">Filled in from the sport and opponent. Change it if you like.</span>
+                )}
               </label>
             </>
           )}
@@ -517,7 +512,7 @@ export function NewGameForm({
         </p>
       )}
       <div className="flex flex-wrap items-center gap-2 p-5">
-        <button className="btn-primary" disabled={!!blockedBy || saving}>
+        <button className="btn-primary" disabled={!!blockedBy || saving} data-pending={saving}>
           {saving ? "Creating…" : count > 1 ? `Create ${count} ${noun}s` : `Create ${noun}`}
         </button>
         {onCancel ? (

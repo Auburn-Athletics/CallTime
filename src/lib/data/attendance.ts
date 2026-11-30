@@ -5,6 +5,8 @@ import { getDb } from "@/db";
 import { events, people, personPhotos, positions, shifts } from "@/db/schema";
 import { rules } from "@/lib/rules";
 import { hoursBetween } from "@/lib/time";
+import { clocksIn } from "@/lib/employee-types";
+import { listPeople } from "./catalog";
 import { punchesBetween } from "./punches";
 import { isTardy, termOf, type Term } from "@/lib/tardies";
 
@@ -104,26 +106,33 @@ export async function attendanceItems(fromDay: string, toDay: string, personId?:
       )
       .orderBy(asc(shifts.startsAt)),
   ]);
-  const late: AttendanceItem[] = punches.flatMap((p) => {
-    const minutes = minutesLate(p.shiftStart, p.clockIn);
-    return minutes
-      ? [
-          {
-            kind: "late" as const,
-            personId: p.personId,
-            firstName: p.firstName,
-            lastName: p.lastName,
-            photoVersion: p.photoVersion,
-            at: p.shiftStart!,
-            title: p.title,
-            positionName: p.positionName,
-            minutes,
-            note: null,
-          },
-        ]
-      : [];
-  });
-  const missed: AttendanceItem[] = marked.map(({ attendance, ...m }) => ({ ...m, kind: attendance!, minutes: null }));
+  // Full-time staff don't clock in, so they're never late or marked (Nov 30 list, Jake).
+  const staff = new Map((await listPeople({ includeInactive: true })).map((p) => [p.id, p.type]));
+  const clocks = (id: number) => clocksIn(staff.get(id));
+  const late: AttendanceItem[] = punches
+    .filter((p) => clocks(p.personId))
+    .flatMap((p) => {
+      const minutes = minutesLate(p.shiftStart, p.clockIn);
+      return minutes
+        ? [
+            {
+              kind: "late" as const,
+              personId: p.personId,
+              firstName: p.firstName,
+              lastName: p.lastName,
+              photoVersion: p.photoVersion,
+              at: p.shiftStart!,
+              title: p.title,
+              positionName: p.positionName,
+              minutes,
+              note: null,
+            },
+          ]
+        : [];
+    });
+  const missed: AttendanceItem[] = marked
+    .filter((m) => clocks(m.personId))
+    .map(({ attendance, ...m }) => ({ ...m, kind: attendance!, minutes: null }));
   return [...late, ...missed].sort((a, b) => b.at.localeCompare(a.at));
 }
 

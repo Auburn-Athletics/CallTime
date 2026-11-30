@@ -1,16 +1,16 @@
 "use server";
 
 import { and, asc, eq, gt, gte, inArray, isNull, lt, max } from "drizzle-orm";
-import { inDepartment, requireHere } from "@/lib/department";
+import { departmentForNew, inDepartment, requireHere } from "@/lib/department";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { events, people, positions, shifts, unavailability } from "@/db/schema";
+import { events, people, positions, publishRequests, shifts, unavailability } from "@/db/schema";
 import { blockedDuring, coverage, eligibleByPosition, getEvent, listEvents } from "@/lib/data";
 import { audit } from "@/lib/audit";
-import { notify } from "@/lib/notify";
+import { notify, notifyAdmins } from "@/lib/notify";
 import type { TemplateShift } from "@/lib/notify-templates";
-import { canManageGames, deleteCheck, isAdmin, publishCheck, requireRole, type Viewer } from "@/lib/permissions";
+import { canManageGames, canSchedule, deleteCheck, isAdmin, publishCheck, requirePower, requireRole, type Viewer } from "@/lib/permissions";
 import { checkSchedule } from "@/lib/schedule-check";
 import { addDays, formatDay, formatShortDay, formatTime, nowLocal, toDate, today, weekStart } from "@/lib/time";
 
@@ -84,12 +84,10 @@ export async function deleteGames(input: { eventIds: number[]; what: string }): 
   const eventIds = ids.parse(input.eventIds);
   const what = z.enum(["games", "crew"]).parse(input.what);
   if (!eventIds.length) return { count: 0 };
+  // Delete Schedule is for administrators only (Nov 30 list, Jake). A scheduler deletes one training from its page.
+  await requireRole("admin");
   await needGames(eventIds);
   const db = await getDb();
-  // Schedulers delete only the trainings they oversee (Nov 27 list, Jake).
-  const mayDelete = await deleteCheck(await requireRole("scheduler"));
-  const kinds = await db.select({ showTypeId: events.showTypeId }).from(events).where(inArray(events.id, eventIds));
-  if (!kinds.every((k) => mayDelete(k.showTypeId))) throw new Error("As a scheduler, you can delete only the trainings you oversee.");
   const titles = await db.select({ title: events.title, callTime: events.callTime }).from(events).where(inArray(events.id, eventIds));
   const list = titles.map((t) => `${t.title} (${formatShortDay(t.callTime)})`).join(", ");
   if (what === "games") {
@@ -268,16 +266,111 @@ export async function unpublishedRange(): Promise<{ from: string; to: string } |
   return row?.last ? { from, to: row.last.slice(0, 10) } : null;
 }
 
+/** Check Schedule's first look in one round trip (Nov 30 list, Jake: it was two): the unpublished range and its check. */
+export async function checkUnpublished() {
+  const range = await unpublishedRange();
+  if (!range) return { range: null, result: null };
+  return { range, result: await scheduleCheck({ from: range.from, to: addDays(range.to, 1) }) };
+}
+
 /** Check Schedule (Jake, 2026-10-20): what to fix in [from, to) before publishing. Schedulers see their own show types. */
 export async function scheduleCheck(input: { from: string; to: string }) {
   const v = await requireRole("scheduler");
   return checkSchedule(day.parse(input.from), day.parse(input.to), isAdmin(v) ? undefined : v.showTypeIds);
 }
 
+/** One game and position with unpublished shifts, a line in the Publish list (Nov 30 list, Jake). */
+export type PublishItem = { key: string; title: string; positionName: string; day: string; startsAt: string; shiftIds: number[]; people: number };
+
 export async function publishPreview(input: { from: string; to: string }) {
   const v = await requireRole("scheduler");
-  const rows = await unpublished(day.parse(input.from), day.parse(input.to), v);
-  return { shifts: rows.length, people: new Set(rows.map((r) => r.personId).filter(Boolean)).size, limited: !isAdmin(v) };
+  const from = day.parse(input.from);
+  const to = day.parse(input.to);
+  const rows = await unpublished(from, to, v);
+  const byKey = new Map<string, PublishItem & { who: Set<number> }>();
+  for (const r of rows) {
+    const key = `${r.eventId}-${r.positionId}`;
+    const item = byKey.get(key) ?? {
+      key,
+      title: r.title,
+      positionName: r.positionName,
+      day: r.startsAt.slice(0, 10),
+      startsAt: r.startsAt,
+      shiftIds: [],
+      people: 0,
+      who: new Set<number>(),
+    };
+    item.shiftIds.push(r.id);
+    if (r.personId) item.who.add(r.personId);
+    byKey.set(key, item);
+  }
+  const items = [...byKey.values()].map(({ who, ...i }) => ({ ...i, people: who.size })).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  // What a scheduler can't publish but could ask an administrator to: the rest of their unpublished shifts in these dates.
+  const mine = isAdmin(v) ? [] : (await unpublishedAll(from, to)).filter((r) => canSchedule(v, r.showTypeId, r.positionId));
+  const mayNot = mine.length - rows.length;
+  return {
+    shifts: rows.length,
+    people: new Set(rows.map((r) => r.personId).filter(Boolean)).size,
+    limited: !isAdmin(v),
+    items,
+    needsAdmin: Math.max(0, mayNot),
+  };
+}
+
+/** A scheduler telling the administrators the stretch of schedule they finished is ready for them to publish. */
+export async function requestPublish(input: { from: string; to: string; note?: string }): Promise<{ ok?: string; error?: string }> {
+  const v = await requireRole("scheduler");
+  if (isAdmin(v)) return { error: "Administrators publish from the Publish button." };
+  const from = day.parse(input.from);
+  const to = day.parse(input.to);
+  const may = await publishCheck(v);
+  const theirs = (await unpublishedAll(from, to)).filter((r) => canSchedule(v, r.showTypeId, r.positionId) && !may(r.showTypeId, r.positionId));
+  if (!theirs.length) return { error: "Nothing in those dates is waiting on an administrator." };
+  const note =
+    z
+      .string()
+      .trim()
+      .max(500)
+      .safeParse(input.note ?? "").data || null;
+  const db = await getDb();
+  const departmentId = await departmentForNew();
+  const now = nowLocal();
+  // One open request per scheduler: asking again updates it instead of stacking up.
+  const [open] = await db
+    .select({ id: publishRequests.id })
+    .from(publishRequests)
+    .where(and(eq(publishRequests.requesterId, v.id), eq(publishRequests.departmentId, departmentId), isNull(publishRequests.doneAt)));
+  if (open) await db.update(publishRequests).set({ fromDay: from, toDay: to, note, createdAt: now }).where(eq(publishRequests.id, open.id));
+  else await db.insert(publishRequests).values({ departmentId, requesterId: v.id, fromDay: from, toDay: to, note, createdAt: now });
+  const range = from === to ? formatShortDay(`${from} 00:00:00`) : `${formatShortDay(`${from} 00:00:00`)} – ${formatShortDay(`${to} 00:00:00`)}`;
+  await audit(
+    "schedule.publish_requested",
+    `asked an administrator to publish ${theirs.length} ${theirs.length === 1 ? "shift" : "shifts"} (${range}).`,
+    {},
+    v,
+  );
+  await notifyAdmins(
+    "changed",
+    {
+      subject: `${v.name} is ready to publish`,
+      text: `${v.name} finished ${range} and asked you to publish it: ${theirs.length} unpublished ${theirs.length === 1 ? "shift" : "shifts"}.${note ? `\nNote: ${note}` : ""}\n\nOpen Requests › Ready to Publish on your Dashboard.`,
+    },
+    v.id,
+  );
+  revalidatePath("/", "layout");
+  return { ok: "Asked the administrators to publish it." };
+}
+
+/** An administrator clearing a Ready to Publish request. */
+export async function dismissPublishRequest(_prev: unknown, form: FormData): Promise<{ ok?: string; error?: string }> {
+  await requirePower("publish");
+  const id = z.coerce.number().int().positive().safeParse(form.get("id")).data;
+  if (!id) return { error: "That request is gone." };
+  await requireHere(publishRequests, id);
+  const db = await getDb();
+  await db.update(publishRequests).set({ doneAt: nowLocal() }).where(eq(publishRequests.id, id));
+  revalidatePath("/", "layout");
+  return { ok: "Request dismissed." };
 }
 
 /**
@@ -285,12 +378,13 @@ export async function publishPreview(input: { from: string; to: string }) {
  * published (visible on the crew's My schedule pages), and each person on one
  * gets a notification listing their new or changed shifts.
  */
-export async function publishSchedule(input: { from: string; to: string }) {
+export async function publishSchedule(input: { from: string; to: string; exclude?: number[] }) {
   const from = day.parse(input.from);
   const to = day.parse(input.to);
+  const skip = new Set(ids.parse(input.exclude ?? []));
   // Administrators publish everything; schedulers only their trainings and Office Hours (Jake, 2026-10-21).
   const v = await requireRole("scheduler");
-  const rows = await unpublished(from, to, v);
+  const rows = (await unpublished(from, to, v)).filter((r) => !skip.has(r.id));
   const range = `${formatShortDay(`${from} 00:00:00`)} – ${formatShortDay(`${addDays(to, -1)} 00:00:00`)}`;
   return publishRows(rows, `Your schedule for ${range} is posted`, v.name);
 }
@@ -397,8 +491,14 @@ async function openShiftOffers(open: { eventId: number; positionId: number }[]) 
   return out;
 }
 
-/** Unpublished shifts in [from, to) that this person may publish (a scheduler: their trainings and Office Hours). */
+/** Unpublished shifts in [from, to) that this person may publish (a scheduler: the trainings they oversee). */
 async function unpublished(from: string, to: string, v: Viewer) {
+  const may = await publishCheck(v);
+  return (await unpublishedAll(from, to)).filter((r) => may(r.showTypeId, r.positionId));
+}
+
+/** Every unpublished shift in [from, to) in this department, whoever may publish it. */
+async function unpublishedAll(from: string, to: string) {
   const db = await getDb();
   const rows = await db
     .select({
@@ -430,8 +530,7 @@ async function unpublished(from: string, to: string, v: Viewer) {
       ),
     )
     .orderBy(asc(shifts.startsAt));
-  const may = await publishCheck(v);
-  return rows.filter((r) => may(r.showTypeId, r.positionId));
+  return rows;
 }
 
 async function needGames(eventIds: number[]) {

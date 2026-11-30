@@ -25,6 +25,7 @@ import { showColor } from "@/lib/show-colors";
 import { addDays, dateLocale, dayKey, formatDay, formatShortDay, formatTime, toDate, today, weekdayHeaders, weekStart } from "@/lib/time";
 import { Suspense } from "react";
 import { PhoneDefaultView } from "./phone-view";
+import { isTrainingType } from "@/lib/positions";
 import { can, canManageGames, canSchedule, isAdmin, publishCheck, requirePage } from "@/lib/permissions";
 
 export const metadata = { title: "Schedule" };
@@ -60,7 +61,7 @@ function spanOf(view: View, search: Search): Span | null {
 const MAX_TIMELINE_DAYS = 92;
 const isDay = (v?: string) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
-type Search = { view?: string; date?: string; from?: string; to?: string; f?: string; person?: string; span?: string };
+type Search = { publish?: string; view?: string; date?: string; from?: string; to?: string; f?: string; person?: string; span?: string };
 
 /** The date range a view covers: [from, to). */
 function rangeFor(view: View, date: string, search: Search): { from: string; to: string } {
@@ -187,7 +188,8 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   };
 
   // Show types the viewer can add games for, so Add shift and each cell's + can start a new game.
-  const newGameTypes = showTypes.filter((t) => canManageGames(viewer, t.id));
+  // Schedulers add trainings, not games (Nov 30 list, Jake), so they're offered only the training show types.
+  const newGameTypes = showTypes.filter((t) => canManageGames(viewer, t.id) && (isAdmin(viewer) || isTrainingType(t)));
   const allPositions = newGameTypes.length ? (crew?.[0] ?? (await listPositions())) : [];
 
   // Printed schedules say what they're narrowed to, since the filters don't print.
@@ -224,6 +226,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
               showTypes={newGameTypes}
               days={view === "day" ? [date] : daysIn(from, to)}
               showTypeId={showId}
+              trainingOnly={!isAdmin(viewer)}
               primary
             />
             {/* On phones Coverage and Check Schedule move into Tools, so the shifts start on the first screen (Jake, 2026-11-13). */}
@@ -238,8 +241,17 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
               to={to}
               showTypes={showTypes.map(({ id, name, color }) => ({ id, name, color }))}
               unpublished={allEvents.reduce((n, e) => n + e.shifts.filter((s) => !s.publishedAt && mayPublish(e.showTypeId, s.positionId)).length, 0)}
-              canPublish={!limitedPublisher || allEvents.some((e) => e.shifts.some((s) => !s.publishedAt && mayPublish(e.showTypeId, s.positionId)))}
-              publishLabel={limitedPublisher ? "Publish Trainings" : "Publish"}
+              canDelete={isAdmin(viewer)}
+              // Schedulers open it for anything of theirs that's unpublished: they publish trainings, and ask an
+              // administrator to publish games (Nov 30 list, Jake).
+              canPublish={
+                !limitedPublisher || allEvents.some((e) => e.shifts.some((s) => !s.publishedAt && canSchedule(viewer, e.showTypeId, s.positionId)))
+              }
+              publishLabel={limitedPublisher ? "Ready to Publish" : "Publish"}
+              openPublish={(() => {
+                const [f, t] = (search.publish ?? "").split("_");
+                return isDay(f) && isDay(t) && (isAdmin(viewer) || viewer.powers.has("publish")) ? { from: f, to: t } : null;
+              })()}
               exportQuery={new URLSearchParams(
                 Object.entries({ from, to, f: search.f, person: focus ? String(focus.id) : undefined }).filter((e): e is [string, string] => !!e[1]),
               ).toString()}

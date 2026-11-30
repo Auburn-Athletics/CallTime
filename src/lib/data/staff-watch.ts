@@ -34,7 +34,7 @@ export async function closeToHourLimits(day: string): Promise<CloseToLimit[]> {
     day,
   );
   return active
-    .map((p) => ({ person: p, hours: hours.get(p.id) ?? 0, limit: personLimit(p, limits) }))
+    .map((p) => ({ person: p, hours: hours.get(p.id) ?? 0, limit: personLimit(p, limits, day) }))
     .filter((x): x is CloseToLimit => x.limit != null && x.hours > 0 && x.hours >= x.limit - CLOSE_TO_LIMIT_HOURS)
     .sort((a, b) => b.hours / b.limit - a.hours / a.limit || a.person.lastName.localeCompare(b.person.lastName));
 }

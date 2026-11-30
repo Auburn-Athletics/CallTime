@@ -117,6 +117,12 @@ export function formatShortDay(local: string): string {
   return timePrefs().dateFormat === "dmy" ? `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}` : `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
 }
 
+/**
+ * A moment as "Oct 14, 2:30p" in the department's time zone and 12/24-hour choice (Nov 30 list, Jake: times match everywhere).
+ * Use it for a real instant (a Slack message, "now"); stored wall-clock times are already in the department's zone.
+ */
+export const formatStamp = (local: string) => `${formatShortDay(local)}, ${formatTime(local)}`;
+
 /** A date in figures in the chosen format: 10/14/2026, 14/10/2026 or 2026-10-14. */
 export function formatNumericDate(local: string, withYear = true): string {
   const [y, m, d] = local.slice(0, 10).split("-");

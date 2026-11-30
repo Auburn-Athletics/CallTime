@@ -11,8 +11,11 @@ import {
   gamesInRange,
   publishPreview,
   publishSchedule,
+  requestPublish,
+  checkUnpublished,
   scheduleCheck,
   unpublishedRange,
+  type PublishItem,
   type ToolGame,
 } from "@/app/schedule/tools-actions";
 import { CHECK_KINDS, type CheckIssue } from "@/lib/check-kinds";
@@ -485,16 +488,19 @@ function CheckDialog({
   const [result, setResult] = useState<CheckResult | null>(null);
   // Today through the last unpublished shift; until it's known, nothing is checked.
   const [ahead, setAhead] = useState<{ from: string; to: string } | null | undefined>(auto ? undefined : null);
+  // The first check comes back with the range, so opening Check Schedule is one trip to the server, not two.
+  const first = useRef<{ key: string; result: CheckResult } | null>(null);
   useEffect(() => {
     if (!auto) return;
     let stale = false;
-    unpublishedRange()
+    checkUnpublished()
       .then((r) => {
         if (stale) return;
-        setAhead(r);
-        if (r) {
-          setFrom(r.from);
-          setLast(r.to);
+        if (r.range && r.result) first.current = { key: `${r.range.from}|${nextDay(r.range.to)}`, result: r.result };
+        setAhead(r.range);
+        if (r.range) {
+          setFrom(r.range.from);
+          setLast(r.range.to);
         }
       })
       .catch(() => !stale && setAhead(null));
@@ -514,6 +520,12 @@ function CheckDialog({
   useEffect(() => {
     if (!open || !valid || !ready) return;
     let stale = false;
+    const primed = first.current?.key === `${from}|${nextDay(last)}` ? first.current : null;
+    first.current = null;
+    if (primed) {
+      setResult(primed.result);
+      return;
+    }
     setResult(null);
     scheduleCheck({ from, to: nextDay(last) }).then((r) => !stale && setResult(r));
     return () => {
@@ -559,7 +571,13 @@ function CheckDialog({
         {!valid && ready ? (
           <p className="text-sm text-slate-500">Pick a start date on or before the end date.</p>
         ) : !result ? (
-          <p className="rounded-lg bg-slate-50 px-3 py-3 text-sm text-slate-500">Checking…</p>
+          <p className="rounded-lg bg-slate-50 px-3 py-3 text-sm text-slate-500" role="status">
+            <span
+              className="mr-2 inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-r-transparent align-[-0.15em]"
+              aria-hidden
+            />
+            Checking…
+          </p>
         ) : !result.issues.length ? (
           <p className="rounded-lg bg-emerald-50 px-3 py-3 text-sm text-emerald-800" role="status">
             All clear. {result.games} {result.games === 1 ? "game" : "games"} checked and nothing needs fixing
@@ -647,9 +665,14 @@ function PublishDialog({
   const router = useRouter();
   const [from, setFrom] = useState(initialFrom);
   const [last, setLast] = useState(initialTo);
-  const [preview, setPreview] = useState<{ shifts: number; people: number; limited: boolean } | null>(null);
+  const [preview, setPreview] = useState<{ shifts: number; people: number; limited: boolean; items: PublishItem[]; needsAdmin: number } | null>(null);
   const [result, setResult] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  // Games and positions left out of this publish (Nov 30 list, Jake): the list under the dates lets them be unchecked.
+  const [skipped, setSkipped] = useState<Set<string>>(new Set());
+  const [note, setNote] = useState("");
+  const [asking, startAsking] = useTransition();
+  const [asked, setAsked] = useState(false);
   const valid = !!from && !!last && last >= from;
   const end = valid ? new Date(Date.parse(`${last}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10) : "";
   // Quick picks besides the week on screen (Nov 27 list, Jake): the month, one day, or everything unpublished.
@@ -674,16 +697,38 @@ function PublishDialog({
   useEffect(() => {
     if (!open || !valid) return;
     let stale = false;
-    publishPreview({ from, to: end }).then((p) => !stale && setPreview(p));
+    publishPreview({ from, to: end }).then((p) => {
+      if (stale) return;
+      setPreview(p);
+      // New dates start with everything listed checked.
+      setSkipped(new Set());
+    });
     scheduleCheck({ from, to: end }).then((c) => !stale && setProblems(c.issues.length));
     return () => {
       stale = true;
     };
   }, [open, from, end, valid, result]);
 
+  const items = preview?.items ?? [];
+  const chosen = items.filter((i) => !skipped.has(i.key));
+  const chosenShifts = chosen.reduce((n, i) => n + i.shiftIds.length, 0);
+  const toggle = (key: string) =>
+    setSkipped((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+  const ask = () =>
+    startAsking(async () => {
+      const r = await requestPublish({ from, to: last, note });
+      if (r.error) return toast(r.error, "error");
+      setAsked(true);
+      toast(r.ok ?? "Asked the administrators to publish it.");
+      dialogRef.current?.close();
+    });
   const run = () =>
     startTransition(async () => {
-      const r = await publishSchedule({ from, to: end });
+      const r = await publishSchedule({ from, to: end, exclude: items.filter((i) => skipped.has(i.key)).flatMap((i) => i.shiftIds) });
       if (r.shifts > 0) celebrate("onair");
       const text =
         r.shifts === 0
@@ -706,7 +751,7 @@ function PublishDialog({
         </p>
         {preview?.limited && (
           <p className="rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900">
-            As a scheduler, you publish only the trainings you oversee. An administrator publishes the rest.
+            As a scheduler, you publish only the trainings you oversee. Games go to an administrator: tell them when you&rsquo;re ready.
           </p>
         )}
         <div className="flex flex-wrap gap-3">
@@ -742,8 +787,62 @@ function PublishDialog({
           <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm" role="status">
             {preview.shifts === 0
               ? "Everything in these dates is already published."
-              : `${preview.shifts} new or changed ${preview.shifts === 1 ? "shift" : "shifts"} · ${preview.people} ${preview.people === 1 ? "person" : "people"} to notify`}
+              : `${chosenShifts} of ${preview.shifts} new or changed ${preview.shifts === 1 ? "shift" : "shifts"} will be published.`}
           </p>
+        )}
+        {valid && !result && items.length > 0 && (
+          <fieldset className="rounded-xl border border-slate-200">
+            <legend className="sr-only">What to publish</legend>
+            <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-2 text-xs">
+              <span className="font-semibold text-slate-700">
+                {chosen.length} of {items.length} selected
+              </span>
+              <span className="flex gap-3">
+                <button type="button" className="font-medium text-brand hover:underline" onClick={() => setSkipped(new Set())}>
+                  Select All
+                </button>
+                <button type="button" className="font-medium text-brand hover:underline" onClick={() => setSkipped(new Set(items.map((i) => i.key)))}>
+                  Select None
+                </button>
+              </span>
+            </div>
+            <ul className="max-h-60 divide-y divide-slate-100 overflow-y-auto text-sm">
+              {items.map((i) => (
+                <li key={i.key}>
+                  <label className="flex cursor-pointer items-start gap-2.5 px-3 py-2 hover:bg-slate-50">
+                    <input type="checkbox" className="mt-1" checked={!skipped.has(i.key)} onChange={() => toggle(i.key)} />
+                    <span className="min-w-0 flex-1">
+                      <span className="font-medium">{i.title}</span>
+                      <span className="text-slate-600"> · {i.positionName}</span>
+                      <span className="block text-xs text-slate-500">
+                        {shortDay(i.day)} · {i.shiftIds.length} {i.shiftIds.length === 1 ? "shift" : "shifts"}
+                        {i.people ? ` · ${i.people} ${i.people === 1 ? "person" : "people"}` : " · no one picked yet"}
+                      </span>
+                    </span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </fieldset>
+        )}
+        {valid && !result && !!preview?.needsAdmin && (
+          <div className="space-y-2 rounded-lg bg-slate-50 px-3 py-3 text-sm">
+            <p>
+              {preview.needsAdmin} more {preview.needsAdmin === 1 ? "shift here is" : "shifts here are"} for an administrator to publish. Ready? Ask
+              them to.
+            </p>
+            <input
+              className="input"
+              maxLength={500}
+              placeholder="Add a note (optional)"
+              aria-label="Note for the administrators"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+            <button type="button" className="btn-secondary btn-sm" disabled={asking || asked} data-pending={asking} onClick={ask}>
+              {asked ? "Asked" : asking ? "Asking…" : "Ask an Administrator to Publish"}
+            </button>
+          </div>
         )}
         {valid && !result && !!problems && (
           <p className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
@@ -763,8 +862,8 @@ function PublishDialog({
         <button type="button" className="btn-secondary" onClick={() => dialogRef.current?.close()}>
           {result ? "Done" : "Cancel"}
         </button>
-        <button type="button" className="btn-primary" disabled={!valid || pending || !preview?.shifts} onClick={run}>
-          {pending ? "Publishing…" : preview?.people ? `Publish and notify ${preview.people}` : "Publish"}
+        <button type="button" className="btn-primary" disabled={!valid || pending || !chosenShifts} data-pending={pending} onClick={run}>
+          {pending ? "Publishing…" : chosenShifts ? `Publish ${chosenShifts} ${chosenShifts === 1 ? "Shift" : "Shifts"}` : "Publish"}
         </button>
       </div>
     </Dialog>
@@ -791,9 +890,15 @@ export function ScheduleTools({
   showTypes,
   unpublished,
   canPublish,
+  canDelete = true,
   publishLabel = "Publish",
   exportQuery,
+  openPublish,
 }: {
+  /** Delete Schedule is for administrators (Nov 30 list, Jake). */
+  canDelete?: boolean;
+  /** Opens Publish on these dates when the page loads, from a Ready to Publish request. */
+  openPublish?: { from: string; to: string } | null;
   /** The dates, filter and employee in view, for Save as PDF and Export Schedule. */
   exportQuery: string;
   date: string;
@@ -838,6 +943,11 @@ export function ScheduleTools({
     setOpened(which);
   };
   const close = () => setOpened(null);
+  useEffect(() => {
+    if (openPublish) show("publish", openPublish);
+    // Once, when the page opens with a request's dates.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const lastDay = new Date(Date.parse(`${to}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 
@@ -919,14 +1029,16 @@ export function ScheduleTools({
             <Link href="/schedule/import" role="menuitem" className="block w-full px-4 py-2 text-left text-sm hover:bg-slate-50">
               Import Schedule
             </Link>
-            <button
-              type="button"
-              role="menuitem"
-              className="block w-full px-4 py-2 text-left text-sm text-red-700 hover:bg-red-50"
-              onClick={() => show("delete")}
-            >
-              Delete Schedule
-            </button>
+            {canDelete && (
+              <button
+                type="button"
+                role="menuitem"
+                className="block w-full px-4 py-2 text-left text-sm text-red-700 hover:bg-red-50"
+                onClick={() => show("delete")}
+              >
+                Delete Schedule
+              </button>
+            )}
           </div>
         )}
       </div>

@@ -11,6 +11,31 @@ export const CHANGES: Change[] = [
   {
     date: "2026-11-30",
     for: "admin",
+    text: "Weekly hour limits are now enforced when a crew is saved: no one is put on a shift that takes them over. Admin settings › Scheduling › Weekly Hour Limits has Dates Without Limits for breaks when school isn't in session. Full-time staff don't clock in, so they never show as missing, late or without a clock-in on the Game Day Board, Fix Before Payroll or any report.",
+  },
+  {
+    date: "2026-11-30",
+    for: "scheduler",
+    text: "Select Crew saves faster, and clicking a name adds or takes off that person. Someone a shift would put over their weekly limit shows greyed out with the reason.",
+  },
+  {
+    date: "2026-11-30",
+    for: "admin",
+    text: "Ready to Publish: when a scheduler finishes a stretch of schedule, they ask you to publish it and it shows under Requests. Approve on a Shift Swap is greyed out, with the reason, when the trade can't happen. Publishing lists every game and position so you can uncheck any you want to hold back. Delete Schedule is yours alone.",
+  },
+  {
+    date: "2026-11-30",
+    for: "scheduler",
+    text: "Add Game is now Add Training for schedulers, and the window offers only trainings. Delete Schedule is gone from your Tools menu. You publish the trainings you oversee, and ask an administrator to publish the rest with one button in Publish.",
+  },
+  {
+    date: "2026-11-30",
+    for: "all",
+    text: "Games that aren't published yet no longer show on Game Day Weather. Times everywhere (Slack posts, the Live updated time, the seen eye) follow the department's time zone and 12 or 24-hour choice. Saving availability closes its window and confirms with a message, Check Schedule opens faster, and approvals on Leave, Time Sheets and Staff confirm with a message.",
+  },
+  {
+    date: "2026-11-30",
+    for: "admin",
     text: "Administrators and schedulers choose how they sign in: Profile › Sign-In › How I Sign In. Pick a password then an emailed code (the default), a password then your authenticator app, or Face ID only.",
   },
   {

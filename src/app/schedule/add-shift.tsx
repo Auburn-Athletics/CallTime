@@ -5,6 +5,7 @@ import { addPositionShifts } from "@/app/actions";
 import { CrewPicker } from "@/components/crew-picker";
 import { NewGameForm } from "@/components/new-game-form";
 import type { ShowTypeWithPositions } from "@/lib/data";
+import { isTrainingType } from "@/lib/positions";
 import { today } from "@/lib/time";
 import { loadCrewPicker, type CrewPickerData } from "./picker-actions";
 import { XIcon } from "@/components/ui";
@@ -34,6 +35,7 @@ export function AddShift({
   showTypeId,
   compact,
   primary,
+  trainingOnly: trainingOnlyProp,
 }: {
   games: AddShiftGame[];
   positions: { id: number; name: string }[];
@@ -48,7 +50,10 @@ export function AddShift({
   compact?: boolean;
   /** The Add shift button in the Schedule header, in the main button style. */
   primary?: boolean;
+  /** Schedulers add trainings only (Nov 30 list, Jake): the button says so, and the window offers just trainings. */
+  trainingOnly?: boolean;
 }) {
+  const trainingOnly = trainingOnlyProp ?? (showTypes.length > 0 && !showTypes.some((t) => !isTrainingType(t)));
   // The + Add Game button starts a game on today, or the first day showing.
   const [pickedDay] = useState(day ?? (days.includes(today()) ? today() : days[0]));
   const choices = games.filter((g) => g.day === pickedDay);
@@ -95,7 +100,7 @@ export function AddShift({
         </button>
       ) : (
         <button type="button" onClick={() => setOpen("game")} className={primary ? "btn-primary" : "btn-secondary"}>
-          + Add Game
+          {trainingOnly ? "+ Add Training" : "+ Add Game"}
         </button>
       )}
       {open === "shift" && (
@@ -109,7 +114,7 @@ export function AddShift({
                     {g.label}
                   </option>
                 ))}
-                {showTypes.length > 0 && <option value={NEW_GAME}>New game on this day…</option>}
+                {showTypes.length > 0 && <option value={NEW_GAME}>{trainingOnly ? "New training on this day…" : "New game on this day…"}</option>}
               </select>
             </label>
             {game ? (
@@ -150,14 +155,20 @@ export function AddShift({
             <button type="button" onClick={() => setOpen(false)} className="btn-secondary">
               Cancel
             </button>
-            <button type="button" onClick={submit} disabled={(!!game && !allowed.some((p) => p.id === pos)) || pending} className="btn-primary">
+            <button
+              type="button"
+              onClick={submit}
+              disabled={(!!game && !allowed.some((p) => p.id === pos)) || pending}
+              data-pending={pending}
+              className="btn-primary"
+            >
               {!game ? "Next" : pending ? "Adding…" : "Add Shift"}
             </button>
           </div>
         </Modal>
       )}
       {open === "game" && (
-        <Modal title="New Game" close={() => setOpen(false)} wide>
+        <Modal title={trainingOnly ? "New Training" : "New Game"} close={() => setOpen(false)} wide>
           <NewGameForm
             day={pickedDay}
             showTypes={showTypes}

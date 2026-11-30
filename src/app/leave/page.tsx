@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { approveLeave, denyLeave } from "@/app/actions";
+import { ToastForm } from "@/components/toast-form";
 import { ConfirmButton } from "@/components/confirm-button";
 import { RequestLeave } from "@/components/leave-request";
 import { Avatar, Empty, PageHeader } from "@/components/ui";
@@ -41,7 +42,9 @@ export default async function LeavePage() {
       <PageHeader
         title="Leave"
         subtitle={
-          admin ? "Requests go to administrators. Approved leave marks the person unavailable." : "Your leave requests. An administrator approves them."
+          admin
+            ? "Requests go to administrators. Approved leave marks the person unavailable."
+            : "Your leave requests. An administrator approves them."
         }
         actions={
           admin ? (
@@ -62,14 +65,14 @@ export default async function LeavePage() {
               <LeaveCard key={r.id} r={r} showNotes={admin || r.personId === me.id}>
                 {admin && (
                   <>
-                    <form action={denyLeave}>
+                    <ToastForm action={denyLeave} message="Leave denied.">
                       <input type="hidden" name="id" value={r.id} />
                       <button className="btn-secondary">Deny</button>
-                    </form>
-                    <form action={approveLeave}>
+                    </ToastForm>
+                    <ToastForm action={approveLeave} message="Leave approved.">
                       <input type="hidden" name="id" value={r.id} />
                       <button className="btn-primary">Approve</button>
-                    </form>
+                    </ToastForm>
                   </>
                 )}
               </LeaveCard>

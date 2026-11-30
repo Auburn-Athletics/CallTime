@@ -1232,3 +1232,24 @@ export const workHistory = pgTable(
     index("work_history_batch").on(t.batch),
   ],
 );
+
+/**
+ * Ready to Publish (Nov 30 list, Jake): a scheduler asks an administrator to publish a stretch of schedule they
+ * can't publish themselves (games). Open until `doneAt` is set.
+ */
+export const publishRequests = pgTable(
+  "publish_requests",
+  {
+    id: serial("id").primaryKey(),
+    departmentId: departmentId(),
+    requesterId: integer("requester_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    fromDay: varchar("from_day", { length: 10 }).notNull(),
+    toDay: varchar("to_day", { length: 10 }).notNull(),
+    note: text("note"),
+    createdAt: localTime("created_at").notNull(),
+    doneAt: localTime("done_at"),
+  },
+  (t) => [index("publish_requests_open").on(t.departmentId, t.doneAt)],
+);

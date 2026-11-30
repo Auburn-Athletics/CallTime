@@ -90,7 +90,7 @@ export async function buildWeekAhead(from: string, days: number, appUrl = proces
   );
   const close = features().hourLimits
     ? active
-        .map((p) => ({ p, limit: personLimit(p, limits), hours: hours.get(p.id) ?? 0 }))
+        .map((p) => ({ p, limit: personLimit(p, limits, from), hours: hours.get(p.id) ?? 0 }))
         .filter((x) => x.limit != null && x.hours > 0 && x.hours >= x.limit - CLOSE_HOURS)
         .sort((a, b) => b.hours / b.limit! - a.hours / a.limit! || a.p.lastName.localeCompare(b.p.lastName))
     : [];
