@@ -127,6 +127,8 @@ export const people = pgTable(
     showBirthday: boolean("show_birthday").notNull().default(false),
     // When they agreed to location checks for automatic clock-out (null: never asked or said no).
     locationConsentAt: localTime("location_consent_at"),
+    // Tab tips put away (Got It or Hide All Tips), remembered for the person, not the device (Nov 27 list, Jake).
+    tipsHiddenAt: localTime("tips_hidden_at"),
     // Students' expected graduation (stored as the first of that month).
     graduationDate: date("graduation_date", { mode: "string" }),
     // The day they signed up or were added; schedulers can correct it for people

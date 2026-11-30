@@ -131,7 +131,7 @@ describe("PCR-C games", () => {
     }
     const to = await redirectOf(createEvent(form(all)));
     const { getEvent } = await import("@/lib/data");
-    return (await getEvent(Number(to.split("/").pop())))!;
+    return (await getEvent(Number(to.split("/").pop()!.split("?")[0])))!;
   };
   const crewOf = (g: { shifts: { positionName: string }[] }) =>
     g.shifts.reduce<Record<string, number>>((m, s) => ({ ...m, [s.positionName]: (m[s.positionName] ?? 0) + 1 }), {});

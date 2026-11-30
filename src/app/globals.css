@@ -492,6 +492,29 @@ html[data-theme="dark"] :is(.input:focus, .focus-visible\:outline-brand:focus-vi
 }
 
 /*
+ * Readability (Nov 27 list, Jake): small text was too small and too light on schedule cards, time clock tables and
+ * the tiny all-caps labels (CREW, CALENDAR). Light gray text gets the next darker gray (each passes 4.5:1, in both
+ * themes, since dark mode flips the grays), small text in tables is a size up, and all-caps labels are bigger and darker.
+ */
+.text-slate-400 {
+  color: var(--color-slate-500);
+}
+table .text-xs {
+  font-size: 0.8125rem;
+  line-height: 1.15rem;
+}
+table .text-slate-500 {
+  color: var(--color-slate-600);
+}
+.uppercase:is(.text-xs, .text-\[11px\]):is(.text-slate-400, .text-slate-500) {
+  font-size: 0.8125rem;
+  color: var(--color-slate-600);
+}
+.text-\[10px\] {
+  font-size: 11px;
+}
+
+/*
  * A form that's saving (src/components/submit-guard.tsx, 2026-10-25): its buttons dim and
  * can't be sent again, and a thin bar runs along the top of the screen until the save is done.
  */

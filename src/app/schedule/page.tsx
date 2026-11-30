@@ -406,64 +406,80 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
           {view === "month" && (
             <MonthView days={daysIn(from, to)} month={date.slice(0, 7)} byDay={byDay} typeById={typeById} showId={showId} focused={!!focus} />
           )}
-          {view === "positions" &&
-            crew &&
-            !noShifts &&
-            chunks.map((days) => {
-              const inWeek = events.filter((e) => days.includes(dayKey(e.callTime)));
-              return (
+          {/* Phones get the day-by-day list instead of the wide week grid (Nov 27 list, Jake); tablets and up keep the grid. */}
+          {(view === "positions" || view === "employees") && crew && !noShifts && (
+            <div className="sm:hidden print:hidden">
+              <p className="mb-2 text-xs text-slate-600">
+                Showing the list on a phone. Turn your phone sideways or use a bigger screen for the grid.
+              </p>
+              <ListView
+                days={daysIn(from, to)}
+                events={focus ? events.filter((e) => e.shifts.some((s) => s.personId === focus.id)) : events}
+                typeById={typeById}
+                canPick={canPick}
+              />
+            </div>
+          )}
+          <div className="hidden sm:block print:block">
+            {view === "positions" &&
+              crew &&
+              !noShifts &&
+              chunks.map((days) => {
+                const inWeek = events.filter((e) => days.includes(dayKey(e.callTime)));
+                return (
+                  <ChunkHeading key={days[0]} days={days} month={span === "month"}>
+                    <PositionView
+                      days={days}
+                      events={inWeek}
+                      positions={crew[0]}
+                      typeById={typeById}
+                      // Pay totals only for people who handle payroll (security review, 2026-11-18): with one person in a
+                      // position, its budget is that person's pay.
+                      rateOf={can(viewer, "payroll") ? crew[2] : null}
+                      canPick={canPick}
+                      newGameTypes={newGameTypes}
+                      games={inWeek.flatMap((e) => {
+                        const ids = isAdmin(viewer) ? ("all" as const) : crew[0].filter((p) => canPick(e.showTypeId, p.id)).map((p) => p.id);
+                        if (ids !== "all" && !ids.length) return [];
+                        const type = typeById.get(e.showTypeId ?? -1)?.name;
+                        const day = dayKey(e.callTime);
+                        const weekday = toDate(day).toLocaleDateString(dateLocale(), {
+                          weekday: "short",
+                          month: "numeric",
+                          day: "numeric",
+                          timeZone: "UTC",
+                        });
+                        return [
+                          {
+                            id: e.id,
+                            title: e.title,
+                            day,
+                            label: `${weekday} · ${e.title}${type ? ` (${type})` : ""}`,
+                            showTypeId: e.showTypeId,
+                            positionIds: ids,
+                          },
+                        ];
+                      })}
+                    />
+                  </ChunkHeading>
+                );
+              })}
+            {view === "employees" &&
+              crew &&
+              chunks.map((days) => (
                 <ChunkHeading key={days[0]} days={days} month={span === "month"}>
-                  <PositionView
+                  <EmployeeView
                     days={days}
-                    events={inWeek}
-                    positions={crew[0]}
+                    events={events.filter((e) => days.includes(dayKey(e.callTime)))}
+                    people={focus ? [focus] : filter ? people.filter((p) => fitsFilter(p, filter)) : people}
                     typeById={typeById}
-                    // Pay totals only for people who handle payroll (security review, 2026-11-18): with one person in a
-                    // position, its budget is that person's pay.
-                    rateOf={can(viewer, "payroll") ? crew[2] : null}
+                    unavailable={crew[1]}
+                    hideOpen={!!focus}
                     canPick={canPick}
-                    newGameTypes={newGameTypes}
-                    games={inWeek.flatMap((e) => {
-                      const ids = isAdmin(viewer) ? ("all" as const) : crew[0].filter((p) => canPick(e.showTypeId, p.id)).map((p) => p.id);
-                      if (ids !== "all" && !ids.length) return [];
-                      const type = typeById.get(e.showTypeId ?? -1)?.name;
-                      const day = dayKey(e.callTime);
-                      const weekday = toDate(day).toLocaleDateString(dateLocale(), {
-                        weekday: "short",
-                        month: "numeric",
-                        day: "numeric",
-                        timeZone: "UTC",
-                      });
-                      return [
-                        {
-                          id: e.id,
-                          title: e.title,
-                          day,
-                          label: `${weekday} · ${e.title}${type ? ` (${type})` : ""}`,
-                          showTypeId: e.showTypeId,
-                          positionIds: ids,
-                        },
-                      ];
-                    })}
                   />
                 </ChunkHeading>
-              );
-            })}
-          {view === "employees" &&
-            crew &&
-            chunks.map((days) => (
-              <ChunkHeading key={days[0]} days={days} month={span === "month"}>
-                <EmployeeView
-                  days={days}
-                  events={events.filter((e) => days.includes(dayKey(e.callTime)))}
-                  people={focus ? [focus] : filter ? people.filter((p) => fitsFilter(p, filter)) : people}
-                  typeById={typeById}
-                  unavailable={crew[1]}
-                  hideOpen={!!focus}
-                  canPick={canPick}
-                />
-              </ChunkHeading>
-            ))}
+              ))}
+          </div>
           {view === "list" && !noShifts && <ListView days={daysIn(from, to)} events={events} typeById={typeById} canPick={canPick} />}
           {view === "timeline" && (
             <TimelineView
@@ -625,10 +641,10 @@ function WeekEvent({ event, showType, focused }: { event: EventWithShifts; showT
   return (
     <Link href={`/events/${event.id}`} className={`block rounded-lg px-2 py-1.5 text-xs ring-1 ring-inset hover:brightness-95 ${colors.chip}`}>
       <span className="block font-medium break-words">{event.title}</span>
-      <span className="block opacity-80">
+      <span className="block">
         {formatTime(event.startsAt)} – {formatTime(event.endsAt)}
       </span>
-      <span className="block opacity-80">
+      <span className="block">
         {focused ? (
           focusLine(event)
         ) : (

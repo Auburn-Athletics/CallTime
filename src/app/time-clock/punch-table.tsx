@@ -1,7 +1,7 @@
+import { DeleteClockIn, FixButton } from "./fix-punch";
 import { breakSecondsOf, workedHours } from "@/lib/clock";
 import Link from "next/link";
-import { deletePunch, updatePunch } from "@/app/actions";
-import { ConfirmButton } from "@/components/confirm-button";
+import { updatePunch } from "@/app/actions";
 import { PunchTimeField } from "./punch-time-field";
 import { PunchForm } from "./punch-form";
 import type { Punch } from "@/lib/data";
@@ -97,27 +97,30 @@ export function PunchTable({ punches, day, now, showDate }: { punches: Punch[]; 
                 )}
               </td>
               <td className="px-4 py-2 text-right">
-                <details className="relative inline-block text-left">
-                  <summary className="cursor-pointer text-xs font-medium text-brand">Fix</summary>
-                  <div className="absolute right-0 z-10 mt-1 w-64 space-y-2 rounded-xl border border-slate-200 bg-white p-3 shadow-lg">
-                    <PunchForm action={updatePunch} className="space-y-2">
-                      <input type="hidden" name="punchId" value={p.id} />
-                      <PunchTimeField name="clockIn" label="Clock in" defaultValue={toInputValue(p.clockIn)} offset={p.clockInOffset ?? null} required />
-                      <PunchTimeField name="clockOut" label="Clock out" defaultValue={p.clockOut ? toInputValue(p.clockOut) : ""} offset={p.clockOutOffset ?? null} />
-                      <label className="block text-xs">
-                        <span className="label">Notes</span>
-                        <textarea name="notes" defaultValue={p.notes ?? ""} rows={2} className="input" />
-                      </label>
-                      <button className="btn-primary w-full">Save</button>
-                    </PunchForm>
-                    <PunchForm action={deletePunch}>
-                      <input type="hidden" name="punchId" value={p.id} />
-                      <ConfirmButton className="w-full text-xs font-medium text-red-700 hover:underline" message="Delete this clock-in?">
-                        Delete clock-in
-                      </ConfirmButton>
-                    </PunchForm>
-                  </div>
-                </details>
+                <FixButton label={`${p.firstName} ${p.lastName} clock-in`}>
+                  <PunchForm action={updatePunch} className="space-y-2">
+                    <input type="hidden" name="punchId" value={p.id} />
+                    <PunchTimeField
+                      name="clockIn"
+                      label="Clock in"
+                      defaultValue={toInputValue(p.clockIn)}
+                      offset={p.clockInOffset ?? null}
+                      required
+                    />
+                    <PunchTimeField
+                      name="clockOut"
+                      label="Clock out"
+                      defaultValue={p.clockOut ? toInputValue(p.clockOut) : ""}
+                      offset={p.clockOutOffset ?? null}
+                    />
+                    <label className="block text-xs">
+                      <span className="label">Notes</span>
+                      <textarea name="notes" defaultValue={p.notes ?? ""} rows={2} className="input" />
+                    </label>
+                    <button className="btn-primary w-full">Save</button>
+                  </PunchForm>
+                  <DeleteClockIn punchId={p.id} />
+                </FixButton>
               </td>
             </tr>
           ))}

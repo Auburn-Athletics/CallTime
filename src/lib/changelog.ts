@@ -9,6 +9,46 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-11-30",
+    for: "all",
+    text: 'Shift Swaps no longer get lost: after a coworker accepts, the swap shows "Waiting for admin approval" until an administrator approves, and if it can no longer go through you\'re told why. Approve, Release, Leave and Save buttons show a spinner, close their window when done, refresh the page and confirm with a short message. Messages and emails now send in the background, so these take about a second instead of 4 to 9.',
+  },
+  {
+    date: "2026-11-30",
+    for: "all",
+    text: "A Notifications inbox: the bell beside your name shows how many are new and opens every message the app sent you. Pages you can't open now say why on a No Access page instead of bouncing you to the Dashboard.",
+  },
+  {
+    date: "2026-11-30",
+    for: "employee",
+    text: "Shifts that have ended move from Upcoming to Past. Clocking in with no shift shows a No Shift badge, and the hours on the Time Clock read the same way as the timer (1:16, not 1.27h).",
+  },
+  {
+    date: "2026-11-30",
+    for: "employee",
+    text: "Saving unavailable times over a shift you're working warns you and tells your scheduler. Repeating availability shows the day it stops and lets you change it, with End of Term buttons. Hiding the tips banner is remembered on every device.",
+  },
+  {
+    date: "2026-11-30",
+    for: "admin",
+    text: "Pay periods ask \"Are you sure?\" before Close or Reopen and show who did it last. Time Clock's Fix is a real button, and Delete Clock-In sits apart from Save and asks first. The Admin setup checklist counts all its steps, and Publish isn't marked done while shifts are unpublished.",
+  },
+  {
+    date: "2026-11-30",
+    for: "scheduler",
+    text: "Publish has quick picks: the dates on screen, the whole month, one day, or everything unpublished. Check Schedule and Coverage leave out games that have already happened, and the counts match the games listed. Released shifts are tagged Released on the schedule. On a phone, the position and employee grids show as a day-by-day list.",
+  },
+  {
+    date: "2026-11-30",
+    for: "scheduler",
+    text: "New Game has Opponent and Home or Away, and fills in the title for you. It says why Create is greyed out, and confirms when a game is saved as a draft. Availability's All employees view outlines game hours, marks anyone scheduled while unavailable, and shows which weeks have games.",
+  },
+  {
+    date: "2026-11-30",
+    for: "scheduler",
+    text: "Schedulers publish and delete only the trainings they oversee, and see only their own leave requests.",
+  },
+  {
     date: "2026-11-26",
     for: "scheduler",
     text: "Import Schedule's games file reads Show Level and Show Format columns, so a month of games can come in as Level 2 linear shows or PCR-C digital games. The Excel template for games now has dropdowns for show type, sport, level, format, venue and network, filled with your department's own lists, plus a How To sheet and examples.",
@@ -21,7 +61,7 @@ export const CHANGES: Change[] = [
   {
     date: "2026-11-26",
     for: "employee",
-    text: "A tidier Dashboard: on a phone your next-shift pass is smaller so the time clock fits on the first screen; the Clock In button always says how long until it opens (\"Clock In opens in 2 hr 38 min\"); Running Late is inside the time clock card; Upcoming Shifts show the venue and show type; and the cards now go shift and clock, swaps, released and open shifts, upcoming shifts, then polls and birthdays. Tips show once, on the first tab you open; the ? beside each title still has them.",
+    text: 'A tidier Dashboard: on a phone your next-shift pass is smaller so the time clock fits on the first screen; the Clock In button always says how long until it opens ("Clock In opens in 2 hr 38 min"); Running Late is inside the time clock card; Upcoming Shifts show the venue and show type; and the cards now go shift and clock, swaps, released and open shifts, upcoming shifts, then polls and birthdays. Tips show once, on the first tab you open; the ? beside each title still has them.',
   },
   {
     date: "2026-11-26",
@@ -111,12 +151,12 @@ export const CHANGES: Change[] = [
   {
     date: "2026-11-26",
     for: "scheduler",
-    text: "\"Filled\" instead of \"Confirmed\" for shifts: games show \"4/6 filled\", a shift's status reads Filled, and Reports and the Coverage spreadsheet say Filled. Nobody has to confirm a shift; being scheduled is enough.",
+    text: '"Filled" instead of "Confirmed" for shifts: games show "4/6 filled", a shift\'s status reads Filled, and Reports and the Coverage spreadsheet say Filled. Nobody has to confirm a shift; being scheduled is enough.',
   },
   {
     date: "2026-11-26",
     for: "scheduler",
-    text: "Empty spots stand out on the Schedule: on the Positions and Employees views each open spot is a dashed amber chip after the crew, and several open spots for the same game and time show as one chip, like \"4 open\". Tap it to pick crew.",
+    text: 'Empty spots stand out on the Schedule: on the Positions and Employees views each open spot is a dashed amber chip after the crew, and several open spots for the same game and time show as one chip, like "4 open". Tap it to pick crew.',
   },
   {
     date: "2026-11-26",
@@ -136,7 +176,7 @@ export const CHANGES: Change[] = [
   {
     date: "2026-11-26",
     for: "scheduler",
-    text: "Free at Game Times: on Availability, All Employees now lists each game this week with every position that has empty spots and how many qualified people are free at its call time, like \"Camera: 3 free · 1 open\". Red means not enough people are free to fill it, amber means exactly enough. It replaces Most Available Times; the hour grid and Who's Unavailable stay.",
+    text: 'Free at Game Times: on Availability, All Employees now lists each game this week with every position that has empty spots and how many qualified people are free at its call time, like "Camera: 3 free · 1 open". Red means not enough people are free to fill it, amber means exactly enough. It replaces Most Available Times; the hour grid and Who\'s Unavailable stay.',
   },
   {
     date: "2026-11-26",
@@ -213,7 +253,11 @@ export const CHANGES: Change[] = [
     for: "admin",
     text: "Disable Account: each person's profile now has a Disable Account button at the top, shown only to administrators. A disabled person is signed out right away and can't sign in, be scheduled or clock in. Enable Account brings them back.",
   },
-  { date: "2026-11-18", for: "scheduler", text: "Staff › Sign-up link for new hires now has a Copy Link button, so you can paste the link straight into a text or email." },
+  {
+    date: "2026-11-18",
+    for: "scheduler",
+    text: "Staff › Sign-up link for new hires now has a Copy Link button, so you can paste the link straight into a text or email.",
+  },
   {
     date: "2026-11-18",
     for: "admin",

@@ -42,7 +42,7 @@ async function newGame(title: string, on: string, cameras = 2) {
       }),
     ),
   );
-  return Number(to.split("/").pop());
+  return Number(to.split("/").pop()!.split("?")[0]);
 }
 
 beforeAll(async () => {

@@ -13,3 +13,4 @@ export * from "./availability";
 export * from "./signin";
 export * from "./seasons";
 export * from "./two-step";
+export * from "./tips";

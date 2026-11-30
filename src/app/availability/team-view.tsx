@@ -25,6 +25,10 @@ export function TeamAvailability({
   const counts = Object.values(team.grid).flat();
   const [low, high] = [Math.min(...counts), Math.max(...counts)];
   const share = (n: number) => (high > low ? (n - low) / (high - low) : 1);
+  const conflictCells = Object.values(team.conflicts).flat();
+  const conflictCount = conflictCells.filter((c) => c.length).length;
+  const conflictNames = [...new Set(conflictCells.flat())].sort();
+  const gameHours = Object.values(team.gameGrid).flat().filter(Boolean).length;
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-2">
@@ -41,6 +45,29 @@ export function TeamAvailability({
           {formatShortDay(`${team.days[0]} 00:00:00`)} – {formatShortDay(`${team.days[6]} 00:00:00`)}, {team.days[6].slice(0, 4)}
         </h2>
       </div>
+      {/* Weeks with games stand out (Nov 27 list, Jake), so it's quick to jump to the ones that matter. */}
+      <nav aria-label="Weeks" className="-mt-3 flex gap-1.5 overflow-x-auto pb-1">
+        {team.weeks.map((w) => {
+          const here = w.start === team.days[0];
+          return (
+            <Link
+              key={w.start}
+              href={link(w.start)}
+              aria-current={here ? "page" : undefined}
+              className={`shrink-0 rounded-lg px-2.5 py-1 text-xs ring-1 ring-inset ${
+                here
+                  ? "bg-slate-900 font-semibold text-white ring-slate-900"
+                  : w.games
+                    ? "bg-sky-50 font-medium text-sky-900 ring-sky-200 hover:bg-sky-100"
+                    : "text-slate-600 ring-slate-200 hover:bg-slate-50"
+              }`}
+            >
+              {formatShortDay(`${w.start} 00:00:00`)}
+              <span className="ml-1">· {w.games ? `${w.games} ${w.games === 1 ? "game" : "games"}` : "no games"}</span>
+            </Link>
+          );
+        })}
+      </nav>
 
       <GameCoverage team={team} picked={picked} />
 
@@ -49,8 +76,16 @@ export function TeamAvailability({
           <h2 className="font-semibold">Free by Hour</h2>
           <p className="text-sm text-slate-500">
             How many of the {team.total} {picked ? "employees you picked" : "active employees"} are free each hour, counting their unavailable times,
-            days off and approved leave. Darker is more people free.
+            days off and approved leave. Darker is more people free. A blue outline marks hours with a game; a red outline and ! mark hours where
+            someone is scheduled but unavailable.
           </p>
+          {conflictCount > 0 ? (
+            <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800" role="status">
+              {conflictCount} {conflictCount === 1 ? "hour has" : "hours have"} someone scheduled while unavailable: {conflictNames.join(", ")}.
+            </p>
+          ) : (
+            gameHours > 0 && <p className="mt-2 text-sm text-emerald-800">No one is scheduled during their unavailable times this week.</p>
+          )}
         </div>
         {team.total ? (
           <>
@@ -76,14 +111,19 @@ export function TeamAvailability({
                       {team.days.map((d) => {
                         const n = team.grid[d][i];
                         const s = share(n);
+                        const games = team.gameGrid[d][i];
+                        const clash = team.conflicts[d][i];
+                        const ring = clash.length ? "ring-2 ring-inset ring-red-600" : games ? "ring-2 ring-inset ring-sky-500" : "";
+                        const extra = `${games ? ` · ${games} ${games === 1 ? "game" : "games"}` : ""}${clash.length ? ` · scheduled but unavailable: ${clash.join(", ")}` : ""}`;
                         return (
                           <td
                             key={d}
-                            title={`${dayLabel(d)} ${hourLabel(h)}: ${n} of ${team.total} free`}
-                            className={`rounded px-1 py-1 ${s > 0.6 ? "font-semibold text-white" : "text-slate-700"}`}
+                            title={`${dayLabel(d)} ${hourLabel(h)}: ${n} of ${team.total} free${extra}`}
+                            className={`rounded px-1 py-1 ${ring} ${s > 0.6 ? "font-semibold text-white" : "text-slate-700"}`}
                             style={{ background: heat(s) }}
                           >
                             {n}
+                            {clash.length > 0 && <span aria-hidden>!</span>}
                           </td>
                         );
                       })}

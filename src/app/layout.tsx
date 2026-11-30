@@ -170,7 +170,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             />
             <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl px-4 pb-8 outline-none md:px-8">
               {me ? (
-                <TipsProvider role={me.role} token={me.scheduleToken}>
+                <TipsProvider role={me.role} token={me.scheduleToken} hidden={!!me.tipsHiddenAt}>
                   <Suspense>
                     <DeniedNote />
                   </Suspense>

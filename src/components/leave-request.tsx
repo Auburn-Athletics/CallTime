@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { useActionDone } from "@/components/toaster";
 import { requestLeave } from "@/app/actions";
 import { MONTHS, monthWeeks } from "./mini-calendar";

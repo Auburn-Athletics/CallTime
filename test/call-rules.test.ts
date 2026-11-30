@@ -103,7 +103,7 @@ describe("new games and Admin settings", () => {
     };
     // An empty value leaves the field out, like an unchecked box.
     const to = await redirectOf(createEvent(form(Object.fromEntries(Object.entries(all).filter(([, v]) => v !== "")))));
-    const id = Number(to.split("/").pop());
+    const id = Number(to.split("/").pop()!.split("?")[0]);
     const { getEvent } = await import("@/lib/data");
     return (await getEvent(id))!;
   };

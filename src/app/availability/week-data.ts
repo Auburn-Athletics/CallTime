@@ -129,6 +129,34 @@ export async function teamAvailabilityWeek(date: string | undefined, today: stri
     });
   }
 
+  // Games and conflicts by hour (Nov 27 list, Jake: "14 of 14 free" said nothing): how many games run in each hour,
+  // and who is scheduled then but marked unavailable or off.
+  const weekGames = await listEvents(days[0], addDays(days[6], 1));
+  const gameGrid: Record<string, number[]> = {};
+  const conflicts: Record<string, string[][]> = {};
+  for (const d of days) {
+    const offAllDay = new Set(myOff.filter((u) => u.day === d).map((u) => u.personId));
+    gameGrid[d] = [];
+    conflicts[d] = [];
+    TEAM_HOURS.forEach((h, i) => {
+      const from = `${d} ${pad(h)}:00:00`;
+      const to = h === 23 ? `${addDays(d, 1)} 00:00:00` : `${d} ${pad(h + 1)}:00:00`;
+      let n = 0;
+      const names = new Set<string>();
+      for (const g of weekGames) {
+        const shifts = g.shifts.filter((s) => s.startsAt < to && s.endsAt > from);
+        if (shifts.length || (g.callTime < to && g.callTime >= from)) n++;
+        for (const s of shifts) {
+          if (!s.personId || !ids.has(s.personId)) continue;
+          const off = offAllDay.has(s.personId) || mySlots.some((sl) => sl.personId === s.personId && blocks(sl, from, to));
+          if (off) names.add(nameOf.get(s.personId)!);
+        }
+      }
+      gameGrid[d][i] = n;
+      conflicts[d][i] = [...names].sort();
+    });
+  }
+
   // Who can't work when, day by day.
   const out: Record<string, { personId: number; name: string; label: string }[]> = {};
   for (const d of days) {
@@ -150,7 +178,14 @@ export async function teamAvailabilityWeek(date: string | undefined, today: stri
     out[d] = list.sort((a, b) => a.name.localeCompare(b.name));
   }
   const games = await gameCoverWeek(days, today, only);
-  return { days, total: staff.length, grid, games, unavailable: out, prev: addDays(start, -7), next: addDays(start, 7) };
+  // The weeks around this one with how many games each has, so busy weeks stand out in the week picker.
+  const ahead = Array.from({ length: 8 }, (_, i) => addDays(start, (i - 2) * 7));
+  const span = await listEvents(ahead[0], addDays(ahead[7], 7));
+  const weeks = ahead.map((w) => ({
+    start: w,
+    games: span.filter((g) => g.callTime >= `${w} 00:00:00` && g.callTime < `${addDays(w, 7)} 00:00:00`).length,
+  }));
+  return { days, total: staff.length, grid, gameGrid, conflicts, weeks, games, unavailable: out, prev: addDays(start, -7), next: addDays(start, 7) };
 }
 
 /** One position on one game: spots still empty, and how many qualified people are free at its call time. */

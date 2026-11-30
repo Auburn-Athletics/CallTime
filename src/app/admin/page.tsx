@@ -392,7 +392,7 @@ async function setupDefault(): Promise<Section> {
 /** A line above every section while required setup steps are left (Jake, 2026-11-01). */
 async function SetupBanner() {
   const steps = await setupChecklist();
-  const { done, of } = setupProgress(steps);
+  const { done, of, all, allDone } = setupProgress(steps);
   if (done === of) return null;
   const next = steps.find((s) => !s.optional && !s.done)!;
   return (
@@ -402,7 +402,7 @@ async function SetupBanner() {
     >
       <span>
         <span className="font-semibold">
-          Setup: {done} of {of} done.
+          Setup: {allDone} of {all} steps done ({of - done} needed {of - done === 1 ? "step" : "steps"} left).
         </span>{" "}
         <span className="text-slate-600">Next: {next.title}.</span>
       </span>
@@ -414,14 +414,14 @@ async function SetupBanner() {
 /** Admin settings › Setup: the checklist a new department follows (Jake, 2026-11-01). */
 async function SetupSection() {
   const steps = await setupChecklist();
-  const { done, of } = setupProgress(steps);
+  const { done, of, all, allDone } = setupProgress(steps);
   return (
     <section id="setup" className="card mb-6 scroll-mt-4 p-5">
       <h2 className="text-lg font-semibold">Setup Checklist</h2>
       <p className="mb-4 text-sm text-slate-500">
         {done === of
           ? "Everything needed is done. This page keeps checking, so come back if something stops working."
-          : `${done} of ${of} needed steps done. Each step checks what's really saved, and ticks itself off.`}
+          : `${allDone} of ${all} steps done; ${of - done} of the ${of} needed ones ${of - done === 1 ? "is" : "are"} left. Each step checks what's really saved, and ticks itself off.`}
       </p>
       <ol className="divide-y divide-slate-100">
         {steps.map((s, i) => (

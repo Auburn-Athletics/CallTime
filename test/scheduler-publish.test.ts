@@ -31,7 +31,8 @@ it("lets a scheduler publish a training but not a game", async () => {
     Number(
       (await redirectOf(actions.createEvent(form({ title, showTypeId, day, start, end, [`pos-${d.camera.id}`]: "on", [`count-${d.camera.id}`]: 1 }))))
         .split("/")
-        .pop(),
+        .pop()!
+        .split("?")[0],
     );
   const game = await make("Big Game", d.show.id, "17:00", "20:00");
   const session = await make("Camera Training", training.id, "09:00", "11:00");
@@ -57,12 +58,13 @@ it("lets a scheduler publish a training but not a game", async () => {
   await signInAs(d.admin.id);
   expect((await tools.publishSchedule({ from: day, to: time.addDays(day, 1) })).shifts).toBe(1);
 
-  // Admin settings › Scheduler Publishing: let schedulers publish games too, then nothing.
+  // Schedulers publish only the trainings they oversee (Nov 27 list, Jake): even if the setting names a game's show
+  // type, a scheduler can't publish the game. Then with nothing allowed, not even the training.
   const admin = await import("@/app/admin/actions");
   await admin.saveSchedulerPublish(null, form({ showTypeIds: [d.show.id, training.id], hourlyOnly: "on" }));
   await signInAs(d.sched.id);
-  expect((await actions.saveCrew(null, form({ eventId: game, positionId: d.camera.id, personIds: [d.ben.id], intent: "publish" })))?.ok).toMatch(
-    /^(?:Published|.*already published)/,
+  expect((await actions.saveCrew(null, form({ eventId: game, positionId: d.camera.id, personIds: [d.ben.id], intent: "publish" })))?.error).toMatch(
+    /Only administrators/,
   );
   await signInAs(d.admin.id);
   await admin.saveSchedulerPublish(null, form({}));

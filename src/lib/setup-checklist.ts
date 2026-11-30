@@ -1,5 +1,5 @@
 import "server-only";
-import { and, count, eq, isNotNull, isNull, or } from "drizzle-orm";
+import { and, count, eq, gte, isNotNull, isNull, or } from "drizzle-orm";
 import { getDb } from "@/db";
 import { inDepartment, peopleInDepartment } from "@/lib/department";
 import { appSettings, events, people, positions, shiftDetailTemplates, shifts, showTypes } from "@/db/schema";
@@ -7,6 +7,7 @@ import { getBranding } from "@/lib/settings";
 import { DEFAULT_NAV_COLOR } from "@/lib/colors";
 import { systemStatus } from "@/lib/status";
 import { isDemo } from "@/lib/demo-mode";
+import { nowLocal } from "@/lib/time";
 
 /**
  * Admin settings › Setup (Jake, 2026-11-01): the steps a new department goes through, each
@@ -70,6 +71,13 @@ export async function setupChecklist(): Promise<SetupStep[]> {
     n(db.select({ n: count() }).from(shiftDetailTemplates)),
     systemStatus(),
   ]);
+  // Publish isn't done while upcoming shifts wait unpublished (Nov 27 list, Jake).
+  const unpublished = await n(
+    db
+      .select({ n: count() })
+      .from(shifts)
+      .where(and(isNull(shifts.publishedAt), gte(shifts.startsAt, nowLocal()), await inDepartment(shifts.departmentId))),
+  );
   return [
     {
       id: "name",
@@ -126,9 +134,11 @@ export async function setupChecklist(): Promise<SetupStep[]> {
     {
       id: "publish",
       title: "Build a crew and publish it",
-      detail: "Employees see shifts, and get told about them, once they're published.",
+      detail: unpublished
+        ? `${unpublished} upcoming ${unpublished === 1 ? "shift isn't" : "shifts aren't"} published yet. Employees see shifts once they're published.`
+        : "Employees see shifts, and get told about them, once they're published.",
       href: "/schedule",
-      done: published > 0,
+      done: published > 0 && unpublished === 0,
     },
     {
       id: "details",
@@ -162,5 +172,6 @@ export async function setupChecklist(): Promise<SetupStep[]> {
 /** "8 of 9 done", counting only required steps. */
 export function setupProgress(steps: SetupStep[]) {
   const needed = steps.filter((s) => !s.optional);
-  return { done: needed.filter((s) => s.done).length, of: needed.length };
+  // all/allDone count every step listed, so the summary matches the list (Nov 27 list, Jake: "6 of 9" over 11 steps).
+  return { done: needed.filter((s) => s.done).length, of: needed.length, all: steps.length, allDone: steps.filter((s) => s.done).length };
 }

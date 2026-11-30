@@ -1,5 +1,6 @@
 "use client";
 
+import { setTipsHidden } from "@/app/actions/tips";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { Role } from "@/db/schema";
@@ -125,7 +126,18 @@ const TipsContext = createContext<TipsState>({ found: null, key: null, dismissed
 /** In the seen list: every tab's card is put away (Hide All Tips). The ? beside each title still opens them. */
 const ALL = "*";
 
-export function TipsProvider({ role, token, children }: { role: Role; token: string; children: React.ReactNode }) {
+export function TipsProvider({
+  role,
+  token,
+  hidden = false,
+  children,
+}: {
+  role: Role;
+  token: string;
+  /** Put away on any device: saved for the person (Nov 27 list, Jake), not only this browser. */
+  hidden?: boolean;
+  children: React.ReactNode;
+}) {
   const path = usePathname();
   const found = tipFor(path, role, token);
   const key = found && `${role === "employee" ? "e" : role === "scheduler" ? "c" : "s"}:${found[0]}`;
@@ -133,18 +145,20 @@ export function TipsProvider({ role, token, children }: { role: Role; token: str
   const [dismissed, setDismissed] = useState<boolean | null>(null);
   // One card is enough (fresh-eyes review, Jake 2026-11-26): once Got It is clicked on any tab, the other tabs don't open
   // with a card either. Their tips stay one tap away under the ? beside the page title.
-  useEffect(() => setDismissed(!key || seen().length > 0), [key]);
+  useEffect(() => setDismissed(hidden || !key || seen().length > 0), [key, hidden]);
   const dismiss = () => {
     try {
       if (key) localStorage.setItem(TIPS_KEY, JSON.stringify([...seen(), key]));
     } catch {}
     setDismissed(true);
+    setTipsHidden(true).catch(() => {});
   };
   const dismissAll = () => {
     try {
       localStorage.setItem(TIPS_KEY, JSON.stringify([...seen(), ALL]));
     } catch {}
     setDismissed(true);
+    setTipsHidden(true).catch(() => {});
   };
   return <TipsContext.Provider value={{ found, key, dismissed, dismiss, dismissAll }}>{children}</TipsContext.Provider>;
 }
@@ -263,6 +277,7 @@ export function ShowTipsAgain() {
         try {
           localStorage.removeItem(TIPS_KEY);
         } catch {}
+        setTipsHidden(false).catch(() => {});
         setDone(true);
       }}
     >

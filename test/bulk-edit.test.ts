@@ -38,7 +38,8 @@ beforeAll(async () => {
       )
     )
       .split("/")
-      .pop(),
+      .pop()!
+      .split("?")[0],
   );
   // Ann goes on camera and it's published, so she can see it.
   expect((await actions.saveCrew(null, form({ eventId: game, positionId: d.camera.id, personIds: [d.ann.id], intent: "publish" })))?.ok).toMatch(

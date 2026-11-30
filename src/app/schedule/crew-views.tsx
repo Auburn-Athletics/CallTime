@@ -139,12 +139,14 @@ function ShiftBlock({ p, detail, pick, ids }: { p: Placed; detail: string; pick?
         {p.shift.personId && <SeenEye seenAt={p.shift.seenAt} className="mt-0.5" />}
       </span>
       <span className={`block truncate ${empty ? "font-semibold" : ""}`}>{detail}</span>
-      <span className="time block text-[11px] opacity-80">{timeRange(p.shift)}</span>
+      <span className="time block text-xs">{timeRange(p.shift)}</span>
       {/* Released shifts are tagged on the schedule too, not only on Coverage (Nov 27 list, Jake). */}
       {isReleased(p.shift) && (
         <span className="mt-0.5 inline-block rounded bg-violet-100 px-1 text-[11px] font-semibold text-violet-900">Released</span>
       )}
-      {empty && p.shift.pickup && <span className="mt-0.5 inline-block rounded bg-sky-100 px-1 text-[11px] font-semibold text-sky-900">Open for Pickup</span>}
+      {empty && p.shift.pickup && (
+        <span className="mt-0.5 inline-block rounded bg-sky-100 px-1 text-[11px] font-semibold text-sky-900">Open for Pickup</span>
+      )}
     </>
   );
   if (pick)

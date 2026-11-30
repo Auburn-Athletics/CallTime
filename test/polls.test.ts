@@ -155,7 +155,7 @@ describe("administrator alerts", () => {
         }),
       ),
     );
-    const eventId = Number(to.split("/").pop());
+    const eventId = Number(to.split("/").pop()!.split("?")[0]);
     await actions.saveCrew(null, form({ eventId, positionId: d.camera.id, personIds: [d.ann.id], intent: "publish" }));
     const { getEvent } = await import("@/lib/data");
     const shiftId = (await getEvent(eventId))!.shifts[0].id;
