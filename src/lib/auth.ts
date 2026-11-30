@@ -242,3 +242,21 @@ export async function signInMethods(personId: number) {
     })),
   };
 }
+
+export type SignInMethod = "email" | "app" | "face_id";
+
+/**
+ * How an administrator or scheduler finishes signing in (Jake, 2026-11-30). What they chose only counts while it
+ * still works, so nobody is locked out: Face ID needs a device saved, the app needs 2-Step Sign-In on.
+ */
+export async function effectiveSignInMethod(personId: number): Promise<SignInMethod> {
+  const db = await getDb();
+  const [[who], keys, step] = await Promise.all([
+    db.select({ method: people.signInMethod }).from(people).where(eq(people.id, personId)),
+    db.select({ id: passkeys.id }).from(passkeys).where(eq(passkeys.personId, personId)).limit(1),
+    twoStepStatus(personId),
+  ]);
+  if (step.on) return "app";
+  if (who?.method === "face_id" && keys.length > 0) return "face_id";
+  return "email";
+}

@@ -21,7 +21,7 @@ import { pendingEmailChange } from "@/lib/sign-in-codes";
 import { EMAIL_TAKEN } from "@/lib/auth-rules";
 import { Appearance } from "@/components/appearance";
 import { ShowTipsAgain } from "@/components/tab-tips";
-import { signInMethods } from "@/lib/auth";
+import { effectiveSignInMethod, signInMethods } from "@/lib/auth";
 import { PersonCertifications } from "@/components/certifications";
 import { Badges } from "@/components/achievements";
 import { QuietHoursForm } from "@/components/quiet-hours";
@@ -183,7 +183,13 @@ export default async function ProfilePage({
                 <div className="min-w-0 space-y-6 lg:col-span-3">
                   <section id="sign-in" className="card scroll-mt-4 p-5">
                     <h2 className="mb-3 font-semibold">Sign-In</h2>
-                    <SignInSettings hasPassword={signIn.hasPassword} keys={signIn.keys} min={rules().passwordMin} twoStep={signIn.twoStep} />
+                    <SignInSettings
+                      hasPassword={signIn.hasPassword}
+                      keys={signIn.keys}
+                      min={rules().passwordMin}
+                      twoStep={signIn.twoStep}
+                      method={me.role !== "employee" ? await effectiveSignInMethod(me.id) : undefined}
+                    />
                   </section>
                   {features().clockIn && (await autoClockOutOn()) && (
                     <section id="location" className="card scroll-mt-4 p-5">

@@ -18,6 +18,7 @@ import { audit } from "@/lib/audit";
 import {
   activeStaffByEmail,
   checkPassword,
+  effectiveSignInMethod,
   clearCodeSignIn,
   deviceName,
   endAllSessions,
@@ -97,6 +98,10 @@ export async function signInWithPassword(_prev: PasswordResult | null, form: For
     return { error: WRONG };
   }
   await db.update(passwords).set({ failures: 0, lockedUntil: null }).where(eq(passwords.personId, person.id));
+  // Face ID only (Jake, 2026-11-30): an administrator or scheduler who chose it signs in with Face ID, not a password.
+  // "Email Me a Code" still works if the device is lost.
+  if (person.role !== "employee" && (await effectiveSignInMethod(person.id)) === "face_id")
+    return { error: "Your account signs in with Face ID. Use the Face ID button, or email yourself a code if you don't have that device." };
   // 2-Step Sign-In is on (Jake, 2026-11-20): the authenticator app's code next, instead of an emailed one.
   if (await hasTwoStep(person.id)) {
     await startSecondStep(person.id, "password");
@@ -260,4 +265,26 @@ export async function removePasskey(id: string): Promise<Result> {
     await audit("passkey.removed", `Turned off Face ID / fingerprint sign-in on their ${gone.deviceName}.`);
   }
   return { ok: "Removed." };
+}
+
+/**
+ * Profile › Sign-In › How I Sign In (Jake, 2026-11-30): administrators and schedulers pick how they finish signing
+ * in. Emailed code is the default; the app needs 2-Step Sign-In set up (it is on then); Face ID needs a device saved.
+ */
+export async function saveSignInMethod(_prev: Result | null, form: FormData): Promise<Result> {
+  const me = await currentPerson();
+  if (!me || me.role === "employee") return { error: "Sign in again, then try that." };
+  const method = String(form.get("method") ?? "");
+  if (method !== "email" && method !== "app" && method !== "face_id") return { error: "Pick one of the three." };
+  const db = await getDb();
+  if (method === "app" && !(await hasTwoStep(me.id))) return { error: "Set up 2-Step Sign-In below first, then pick this." };
+  if (method === "email" && (await hasTwoStep(me.id)))
+    return { error: "2-Step Sign-In is on, so the app's code is used. Turn it off below to go back to emailed codes." };
+  if (method === "face_id") {
+    const keys = await db.select({ id: passkeys.id }).from(passkeys).where(eq(passkeys.personId, me.id)).limit(1);
+    if (keys.length === 0) return { error: "Turn on Face ID on this device below first, then pick this." };
+  }
+  await db.update(people).set({ signInMethod: method }).where(eq(people.id, me.id));
+  await audit("signin.method", `Chose how to sign in: ${method}.`);
+  return { ok: "Saved." };
 }
