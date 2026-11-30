@@ -514,6 +514,13 @@
       "breakpoints": true
     },
     {
+      "idx": 73,
+      "version": "7",
+      "when": 1792940801100,
+      "tag": "0073_sign_in_method",
+      "breakpoints": true
+    },
+    {
       "idx": 74,
       "version": "7",
       "when": 1792940901100,

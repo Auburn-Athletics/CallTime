@@ -35,6 +35,11 @@ export const CHANGES: Change[] = [
   },
   {
     date: "2026-11-30",
+    for: "admin",
+    text: "Administrators and schedulers choose how they sign in: Profile › Sign-In › How I Sign In. Pick a password then an emailed code (the default), a password then your authenticator app, or Face ID only.",
+  },
+  {
+    date: "2026-11-30",
     for: "all",
     text: 'Shift Swaps no longer get lost: after a coworker accepts, the swap shows "Waiting for admin approval" until an administrator approves, and if it can no longer go through you\'re told why. Approve, Release, Leave and Save buttons show a spinner, close their window when done, refresh the page and confirm with a short message. Messages and emails now send in the background, so these take about a second instead of 4 to 9.',
   },
