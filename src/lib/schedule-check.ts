@@ -112,7 +112,7 @@ export async function checkSchedule(from: string, to: string, showTypeIds?: Set<
   for (const [key, hours] of weekly) {
     const [id, week] = key.split(":");
     const who = person.get(Number(id));
-    const limit = who && personLimit(who, limits);
+    const limit = who && personLimit(who, limits, week);
     if (!who || limit == null || hours <= limit + 1e-9 || !checked.has(who.id) || addDays(week, 7) <= from || week >= to) continue;
     issues.push({
       kind: "hours",

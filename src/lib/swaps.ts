@@ -109,7 +109,7 @@ function whyNot(ctx: Context, personId: number, take: SwapShift, give: SwapShift
   const mine = ctx.around.filter((s) => s.personId === personId && s.id !== give.id);
   if (mine.some((s) => s.eventId === take.eventId)) return `${who} is already on that game`;
   if (mine.some((s) => s.startsAt < take.endsAt && s.endsAt > take.startsAt)) return `${who} has another shift at that time`;
-  const limit = personLimit(p, ctx.limits);
+  const limit = personLimit(p, ctx.limits, take.startsAt.slice(0, 10));
   if (limit == null) return null;
   const week = weekStart(take.startsAt.slice(0, 10));
   const hours = mine.filter((s) => weekStart(s.startsAt.slice(0, 10)) === week).reduce((n, s) => n + hoursBetween(s.startsAt, s.endsAt), 0);

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { CountUpText } from "@/components/count-up";
-import { typeLabel } from "@/lib/employee-types";
+import { clocksIn, typeLabel } from "@/lib/employee-types";
 import { Avatar, Empty } from "@/components/ui";
 import { listPeople, payRateLookup, punchesBetween, scheduledHours } from "@/lib/data";
 import { money } from "@/lib/money";
@@ -48,7 +48,8 @@ export async function ScheduledVsActual({ from, end }: { from: string; end: stri
     return rate ? payFor(rate, hours) : 0;
   };
   // Only shifts that have ended and were published: those are what someone was expected to work.
-  const due = scheduled.filter((s) => s.published && s.endsAt <= now);
+  // Full-time staff don't clock in, so they're left out of the comparison (Nov 30 list, Jake).
+  const due = scheduled.filter((s) => s.published && s.endsAt <= now && clocksIn(s.type));
   const worked = punches.map((p) => ({ ...p, hours: workedHours(p, now) }));
   const byShift = new Map<number, number>();
   for (const p of worked) if (p.shiftId) byShift.set(p.shiftId, (byShift.get(p.shiftId) ?? 0) + p.hours);

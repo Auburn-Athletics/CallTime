@@ -13,6 +13,8 @@ import {
   lateByPosition,
   onShowByPosition,
   getEvent,
+  listPeople,
+  weekHours,
   listShowTypes,
   listShowTypesWithPositions,
   showFormats,
@@ -26,8 +28,9 @@ import { hintsFrom, type NewGameHints } from "@/lib/new-game-hints";
 import { audit } from "@/lib/audit";
 import { canSchedule, deleteCheck, isAdmin, publishCheck, requireRole, viewer } from "@/lib/permissions";
 import { notify } from "@/lib/notify";
+import { personLimit, weeklyLimits } from "@/lib/settings";
 import { publishPosition } from "@/app/schedule/tools-actions";
-import { addDays, dayKey, formatDay, formatTime, fromInputValue, toDate } from "@/lib/time";
+import { hoursBetween, addDays, dayKey, formatDay, formatTime, fromInputValue, toDate } from "@/lib/time";
 
 import { optional, id, needGames, needSchedule, needShift, fields, positionName, NOT_RELEASED } from "./shared";
 
@@ -503,12 +506,12 @@ export async function setPositionCrew(form: FormData) {
 export async function saveCrew(_prev: { ok?: string; error?: string } | null, form: FormData): Promise<{ ok?: string; error?: string }> {
   const publish = form.get("intent") === "publish";
   // Administrators publish; schedulers what Admin settings › Scheduler Publishing allows (Jake, 2026-10-21).
-  const v = await viewer();
-  const event = await getEvent(id.parse(form.get("eventId")));
+  const [v, event] = await Promise.all([viewer(), getEvent(id.parse(form.get("eventId")))]);
   const mayPublish = !!event && (await publishCheck(v))(event.showTypeId, id.parse(form.get("positionId")));
   if (publish && !mayPublish) return { error: "Only administrators can publish games. Use Update to save the crew." };
   const saved = await applyCrew(form);
   if (!saved) return { error: "That game is gone. Go back and refresh." };
+  if ("error" in saved) return { error: saved.error };
   if (!publish)
     return { ok: mayPublish ? "Updated. Publish when you're ready to notify them." : "Updated. An administrator will publish it and notify them." };
   const r = await publishPosition(saved.eventId, saved.positionId);
@@ -518,27 +521,46 @@ export async function saveCrew(_prev: { ok?: string; error?: string } | null, fo
 }
 
 // Scheduled people go straight on as confirmed; there's no confirm step (Jake, 2026-10-13).
-async function applyCrew(form: FormData) {
+async function applyCrew(form: FormData): Promise<{ eventId: number; positionId: number } | { error: string } | null> {
   const eventId = id.parse(form.get("eventId"));
   const positionId = id.parse(form.get("positionId"));
-  await requireHere(events, eventId);
-  await requireHere(positions, positionId);
+  await Promise.all([requireHere(events, eventId), requireHere(positions, positionId)]);
   const selected = [...new Set(form.getAll("personIds").map((v) => id.parse(v)))];
 
   const event = await getEvent(eventId);
   if (!event) return null;
   await needSchedule(event.showTypeId, positionId);
   // Only people the picker would have offered can be put on the position.
-  const offered = (await eligibleByPosition(event))[positionId] ?? [];
+  // The three lookups run together instead of one after another (Nov 30 list, Jake: saving a crew was slow).
+  const [offeredAll, lateAll, onShowAll] = await Promise.all([eligibleByPosition(event), lateByPosition(event), onShowByPosition(event)]);
+  const offered = offeredAll[positionId] ?? [];
   // People free within an hour after call time can be added too, called in when they're free (Jake, 2026-10-14).
-  const late = new Map(((await lateByPosition(event))[positionId] ?? []).map((p) => [p.id, p.freeAt]));
+  const late = new Map((lateAll[positionId] ?? []).map((p) => [p.id, p.freeAt]));
   // People on another position on this game can be moved here; their other spot opens up (Jake, 2026-10-14).
-  const onShow = new Map(((await onShowByPosition(event))[positionId] ?? []).map((p) => [p.id, p]));
+  const onShow = new Map((onShowAll[positionId] ?? []).map((p) => [p.id, p]));
   const allowed = new Set([...offered.map((p) => p.id), ...late.keys(), ...onShow.keys()]);
   const wanted = selected.filter((p) => allowed.has(p));
 
   const db = await getDb();
   const current = event.shifts.filter((s) => s.positionId === positionId);
+  // Weekly hour limits are enforced here, not just flagged in the picker (Nov 30 list, Jake): nobody new goes on a
+  // shift that would put them over their limit that week, unless limits are off for those dates (Admin settings).
+  const newcomers = wanted.filter((p) => !current.some((s) => s.personId === p));
+  if (newcomers.length) {
+    const [limits, roster, week] = await Promise.all([weeklyLimits(), listPeople(), weekHours(newcomers, dayKey(event.callTime))]);
+    const length = hoursBetween(event.callTime, event.endsAt);
+    const over = newcomers.flatMap((pid) => {
+      const p = roster.find((x) => x.id === pid);
+      const limit = p ? personLimit(p, limits, dayKey(event.callTime)) : null;
+      return p && limit != null && (week.get(pid) ?? 0) - (onShow.has(pid) ? length : 0) + length > limit + 1e-9
+        ? [`${p.name} (${Math.round((week.get(pid) ?? 0) * 10) / 10} of ${limit} hrs)`]
+        : [];
+    });
+    if (over.length)
+      return {
+        error: `Not saved. This shift would put ${over.join(", ")} over their weekly hour limit. Pick someone else, or turn limits off for these dates in Admin settings.`,
+      };
+  }
   // Call and end times from the picker (Jake, 2026-10-13): the position's shifts on the game's
   // times move to them; people given their own times keep those.
   const base = current.find((s) => !s.pickup) ?? current[0];

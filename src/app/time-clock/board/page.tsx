@@ -1,3 +1,4 @@
+import { clocksIn } from "@/lib/employee-types";
 import Link from "next/link";
 import { clockForPerson } from "@/app/actions";
 import { PunchForm } from "../punch-form";
@@ -11,7 +12,7 @@ import { FullScreenButton } from "./full-screen";
 
 export const metadata = { title: "Game Day Board" };
 
-type Status = "in" | "out" | "late-missing" | "due" | "running-late" | "no_show" | "excused" | "open";
+type Status = "salaried" | "in" | "out" | "late-missing" | "due" | "running-late" | "no_show" | "excused" | "open";
 
 /**
  * The Game Day Board (Jake, 2026-11-13): today's games on one live screen for the control room. Each crew
@@ -26,6 +27,8 @@ export default async function GameDayBoardPage({ searchParams }: { searchParams:
   const now = nowLocal();
   const day = today();
   const [games, punches, people, types] = await Promise.all([listEvents(day, addDays(day, 1)), punchesFor(day), listPeople(), listShowTypes()]);
+  // Full-time staff don't clock in, so they're never Missing or Due (Nov 30 list, Jake).
+  const fullTime = new Set(people.filter((p) => !clocksIn(p.type)).map((p) => p.id));
   const phoneOf = new Map(people.map((p) => [p.id, p.phone]));
   const typeName = new Map(types.map((t) => [t.id, t.name]));
   const punchOf = new Map(punches.filter((p) => p.shiftId).map((p) => [p.shiftId!, p]));
@@ -40,17 +43,19 @@ export default async function GameDayBoardPage({ searchParams }: { searchParams:
         const punch = punchOf.get(s.id);
         const status: Status = !s.personId
           ? "open"
-          : s.attendance
-            ? s.attendance
-            : punch
-              ? punch.clockOut
-                ? "out"
-                : "in"
-              : s.runningLateMinutes && s.runningLateAt
-                ? "running-late"
-                : s.startsAt <= now
-                  ? "late-missing"
-                  : "due";
+          : fullTime.has(s.personId)
+            ? "salaried"
+            : s.attendance
+              ? s.attendance
+              : punch
+                ? punch.clockOut
+                  ? "out"
+                  : "in"
+                : s.runningLateMinutes && s.runningLateAt
+                  ? "running-late"
+                  : s.startsAt <= now
+                    ? "late-missing"
+                    : "due";
         // When they said they'd get there (Running Late, Jake 2026-11-17).
         const eta =
           s.runningLateMinutes && s.runningLateAt
@@ -59,7 +64,7 @@ export default async function GameDayBoardPage({ searchParams }: { searchParams:
         return { shift: s, punch, status, eta, late: punch ? minutesLate(punch.shiftStart, punch.clockIn) : 0 };
       }),
   }));
-  const crew = rows.flatMap((r) => r.crew).filter((c) => c.status !== "open");
+  const crew = rows.flatMap((r) => r.crew).filter((c) => c.status !== "open" && c.status !== "salaried");
   const count = (...s: Status[]) => crew.filter((c) => s.includes(c.status)).length;
 
   return (
@@ -223,6 +228,12 @@ function StatusText({
       return (
         <Tally tone="wait" className="!text-amber-200">
           Due {formatTime(startsAt)}
+        </Tally>
+      );
+    case "salaried":
+      return (
+        <Tally tone="off" className="!text-slate-300">
+          Full-time · no clock-in
         </Tally>
       );
     case "no_show":

@@ -132,7 +132,39 @@ export async function setSettings(values: Record<string, string | null>) {
 // The most hours each kind of employee may be scheduled in a week (Sunday to
 // Saturday), set on Admin settings. Picking up a released or open shift that
 // would go over it isn't offered. null means no limit.
-export type WeeklyLimits = Record<PersonType, number | null>;
+export type WeeklyLimits = Record<PersonType, number | null> & {
+  /** Dates when limits aren't enforced, such as breaks (Nov 30 list, Jake). */
+  off?: LimitOffRange[];
+};
+/** A stretch of days (inclusive) when weekly hour limits aren't enforced. */
+export type LimitOffRange = { from: string; to: string; note?: string };
+const LIMIT_OFF_KEY = "hoursLimitOff";
+
+/** The stretches Admin settings › Scheduling says hour limits are off (school not in session), in date order. */
+export async function limitOffRanges(): Promise<LimitOffRange[]> {
+  const db = await getDb();
+  const [row] = await db
+    .select()
+    .from(appSettings)
+    .where(inArray(appSettings.key, [LIMIT_OFF_KEY]));
+  if (!row) return [];
+  try {
+    const list = JSON.parse(row.value) as unknown;
+    return (Array.isArray(list) ? list : [])
+      .filter((r): r is LimitOffRange => !!r && /^\d{4}-\d{2}-\d{2}$/.test(r.from) && /^\d{4}-\d{2}-\d{2}$/.test(r.to) && r.to >= r.from)
+      .map((r) => ({ from: r.from, to: r.to, note: typeof r.note === "string" ? r.note.slice(0, 80) : undefined }))
+      .sort((a, b) => a.from.localeCompare(b.from));
+  } catch {
+    return [];
+  }
+}
+
+export async function setLimitOffRanges(ranges: LimitOffRange[]) {
+  await setSettings({ [LIMIT_OFF_KEY]: ranges.length ? JSON.stringify(ranges) : null });
+}
+
+/** Whether weekly hour limits are off on this day. */
+export const limitsOffOn = (limits: Pick<WeeklyLimits, "off">, day: string) => !!limits.off?.some((r) => day >= r.from && day <= r.to);
 export const DEFAULT_WEEKLY_LIMITS: WeeklyLimits = { student: 20, tes: 29, full_time: null, psc: null };
 const LIMIT_KEYS: Record<PersonType, string> = {
   student: "hoursLimitStudent",
@@ -145,11 +177,12 @@ export async function weeklyLimits(): Promise<WeeklyLimits> {
   const db = await getDb();
   // Turned off in Admin settings › Scheduling (Jake, 2026-10-15): no one has a limit.
   if (!features().hourLimits) return { student: null, tes: null, full_time: null, psc: null };
+  const off = await limitOffRanges();
   const rows = await db
     .select()
     .from(appSettings)
     .where(inArray(appSettings.key, Object.values(LIMIT_KEYS)));
-  const out = { ...DEFAULT_WEEKLY_LIMITS };
+  const out: WeeklyLimits = { ...DEFAULT_WEEKLY_LIMITS, off };
   for (const type of Object.keys(LIMIT_KEYS) as PersonType[]) {
     const row = rows.find((r) => r.key === LIMIT_KEYS[type]);
     // Stored as "" for no limit, so a cleared box doesn't fall back to the default.
@@ -159,8 +192,14 @@ export async function weeklyLimits(): Promise<WeeklyLimits> {
 }
 
 /** A person's weekly hour limit: their own, else their kind's; none at all when hour limits are turned off. */
-export const personLimit = (p: { type: PersonType; weeklyHourLimit: number | null; employeeTypeId?: number | null }, limits: WeeklyLimits) => {
+export const personLimit = (
+  p: { type: PersonType; weeklyHourLimit: number | null; employeeTypeId?: number | null },
+  limits: WeeklyLimits,
+  /** The day it's for: no limit on days the department turned limits off (Nov 30 list, Jake). */
+  day?: string,
+) => {
   if (!features().hourLimits) return null;
+  if (day && limitsOffOn(limits, day)) return null;
   if (p.weeklyHourLimit != null) return p.weeklyHourLimit;
   // Their employee type's own limit (Staff › Employee Types, Jake 2026-11-01), else its works-like kind's.
   const own = typeHourLimit(p.employeeTypeId);

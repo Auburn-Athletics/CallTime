@@ -1,3 +1,4 @@
+import { clocksIn } from "@/lib/employee-types";
 import "server-only";
 import { positionOrder } from "./catalog";
 import { openPunch } from "./punches";
@@ -60,7 +61,7 @@ export type ClockState = {
 export async function clockState(personId: number, now: string): Promise<ClockState> {
   const db = await getDb();
   const open = await openPunch(personId);
-  const [me] = await db.select({ role: people.role }).from(people).where(eq(people.id, personId));
+  const [me] = await db.select({ role: people.role, type: people.type }).from(people).where(eq(people.id, personId));
   const positionsRows = await db
     .select({ id: positions.id, name: positions.name, hourlyOnly: positions.hourlyOnly })
     .from(personPositions)
@@ -123,11 +124,11 @@ export async function clockState(personId: number, now: string): Promise<ClockSt
           breakSeconds: breakSecondsOf(open, now),
           shiftEndsAt: openEvent?.endsAt ?? null,
           noShift: !open.shiftId,
-          missedShift:
-            !open.shiftId && next && next.startsAt <= now ? `${next.title}, ${next.positionName} at ${formatTime(next.startsAt)}` : null,
+          missedShift: !open.shiftId && next && next.startsAt <= now ? `${next.title}, ${next.positionName} at ${formatTime(next.startsAt)}` : null,
         }
       : null,
-    shift: next && opensAt ? { ...next, opensAt, earlyMinutes, canClockIn: opensAt <= now } : null,
+    // Full-time staff don't clock in (Nov 30 list, Jake): no clock card for their shifts.
+    shift: next && opensAt && clocksIn(me?.type) ? { ...next, opensAt, earlyMinutes, canClockIn: opensAt <= now } : null,
     lastOut: last ? { clockIn: last.clockIn, clockOut: last.clockOut!, approved: !!last.approvedAt } : null,
     positions: positionsRows.map(({ id, name }) => ({ id, name })),
     checksLocation: await autoClockOutOn(),

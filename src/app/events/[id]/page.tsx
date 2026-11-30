@@ -39,13 +39,7 @@ import { UseCrewFrom } from "@/components/use-crew-from";
 import { ShowLevelPicker } from "@/components/show-level-picker";
 import { levelsOf } from "@/lib/show-levels";
 
-export default async function EventPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<{ saved?: string }>;
-}) {
+export default async function EventPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string }> }) {
   const viewer = await requirePage("scheduler");
   const savedDraft = (await searchParams).saved === "draft";
   const mayPublish = await publishCheck(viewer);
@@ -71,7 +65,9 @@ export default async function EventPage({
     ),
     weeklyLimits(),
   ]);
-  const hours: CrewHours = Object.fromEntries(staff.map((p) => [p.id, { week: week.get(p.id) ?? 0, limit: personLimit(p, limits) }]));
+  const hours: CrewHours = Object.fromEntries(
+    staff.map((p) => [p.id, { week: week.get(p.id) ?? 0, limit: personLimit(p, limits, dayKey(event.callTime)) }]),
+  );
   // Released shifts not picked up yet, with who could pick each one up and their hours left that week.
   const now = nowLocal();
   const takers = new Map<number, PickupCandidate[]>();

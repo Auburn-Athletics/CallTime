@@ -46,7 +46,7 @@ export type PickupCandidate = Eligible & {
 export async function hourLimitFor(person: Pick<Person, "id" | "type" | "weeklyHourLimit">, day: string) {
   const [limits, hours] = await Promise.all([weeklyLimits(), weekHours([person.id], day)]);
   const fallback = limits[person.type];
-  const limit = personLimit(person, limits);
+  const limit = personLimit(person, limits, day);
   const scheduled = hours.get(person.id) ?? 0;
   return { own: person.weeklyHourLimit, fallback, limit, scheduled, left: limit == null ? null : limit - scheduled };
 }
@@ -98,7 +98,7 @@ export async function pickupCandidates(shift: PickupShift): Promise<PickupCandid
   const length = hoursBetween(shift.startsAt, shift.endsAt);
   return qualified
     .map(({ id, name, firstName, lastName, type, photoVersion, weeklyHourLimit, employeeTypeId }) => {
-      const limit = personLimit({ type, weeklyHourLimit, employeeTypeId }, limits);
+      const limit = personLimit({ type, weeklyHourLimit, employeeTypeId }, limits, dayKey(shift.startsAt));
       const worked = hours.get(id) ?? 0;
       return { id, name, firstName, lastName, type, photoVersion, weekHours: worked, limit, hoursLeft: limit == null ? null : limit - worked };
     })

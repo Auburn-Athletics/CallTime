@@ -9,6 +9,7 @@ import { personLimit, weeklyLimits } from "@/lib/settings";
 import { rules } from "@/lib/rules";
 import { addDays, dayKey, formatTime, hoursBetween, isRepeatedTime, nowLocal, today, weekStart } from "@/lib/time";
 import { hoursOver40, OVERTIME_AFTER } from "@/lib/pay-period";
+import { clocksIn } from "@/lib/employee-types";
 import { listPeople } from "./catalog";
 import { punchesBetween } from "./punches";
 
@@ -100,7 +101,7 @@ export async function payrollChecks(from: string, end: string): Promise<PayrollC
     .map((p) => ({ personId: p.personId, name: nameOf(p), day: dayKey(p.clockIn), detail: `${what(p)}, ${+workedHours(p, now).toFixed(2)} hrs` }));
 
   const noClock = ended
-    .filter((s) => !clocked.has(s.id))
+    .filter((s) => !clocked.has(s.id) && clocksIn(staff.find((x) => x.id === s.personId)?.type))
     .map((s) => ({ personId: s.personId!, name: nameOf(s), day: dayKey(s.startsAt), detail: `${what(s)}, no clock-in` }));
 
   // Hours worked each week (the department's weeks) against the weekly limit.
@@ -117,7 +118,7 @@ export async function payrollChecks(from: string, end: string): Promise<PayrollC
   const overItems: PayrollIssue[] = [];
   for (const w of byWeek.values()) {
     const p = person.get(w.personId);
-    const limit = p ? personLimit(p, limits) : null;
+    const limit = p ? personLimit(p, limits, w.week) : null;
     if (p && limit != null && w.hours > limit + 1e-9)
       overItems.push({ personId: p.id, name: nameOf(p), day: w.week, detail: `Week of this day: ${+w.hours.toFixed(2)} hrs worked, limit ${limit}` });
   }

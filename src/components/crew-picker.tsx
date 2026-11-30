@@ -2,6 +2,7 @@
 
 import { rules } from "@/lib/rules";
 import { celebrate } from "./celebrate";
+import { toast } from "@/components/toaster";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { deletePositionShifts, saveCrew } from "@/app/actions";
 import type { Eligible, LateEligible, OnShowEligible } from "@/lib/data";
@@ -99,7 +100,10 @@ export function CrewPicker({
   // Update and Publish close the picker once they save (Jake, 2026-10-13).
   const publishing = useRef(false);
   useEffect(() => {
-    if (state?.ok) dialog.current?.close();
+    if (state?.ok) {
+      toast(state.ok);
+      dialog.current?.close();
+    }
     if (state?.ok && publishing.current) celebrate("onair");
   }, [state]);
   const openNumber = Math.min(MAX_OPEN, Math.max(0, Math.floor(Number(openShifts) || 0)));
@@ -157,13 +161,22 @@ export function CrewPicker({
     // Within 3 hours of their weekly limit already (Jake, 2026-10-15): the row turns yellow.
     const nearLimit = rules().nearLimit;
     const near = nearLimit > 0 && h.limit != null && h.limit - h.week <= nearLimit + 1e-9;
+    // Hour limits are enforced (Nov 30 list, Jake): this shift can't go to someone it would put over.
+    const blocked = over && !assignedIds.includes(p.id);
     return (
       <li key={p.id} className={`flex items-center gap-3 px-4 py-2 ${near ? "bg-yellow-100" : ""}`}>
         <Avatar person={p} size={32} />
+        {/* Clicking a name adds or takes off the person, like the + and − beside it (Nov 30 list, Jake). Someone a shift
+            would put over their weekly limit can't be added. */}
         <span className="min-w-0 flex-1 text-sm">
-          <span className="font-medium">
+          <button
+            type="button"
+            onClick={() => (on ? remove(p.id) : blocked ? undefined : add(p.id))}
+            aria-disabled={!on && blocked}
+            className={`rounded text-left font-medium ${!on && blocked ? "cursor-not-allowed text-slate-500" : "hover:underline"}`}
+          >
             {p.lastName}, {p.firstName}
-          </span>
+          </button>
           {on && assignedIds.includes(p.id) && <SeenEye seenAt={seen[p.id] ?? null} className="ml-1.5 text-slate-500" />}
           <span className="mx-1.5 text-slate-300" aria-hidden>
             |
@@ -179,7 +192,9 @@ export function CrewPicker({
           </span>
           {!assignedIds.includes(p.id) && note(p.id) && <span className="block text-xs text-sky-700">{note(p.id)}</span>}
           {over ? (
-            <span className="block text-xs text-amber-700">This shift puts them over their weekly limit</span>
+            <span className="block text-xs text-amber-700">
+              {blocked ? "Can't be added: this shift would put them over their weekly limit" : "This shift puts them over their weekly limit"}
+            </span>
           ) : (
             near && (
               <span className="block text-xs text-yellow-800">
@@ -201,7 +216,13 @@ export function CrewPicker({
             </svg>
           </button>
         ) : (
-          <button type="button" onClick={() => add(p.id)} className="rounded-full text-emerald-600 hover:bg-emerald-50" aria-label={`Add ${p.name}`}>
+          <button
+            type="button"
+            onClick={() => add(p.id)}
+            disabled={blocked}
+            className="rounded-full text-emerald-600 hover:bg-emerald-50 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent"
+            aria-label={blocked ? `${p.name} can't be added: over their weekly hour limit` : `Add ${p.name}`}
+          >
             <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth={1.6} aria-hidden>
               <circle cx="12" cy="12" r="9" />
               <path d="M12 8v8M8 12h8" strokeLinecap="round" />

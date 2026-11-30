@@ -50,6 +50,12 @@ export function typeLabel(type: PersonType | null | undefined, employeeTypeId?: 
 export const ownEmployeeType = (employeeTypeId: number | null | undefined) =>
   employeeTypeId == null ? undefined : employeeTypeList().find((t) => t.id === employeeTypeId);
 
+/**
+ * Whether someone clocks in (Nov 30 list, Jake): full-time staff don't, so they're never counted as missing, late or
+ * without a clock-in on any list or report.
+ */
+export const clocksIn = (type: PersonType | string | null | undefined) => type !== "full_time";
+
 /** Whether someone is paid for their shifts: their employee type's Paid setting, else not when they work like Full-time. */
 export const isPaid = (type: PersonType | string | null | undefined, employeeTypeId?: number | null) => {
   const own = ownEmployeeType(employeeTypeId);
