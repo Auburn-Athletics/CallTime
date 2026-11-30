@@ -1,8 +1,9 @@
 import "server-only";
+import { after } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { appSettings, notificationOptOuts, notifications, people, type NotifyEvent } from "@/db/schema";
-import { sendEmail } from "@/lib/email";
+import { emailConfigured, sendEmail } from "@/lib/email";
 import { CHANNELS, EVENTS, type NotifyPrefs } from "@/lib/notify-options";
 import { sendPush } from "@/lib/push";
 import { emailHtml, emailText, fillTemplate, pushText, type TemplateShift, type Templates, withStarters } from "@/lib/notify-templates";
@@ -59,7 +60,7 @@ const link = (path?: string) => (process.env.APP_URL && path ? `${process.env.AP
 /**
  * Tells one person about something: always in the app (My schedule), and by
  * email and push for the channels where they have this alert on.
- * Returns which channels actually went out.
+ * Returns which channels it goes out on (email and push are sent right after the reply).
  */
 export async function notify(
   personId: number,
@@ -95,19 +96,40 @@ export async function notify(
   // Quiet Hours (Jake, 2026-11-17): no push overnight unless it's about a shift now; it goes by email instead.
   const quiet = !PUSH_ANYWAY.includes(event) && inQuietHours(nowLocal().slice(11, 16), person.quietFrom, person.quietTo);
   const byEmail = wants("email") || (quiet && wants("push"));
-  const [email, push] = await Promise.all([
-    byEmail ? sendEmail(person.email, pushText(fill(template.subject)).split("\n")[0], emailText(body), { html: emailHtml(body) }) : false,
-    wants("push") && !quiet
-      ? sendPush(personId, {
-          title: pushText(fill(template.pushTitle)),
-          body: pushText(fill(template.pushBody)).slice(0, 1000),
-          url: path,
-          tag: message.tag,
-        }).then((n) => n > 0)
-      : false,
-  ]);
-  if (email) await db.update(notifications).set({ emailedAt: nowLocal() }).where(eq(notifications.id, note.id));
-  return { email, push };
+  const byPush = wants("push") && !quiet;
+  // Email and push go out after the reply (Nov 27 list, Jake): sending them inside the action made
+  // Approve, Release, Leave and Publish take 4 to 9 seconds and sometimes time out after saving.
+  // The in-app notification above is already saved, so the person's Notifications page has it now.
+  const deliver = async () => {
+    const [email] = await Promise.all([
+      byEmail ? sendEmail(person.email, pushText(fill(template.subject)).split("\n")[0], emailText(body), { html: emailHtml(body) }) : false,
+      byPush
+        ? sendPush(personId, {
+            title: pushText(fill(template.pushTitle)),
+            body: pushText(fill(template.pushBody)).slice(0, 1000),
+            url: path,
+            tag: message.tag,
+          }).then((n) => n > 0)
+        : false,
+    ]);
+    if (email) await db.update(notifications).set({ emailedAt: nowLocal() }).where(eq(notifications.id, note.id));
+  };
+  if (!laterDelivery(deliver)) await deliver();
+  return { email: byEmail && emailConfigured(), push: byPush };
+}
+
+/**
+ * Runs `deliver` after the response has gone out (Next's after()). Returns false outside a
+ * request (timed jobs, tests), where the caller sends right away instead.
+ */
+function laterDelivery(deliver: () => Promise<void>) {
+  if (process.env.NOTIFY_INLINE === "1") return false;
+  try {
+    after(() => deliver().catch((e) => console.error("Notification delivery failed:", e)));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**

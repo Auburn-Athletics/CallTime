@@ -35,7 +35,8 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
   const now = nowLocal();
   const [events, showTypes] = await Promise.all([listEvents(day, addDays(day, days)), listShowTypes()]);
   const games = events
-    .filter((e) => e.endsAt > now)
+    // Only games still ahead: once a game has started its empty spots can't be filled (Nov 27 list, Jake).
+    .filter((e) => e.startsAt > now)
     .map((e) => ({ event: e, gaps: gapsOf(e, now).filter((g) => canSchedule(viewer, e.showTypeId, g.positionId)) }))
     .filter((x) => x.gaps.length);
   const total = (k: "empty" | "posted" | "released") => games.reduce((n, x) => n + x.gaps.reduce((m, g) => m + g[k], 0), 0);

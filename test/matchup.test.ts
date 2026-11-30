@@ -113,7 +113,7 @@ beforeAll(async () => {
       }),
     ),
   );
-  const eventId = Number(to.split("/").pop());
+  const eventId = Number(to.split("/").pop()!.split("?")[0]);
   await actions.saveCrew(null, form({ eventId, positionId: d.camera.id, personIds: [d.ann.id], intent: "publish" }));
   const [s] = (await (await import("@/lib/data")).getEvent(eventId))!.shifts.filter((x) => x.personId === d.ann.id);
   shiftId = s.id;

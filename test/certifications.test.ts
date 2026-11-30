@@ -34,7 +34,8 @@ const game = async (title: string, day: string) =>
       )
     )
       .split("/")
-      .pop(),
+      .pop()!
+      .split("?")[0],
   );
 
 describe("dates", () => {

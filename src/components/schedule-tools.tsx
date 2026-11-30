@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { celebrate } from "./celebrate";
+import { toast } from "./toaster";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import {
@@ -24,6 +25,9 @@ type TypeInfo = { id: number; name: string; color: string };
 type Mode = "day" | "week" | "month";
 
 const pad = (n: number) => String(n).padStart(2, "0");
+/** The last day of the month `day` is in. */
+const monthEnd = (day: string) => new Date(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)), 0)).toISOString().slice(0, 10);
+const monthName = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString(dateLocale(), { month: "long", timeZone: "UTC" });
 const sundayOf = weekStart;
 const short = (d: string) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString(dateLocale(), { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
@@ -295,7 +299,7 @@ function DeleteDialog({ dialogRef, start, types, open, onClose }: ToolProps) {
 
   const run = () =>
     startTransition(async () => {
-      const r = await deleteGames({ eventIds: [...picked], what });
+      const r = await deleteGames({ eventIds: [...picked].filter((id) => games.find((g) => g.id === id)?.deletable), what });
       setResult(
         what === "games"
           ? `Deleted ${r.count} ${r.count === 1 ? "game" : "games"}.`
@@ -315,7 +319,13 @@ function DeleteDialog({ dialogRef, start, types, open, onClose }: ToolProps) {
         </div>
         <div className="space-y-4">
           <p className="text-sm font-medium">{rangeLabel(mode, date)}</p>
-          <GameChecklist games={games} picked={picked} setPicked={setPicked} types={types} loading={loading} />
+          {/* Schedulers delete only the trainings they oversee (Nov 27 list, Jake). */}
+          {games.some((g) => !g.deletable) && (
+            <p className="rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-900">
+              As a scheduler, you can delete only the trainings you oversee, so other games aren&rsquo;t listed.
+            </p>
+          )}
+          <GameChecklist games={games.filter((g) => g.deletable)} picked={picked} setPicked={setPicked} types={types} loading={loading} />
           <fieldset className="space-y-1.5 text-sm">
             <legend className="label">What to delete</legend>
             <label className="flex items-start gap-2">
@@ -512,6 +522,7 @@ function CheckDialog({
   }, [open, from, last, valid, ready]);
 
   const groups = CHECK_KINDS.map((k) => ({ ...k, items: result?.issues.filter((i) => i.kind === k.kind) ?? [] }));
+  const gamesWithIssues = new Set(result?.issues.map((i) => i.eventId).filter(Boolean)).size;
   return (
     <Dialog dialogRef={dialogRef} title="Check Schedule" onClose={onClose}>
       <div className="space-y-4 overflow-y-auto p-5">
@@ -557,8 +568,9 @@ function CheckDialog({
         ) : (
           <>
             <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900" role="status">
-              {result.issues.length} {result.issues.length === 1 ? "thing" : "things"} to look at in {result.games}{" "}
-              {result.games === 1 ? "game" : "games"}. Click one to open its game.
+              {result.issues.length} {result.issues.length === 1 ? "thing" : "things"} to look at
+              {/* Counts the games listed, not every game checked (Nov 27 list, Jake). */}
+              {gamesWithIssues ? ` in ${gamesWithIssues} ${gamesWithIssues === 1 ? "game" : "games"}` : ""}. Click one to open its game.
             </p>
             <div className="space-y-4">
               {groups
@@ -640,6 +652,24 @@ function PublishDialog({
   const [pending, startTransition] = useTransition();
   const valid = !!from && !!last && last >= from;
   const end = valid ? new Date(Date.parse(`${last}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10) : "";
+  // Quick picks besides the week on screen (Nov 27 list, Jake): the month, one day, or everything unpublished.
+  const [ahead, setAhead] = useState<{ from: string; to: string } | null>(null);
+  useEffect(() => {
+    let stale = false;
+    unpublishedRange()
+      .then((r) => !stale && setAhead(r))
+      .catch(() => {});
+    return () => {
+      stale = true;
+    };
+  }, []);
+  const month = { from: `${initialFrom.slice(0, 7)}-01`, to: monthEnd(initialFrom) };
+  const presets = [
+    { label: "Dates on Screen", from: initialFrom, to: initialTo },
+    { label: `All of ${monthName(initialFrom)}`, from: month.from, to: month.to },
+    { label: "One Day", from, to: from },
+    ...(ahead ? [{ label: `Everything Unpublished (through ${shortDay(ahead.to)})`, from: ahead.from, to: ahead.to }] : []),
+  ];
 
   useEffect(() => {
     if (!open || !valid) return;
@@ -655,14 +685,17 @@ function PublishDialog({
     startTransition(async () => {
       const r = await publishSchedule({ from, to: end });
       if (r.shifts > 0) celebrate("onair");
-      setResult(
+      const text =
         r.shifts === 0
           ? "Nothing new to publish."
           : `Published ${r.shifts} ${r.shifts === 1 ? "shift" : "shifts"} and notified ${r.people} ${r.people === 1 ? "person" : "people"}${
               r.openNotified ? `, and told ${r.openNotified} qualified ${r.openNotified === 1 ? "person" : "people"} about open shifts` : ""
-            }${r.emailed ? ` (${r.emailed} by email)` : ""}.`,
-      );
+            }${r.emailed ? ` (${r.emailed} by email)` : ""}.`;
+      setResult(text);
       router.refresh();
+      // Done: close and confirm, instead of leaving the dialog open on "Publishing…" (Nov 27 list, Jake).
+      toast(text);
+      dialogRef.current?.close();
     });
 
   return (
@@ -673,7 +706,7 @@ function PublishDialog({
         </p>
         {preview?.limited && (
           <p className="rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900">
-            As a scheduler, you publish only what Admin settings allows (to start, trainings and Office Hours). An administrator publishes the rest.
+            As a scheduler, you publish only the trainings you oversee. An administrator publishes the rest.
           </p>
         )}
         <div className="flex flex-wrap gap-3">
@@ -685,6 +718,25 @@ function PublishDialog({
             <span className="label">End date</span>
             <input type="date" className="input" value={last} onChange={(e) => setLast(e.target.value)} />
           </label>
+        </div>
+        <div className="flex flex-wrap gap-1.5 text-xs" role="group" aria-label="Dates to publish">
+          {presets.map((p) => {
+            const on = from === p.from && last === p.to;
+            return (
+              <button
+                key={p.label}
+                type="button"
+                aria-pressed={on}
+                onClick={() => {
+                  setFrom(p.from);
+                  setLast(p.to);
+                }}
+                className={`rounded-full px-3 py-1 font-medium ${on ? "bg-brand text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
+              >
+                {p.label}
+              </button>
+            );
+          })}
         </div>
         {valid && preview && !result && (
           <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm" role="status">

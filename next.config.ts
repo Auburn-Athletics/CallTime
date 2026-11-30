@@ -25,6 +25,14 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  // One hop straight to Pay Period (Nov 27 list, Jake: /payroll redirected twice), and Settings goes to the profile's
+  // notification and account settings instead of a 404.
+  async redirects() {
+    return [
+      { source: "/payroll", destination: "/payroll/pay-period", permanent: false },
+      { source: "/settings", destination: "/profile?tab=notifications", permanent: false },
+    ];
+  },
   async rewrites() {
     return [{ source: "/calltime", destination: "/calltime.html" }];
   },

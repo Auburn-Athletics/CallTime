@@ -48,7 +48,8 @@ describe("what's in it", () => {
           )
         )
           .split("/")
-          .pop(),
+          .pop()!
+          .split("?")[0],
       );
     const game = await make("Soccer vs. Tech", d.show.id, time.addDays(monday, 1), "17:00", "20:00");
     await make("Replay Training", training.id, time.addDays(monday, 2), "09:00", "11:00", 1);

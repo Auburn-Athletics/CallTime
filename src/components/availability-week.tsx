@@ -8,6 +8,7 @@ import { termOf } from "@/lib/tardies";
 
 /** The last day of the semester `day` is in (YYYY-MM-DD). */
 const lastDayOfTerm = (day: string) => new Date(Date.parse(`${termOf(day).end}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+const addOneDay = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 import { dateLocale } from "@/lib/time";
 import { XIcon } from "@/components/ui";
 
@@ -187,8 +188,17 @@ function SlotForm({
   // A class ends with the semester, so a new repeat stops at the end of this one unless they change it (walkthrough, 2026-11-13).
   const [ends, setEnds] = useState(slot ? !!slot.untilDay : true);
   const [until, setUntil] = useState(slot?.untilDay ?? lastDayOfTerm(day));
+  // The end follows the start date's semester until they pick one themselves (Nov 27 list, Jake: classes for spring
+  // entered in December were cut off on Dec 31).
+  const [untilPicked, setUntilPicked] = useState(!!slot?.untilDay);
   useEffect(() => {
-    if (state?.ok || delState?.ok) setTimeout(close, 700);
+    if (!untilPicked && startDay) setUntil(lastDayOfTerm(startDay));
+  }, [startDay, untilPicked]);
+  const thisTermEnd = lastDayOfTerm(startDay || day);
+  const nextTermEnd = lastDayOfTerm(addOneDay(thisTermEnd));
+  useEffect(() => {
+    // A save that overlaps one of their shifts stays open so they can read the warning (Nov 27 list, Jake).
+    if ((state?.ok && !state.ok.includes("Heads up")) || delState?.ok) setTimeout(close, 700);
   }, [state, delState, close]);
 
   const toggleDay = (d: number) => setRepeat((r) => (r.includes(d) ? r.filter((x) => x !== d) : [...r, d].sort()));
@@ -283,16 +293,44 @@ function SlotForm({
               Repeat until
             </label>
             {ends ? (
-              <input
-                type="date"
-                name="untilDay"
-                required
-                min={startDay}
-                value={until}
-                onChange={(e) => setUntil(e.target.value)}
-                className="input mt-2"
-                aria-label="Last day it repeats"
-              />
+              <>
+                <input
+                  type="date"
+                  name="untilDay"
+                  required
+                  min={startDay}
+                  value={until}
+                  onChange={(e) => {
+                    setUntil(e.target.value);
+                    setUntilPicked(true);
+                  }}
+                  className="input mt-2"
+                  aria-label="Last day it repeats"
+                />
+                <p className="mt-1 text-xs text-slate-600">
+                  Stops after {dayLabel(until, { weekday: "short", month: "short", day: "numeric", year: "numeric" })}
+                  {until === thisTermEnd ? `, the end of ${termOf(startDay || day).label}` : ""}. Change it if your class runs longer.
+                </p>
+                <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs">
+                  {[
+                    { label: `End of ${termOf(startDay || day).label}`, value: thisTermEnd },
+                    { label: `End of ${termOf(addOneDay(thisTermEnd)).label}`, value: nextTermEnd },
+                  ].map((o) => (
+                    <button
+                      key={o.value}
+                      type="button"
+                      aria-pressed={until === o.value}
+                      onClick={() => {
+                        setUntil(o.value);
+                        setUntilPicked(true);
+                      }}
+                      className={`rounded-full px-2.5 py-1 font-medium ${until === o.value ? "bg-brand text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
+                    >
+                      {o.label}
+                    </button>
+                  ))}
+                </div>
+              </>
             ) : (
               <p className="mt-1 text-xs text-slate-500">Repeats until you remove it.</p>
             )}
@@ -310,7 +348,10 @@ function SlotForm({
           </p>
         )}
         {message && (
-          <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">
+          <p
+            className={`rounded-lg px-3 py-2 text-sm ${message.includes("Heads up") ? "bg-amber-50 text-amber-900" : "bg-emerald-50 text-emerald-800"}`}
+            role="status"
+          >
             {message}
           </p>
         )}

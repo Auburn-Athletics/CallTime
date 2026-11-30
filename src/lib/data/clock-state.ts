@@ -5,7 +5,7 @@ import { inDepartment } from "@/lib/department";
 import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, notInArray } from "drizzle-orm";
 import { getDb } from "@/db";
 import { events, people, personPositions, positions, shifts, timePunches } from "@/db/schema";
-import { addMinutes } from "@/lib/time";
+import { addMinutes, formatTime } from "@/lib/time";
 import { breakSecondsOf, workedHours } from "@/lib/clock";
 import { autoClockOutOn } from "@/lib/settings";
 import { rules } from "@/lib/rules";
@@ -25,6 +25,10 @@ export type ClockState = {
     breakSeconds: number;
     /** When the shift they clocked in for ends, for the scoreboard's progress bar (null with no shift). */
     shiftEndsAt: string | null;
+    /** Clocked in without a shift (Nov 27 list, Jake): the card says so plainly. */
+    noShift: boolean;
+    /** A shift of theirs that has started while they're on the clock without it, which Time Clock lists as missing. */
+    missedShift: string | null;
   } | null;
   /** Their current or next shift today or later that they haven't clocked in for yet. */
   shift: {
@@ -118,6 +122,9 @@ export async function clockState(personId: number, now: string): Promise<ClockSt
           onBreakSince: open.breakStartedAt,
           breakSeconds: breakSecondsOf(open, now),
           shiftEndsAt: openEvent?.endsAt ?? null,
+          noShift: !open.shiftId,
+          missedShift:
+            !open.shiftId && next && next.startsAt <= now ? `${next.title}, ${next.positionName} at ${formatTime(next.startsAt)}` : null,
         }
       : null,
     shift: next && opensAt ? { ...next, opensAt, earlyMinutes, canClockIn: opensAt <= now } : null,

@@ -396,11 +396,11 @@ export async function Scheduling({ meId, group }: { meId: number; group: AdminGr
         <section id="scheduler-publishing" className="card mb-6 scroll-mt-4 p-5">
           <h2 className="font-semibold">Scheduler Publishing</h2>
           <p className="mb-4 text-sm text-slate-500">
-            What schedulers can publish themselves, and only in the show types and positions they schedule. Everything else waits for an administrator
-            to publish.
+            Schedulers publish only the trainings they oversee (Jake, Nov 27): pick which training show types. Games, broadcasts and Office Hours
+            wait for an administrator to publish.
           </p>
           <SchedulerPublishForm
-            showTypes={showTypes.map(({ id, name }) => ({ id, name }))}
+            showTypes={showTypes.filter(isTrainingType).map(({ id, name }) => ({ id, name }))}
             checked={publishRules.showTypeIds ?? showTypes.filter(isTrainingType).map((t) => t.id)}
             hourlyOnly={publishRules.hourlyOnly}
           />

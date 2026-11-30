@@ -2,7 +2,7 @@ import "server-only";
 import { EventWithShifts, listEvents, listPeople, positionOrder } from "./catalog";
 import { inDepartment } from "@/lib/department";
 import { createHash } from "node:crypto";
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import {
   documents,
@@ -385,4 +385,23 @@ export async function markShiftsSeen(personId: number, fromDay: string, at: stri
 export async function notificationsFor(personId: number, limit = 5) {
   const db = await getDb();
   return db.select().from(notifications).where(eq(notifications.personId, personId)).orderBy(desc(notifications.createdAt)).limit(limit);
+}
+
+/** How many of someone's notifications they haven't seen on the Notifications page (Nov 27 list, Jake). */
+export async function unreadNotifications(personId: number) {
+  const db = await getDb();
+  const [row] = await db
+    .select({ n: count() })
+    .from(notifications)
+    .where(and(eq(notifications.personId, personId), isNull(notifications.readAt)));
+  return row?.n ?? 0;
+}
+
+/** Marks all of someone's notifications read, once they've opened the Notifications page. */
+export async function markNotificationsRead(personId: number, at: string) {
+  const db = await getDb();
+  await db
+    .update(notifications)
+    .set({ readAt: at })
+    .where(and(eq(notifications.personId, personId), isNull(notifications.readAt)));
 }

@@ -93,19 +93,27 @@ type Context = Awaited<ReturnType<typeof swapContext>>;
  * same time or on the same game, and still under their weekly hour limit.
  */
 function canTake(ctx: Context, personId: number, take: SwapShift, give: SwapShift) {
+  return whyNot(ctx, personId, take, give) == null;
+}
+
+/** Why `personId` can't work `take` after giving up `give`, in a few words; null when they can. */
+function whyNot(ctx: Context, personId: number, take: SwapShift, give: SwapShift): string | null {
   const p = ctx.person.get(personId);
-  if (!p || !worksAt(p, take.positionId, take.showTypeId, take.startsAt)) return false;
+  if (!p) return "they're no longer on the staff list";
+  const who = p.firstName;
+  if (!worksAt(p, take.positionId, take.showTypeId, take.startsAt)) return `${who} isn't approved for ${take.positionName} on that show`;
   const days = new Set<string>();
   for (let d = take.startsAt.slice(0, 10); `${d} 00:00:00` < take.endsAt; d = addDays(d, 1)) days.add(d);
-  if (ctx.offDays.some((u) => u.personId === personId && days.has(u.day))) return false;
-  if (ctx.slots.some((s) => s.personId === personId && blocks(s, take.startsAt, take.endsAt))) return false;
+  if (ctx.offDays.some((u) => u.personId === personId && days.has(u.day))) return `${who} marked that day unavailable`;
+  if (ctx.slots.some((s) => s.personId === personId && blocks(s, take.startsAt, take.endsAt))) return `${who} is unavailable then`;
   const mine = ctx.around.filter((s) => s.personId === personId && s.id !== give.id);
-  if (mine.some((s) => s.eventId === take.eventId || (s.startsAt < take.endsAt && s.endsAt > take.startsAt))) return false;
+  if (mine.some((s) => s.eventId === take.eventId)) return `${who} is already on that game`;
+  if (mine.some((s) => s.startsAt < take.endsAt && s.endsAt > take.startsAt)) return `${who} has another shift at that time`;
   const limit = personLimit(p, ctx.limits);
-  if (limit == null) return true;
+  if (limit == null) return null;
   const week = weekStart(take.startsAt.slice(0, 10));
   const hours = mine.filter((s) => weekStart(s.startsAt.slice(0, 10)) === week).reduce((n, s) => n + hoursBetween(s.startsAt, s.endsAt), 0);
-  return hours + hoursBetween(take.startsAt, take.endsAt) <= limit + 1e-9;
+  return hours + hoursBetween(take.startsAt, take.endsAt) <= limit + 1e-9 ? null : `${who} would go over their weekly hour limit`;
 }
 
 /** A shift either person can still trade: published, not started, not released, and still theirs. */
@@ -113,12 +121,19 @@ const tradable = (s: SwapShift, now: string, personId: number) => s.personId ===
 
 /** Whether the two people on these shifts can trade them, each taking the other's. */
 export async function canSwap(mine: SwapShift, theirs: SwapShift, now: string) {
-  if (!mine.personId || !theirs.personId || mine.personId === theirs.personId) return false;
-  if (!tradable(mine, now, mine.personId) || !tradable(theirs, now, theirs.personId)) return false;
-  if (mine.eventId === theirs.eventId) return false;
+  return (await swapProblem(mine, theirs, now)) == null;
+}
+
+/** What stops the two people on these shifts from trading them, in a few words; null when they can (Nov 27 list). */
+export async function swapProblem(mine: SwapShift, theirs: SwapShift, now: string): Promise<string | null> {
+  if (!mine.personId || !theirs.personId || mine.personId === theirs.personId) return "a shift no longer has the same person on it";
+  if (mine.startsAt <= now || theirs.startsAt <= now) return "one of the shifts has started";
+  if (mine.releasedAt || theirs.releasedAt) return "one of the shifts was released";
+  if (!mine.publishedAt || !theirs.publishedAt) return "one of the shifts isn't published";
+  if (mine.eventId === theirs.eventId) return "both shifts are on the same game";
   const [a, b] = [mine.startsAt, theirs.startsAt].sort();
   const ctx = await swapContext(a.slice(0, 10), b.slice(0, 10));
-  return canTake(ctx, theirs.personId, mine, theirs) && canTake(ctx, mine.personId, theirs, mine);
+  return whyNot(ctx, theirs.personId, mine, theirs) ?? whyNot(ctx, mine.personId, theirs, mine);
 }
 
 export async function swapShift(id: number) {

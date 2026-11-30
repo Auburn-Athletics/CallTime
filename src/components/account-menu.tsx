@@ -36,8 +36,11 @@ export function AccountMenu({
   requests,
   requestKinds,
   requestLinks = [],
+  unread = 0,
 }: {
   me: Me | null;
+  /** Notifications not yet seen on the Notifications page. */
+  unread?: number;
   requests?: AdminRequests | null;
   /** Which buttons to show: shift requests, leave, or both (administrators get both). */
   requestKinds?: { shifts: boolean; leave: boolean };
@@ -111,6 +114,23 @@ export function AccountMenu({
         {/* On every page, not only the Dashboard (walkthrough, 2026-11-13). */}
         <GlobalSearch light={!!topColor} />
         {requests && <HeaderRequests data={requests} kinds={requestKinds} links={requestLinks} />}
+        {/* The in-app inbox (Nov 27 list, Jake): "your request was approved" and the like, for everyone. */}
+        <Link
+          href="/notifications"
+          title="Notifications"
+          aria-label={unread ? `Notifications, ${unread} new` : "Notifications"}
+          className="bar-pill relative flex items-center rounded-full px-2.5 py-2 text-sm font-semibold shadow-sm sm:py-1.5"
+        >
+          <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M5 8a5 5 0 0 1 10 0c0 4 1.5 5.5 1.5 5.5h-13S5 12 5 8" />
+            <path d="M8.5 16.5a1.6 1.6 0 0 0 3 0" />
+          </svg>
+          {unread > 0 && (
+            <span className="absolute -top-1.5 -right-1.5 min-w-5 rounded-full bg-red-600 px-1.5 text-center text-[11px] leading-5 font-semibold text-white">
+              {unread > 99 ? "99+" : unread}
+            </span>
+          )}
+        </Link>
         <button
           type="button"
           onClick={() => setOpen(!open)}
@@ -143,6 +163,13 @@ export function AccountMenu({
           </div>
           <Link href="/profile" role="menuitem" className="block px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
             Profile
+          </Link>
+          <Link
+            href="/notifications"
+            role="menuitem"
+            className="block border-t border-slate-100 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Notifications{unread ? ` (${unread} new)` : ""}
           </Link>
           {/* Answers for every tab, and what's new (Jake, 2026-11-13). */}
           <Link

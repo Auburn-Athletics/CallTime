@@ -69,7 +69,7 @@ describe("new game", () => {
         }),
       ),
     );
-    const game = (await data.getEvent(Number(to.split("/").pop())))!;
+    const game = (await data.getEvent(Number(to.split("/").pop()!.split("?")[0])))!;
     expect(game).toMatchObject({ sport: "Soccer", venue: "North Field", outlet: "ESPN+" });
     const hints = await actions.newGameHints();
     expect(hints.venueBySport.soccer).toBe("North Field");

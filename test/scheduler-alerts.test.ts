@@ -39,7 +39,7 @@ async function publishedShift(title: string) {
       }),
     ),
   );
-  const eventId = Number(to.split("/").pop());
+  const eventId = Number(to.split("/").pop()!.split("?")[0]);
   await actions.saveCrew(null, form({ eventId, positionId: d.camera.id, personIds: [d.ann.id], intent: "publish" }));
   const { getEvent } = await import("@/lib/data");
   return (await getEvent(eventId))!.shifts[0].id;

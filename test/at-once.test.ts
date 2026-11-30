@@ -13,13 +13,18 @@ let time: typeof import("@/lib/time");
 
 async function game(title: string, day: string, cameras: number) {
   const to = await redirectOf(
-    actions.createEvent(form({ title, showTypeId: d.show.id, day, start: "17:00", end: "20:00", [`pos-${d.camera.id}`]: "on", [`count-${d.camera.id}`]: cameras })),
+    actions.createEvent(
+      form({ title, showTypeId: d.show.id, day, start: "17:00", end: "20:00", [`pos-${d.camera.id}`]: "on", [`count-${d.camera.id}`]: cameras }),
+    ),
   );
-  return Number(to.split("/").pop());
+  return Number(to.split("/").pop()!.split("?")[0]);
 }
 const cameras = async (eventId: number) => (await data.getEvent(eventId))!.shifts.filter((s) => s.positionId === d.camera.id);
 const pendingFor = async (eventId: number) =>
-  d.db.select().from(d.s.pickupRequests).where(and(eq(d.s.pickupRequests.eventId, eventId), eq(d.s.pickupRequests.status, "pending")));
+  d.db
+    .select()
+    .from(d.s.pickupRequests)
+    .where(and(eq(d.s.pickupRequests.eventId, eventId), eq(d.s.pickupRequests.status, "pending")));
 
 beforeAll(async () => {
   d = await seedDepartment();
@@ -106,7 +111,15 @@ describe("everyone at once", () => {
   it("keeps one open clock-in for each of many people clocking in at once", async () => {
     const people = await d.db
       .insert(d.s.people)
-      .values(Array.from({ length: 15 }, (_, i) => ({ firstName: `Rush${i}`, lastName: "Tester", email: `rush${i}@example.edu`, type: "student" as const, role: "scheduler" as const })))
+      .values(
+        Array.from({ length: 15 }, (_, i) => ({
+          firstName: `Rush${i}`,
+          lastName: "Tester",
+          email: `rush${i}@example.edu`,
+          type: "student" as const,
+          role: "scheduler" as const,
+        })),
+      )
       .returning();
     await d.db.insert(d.s.personPositions).values(people.map((p) => ({ personId: p.id, positionId: d.office.id, hourlyRateCents: 1100 })));
     // Office Hours, which schedulers clock into without a shift. Each person, signed in, taps twice at the same moment

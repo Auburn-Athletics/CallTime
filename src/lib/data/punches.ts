@@ -1,7 +1,7 @@
 import "server-only";
 import { listPositions, listShowTypes } from "./catalog";
 import { inDepartment, peopleInDepartment } from "@/lib/department";
-import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, or } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, or } from "drizzle-orm";
 import { getDb } from "@/db";
 import { gameRate, personRate } from "@/lib/pay";
 import {
@@ -359,6 +359,7 @@ export async function gamePayRates(eventIds: number[]) {
 }
 
 /** Someone's most recent shifts that started before `beforeDay`, newest first. */
+/** Shifts before a day, or (given a date and time) every shift that has ended by then, newest first. */
 export async function recentShiftsFor(personId: number, beforeDay: string, limit = 10) {
   const db = await getDb();
   return db
@@ -376,7 +377,13 @@ export async function recentShiftsFor(personId: number, beforeDay: string, limit
     .from(shifts)
     .innerJoin(events, eq(events.id, shifts.eventId))
     .innerJoin(positions, eq(positions.id, shifts.positionId))
-    .where(and(eq(shifts.personId, personId), lt(shifts.startsAt, `${beforeDay} 00:00:00`)))
+    .where(
+      and(
+        eq(shifts.personId, personId),
+        // Ended shifts count as past as soon as they end, not the next day (Nov 27 list, Jake).
+        beforeDay.length > 10 ? lte(shifts.endsAt, beforeDay) : lt(shifts.startsAt, `${beforeDay} 00:00:00`),
+      ),
+    )
     .orderBy(desc(shifts.startsAt))
     .limit(limit);
 }

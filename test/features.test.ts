@@ -32,7 +32,7 @@ beforeAll(async () => {
       }),
     ),
   );
-  eventId = Number(to.split("/").pop());
+  eventId = Number(to.split("/").pop()!.split("?")[0]);
 });
 
 describe("coverage", () => {

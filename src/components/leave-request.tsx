@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useRef, useState } from "react";
+import { useActionDone } from "@/components/toaster";
 import { requestLeave } from "@/app/actions";
 import { MONTHS, monthWeeks } from "./mini-calendar";
 import { dateLocale, weekdayHeaders } from "@/lib/time";
@@ -217,9 +218,8 @@ function LeaveForm({
   const [end, setEnd] = useState("");
   const [opened, setOpened] = useState<"start" | "end" | null>(null);
   const last = end || start;
-  useEffect(() => {
-    if (state?.ok) setTimeout(close, 1500);
-  }, [state, close]);
+  // Closes as soon as it's sent, with a toast and fresh lists (Nov 27 list, Jake).
+  useActionDone(state, { onOk: close });
 
   return (
     <form action={action} className="flex max-h-[90vh] flex-col">
@@ -231,6 +231,7 @@ function LeaveForm({
       </div>
       <div className="space-y-4 overflow-y-auto p-5">
         {token && <input type="hidden" name="token" value={token} />}
+        {person && !token && <input type="hidden" name="personId" value={person.id} />}
         <input type="hidden" name="startDay" value={start} />
         <input type="hidden" name="endDay" value={last} />
         {person && token ? null : person ? (

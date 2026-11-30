@@ -112,7 +112,7 @@ describe("Show Levels on games", () => {
       }
     const to = await redirectOf(createEvent(form(all)));
     const { getEvent } = await import("@/lib/data");
-    return (await getEvent(Number(to.split("/").pop())))!;
+    return (await getEvent(Number(to.split("/").pop()!.split("?")[0])))!;
   };
   const names = (g: { shifts: { positionName: string }[] }) => [...new Set(g.shifts.map((s) => s.positionName))].sort();
 

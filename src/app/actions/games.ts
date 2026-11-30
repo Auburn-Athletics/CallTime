@@ -22,7 +22,7 @@ import { levelChange, levelsOf, pickedLevel, takenAway } from "@/lib/show-levels
 import { crewCallTimes, ruleCallTime } from "@/lib/call-rules";
 import { hintsFrom, type NewGameHints } from "@/lib/new-game-hints";
 import { audit } from "@/lib/audit";
-import { canSchedule, isAdmin, publishCheck, requireRole, viewer } from "@/lib/permissions";
+import { canSchedule, deleteCheck, isAdmin, publishCheck, requireRole, viewer } from "@/lib/permissions";
 import { notify } from "@/lib/notify";
 import { publishPosition } from "@/app/schedule/tools-actions";
 import { addDays, dayKey, formatDay, formatTime, fromInputValue, toDate } from "@/lib/time";
@@ -39,6 +39,9 @@ const eventInput = z
     sport: optional,
     venue: optional,
     outlet: optional,
+    // Opponent and home or away as their own fields (Nov 27 list, Jake).
+    opponent: z.string().trim().max(80).optional().transform((v) => v || null),
+    homeAway: z.enum(["home", "away"]).optional().catch(undefined).transform((v) => v ?? null),
     callTime: z.string().min(1).transform(fromInputValue),
     startsAt: z.string().min(1).transform(fromInputValue),
     endsAt: z.string().min(1).transform(fromInputValue),
@@ -102,6 +105,9 @@ const newGameInput = z
     // Sport, venue and network on the game (fresh-eyes review, 2026-11-26), as Edit Game has them.
     venue: z.string().trim().max(120).optional().catch(undefined),
     outlet: z.string().trim().max(80).optional().catch(undefined),
+    // Opponent and home or away (Nov 27 list, Jake).
+    opponent: z.string().trim().max(80).optional().catch(undefined),
+    homeAway: z.enum(["home", "away"]).optional().catch(undefined),
   })
   .transform((g) => {
     const times = (start: string, onAir: string | undefined, end: string) => {
@@ -120,6 +126,8 @@ const newGameInput = z
         notes: g.notes,
         venue: g.venue || null,
         outlet: g.outlet || null,
+        opponent: g.opponent || null,
+        homeAway: g.homeAway ?? null,
         ...times(g.start, g.onAir, g.end),
       },
       showTypeId2: g.showTypeId2 !== g.showTypeId ? g.showTypeId2 : undefined,
@@ -265,7 +273,8 @@ export async function createEvent(form: FormData) {
   revalidatePath("/", "layout");
   // From the schedule's + (Jake, 2026-10-14) the scheduler stays on the schedule.
   if (form.get("stay")) return;
-  redirect(`/events/${ids[0]}`);
+  // The game page says it was saved as a draft (Nov 27 list, Jake).
+  redirect(`/events/${ids[0]}?saved=draft`);
 }
 
 export async function updateEvent(form: FormData) {
@@ -279,7 +288,7 @@ export async function updateEvent(form: FormData) {
   if (data.showTypeId !== (before?.showTypeId ?? null)) await needGames(data.showTypeId);
   // The game's other crews share the name, place and notes. Each crew can have its own
   // times (Jake, 2026-10-13); a crew that had the same times as this one keeps matching it.
-  const { title, sport, venue, outlet, notes, callTime, startsAt, endsAt } = data;
+  const { title, sport, venue, outlet, opponent, homeAway, notes, callTime, startsAt, endsAt } = data;
   // Moving the game time moves calls set by the Call Time Rules with it (Jake, 2026-11-24).
   const rules = before && before.startsAt !== startsAt ? await activeCallRules() : [];
   await db.transaction(async (tx) => {
@@ -288,7 +297,7 @@ export async function updateEvent(form: FormData) {
       .update(events)
       .set({ ...data, ...(before && data.showTypeId !== before.showTypeId ? { showLevel: null, showFormat: null } : {}) })
       .where(eq(events.id, eventId));
-    const shared = { title, sport, venue, outlet, notes };
+    const shared = { title, sport, venue, outlet, opponent, homeAway, notes };
     const others = before?.groupId
       ? await tx
           .select()
@@ -365,6 +374,8 @@ export async function deleteEvent(form: FormData) {
     .from(events)
     .where(eq(events.id, eventId));
   await needGames(event?.showTypeId ?? null);
+  // Schedulers delete only the trainings they oversee (Nov 27 list, Jake).
+  if (!(await deleteCheck(await viewer()))(event?.showTypeId ?? null)) throw new Error("As a scheduler, you can delete only the trainings you oversee.");
   // Deleting a game deletes all its crews.
   if (event?.groupId) {
     const crews = await db.select({ showTypeId: events.showTypeId }).from(events).where(eq(events.groupId, event.groupId));
@@ -879,6 +890,7 @@ export async function newGameHints(): Promise<NewGameHints> {
       sport: events.sport,
       venue: events.venue,
       outlet: events.outlet,
+      opponent: events.opponent,
       callTime: events.callTime,
       startsAt: events.startsAt,
       endsAt: events.endsAt,

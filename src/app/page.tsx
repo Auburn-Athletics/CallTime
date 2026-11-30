@@ -741,7 +741,8 @@ async function EmployeeHome({
   // Semester Wrap (Jake, 2026-11-17): from 3 weeks before a semester ends to 4 weeks after, once they've worked a game.
   const wrapFor = wrapTerm(day);
   const wrap = wrapFor ? await semesterWrap(me.id, wrapFor, nowLocal()) : null;
-  const shifts = all.slice(0, 5);
+  // Ended shifts drop off Upcoming Shifts right away; they're under Past Shifts on My Schedule (Nov 27 list, Jake).
+  const shifts = all.filter((s) => s.endsAt > nowLocal()).slice(0, 5);
   // Opening the Dashboard counts as seeing the shifts on it, so the scheduler gets the eye (Jake, 2026-11-13).
   // Before, only the My schedule link did this.
   const unseen = shifts.filter((s) => !s.seenAt).map((s) => s.id);

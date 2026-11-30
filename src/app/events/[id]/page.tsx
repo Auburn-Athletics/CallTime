@@ -6,7 +6,7 @@ import { ActivityList } from "@/components/activity-list";
 import { CrewPicker, type CrewHours } from "@/components/crew-picker";
 import { listAudit } from "@/lib/audit";
 import { personLimit, weeklyLimits } from "@/lib/settings";
-import { CoverageBar, PageHeader, SeenEye, ShowTypeChip, StatusBadge } from "@/components/ui";
+import { CoverageBar, PageHeader, SeenEye, ShiftTag, ShowTypeChip } from "@/components/ui";
 import {
   coverage,
   eligibleByPosition,
@@ -39,8 +39,15 @@ import { UseCrewFrom } from "@/components/use-crew-from";
 import { ShowLevelPicker } from "@/components/show-level-picker";
 import { levelsOf } from "@/lib/show-levels";
 
-export default async function EventPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function EventPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ saved?: string }>;
+}) {
   const viewer = await requirePage("scheduler");
+  const savedDraft = (await searchParams).saved === "draft";
   const mayPublish = await publishCheck(viewer);
   const { id } = await params;
   const opened = await getEvent(Number(id));
@@ -270,7 +277,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
                         {s.endsAt !== crew.endsAt && <span className="ml-2 text-xs font-normal text-slate-500">until {formatTime(s.endsAt)}</span>}
                       </span>
                       <span className="flex items-center gap-2">
-                        <StatusBadge status={s.status} />
+                        <ShiftTag shift={s} />
                         {can(g.positionId) && (
                           <>
                             <details key={`${s.startsAt}-${s.endsAt}`} className="relative">
@@ -374,9 +381,21 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
         {crews.map((crew) => (
           <ShowTypeChip key={crew.id} showType={showTypes.find((t) => t.id === crew.showTypeId)} />
         ))}
+        {event.opponent && (
+          <span className="font-medium text-slate-800">
+            {event.homeAway === "away" ? "at" : "vs."} {event.opponent}
+          </span>
+        )}
+        {event.homeAway && <span className="capitalize">{event.homeAway}</span>}
         {event.venue && <span>{event.venue}</span>}
         {event.outlet && <span>{event.outlet}</span>}
       </div>
+      {/* Right after Add Game (Nov 27 list, Jake): it's saved, and stays a draft until it's published. */}
+      {savedDraft && (
+        <p className="mb-6 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-900 ring-1 ring-emerald-200" role="status">
+          ✓ Saved as a draft. Pick the crew, then publish; the crew won&rsquo;t see it until it&rsquo;s published.
+        </p>
+      )}
       {event.notes && (
         <div className="card mb-6 p-4">
           <p className="mb-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">Notes for the crew</p>

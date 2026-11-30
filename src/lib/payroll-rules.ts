@@ -112,6 +112,14 @@ export async function setLockedThrough(departmentId: number, day: string | null)
       .onConflictDoUpdate({ target: appSettings.key, set: { value: day } });
 }
 
+/** Who last closed or reopened pay periods here, and when (Nov 27 list, Jake): from the activity log. */
+export async function lastLockChange(): Promise<{ by: string | null; at: string; closed: boolean } | null> {
+  const { listAudit } = await import("@/lib/audit");
+  const entries = await listAudit({ q: "pay periods", limit: 20 });
+  const last = entries.find((e) => e.action === "payroll.closed" || e.action === "payroll.reopened");
+  return last ? { by: last.actorName, at: last.at, closed: last.action === "payroll.closed" } : null;
+}
+
 /** Whether a clock-in at `clockIn` falls in a closed pay period. */
 export const isLocked = (clockIn: string, through: string | null) => through != null && clockIn.slice(0, 10) <= through;
 

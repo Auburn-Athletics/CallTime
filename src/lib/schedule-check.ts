@@ -8,7 +8,7 @@ import { listCertifications } from "@/lib/certifications";
 import { paysNothing } from "@/lib/pay";
 import { certCurrent, worksAt } from "@/lib/people";
 import { personLimit, weeklyLimits } from "@/lib/settings";
-import { addDays, formatShortDay, formatTime, hoursBetween, weekStart } from "@/lib/time";
+import { addDays, formatShortDay, formatTime, hoursBetween, nowLocal, weekStart } from "@/lib/time";
 import type { CheckIssue } from "@/lib/check-kinds";
 
 /**
@@ -46,7 +46,11 @@ export async function checkSchedule(from: string, to: string, showTypeIds?: Set<
   const inRange = (at: string) => at >= `${from} 00:00:00` && at < `${to} 00:00:00`;
   const issues: CheckIssue[] = [];
 
-  const events = allEvents.filter((e) => inRange(e.callTime) && (!showTypeIds || (e.showTypeId != null && showTypeIds.has(e.showTypeId))));
+  // Games that have already started are left out: nothing to fix there anymore (Nov 27 list, Jake).
+  const now = nowLocal();
+  const events = allEvents.filter(
+    (e) => inRange(e.callTime) && e.callTime > now && (!showTypeIds || (e.showTypeId != null && showTypeIds.has(e.showTypeId))),
+  );
   const crewed = events.flatMap((e) =>
     e.shifts.filter((s) => s.personId != null && s.status !== "declined").map((s) => ({ ...s, event: e, who: person.get(s.personId!)! })),
   );

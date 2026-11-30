@@ -60,7 +60,7 @@ describe("releasing close to call time", () => {
         }),
       ),
     );
-    const eventId = Number(to.split("/").pop());
+    const eventId = Number(to.split("/").pop()!.split("?")[0]);
     await actions.saveCrew(null, form({ eventId, positionId: d.camera.id, personIds: [d.ann.id], intent: "publish" }));
     const [mine] = await d.db.select().from(d.s.shifts).where(eq(d.s.shifts.personId, d.ann.id));
     shiftId = mine.id;

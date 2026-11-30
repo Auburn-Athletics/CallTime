@@ -6,6 +6,7 @@ import { useActionState, useMemo, useRef, useState, useTransition } from "react"
 import { answerSwap, cancelSwap, requestSwap, swapChoices, type SwapChoice } from "@/app/swap-actions";
 import { Avatar, SectionTitle } from "@/components/ui";
 import { formatShortDay, formatTime } from "@/lib/time";
+import { useActionDone } from "@/components/toaster";
 
 const message = (state: { error?: string; ok?: string } | null) =>
   state?.error ? (
@@ -36,6 +37,7 @@ function SwapShiftButton({ shiftId, label, token }: { shiftId: number; label: st
   const [query, setQuery] = useState("");
   const [loading, startLoading] = useTransition();
   const [state, send, sending] = useActionState(requestSwap, null);
+  useActionDone(state);
 
   const open = () => {
     setChoices(null);
@@ -188,6 +190,9 @@ export function SwapRequests({ items, token }: { items: SwapItem[]; token?: stri
 function SwapItemRow({ item: s, token }: { item: SwapItem; token?: string }) {
   const [answered, answer, answering] = useActionState(answerSwap, null);
   const [cancelled, cancel, cancelling] = useActionState(cancelSwap, null);
+  // The row can drop off the list once answered, so the outcome also shows as a toast (Nov 27 list, Jake).
+  useActionDone(answered, { toastErrors: true });
+  useActionDone(cancelled, { toastErrors: true });
   const hidden = (
     <>
       {token && <input type="hidden" name="token" value={token} />}
@@ -224,7 +229,7 @@ function SwapItemRow({ item: s, token }: { item: SwapItem; token?: string }) {
           </>
         ) : (
           <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-900">
-            {s.status === "asked" ? `Waiting on ${s.other}` : "Waiting on an administrator"}
+            {s.status === "asked" ? `Waiting on ${s.other}` : "Waiting for admin approval"}
           </span>
         )}
         {s.mine && (

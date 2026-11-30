@@ -1,10 +1,14 @@
 "use server";
 
-import { and, eq, gte, lte } from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray, lt, lte } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { features } from "@/lib/features";
 import { getDb } from "@/db";
-import { availabilitySlots } from "@/db/schema";
+import { availabilitySlots, events, people, positions, shifts } from "@/db/schema";
+import { blocks } from "@/lib/availability";
+import { notifyAdmins } from "@/lib/notify";
+import { notifySchedulers } from "@/lib/scheduler-alerts";
+import { formatTime } from "@/lib/time";
 import { actingPerson, signInFirst } from "@/lib/schedule-link";
 import { requireRole } from "@/lib/permissions";
 import { addDays, formatShortDay, nowLocal, today } from "@/lib/time";
@@ -62,7 +66,64 @@ export async function saveAvailability(_prev: { error?: string; ok?: string } | 
     await db.insert(availabilitySlots).values({ ...values, createdAt: nowLocal() });
   }
   revalidatePath("/", "layout");
-  return { ok: "Saved." };
+  // Marked unavailable over a shift they're already on (Nov 27 list, Jake): warn them now and tell the scheduler,
+  // instead of leaving it for Check Schedule to find later.
+  const clashes = await shiftsDuring(personId, values);
+  if (!clashes.length) return { ok: "Saved." };
+  const list = clashes.map((c) => `${formatShortDay(c.startsAt)} ${formatTime(c.startsAt)}: ${c.title}, ${c.positionName}`);
+  const [who] = await db.select({ firstName: people.firstName, lastName: people.lastName }).from(people).where(eq(people.id, personId));
+  const name = who ? `${who.firstName} ${who.lastName}` : "Someone";
+  const message = {
+    subject: `${name} marked unavailable during ${clashes.length === 1 ? "a shift" : `${clashes.length} shifts`}`,
+    text: `${list.join("\n")}\n\nThey're still on ${clashes.length === 1 ? "it" : "them"}. Find someone else or talk with them.`,
+  };
+  const acting = await actingPerson(String(form.get("token") ?? "") || undefined).catch(() => null);
+  const notified = new Set<number>();
+  for (const c of clashes)
+    if (!notified.has(c.eventId)) {
+      notified.add(c.eventId);
+      await notifySchedulers("changed", { eventId: c.eventId, positionId: c.positionId }, message, acting?.id);
+    }
+  await notifyAdmins("changed", { ...message, path: `/events/${clashes[0].eventId}` }, acting?.id);
+  return {
+    ok: `Saved. Heads up: you're still on ${clashes.length === 1 ? "a shift" : `${clashes.length} shifts`} during this time (${list
+      .slice(0, 3)
+      .join("; ")}${clashes.length > 3 ? "; …" : ""}). Your scheduler was told. Release or swap ${clashes.length === 1 ? "it" : "them"} if you can't work.`,
+  };
+}
+
+/** The person's upcoming shifts (the next four months at most) that an unavailable time covers. */
+async function shiftsDuring(
+  personId: number,
+  slot: { startDay: string; startTime: string | null; endTime: string | null; repeatDays: string; untilDay: string | null },
+) {
+  const now = nowLocal();
+  const last = slot.repeatDays ? (slot.untilDay ?? addDays(today(), 120)) : slot.startDay;
+  const db = await getDb();
+  const rows = await db
+    .select({
+      id: shifts.id,
+      eventId: shifts.eventId,
+      positionId: shifts.positionId,
+      startsAt: shifts.startsAt,
+      endsAt: shifts.endsAt,
+      title: events.title,
+      positionName: positions.name,
+    })
+    .from(shifts)
+    .innerJoin(events, eq(events.id, shifts.eventId))
+    .innerJoin(positions, eq(positions.id, shifts.positionId))
+    .where(
+      and(
+        eq(shifts.personId, personId),
+        inArray(shifts.status, ["offered", "confirmed"]),
+        gt(shifts.startsAt, now),
+        lt(shifts.startsAt, `${addDays(last, 1)} 00:00:00`),
+        gte(shifts.endsAt, `${slot.startDay} 00:00:00`),
+      ),
+    )
+    .orderBy(asc(shifts.startsAt));
+  return rows.filter((r) => blocks(slot, r.startsAt, r.endsAt));
 }
 
 /** Removes an unavailable time (every repeat of it). */

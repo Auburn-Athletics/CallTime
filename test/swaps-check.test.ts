@@ -12,7 +12,7 @@ async function game(title: string, day: string, start: string, end: string, came
   const to = await redirectOf(
     actions.createEvent(form({ title, showTypeId: d.show.id, day, start, end, [`pos-${d.camera.id}`]: "on", [`count-${d.camera.id}`]: cameras })),
   );
-  return Number(to.split("/").pop());
+  return Number(to.split("/").pop()!.split("?")[0]);
 }
 const crew = (eventId: number, personIds: number[]) =>
   actions.saveCrew(null, form({ eventId, positionId: d.camera.id, personIds, intent: "publish" }));

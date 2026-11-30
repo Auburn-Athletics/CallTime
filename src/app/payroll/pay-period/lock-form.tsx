@@ -1,6 +1,8 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
+import { useActionDone } from "@/components/toaster";
+import { formatShortDay, formatTime } from "@/lib/time";
 import { setPayPeriodLock } from "./lock-actions";
 
 /**
@@ -13,14 +15,20 @@ export function PayPeriodLock({
   lockedThrough,
   ended,
   canChange,
+  lastChange,
 }: {
   from: string;
   to: string;
   lockedThrough: string | null;
   ended: boolean;
   canChange: boolean;
+  /** Who last closed or reopened pay periods, from the activity log. */
+  lastChange?: { by: string | null; at: string; closed: boolean } | null;
 }) {
   const [state, action, pending] = useActionState(setPayPeriodLock, null);
+  // Close and Reopen ask first (Nov 27 list, Jake): one stray click used to lock or unlock clock times.
+  const [asking, setAsking] = useState(false);
+  useActionDone(state, { onOk: () => setAsking(false) });
   const closed = lockedThrough != null && lockedThrough >= to;
   const partly = lockedThrough != null && !closed && lockedThrough >= from;
   // Reopening this period keeps the ones before it closed.
@@ -39,15 +47,32 @@ export function PayPeriodLock({
               : "This pay period hasn't ended yet."}
       </p>
       {canChange && (closed || ended) && <input type="hidden" name="through" value={closed ? dayBefore : to} />}
-      {canChange && closed && (
-        <button className="btn-secondary" disabled={pending} title="Reopens this pay period and any closed after it">
-          {pending ? "Reopening…" : "Reopen Pay Period"}
+      {canChange && (closed || ended) && !asking && (
+        <button type="button" className={closed ? "btn-secondary" : "btn-primary"} onClick={() => setAsking(true)}>
+          {closed ? "Reopen Pay Period" : "Close Pay Period"}
         </button>
       )}
-      {canChange && !closed && ended && (
-        <button className="btn-primary" disabled={pending}>
-          {pending ? "Closing…" : "Close Pay Period"}
-        </button>
+      {canChange && (closed || ended) && asking && (
+        <div className="basis-full rounded-lg bg-amber-50 p-3 text-sm text-amber-900" role="group" aria-label="Confirm">
+          <p className="font-medium">
+            {closed
+              ? "Reopen this pay period? Its clock times (and any closed after it) can be changed again."
+              : "Close this pay period? Its clock times can't be added, changed, approved or deleted until it's reopened."}
+          </p>
+          <div className="mt-2 flex gap-2">
+            <button type="button" className="btn-secondary btn-sm" onClick={() => setAsking(false)} disabled={pending}>
+              Cancel
+            </button>
+            <button className={closed ? "btn-secondary btn-sm" : "btn-primary btn-sm"} disabled={pending}>
+              {closed ? (pending ? "Reopening…" : "Yes, Reopen") : pending ? "Closing…" : "Yes, Close It"}
+            </button>
+          </div>
+        </div>
+      )}
+      {lastChange && (lockedThrough != null || !lastChange.closed) && (
+        <p className="basis-full text-xs text-slate-500">
+          {lastChange.closed ? "Closed" : "Reopened"} by {lastChange.by ?? "someone"} on {formatShortDay(lastChange.at)} at {formatTime(lastChange.at)}.
+        </p>
       )}
       {state?.error && (
         <p role="alert" className="basis-full text-sm text-red-700">
