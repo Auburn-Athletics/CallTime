@@ -67,7 +67,7 @@ describe("schedulers", () => {
     const g = await game("Nov27 Game", day, "17:00", "20:00");
     const t = await game("Nov27 Session", day, "09:00", "10:00", training.id);
     await signInAs(d.sched.id);
-    await expect(actions.deleteEvent(form({ id: g }))).rejects.toThrow(/trainings you oversee/);
+    await expect(actions.deleteEvent(form({ id: g }))).rejects.toThrow(/trainings and clock-in shifts you oversee/);
     expect(await data.getEvent(g)).toBeTruthy();
     await actions.deleteEvent(form({ id: t })).catch(() => undefined);
     expect(await data.getEvent(t)).toBeFalsy();

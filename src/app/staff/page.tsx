@@ -16,7 +16,7 @@ import { joinCode } from "@/lib/settings";
 import { ConfirmButton } from "@/components/confirm-button";
 import { CopyButton } from "@/components/copy-button";
 import { deleteMessage, TrashIcon } from "@/components/delete-person";
-import { staffNotesFor } from "@/lib/data/staff-notes";
+import { allStaffNotes, staffNotesFor } from "@/lib/data/staff-notes";
 import { StaffNoteBox } from "./staff-note";
 
 export const metadata = { title: "Staff" };
@@ -32,8 +32,10 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
   const me = await requirePage("scheduler");
   const admin = isAdmin(me);
   const search = await searchParams;
-  const { q, list, show, positionId, people, heading, active, inactive, pending, showTypes, positions, positionsOf, inShow } =
-    await staffList(search);
+  // Employee Notes (Dec 1 list, Jake): administrators see every note in one place; Full-Time Staff don't see who's waiting for approval.
+  const allNotes = await allStaffNotes(me);
+  const { q, list, show, positionId, people, heading, active, inactive, pending, withNotes, showTypes, positions, positionsOf, inShow } =
+    await staffList(search, { hidePending: !admin, noteIds: admin ? new Set(allNotes.keys()) : undefined });
   // One page of the list at a time. Search narrows the whole list first, so a match is never on a later page.
   const pages = Math.max(1, Math.ceil(people.length / PAGE_SIZE));
   const page = Math.min(pages, Math.max(1, Math.floor(Number(search.page)) || 1));
@@ -57,20 +59,22 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
   const menu = (
     <nav className="space-y-4" aria-label="Staff lists">
       <div className="space-y-0.5">
-        {(Object.keys(LISTS) as List[]).map((l) => {
-          const n = l === "pending" ? pending.length : l === "inactive" ? inactive.length : active.length;
-          return (
-            <Link
-              key={l}
-              href={href({ list: l === "all" ? undefined : l })}
-              className={item(!show && list === l)}
-              aria-current={!show && list === l ? "page" : undefined}
-            >
-              {LISTS[l]}
-              <span className="time opacity-80">{n}</span>
-            </Link>
-          );
-        })}
+        {(Object.keys(LISTS) as List[])
+          .filter((l) => (l === "pending" ? admin : l === "notes" ? admin : true))
+          .map((l) => {
+            const n = l === "pending" ? pending.length : l === "inactive" ? inactive.length : l === "notes" ? withNotes.length : active.length;
+            return (
+              <Link
+                key={l}
+                href={href({ list: l === "all" ? undefined : l })}
+                className={item(!show && list === l)}
+                aria-current={!show && list === l ? "page" : undefined}
+              >
+                {LISTS[l]}
+                <span className="time opacity-80">{n}</span>
+              </Link>
+            );
+          })}
       </div>
       <div>
         <p className="mb-1 px-3 text-xs font-semibold tracking-wide text-slate-500 uppercase">Show Types</p>
@@ -199,6 +203,13 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
               </div>
             )}
 
+            {list === "notes" && !show && (
+              <p className="mb-3 text-sm text-slate-600">
+                Every private note on an employee, active or not, in one place to read through. Edit a note here and press Save. Employees and
+                Full-Time Staff never see this list.
+              </p>
+            )}
+
             {list === "inactive" && !show && admin && people.length > 0 && (
               <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                 <p className="text-sm text-slate-600">People who can&rsquo;t sign in. Delete them one at a time, or everyone listed here.</p>
@@ -218,7 +229,13 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
 
             {people.length === 0 ? (
               <Empty>
-                {q ? "No one matches that name." : show ? `No one is set up for ${heading} yet. Open a person to approve them.` : "No one here."}
+                {q
+                  ? "No one matches that name."
+                  : list === "notes" && !show
+                    ? "No notes yet. Add a note to someone on All staff and it shows up here."
+                    : show
+                      ? `No one is set up for ${heading} yet. Open a person to approve them.`
+                      : "No one here."}
               </Empty>
             ) : (
               <div className="card overflow-hidden md:overflow-x-auto">
@@ -291,7 +308,15 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                           {graduationLabel(p.graduationDate) || "—"}
                         </td>
                         <td className="col-span-2 md:w-64 md:min-w-52 md:px-4 md:py-2">
-                          <StaffNoteBox personId={p.id} name={`${p.firstName} ${p.lastName}`} body={notes.get(p.id)?.body ?? ""} rows={1} />
+                          <StaffNoteBox
+                            personId={p.id}
+                            name={`${p.firstName} ${p.lastName}`}
+                            body={notes.get(p.id)?.body ?? ""}
+                            rows={list === "notes" && !show ? 4 : 1}
+                          />
+                          {list === "notes" && !show && notes.get(p.id)?.updatedByName && (
+                            <p className="mt-1 text-xs text-slate-500">Last saved by {notes.get(p.id)!.updatedByName}</p>
+                          )}
                         </td>
                         {admin && !p.active && list === "inactive" && (
                           <td className="absolute top-2 right-2 md:static md:px-4 md:py-2.5 md:text-right">

@@ -11,6 +11,16 @@ export const CHANGES: Change[] = [
   {
     date: "2026-12-01",
     for: "admin",
+    text: "Staff has an Employee Notes list under Inactive that gathers every private note on an employee in one place to read through and edit. Copy and Paste Schedule and Import Schedule are now for administrators only.",
+  },
+  {
+    date: "2026-12-01",
+    for: "scheduler",
+    text: "Full-Time Staff get + Add Training and + Add Office Hours - CLOCK IN on the Schedule, with a start and end time. Edit on the Schedule changes Training and Clock-In shifts only, and Copy and Paste Schedule and Import Schedule are gone from Tools. Availability opens to All employees with the heat map of when the most people are free, for scheduling trainings and equipment set-ups. Staff no longer shows who is waiting for approval. They can publish Clock-In shifts as well as trainings, but not games.",
+  },
+  {
+    date: "2026-12-01",
+    for: "admin",
     text: "Adding a person is smoother: a green note and a message confirm they were added, with Add and Add Another for a batch. Required fields are marked with a red star. Delete Schedule asks you to confirm with the counts, and has an Undo for 24 hours. Undo is also on the message after Approve All on Time Sheets. The Publish window says it will notify the crew.",
   },
   {

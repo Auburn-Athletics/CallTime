@@ -5,7 +5,7 @@ import { addPositionShifts } from "@/app/actions";
 import { CrewPicker } from "@/components/crew-picker";
 import { NewGameForm } from "@/components/new-game-form";
 import type { ShowTypeWithPositions } from "@/lib/data";
-import { isTrainingType } from "@/lib/positions";
+import { isClockInType, isStaffShiftType } from "@/lib/positions";
 import { today } from "@/lib/time";
 import { loadCrewPicker, type CrewPickerData } from "./picker-actions";
 import { XIcon } from "@/components/ui";
@@ -36,6 +36,7 @@ export function AddShift({
   compact,
   primary,
   trainingOnly: trainingOnlyProp,
+  clockIn,
 }: {
   games: AddShiftGame[];
   positions: { id: number; name: string }[];
@@ -52,8 +53,10 @@ export function AddShift({
   primary?: boolean;
   /** Schedulers add trainings only (Nov 30 list, Jake): the button says so, and the window offers just trainings. */
   trainingOnly?: boolean;
+  /** Full-Time Staff's Add Office Hours - CLOCK IN button (Dec 1 list, Jake): the same window, starting on a clock-in show type. */
+  clockIn?: boolean;
 }) {
-  const trainingOnly = trainingOnlyProp ?? (showTypes.length > 0 && !showTypes.some((t) => !isTrainingType(t)));
+  const trainingOnly = trainingOnlyProp ?? (showTypes.length > 0 && !showTypes.some((t) => !isStaffShiftType(t)));
   // The + Add Game button starts a game on today, or the first day showing.
   const [pickedDay] = useState(day ?? (days.includes(today()) ? today() : days[0]));
   const choices = games.filter((g) => g.day === pickedDay);
@@ -100,7 +103,7 @@ export function AddShift({
         </button>
       ) : (
         <button type="button" onClick={() => setOpen("game")} className={primary ? "btn-primary" : "btn-secondary"}>
-          {trainingOnly ? "+ Add Training" : "+ Add Game"}
+          {clockIn ? "+ Add Office Hours - CLOCK IN" : trainingOnly ? "+ Add Training" : "+ Add Game"}
         </button>
       )}
       {open === "shift" && (
@@ -168,12 +171,20 @@ export function AddShift({
         </Modal>
       )}
       {open === "game" && (
-        <Modal title={trainingOnly ? "New Training" : "New Game"} close={() => setOpen(false)} wide>
+        <Modal title={clockIn ? "New Office Hours - CLOCK IN" : trainingOnly ? "New Training" : "New Game"} close={() => setOpen(false)} wide>
           <NewGameForm
             day={pickedDay}
             showTypes={showTypes}
             allPositions={positions}
-            initialShowTypeId={showTypes.some((t) => t.id === showTypeId) ? showTypeId : usedBy.length === 1 ? usedBy[0].id : undefined}
+            initialShowTypeId={
+              showTypes.some((t) => t.id === showTypeId)
+                ? showTypeId
+                : usedBy.length === 1
+                  ? usedBy[0].id
+                  : trainingOnly
+                    ? showTypes.find((t) => (clockIn ? isClockInType(t) : !isClockInType(t)))?.id
+                    : undefined
+            }
             onDone={() => setOpen(false)}
             onCancel={() => setOpen(false)}
           />

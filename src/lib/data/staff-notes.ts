@@ -25,3 +25,18 @@ export async function staffNotesFor(v: Pick<Viewer, "role"> | null, personIds: n
     .where(and(eq(staffNotes.departmentId, departmentId), inArray(staffNotes.personId, ids)));
   return new Map(rows.map(({ personId, ...note }) => [personId, note]));
 }
+
+/**
+ * Every staff note in this department, by person, for Staff › Employee Notes (Dec 1 list, Jake): administrators only,
+ * so Full-Time Staff and employees get none here. Notes stay read in this file alone.
+ */
+export async function allStaffNotes(v: Pick<Viewer, "role"> | null): Promise<Map<number, StaffNote>> {
+  if (!atLeast(v, "admin")) return new Map();
+  const db = await getDb();
+  const departmentId = (await currentDepartmentId()) ?? 1;
+  const rows = await db
+    .select({ personId: staffNotes.personId, body: staffNotes.body, updatedByName: staffNotes.updatedByName, updatedAt: staffNotes.updatedAt })
+    .from(staffNotes)
+    .where(eq(staffNotes.departmentId, departmentId));
+  return new Map(rows.filter((r) => r.body.trim()).map(({ personId, ...note }) => [personId, note]));
+}

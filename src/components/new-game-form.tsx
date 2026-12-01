@@ -7,7 +7,7 @@ import { useEffect, useState, useTransition } from "react";
 import { createEvent, newGameLookups } from "@/app/actions";
 import { minutesBefore, ruleFor, type CallRule } from "@/lib/call-rules";
 import type { ShowTypeWithPositions } from "@/lib/data";
-import { addedOnSelectGames, isTrainingType } from "@/lib/positions";
+import { addedOnSelectGames, isClockInType, isStaffShiftType } from "@/lib/positions";
 import { levelsOf, takenAway, type ShowLevelMap } from "@/lib/show-levels";
 import { formatsFor, type ShowFormat, type ShowFormatMap } from "@/lib/show-formats";
 import { showColor } from "@/lib/show-colors";
@@ -41,8 +41,9 @@ export function NewGameForm({
   const [showTypeId, setShowTypeId] = useState<number | null>(initialShowTypeId ?? null);
   const showType = showTypes.find((t) => t.id === showTypeId);
   // Trainings (Jake, 2026-10-14): no game name, and a start and end time instead of call time and on air.
-  const training = isTrainingType(showType);
-  const noun = training ? "training" : "game";
+  // Trainings and clock-in shifts (Office Hours - CLOCK IN) share one form: a start and end time, no game name.
+  const training = isStaffShiftType(showType);
+  const noun = training ? (isClockInType(showType) ? "shift" : "training") : "game";
   // A second crew on the same game, e.g. videoboard alongside broadcast. Its crew is listed after the first.
   const [second, setSecond] = useState(false);
   const [showTypeId2, setShowTypeId2] = useState<number | null>(null);
@@ -549,7 +550,7 @@ function rulePlan(
   onAir: string,
   away: Set<number>,
 ): Plan | null {
-  if (!rules.length || !showType || isTrainingType(showType) || !/^\d{2}:\d{2}$/.test(onAir) || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  if (!rules.length || !showType || isStaffShiftType(showType) || !/^\d{2}:\d{2}$/.test(onAir) || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
   const game = { showTypeId: showType.id, sport: sportName ?? null, startsAt: `${day} ${onAir}:00` };
   const byTime = new Map<string, string[]>();
   const others: string[] = [];
@@ -904,7 +905,7 @@ function PositionPicker({
       new Set(
         defaults
           .filter(
-            (p) => isTrainingType(showType) || addedOnSelectGames({ name: p.positionName, someGames: p.someGames }) || !!away?.has(p.positionId),
+            (p) => isStaffShiftType(showType) || addedOnSelectGames({ name: p.positionName, someGames: p.someGames }) || !!away?.has(p.positionId),
           )
           .map((p) => p.positionId),
       ),
@@ -938,7 +939,7 @@ function PositionPicker({
           : sport
             ? `${showType.name} positions for ${sport.name}. Uncheck any this game doesn't need.`
             : showType.positions.length
-              ? isTrainingType(showType)
+              ? isStaffShiftType(showType)
                 ? `${showType.name} groups. Check the ones you're scheduling.`
                 : `${showType.name} positions. Uncheck any this game doesn't need.`
               : `${showType.name} has no positions set up yet. Add them below, or set defaults under Staff › Show Types.`}

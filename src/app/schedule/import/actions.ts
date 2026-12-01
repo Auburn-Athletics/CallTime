@@ -45,7 +45,8 @@ export type GameImportResult = {
  * same file can be imported again after adding rows.
  */
 export async function importGames(_prev: GameImportResult, form: FormData): Promise<GameImportResult> {
-  const viewer = await requireRole("scheduler");
+  // Import Schedule is for administrators (Dec 1 list, Jake).
+  const viewer = await requireRole("admin");
   const empty = { adding: 0, problems: [], skipped: [], sample: [] };
   const file = form.get("file");
   if (!(file instanceof File) || file.size === 0) return { ...empty, error: "Choose a file." };

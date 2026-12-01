@@ -12,19 +12,32 @@ type Ctx = {
   editing: boolean;
   selected: Set<number>;
   toggle: (ids: number[], on: boolean) => void;
+  /** The shifts Edit may change; null = any (administrators). Full-Time Staff get Training and Clock-In shifts only. */
+  editable: Set<number> | null;
 };
 
-const BulkCtx = createContext<Ctx>({ editing: false, selected: new Set(), toggle: () => {} });
+const BulkCtx = createContext<Ctx>({ editing: false, selected: new Set(), toggle: () => {}, editable: null });
 
 type Choice = { id: number; name: string };
 
-export function BulkEditProvider({ positions, people, children }: { positions: Choice[]; people: Choice[]; children: ReactNode }) {
+export function BulkEditProvider({
+  positions,
+  people,
+  editableShiftIds,
+  children,
+}: {
+  positions: Choice[];
+  people: Choice[];
+  editableShiftIds: number[] | null;
+  children: ReactNode;
+}) {
   const [editing, setEditing] = useState(false);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const ctx = useMemo<Ctx>(
     () => ({
       editing,
       selected,
+      editable: editableShiftIds ? new Set(editableShiftIds) : null,
       toggle: (ids, on) =>
         setSelected((prev) => {
           const next = new Set(prev);
@@ -34,7 +47,7 @@ export function BulkEditProvider({ positions, people, children }: { positions: C
           return next;
         }),
     }),
-    [editing, selected],
+    [editing, selected, editableShiftIds],
   );
   const stop = () => {
     setEditing(false);
@@ -67,7 +80,8 @@ export function BulkEditButton() {
  * the crew picker. `ids` is more than one shift when the box stands for several open spots.
  */
 export function SelectableShift({ ids, label, children }: { ids: number[]; label: string; children: ReactNode }) {
-  const { editing, selected, toggle } = useContext(BulkCtx);
+  const { editing, selected, toggle, editable } = useContext(BulkCtx);
+  ids = editable ? ids.filter((id) => editable.has(id)) : ids;
   if (!editing || !ids.length) return <>{children}</>;
   const on = ids.every((id) => selected.has(id));
   return (
@@ -89,7 +103,8 @@ export function SelectableShift({ ids, label, children }: { ids: number[]; label
 
 /** Select All for one day's column, shown in the day header while editing. */
 export function DaySelectAll({ ids, day }: { ids: number[]; day: string }) {
-  const { editing, selected, toggle } = useContext(BulkCtx);
+  const { editing, selected, toggle, editable } = useContext(BulkCtx);
+  ids = editable ? ids.filter((id) => editable.has(id)) : ids;
   if (!editing || !ids.length) return null;
   const all = ids.every((id) => selected.has(id));
   return (

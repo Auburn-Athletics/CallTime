@@ -194,12 +194,10 @@ describe("season templates in the app", () => {
       error: expect.stringMatching(/season template/),
     });
 
-    // A scheduler who doesn't add Digital broadcast games can't change or delete it.
-    const { eq: eq2 } = await import("drizzle-orm");
-    await d.db.delete(d.s.schedulerShowTypes).where(eq2(d.s.schedulerShowTypes.personId, d.sched.id));
+    // Full-Time Staff can't change or delete it: season imports are for administrators (Dec 1 list).
     await signInAs(d.sched.id);
-    expect(await saveSeasonTemplate(null, form({ ...fields, id: t.id }))).toMatchObject({ error: expect.stringMatching(/don't add/) });
-    await deleteSeasonTemplate(form({ id: t.id }));
+    await expect(saveSeasonTemplate(null, form({ ...fields, id: t.id }))).rejects.toThrow(/permission/);
+    await expect(deleteSeasonTemplate(form({ id: t.id }))).rejects.toThrow(/permission/);
     expect(await listSeasonTemplates()).toHaveLength(1);
     await signInAs(d.admin.id);
     await deleteSeasonTemplate(form({ id: t.id }));

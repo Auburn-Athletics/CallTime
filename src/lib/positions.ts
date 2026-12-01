@@ -15,6 +15,13 @@ export function addedOnSelectGames(p: { name: string; someGames?: boolean | null
   return p.someGames ?? /observ/i.test(p.name);
 }
 
+/** Whether a show type is a clock-in shift, like "Office Hours - CLOCK IN" (Dec 1 list, Jake): "clock in" in its name. */
+export const isClockInType = (t: { name: string } | null | undefined): boolean => !!t && /clock[\s-]*in/i.test(t.name);
+
+/** Trainings and clock-in shifts: the only show types Full-Time Staff add, edit and delete (Dec 1 list, Jake). */
+export const isStaffShiftType = (t: { name: string; isTraining?: boolean | null } | null | undefined): boolean =>
+  isTrainingType(t) || isClockInType(t);
+
 /** Whether a show type is a training: its Training checkbox (Jake, 2026-11-01), else "train" in its name. */
 export const isTrainingType = (t: { name: string; isTraining?: boolean | null } | null | undefined): boolean =>
   !!t && (t.isTraining ?? /train/i.test(t.name));

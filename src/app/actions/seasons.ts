@@ -22,7 +22,7 @@ const line = (form: FormData, key: string, max: number) =>
 
 /** Adds a template (no id) or saves one. */
 export async function saveSeasonTemplate(_prev: Result, form: FormData): Promise<NonNullable<Result>> {
-  const viewer = await requireRole("scheduler");
+  const viewer = await requireRole("admin");
   const id = Number(form.get("id")) || null;
   const name = line(form, "name", 80);
   if (!name) return { error: "Give the template a name, like Baseball Home Games." };
@@ -93,7 +93,7 @@ export async function saveSeasonTemplate(_prev: Result, form: FormData): Promise
 }
 
 export async function deleteSeasonTemplate(form: FormData) {
-  const viewer = await requireRole("scheduler");
+  const viewer = await requireRole("admin");
   const id = Number(form.get("id"));
   const types = await listShowTypes();
   const db = await getDb();

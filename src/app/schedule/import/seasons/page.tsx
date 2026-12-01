@@ -14,7 +14,7 @@ const minutes = (n: number) => (n % 60 ? `${Math.floor(n / 60) ? `${Math.floor(n
  * common, so the season imports from a file of dates, opponents and start times, or the sport's .ics calendar.
  */
 export default async function SeasonTemplatesPage() {
-  const viewer = await requirePage("scheduler");
+  const viewer = await requirePage("admin");
   const [templates, allTypes] = await Promise.all([listSeasonTemplates(), listShowTypesWithPositions()]);
   const types: TypeChoice[] = allTypes
     .filter((t) => canManageGames(viewer, t.id))

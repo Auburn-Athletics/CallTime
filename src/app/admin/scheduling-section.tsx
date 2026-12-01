@@ -399,8 +399,8 @@ export async function Scheduling({ meId, group }: { meId: number; group: AdminGr
         <section id="scheduler-publishing" className="card mb-6 scroll-mt-4 p-5">
           <h2 className="font-semibold">Full-Time Staff Publishing</h2>
           <p className="mb-4 text-sm text-slate-500">
-            Schedulers publish only the trainings they oversee (Jake, Nov 27): pick which training show types. Games, broadcasts and Office Hours wait
-            for an administrator to publish.
+            Schedulers publish only the trainings they oversee (Jake, Nov 27): pick which training show types. They always publish Clock-In shifts
+            like Office Hours - CLOCK IN (Dec 1). Games and broadcasts wait for an administrator to publish.
           </p>
           <SchedulerPublishForm
             showTypes={showTypes.filter(isTrainingType).map(({ id, name }) => ({ id, name }))}

@@ -932,12 +932,15 @@ export function ScheduleTools({
   unpublished,
   canPublish,
   canDelete = true,
+  canCopyImport = true,
   publishLabel = "Publish",
   exportQuery,
   openPublish,
 }: {
   /** Delete Schedule is for administrators (Nov 30 list, Jake). */
   canDelete?: boolean;
+  /** Copy and Paste Schedule and Import Schedule are for administrators (Dec 1 list, Jake). */
+  canCopyImport?: boolean;
   /** Opens Publish on these dates when the page loads, from a Ready to Publish request. */
   openPublish?: { from: string; to: string } | null;
   /** The dates, filter and employee in view, for Save as PDF and Export Schedule. */
@@ -1064,12 +1067,21 @@ export function ScheduleTools({
               Export Schedule
             </a>
             <div className="my-1 border-t border-slate-100" />
-            <button type="button" role="menuitem" className="block w-full px-4 py-2 text-left text-sm hover:bg-slate-50" onClick={() => show("copy")}>
-              Copy and Paste Schedule
-            </button>
-            <Link href="/schedule/import" role="menuitem" className="block w-full px-4 py-2 text-left text-sm hover:bg-slate-50">
-              Import Schedule
-            </Link>
+            {canCopyImport && (
+              <>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="block w-full px-4 py-2 text-left text-sm hover:bg-slate-50"
+                  onClick={() => show("copy")}
+                >
+                  Copy and Paste Schedule
+                </button>
+                <Link href="/schedule/import" role="menuitem" className="block w-full px-4 py-2 text-left text-sm hover:bg-slate-50">
+                  Import Schedule
+                </Link>
+              </>
+            )}
             {canDelete && (
               <button
                 type="button"
