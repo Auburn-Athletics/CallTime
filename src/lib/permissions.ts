@@ -1,5 +1,5 @@
 import "server-only";
-import { isStaffShiftType, isTrainingType } from "@/lib/positions";
+import { isClockInType, isStaffShiftType, isTrainingType } from "@/lib/positions";
 import { asc, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db";
@@ -196,9 +196,11 @@ export async function publishCheck(v: Viewer | null): Promise<(showTypeId: numbe
   // An added role with Publish Schedules publishes everything they schedule.
   if (v.powers.has("publish")) return (showTypeId, positionId) => canSchedule(v, showTypeId, positionId);
   // Schedulers publish only the training positions they oversee (Nov 27 list, Jake): a training show type that
-  // Admin settings allows, and a shift they schedule. Office Hours and games stay with an administrator.
+  // Admin settings allows, and a shift they schedule. Clock-In shifts (Office Hours - CLOCK IN) too (Dec 1 list, Jake).
+  // Games stay with an administrator.
   const [types, rules] = await Promise.all([listShowTypes(), schedulerPublish()]);
   const training = types.filter(isTrainingType).map((t) => t.id);
-  const allowedTypes = new Set((rules.showTypeIds ?? training).filter((id) => training.includes(id)));
+  const clockIn = types.filter(isClockInType).map((t) => t.id);
+  const allowedTypes = new Set([...(rules.showTypeIds ?? training).filter((id) => training.includes(id)), ...clockIn]);
   return (showTypeId, positionId) => canSchedule(v, showTypeId, positionId) && showTypeId != null && allowedTypes.has(showTypeId);
 }

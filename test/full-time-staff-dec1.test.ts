@@ -63,6 +63,17 @@ describe("Full-Time Staff shifts", () => {
     await signInAs(d.admin.id);
   });
 
+  it("publish Clock-In shifts but not games", async () => {
+    await signInAs(d.admin.id);
+    const game = await make("Dec1 Publish Game", d.show.id, "17:00", "20:00");
+    const office = await make("Office Hours - CLOCK IN", clockIn.id, "07:00", "09:00");
+    await signInAs(d.sched.id);
+    const crew = (eventId: number) => actions.saveCrew(null, form({ eventId, positionId: d.camera.id, personIds: [d.ann.id], intent: "publish" }));
+    expect((await crew(office))?.ok).toMatch(/^Published/);
+    expect((await crew(game))?.error).toMatch(/Only administrators/);
+    await signInAs(d.admin.id);
+  });
+
   it("can't copy or import schedules", async () => {
     const tools = await import("@/app/schedule/tools-actions");
     await signInAs(d.sched.id);

@@ -16,7 +16,7 @@ export const CHANGES: Change[] = [
   {
     date: "2026-12-01",
     for: "scheduler",
-    text: "Full-Time Staff get + Add Training and + Add Office Hours - CLOCK IN on the Schedule, with a start and end time. Edit on the Schedule changes Training and Clock-In shifts only, and Copy and Paste Schedule and Import Schedule are gone from Tools. Availability opens to All employees with the heat map of when the most people are free, for scheduling trainings and equipment set-ups. Staff no longer shows who is waiting for approval.",
+    text: "Full-Time Staff get + Add Training and + Add Office Hours - CLOCK IN on the Schedule, with a start and end time. Edit on the Schedule changes Training and Clock-In shifts only, and Copy and Paste Schedule and Import Schedule are gone from Tools. Availability opens to All employees with the heat map of when the most people are free, for scheduling trainings and equipment set-ups. Staff no longer shows who is waiting for approval. They can publish Clock-In shifts as well as trainings, but not games.",
   },
   {
     date: "2026-12-01",
