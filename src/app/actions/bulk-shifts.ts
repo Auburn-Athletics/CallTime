@@ -10,7 +10,7 @@ import { getDb } from "@/db";
 import { positions, shifts } from "@/db/schema";
 import { getEvents, listPeople, type EventWithShifts, type ShiftRow } from "@/lib/data";
 import { audit } from "@/lib/audit";
-import { canSchedule, requireRole } from "@/lib/permissions";
+import { canSchedule, requireRole, staffShiftCheck } from "@/lib/permissions";
 import { notify } from "@/lib/notify";
 import { worksAt } from "@/lib/people";
 import { addDays, dayKey, formatDay, formatTime } from "@/lib/time";
@@ -48,7 +48,12 @@ async function loadPicked(shiftIds: number[]) {
   const rows = await db.select({ id: shifts.id, eventId: shifts.eventId }).from(shifts).where(inArray(shifts.id, shiftIds));
   const games = await getEvents([...new Set(rows.map((r) => r.eventId))]);
   const picked: Loaded[] = games.flatMap((event) => event.shifts.filter((s) => shiftIds.includes(s.id)).map((shift) => ({ shift, event })));
-  for (const p of picked) if (!canSchedule(viewer, p.event.showTypeId, p.shift.positionId)) return { viewer, picked, error: OUT_OF_SCOPE };
+  // Full-Time Staff edit only Training or Clock-In shifts (Dec 1 list, Jake).
+  const mayEdit = await staffShiftCheck(viewer);
+  for (const p of picked) {
+    if (!canSchedule(viewer, p.event.showTypeId, p.shift.positionId)) return { viewer, picked, error: OUT_OF_SCOPE };
+    if (!mayEdit(p.event.showTypeId)) return { viewer, picked, error: "As Full-Time Staff, you can edit only Training or Clock-In shifts." };
+  }
   return { viewer, picked, error: null };
 }
 

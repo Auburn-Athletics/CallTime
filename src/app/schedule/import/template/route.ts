@@ -87,7 +87,7 @@ async function templateLists(v: Awaited<ReturnType<typeof viewer>>): Promise<Gam
  */
 export async function GET(req: Request) {
   const v = await viewer();
-  if (!atLeast(v, "scheduler")) return new Response("Only schedulers can download this.", { status: 403 });
+  if (!atLeast(v, "admin")) return new Response("Only administrators can download this.", { status: 403 });
   const params = new URL(req.url).searchParams;
   const kind = params.get("kind");
   const shifts = kind === "schedule";

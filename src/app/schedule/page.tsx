@@ -25,8 +25,8 @@ import { showColor } from "@/lib/show-colors";
 import { addDays, dateLocale, dayKey, formatDay, formatShortDay, formatTime, toDate, today, weekdayHeaders, weekStart } from "@/lib/time";
 import { Suspense } from "react";
 import { PhoneDefaultView } from "./phone-view";
-import { isTrainingType } from "@/lib/positions";
-import { can, canManageGames, canSchedule, isAdmin, publishCheck, requirePage } from "@/lib/permissions";
+import { isClockInType, isStaffShiftType } from "@/lib/positions";
+import { can, canManageGames, canSchedule, isAdmin, publishCheck, requirePage, staffShiftCheck } from "@/lib/permissions";
 
 export const metadata = { title: "Schedule" };
 
@@ -195,7 +195,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
 
   // Show types the viewer can add games for, so Add shift and each cell's + can start a new game.
   // Schedulers add trainings, not games (Nov 30 list, Jake), so they're offered only the training show types.
-  const newGameTypes = showTypes.filter((t) => canManageGames(viewer, t.id) && (isAdmin(viewer) || isTrainingType(t)));
+  const newGameTypes = showTypes.filter((t) => canManageGames(viewer, t.id) && (isAdmin(viewer) || isStaffShiftType(t)));
   const allPositions = newGameTypes.length ? (crew?.[0] ?? (await listPositions())) : [];
 
   // Printed schedules say what they're narrowed to, since the filters don't print.
@@ -209,9 +209,13 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   ].filter(Boolean);
 
   // Bulk Edit (Jake, 2026-11-26): the Positions and Employees views can check shifts and change them together.
+  // Full-Time Staff's Edit works on Training and Clock-In shifts only (Dec 1 list, Jake); null = no limit.
+  const mayEdit = await staffShiftCheck(viewer);
+  const editableShiftIds = isAdmin(viewer) ? null : allEvents.filter((e) => mayEdit(e.showTypeId)).flatMap((e) => e.shifts.map((s) => s.id));
   const bulkPositions = crew ? crew[0].filter((p) => showTypes.some((t) => canPick(t.id, p.id))) : [];
   return (
     <BulkEditProvider
+      editableShiftIds={editableShiftIds}
       positions={bulkPositions.map(({ id, name }) => ({ id, name }))}
       people={people.map((p) => ({ id: p.id, name: `${p.lastName}, ${p.firstName}` }))}
     >
@@ -235,6 +239,18 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
               trainingOnly={!isAdmin(viewer)}
               primary
             />
+            {/* Full-Time Staff also get Add Office Hours - CLOCK IN (Dec 1 list, Jake): the same window, starting on that show type. */}
+            {!isAdmin(viewer) && newGameTypes.some(isClockInType) && (
+              <AddShift
+                games={[]}
+                positions={allPositions.map((p) => ({ id: p.id, name: p.name }))}
+                showTypes={newGameTypes}
+                days={view === "day" ? [date] : daysIn(from, to)}
+                showTypeId={showId}
+                trainingOnly
+                clockIn
+              />
+            )}
             {/* On phones Coverage and Check Schedule move into Tools, so the shifts start on the first screen (Jake, 2026-11-13). */}
             <span className="hidden sm:contents">
               <Link href="/coverage" className="btn-secondary">
@@ -248,6 +264,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
               showTypes={showTypes.map(({ id, name, color }) => ({ id, name, color }))}
               unpublished={allEvents.reduce((n, e) => n + e.shifts.filter((s) => !s.publishedAt && mayPublish(e.showTypeId, s.positionId)).length, 0)}
               canDelete={isAdmin(viewer)}
+              canCopyImport={isAdmin(viewer)}
               // Schedulers open it for anything of theirs that's unpublished: they publish trainings, and ask an
               // administrator to publish games (Nov 30 list, Jake).
               canPublish={
@@ -401,7 +418,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
               people={people.map(({ id, firstName, lastName, photoVersion }) => ({ id, firstName, lastName, photoVersion }))}
               selected={focus && { id: focus.id, firstName: focus.firstName, lastName: focus.lastName, photoVersion: focus.photoVersion }}
             />
-            {crew && bulkPositions.length > 0 && (
+            {crew && bulkPositions.length > 0 && (editableShiftIds === null || editableShiftIds.length > 0) && (
               <span className="sm:ml-auto">
                 <BulkEditButton />
               </span>

@@ -224,6 +224,8 @@ export async function copyGames(input: {
   eventIds: number[];
   withCrew: boolean;
 }): Promise<{ games: number; assigned: number; leftOpen: number }> {
+  // Copy and Paste Schedule is for administrators (Dec 1 list, Jake): Full-Time Staff don't copy schedules.
+  await requireRole("admin");
   const m = copyMode.parse(input.mode);
   const eventIds = ids.parse(input.eventIds);
   const withCrew = z.boolean().parse(input.withCrew);

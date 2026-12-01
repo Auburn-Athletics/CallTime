@@ -3,7 +3,7 @@ import { AvailabilityBody } from "@/components/availability-page";
 import { Empty, PageHeader } from "@/components/ui";
 import { listPeople } from "@/lib/data";
 import { features } from "@/lib/features";
-import { isAdmin, viewer } from "@/lib/permissions";
+import { viewer } from "@/lib/permissions";
 import { today as todayFn } from "@/lib/time";
 import { PersonPicker } from "./person-picker";
 import { TeamAvailability } from "./team-view";
@@ -26,14 +26,14 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
   const today = todayFn();
   const roster = await listPeople();
   const people = roster.map((p) => ({ id: p.id, name: p.name }));
-  const admin = isAdmin(v);
   const known = new Set(people.map((p) => p.id));
   const many = [...new Set((search.people ?? "").split(",").map(Number))].filter((id) => known.has(id));
   const personId = many.length === 1 ? many[0] : people.find((p) => p.id === Number(search.person))?.id;
   const group = many.length > 1 ? many : null;
-  // All employees (administrators only) is what the tab opens to (Jake, 2026-11-03). Nobody is checked in the
-  // search box then, so typing a name and picking it switches to that person.
-  const all = admin && !personId && !group;
+  // All employees is what the tab opens to (Jake, 2026-11-03), for Full-Time Staff too (Dec 1 list), who use the heat map to
+  // find times for trainings and equipment set-ups. Nobody is checked in the search box then, so typing a name and
+  // picking it switches to that person.
+  const all = !personId && !group;
   const [week, team] = await Promise.all([
     personId && !group ? availabilityWeek(personId, search.date, today) : null,
     all || group ? teamAvailabilityWeek(search.date, today, group ?? undefined, roster) : null,

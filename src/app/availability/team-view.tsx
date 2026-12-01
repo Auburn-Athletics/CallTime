@@ -8,7 +8,7 @@ const hourLabel = (h: number) => (h % 24 === 0 ? "12 AM" : h === 12 ? "12 PM" : 
 const dayLabel = (d: string) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString(dateLocale(), { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 
-/** Administrators' All employees view: when the most people are free this week, and who is unavailable each day. */
+/** The All employees view (administrators and Full-Time Staff): when the most people are free this week, and who is unavailable each day. */
 export function TeamAvailability({
   team,
   today,

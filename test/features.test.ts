@@ -105,12 +105,12 @@ describe("game import", () => {
     expect(again!.skipped.map((s) => s.message)).toEqual(["Already on the schedule."]);
   });
 
-  it("only lets schedulers import their own show types", async () => {
+  it("is for administrators only (Dec 1 list)", async () => {
     const { importGames } = await import("@/app/schedule/import/actions");
     await signInAs(d.sched.id);
     const f = new FormData();
     f.set("file", new File(["Date,Game,Show type,Call time,End\n1/1/2027,X,Digital broadcast,5 PM,9 PM"], "x.csv"));
-    expect((await importGames(null, f))?.error).toBe("You don't schedule games for any show type.");
+    await expect(importGames(null, f)).rejects.toThrow(/permission/);
     await signInAs(d.admin.id);
   });
 });

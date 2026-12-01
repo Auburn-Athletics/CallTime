@@ -13,7 +13,7 @@ const squash = (s: string) =>
 /**
  * Picks whose availability to show (Jake, 2026-10-19): type to search, then
  * check one or more employees. One shows their week to edit; two or more show
- * when the most of them are free. Administrators can also pick All employees.
+ * when the most of them are free. Nobody checked shows All employees.
  */
 export function PersonPicker({
   people,

@@ -20,7 +20,7 @@ import {
   showFormats,
   showLevels,
 } from "@/lib/data";
-import { isTrainingType } from "@/lib/positions";
+import { isStaffShiftType } from "@/lib/positions";
 import { pickedFormat } from "@/lib/show-formats";
 import { levelChange, levelsOf, pickedLevel, takenAway } from "@/lib/show-levels";
 import { crewCallTimes, ruleCallTime } from "@/lib/call-rules";
@@ -181,12 +181,12 @@ export async function createEvent(form: FormData) {
   await requireHere(showTypes, game.showTypeId, showTypeId2);
   await needGames(game.showTypeId);
   if (showTypeId2) await needGames(showTypeId2);
-  // Schedulers add trainings only; an administrator adds games (Nov 30 list, Jake).
+  // Schedulers add trainings and clock-in shifts only (Dec 1 list); an administrator adds games (Nov 30 list, Jake).
   const adder = await requireRole("scheduler");
   if (!isAdmin(adder)) {
-    const trainingTypes = new Set((await listShowTypes()).filter(isTrainingType).map((t) => t.id));
-    if (![game.showTypeId, showTypeId2].every((id) => !id || trainingTypes.has(id)))
-      throw new Error("As Full-Time Staff, you can add trainings only.");
+    const allowed = new Set((await listShowTypes()).filter(isStaffShiftType).map((t) => t.id));
+    if (![game.showTypeId, showTypeId2].every((id) => !id || allowed.has(id)))
+      throw new Error("As Full-Time Staff, you can add trainings and Office Hours - CLOCK IN shifts only.");
   }
   const db = await getDb();
   // Call Time Rules (Jake, 2026-11-24): each position's call comes from the game time (on air), unless the
@@ -435,7 +435,7 @@ export async function deleteEvent(form: FormData) {
   await needGames(event?.showTypeId ?? null);
   // Schedulers delete only the trainings they oversee (Nov 27 list, Jake).
   if (!(await deleteCheck(await viewer()))(event?.showTypeId ?? null))
-    throw new Error("As Full-Time Staff, you can delete only the trainings you oversee.");
+    throw new Error("As Full-Time Staff, you can delete only the trainings and clock-in shifts you oversee.");
   // Deleting a game deletes all its crews.
   if (event?.groupId) {
     const crews = await db.select({ showTypeId: events.showTypeId }).from(events).where(eq(events.groupId, event.groupId));

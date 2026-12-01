@@ -21,7 +21,7 @@ const template = (kind: string, format: string, label: string) => (
  * with no crew yet, from an Excel or CSV file.
  */
 export default async function ImportSchedulePage() {
-  const viewer = await requirePage("scheduler");
+  const viewer = await requirePage("admin");
   const templates = (await listSeasonTemplates()).filter((t) => canManageGames(viewer, t.showTypeId)).map((t) => ({ id: t.id, name: t.name }));
   return (
     <div className="max-w-3xl">
