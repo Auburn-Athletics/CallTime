@@ -1,6 +1,8 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { toast } from "@/components/toaster";
 import { copyCrewFrom, crewSources } from "@/app/actions";
 import { formatShortDay } from "@/lib/time";
 
@@ -15,6 +17,7 @@ export function UseCrewFrom({ eventId, label }: { eventId: number; label?: strin
   const [games, setGames] = useState<Source[] | null>(null);
   const [result, setResult] = useState<{ error?: string; ok?: string }>();
   const [pending, start] = useTransition();
+  const router = useRouter();
   const toggle = () => {
     setOpen((o) => !o);
     setResult(undefined);
@@ -27,8 +30,12 @@ export function UseCrewFrom({ eventId, label }: { eventId: number; label?: strin
   };
   const use = (g: Source) =>
     start(async () => {
-      setResult(await copyCrewFrom(eventId, g.id));
+      const r = await copyCrewFrom(eventId, g.id);
+      setResult(r);
       setOpen(false);
+      // The page showed the old crew until it was reloaded (Dec 1 list, Jake): draw it again, and say what happened.
+      router.refresh();
+      toast(r.error ?? r.ok ?? "Done", r.error ? "error" : "ok");
     });
   return (
     <div className="relative">

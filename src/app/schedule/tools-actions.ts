@@ -5,14 +5,14 @@ import { departmentForNew, inDepartment, requireHere } from "@/lib/department";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { events, people, positions, publishRequests, shifts, unavailability } from "@/db/schema";
+import { deletedSchedules, eventPayRates, events, eventShiftDetails, people, positions, publishRequests, shifts, unavailability } from "@/db/schema";
 import { blockedDuring, coverage, eligibleByPosition, getEvent, listEvents } from "@/lib/data";
 import { audit } from "@/lib/audit";
 import { notify, notifyAdmins } from "@/lib/notify";
 import type { TemplateShift } from "@/lib/notify-templates";
 import { canManageGames, canSchedule, deleteCheck, isAdmin, publishCheck, requirePower, requireRole, type Viewer } from "@/lib/permissions";
 import { checkSchedule } from "@/lib/schedule-check";
-import { addDays, formatDay, formatShortDay, formatTime, nowLocal, toDate, today, weekStart } from "@/lib/time";
+import { addMinutes as addMinutesLocal, addDays, formatDay, formatShortDay, formatTime, nowLocal, toDate, today, weekStart } from "@/lib/time";
 
 // The schedule's Tools menu: delete a day, week or month of games, or copy
 // them to another day or week, with or without the crew on them.
@@ -80,7 +80,7 @@ export async function gamesInRange(input: { mode: string; date: string }): Promi
  * Deletes the picked games with all their shifts, or (what = "crew") keeps
  * the games and their shift boxes and only takes the people off them.
  */
-export async function deleteGames(input: { eventIds: number[]; what: string }): Promise<{ count: number }> {
+export async function deleteGames(input: { eventIds: number[]; what: string }): Promise<{ count: number; undoId?: number }> {
   const eventIds = ids.parse(input.eventIds);
   const what = z.enum(["games", "crew"]).parse(input.what);
   if (!eventIds.length) return { count: 0 };
@@ -90,6 +90,22 @@ export async function deleteGames(input: { eventIds: number[]; what: string }): 
   const db = await getDb();
   const titles = await db.select({ title: events.title, callTime: events.callTime }).from(events).where(inArray(events.id, eventIds));
   const list = titles.map((t) => `${t.title} (${formatShortDay(t.callTime)})`).join(", ");
+  // A copy of what's about to go, for Undo (Dec 1 list, Jake).
+  const [gameRows, shiftRows, payRows, detailRows] = await Promise.all([
+    db.select().from(events).where(inArray(events.id, eventIds)),
+    db.select().from(shifts).where(inArray(shifts.eventId, eventIds)),
+    db.select().from(eventPayRates).where(inArray(eventPayRates.eventId, eventIds)),
+    db.select().from(eventShiftDetails).where(inArray(eventShiftDetails.eventId, eventIds)),
+  ]);
+  const [backup] = await db
+    .insert(deletedSchedules)
+    .values({
+      departmentId: await departmentForNew(),
+      createdAt: nowLocal(),
+      what,
+      payload: { events: gameRows, shifts: shiftRows, payRates: payRows, details: detailRows },
+    })
+    .returning({ id: deletedSchedules.id });
   if (what === "games") {
     await db.delete(events).where(inArray(events.id, eventIds));
     await audit("games.deleted", `Deleted ${eventIds.length} ${eventIds.length === 1 ? "game" : "games"}: ${list}.`);
@@ -110,7 +126,87 @@ export async function deleteGames(input: { eventIds: number[]; what: string }): 
     await audit("games.crew_cleared", `Took the crew off ${eventIds.length} ${eventIds.length === 1 ? "game" : "games"}: ${list}.`);
   }
   revalidatePath("/", "layout");
-  return { count: eventIds.length };
+  return { count: eventIds.length, undoId: backup.id };
+}
+
+/** How long a delete can be taken back. */
+const UNDO_HOURS = 24;
+
+/**
+ * Takes back a Delete Schedule (Dec 1 list, Jake): the games come back with their shifts, pay rates and shift details,
+ * or the people go back on their shifts. It works once, for a day, and leaves alone anything that changed since.
+ */
+export async function undoDeleteGames(undoId: number): Promise<{ ok?: string; error?: string }> {
+  await requireRole("admin");
+  const backupId = z.number().int().positive().parse(undoId);
+  const db = await getDb();
+  const [backup] = await db
+    .select()
+    .from(deletedSchedules)
+    .where(and(eq(deletedSchedules.id, backupId), await inDepartment(deletedSchedules.departmentId)));
+  if (!backup) return { error: "That delete can't be undone anymore." };
+  if (backup.restoredAt) return { error: "That delete was already undone." };
+  if (backup.createdAt < addMinutesLocal(nowLocal(), -UNDO_HOURS * 60)) return { error: `Deletes can only be undone within ${UNDO_HOURS} hours.` };
+  const { events: gameRows, shifts: shiftRows, payRates, details } = backup.payload;
+  let restored = 0;
+  const failed = await db
+    .transaction(async (tx) => {
+      // Claimed first, so two taps on Undo restore it once.
+      const [claimed] = await tx
+        .update(deletedSchedules)
+        .set({ restoredAt: nowLocal() })
+        .where(and(eq(deletedSchedules.id, backup.id), isNull(deletedSchedules.restoredAt)))
+        .returning({ id: deletedSchedules.id });
+      if (!claimed) return;
+      if (backup.what === "games") {
+        // Crews of one game point at the first one, so they go back without it and get it after.
+        if (gameRows.length)
+          await tx
+            .insert(events)
+            .values(gameRows.map((g) => ({ ...g, groupId: null })))
+            .onConflictDoNothing();
+        for (const g of gameRows) if (g.groupId) await tx.update(events).set({ groupId: g.groupId }).where(eq(events.id, g.id));
+        if (shiftRows.length) await tx.insert(shifts).values(shiftRows).onConflictDoNothing();
+        if (payRates.length) await tx.insert(eventPayRates).values(payRates).onConflictDoNothing();
+        if (details.length) await tx.insert(eventShiftDetails).values(details).onConflictDoNothing();
+        restored = gameRows.length;
+      } else {
+        // Only shifts nobody has been put on since, so the undo never overwrites newer work.
+        for (const sh of shiftRows) {
+          if (!sh.personId) continue;
+          const back = await tx
+            .update(shifts)
+            .set({
+              personId: sh.personId,
+              status: sh.status,
+              seenAt: sh.seenAt,
+              publishedAt: sh.publishedAt,
+              releasedById: sh.releasedById,
+              releasedAt: sh.releasedAt,
+              releaseNote: sh.releaseNote,
+              releasedTo: sh.releasedTo,
+            })
+            .where(and(eq(shifts.id, sh.id), isNull(shifts.personId)))
+            .returning({ id: shifts.id });
+          if (back.length) restored++;
+        }
+      }
+    })
+    .then(() => false)
+    .catch(() => true);
+  if (failed) return { error: "That couldn't be restored: someone or something it points to has changed since. Nothing was brought back." };
+  if (!restored && backup.what === "games") return { error: "Those games couldn't be restored." };
+  await audit(
+    "games.delete_undone",
+    `Undid a Delete Schedule: ${backup.what === "games" ? `${restored} games` : `${restored} people back on their shifts`} restored.`,
+  );
+  revalidatePath("/", "layout");
+  return {
+    ok:
+      backup.what === "games"
+        ? `Brought back ${restored} ${restored === 1 ? "game" : "games"}.`
+        : `Put ${restored} ${restored === 1 ? "person" : "people"} back on their shifts.`,
+  };
 }
 
 /** Moves a "YYYY-MM-DD HH:MM:SS" time by whole days, keeping the clock time. */
@@ -394,19 +490,19 @@ export async function publishSchedule(input: { from: string; to: string; exclude
  * the people on it hear about their shift, and open spots go out to everyone
  * who could pick them up.
  */
-export async function publishPosition(eventId: number, positionId: number) {
+export async function publishPosition(eventId: number, positionId: number, opts: { revalidate?: boolean } = {}) {
   const v = await requireRole("scheduler");
   const event = await getEvent(eventId);
   if (!event) return { shifts: 0, people: 0, emailed: 0, openNotified: 0 };
   const first = dayKeyOf(event.shifts.reduce((m, s) => (s.startsAt < m ? s.startsAt : m), event.callTime));
   const rows = (await unpublished(first, addDays(first, 2), v)).filter((r) => r.eventId === eventId && r.positionId === positionId);
-  return publishRows(rows, `You're on the schedule: ${event.title}`, v.name);
+  return publishRows(rows, `You're on the schedule: ${event.title}`, v.name, opts);
 }
 
 const dayKeyOf = (local: string) => local.slice(0, 10);
 
 /** Marks shifts published and tells each person on them, and everyone who could pick up the open ones. */
-async function publishRows(rows: Awaited<ReturnType<typeof unpublished>>, addedSubject: string, sender: string) {
+async function publishRows(rows: Awaited<ReturnType<typeof unpublished>>, addedSubject: string, sender: string, opts: { revalidate?: boolean } = {}) {
   if (!rows.length) return { shifts: 0, people: 0, emailed: 0, openNotified: 0 };
   const db = await getDb();
   const now = nowLocal();
@@ -428,8 +524,9 @@ async function publishRows(rows: Awaited<ReturnType<typeof unpublished>>, addedS
   const block = (r: (typeof rows)[number]) => ({ title: r.title, position: r.positionName, startsAt: r.startsAt, endsAt: r.endsAt, venue: r.venue });
 
   // Each person hears about new shifts ("schedule posted") and changed ones separately, by the ways they picked.
+  // A few at a time instead of one after another: publishing a busy week waited on every email in turn (Dec 1 list, Jake).
   let emailed = 0;
-  for (const [personId, list] of byPerson) {
+  await inBatches([...byPerson], async ([personId, list]) => {
     const added = list.filter((r) => !r.everPublished);
     const changed = list.filter((r) => r.everPublished);
     if (
@@ -449,10 +546,10 @@ async function publishRows(rows: Awaited<ReturnType<typeof unpublished>>, addedS
       ).email
     )
       emailed++;
-  }
+  });
   // Open shifts: everyone qualified for the position and free at that time hears about them.
   const offers = await openShiftOffers(rows.filter((r) => r.pickup && !r.personId));
-  for (const [personId, list] of offers) {
+  await inBatches([...offers], async ([personId, list]) => {
     const sent = await notify(personId, "pickup", {
       subject: "Open shifts you can pick up",
       text: `${list.map((o) => o.line).join("\n")}\nPick one up from your dashboard or My schedule.`,
@@ -460,13 +557,18 @@ async function publishRows(rows: Awaited<ReturnType<typeof unpublished>>, addedS
       sender,
     });
     if (sent.email) emailed++;
-  }
+  });
   const what = `${rows.length} ${rows.length === 1 ? "shift" : "shifts"} (${byPerson.size} ${byPerson.size === 1 ? "person" : "people"} told${offers.size ? `, ${offers.size} told about open shifts` : ""})`;
   await audit("schedule.published", games.size === 1 ? `Published ${rows[0].title}: ${what}.` : `Published ${what} across ${games.size} games.`, {
     eventId: games.size === 1 ? rows[0].eventId : null,
   });
-  revalidatePath("/", "layout");
+  if (opts.revalidate !== false) revalidatePath("/", "layout");
   return { shifts: rows.length, people: byPerson.size, emailed, openNotified: offers.size };
+}
+
+/** Runs `work` on each item, a handful at a time. */
+async function inBatches<T>(items: T[], work: (item: T) => Promise<void>, size = 8) {
+  for (let i = 0; i < items.length; i += size) await Promise.all(items.slice(i, i + size).map(work));
 }
 
 /** Who to tell about newly published open shifts: per person, a line for each game and position they could pick up. */
@@ -538,5 +640,5 @@ async function needGames(eventIds: number[]) {
   await requireHere(events, ...eventIds);
   const db = await getDb();
   const rows = await db.select({ showTypeId: events.showTypeId }).from(events).where(inArray(events.id, eventIds));
-  if (!rows.every((r) => canManageGames(v, r.showTypeId))) throw new Error("Those games aren't all in your scheduler permissions.");
+  if (!rows.every((r) => canManageGames(v, r.showTypeId))) throw new Error("Those games aren't all in your Full-Time Staff permissions.");
 }

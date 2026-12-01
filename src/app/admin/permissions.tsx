@@ -24,7 +24,7 @@ type Position = { id: number; name: string };
 
 const ROLES: { value: Role; label: string }[] = [
   { value: "employee", label: "Employee" },
-  { value: "scheduler", label: "Scheduler" },
+  { value: "scheduler", label: "Full-Time Staff" },
   { value: "admin", label: "Administrator" },
 ];
 /** The role someone picks or has: a built-in role, or "custom:<id>" for one the department added. */

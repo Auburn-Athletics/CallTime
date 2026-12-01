@@ -8,7 +8,7 @@ export default function ThanksPage() {
         <CheckIcon className="h-6 w-6" />
       </div>
       <h1 className="text-2xl font-semibold tracking-tight">Profile submitted</h1>
-      <p className="mt-2 text-slate-600">Your scheduler will review it and add you to the crew. You can close this page.</p>
+      <p className="mt-2 text-slate-600">Your supervisor will review it and add you to the crew. You can close this page.</p>
     </div>
   );
 }

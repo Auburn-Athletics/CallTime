@@ -7,7 +7,7 @@ import { coverage, hoursReport, listEvents, listPeople, listShowTypes } from "@/
 import { graduationTerm } from "@/lib/people";
 import { isTrainingType } from "@/lib/positions";
 import { showColor } from "@/lib/show-colors";
-import { addDays, dateLocale, formatDay, formatShortDay, hoursBetween, toDate, today, weekStart } from "@/lib/time";
+import { addDays, dateLocale, formatHours, formatDay, formatShortDay, hoursBetween, toDate, today, weekStart } from "@/lib/time";
 import { requirePagePower } from "@/lib/permissions";
 import { availabilityDueDates } from "@/lib/settings";
 import { defaultDueMonth, LateAvailability } from "./late-availability";
@@ -293,7 +293,7 @@ export default async function ReportsPage({
         <section className="card">
           <div className="flex items-baseline justify-between border-b border-slate-100 p-4">
             <h2 className="font-semibold">Hours by Person</h2>
-            <p className="text-sm text-slate-500">{totalHours.toFixed(1)} scheduled hours</p>
+            <p className="text-sm text-slate-500">{formatHours(totalHours)} scheduled hours</p>
           </div>
           {totals.length ? (
             <div className="relative overflow-x-auto">
@@ -316,7 +316,7 @@ export default async function ReportsPage({
                       </td>
                       <td className="hidden px-4 py-2 text-slate-500 sm:table-cell">{typeLabel(t.type, t.employeeTypeId)}</td>
                       <td className="px-4 py-2 text-right time">{t.shifts}</td>
-                      <td className="px-4 py-2 text-right font-medium time">{t.hours.toFixed(1)}</td>
+                      <td className="px-4 py-2 text-right font-medium time">{formatHours(t.hours)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -456,7 +456,7 @@ export default async function ReportsPage({
               {showId && <span className="font-normal text-slate-500"> · {typeById.get(showId)?.name ?? "One show type"}</span>}
             </h2>
             <p className="text-sm text-slate-500">
-              {totals.reduce((n, t) => n + t.shifts, 0)} filled shifts · {totalHours.toFixed(1)} hours
+              {totals.reduce((n, t) => n + t.shifts, 0)} filled shifts · {formatHours(totalHours)} hours
             </p>
           </div>
           {byGraduation.length ? (
@@ -479,7 +479,7 @@ export default async function ReportsPage({
                       </td>
                       <td className="px-4 py-2 text-right time">{g.people.length}</td>
                       <td className="px-4 py-2 text-right font-medium time">{g.shifts}</td>
-                      <td className="px-4 py-2 text-right time">{g.hours.toFixed(1)}</td>
+                      <td className="px-4 py-2 text-right time">{formatHours(g.hours)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -511,7 +511,7 @@ export default async function ReportsPage({
           <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-100 p-4">
             <h2 className="font-semibold">Trainings</h2>
             <p className="text-sm text-slate-500">
-              {trainingTotal.filled} training shifts · {trainingTotal.hours.toFixed(1)} hours
+              {trainingTotal.filled} training shifts · {formatHours(trainingTotal.hours)} hours
               {trainingTotal.open > 0 && ` · ${trainingTotal.open} open`}
             </p>
           </div>
@@ -544,7 +544,7 @@ export default async function ReportsPage({
                       <td className="px-4 py-2 text-right time">{t.people.size}</td>
                       <td className="px-4 py-2 text-right font-medium time">{t.filled}</td>
                       <td className={`hidden px-4 py-2 text-right time sm:table-cell ${t.open ? "font-medium text-amber-700" : ""}`}>{t.open}</td>
-                      <td className="px-4 py-2 text-right time">{t.hours.toFixed(1)}</td>
+                      <td className="px-4 py-2 text-right time">{formatHours(t.hours)}</td>
                     </tr>
                   ))}
                 </tbody>

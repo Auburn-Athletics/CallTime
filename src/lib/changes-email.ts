@@ -24,7 +24,7 @@ const THROUGH_KEY = "changesEmailThrough";
 const GROUPS: { for: ChangeAudience; title: string }[] = [
   { for: "all", title: "All Permissions" },
   { for: "admin", title: "Administrators" },
-  { for: "scheduler", title: "Schedulers" },
+  { for: "scheduler", title: "Full-Time Staff" },
   { for: "employee", title: "Employees" },
 ];
 
@@ -68,7 +68,9 @@ export async function buildChangesEmail(from: string, through: string, since: st
 <p style="margin:0 0 16px;color:#475569">${esc(summary)}</p>
 ${sections
   .map(
-    (s) => `<h2 style="font-size:16px;margin:22px 0 6px">${esc(s.title)} <span style="color:#64748b;font-weight:normal">(${s.items.length})</span></h2>
+    (
+      s,
+    ) => `<h2 style="font-size:16px;margin:22px 0 6px">${esc(s.title)} <span style="color:#64748b;font-weight:normal">(${s.items.length})</span></h2>
 ${
   s.items.length
     ? `<ul style="margin:0;padding-left:20px">${s.items.map((i) => `<li style="margin:0 0 6px;white-space:pre-wrap">${esc(i)}</li>`).join("")}</ul>`
@@ -90,7 +92,10 @@ export async function sendChangesEmail(now = nowLocal()) {
   const day = now.slice(0, 10);
   if (new Date(`${day}T00:00:00Z`).getUTCDay() !== SEND_DAY || Number(now.slice(11, 13)) < SEND_HOUR) return 0;
   const db = await getDb();
-  const saved = await db.select().from(appSettings).where(sql`${appSettings.key} in (${SENT_KEY}, ${THROUGH_KEY})`);
+  const saved = await db
+    .select()
+    .from(appSettings)
+    .where(sql`${appSettings.key} in (${SENT_KEY}, ${THROUGH_KEY})`);
   const lastSent = saved.find((r) => r.key === SENT_KEY)?.value ?? null;
   const lastThrough = saved.find((r) => r.key === THROUGH_KEY)?.value ?? null;
   if (lastSent && lastSent >= day) return 0;

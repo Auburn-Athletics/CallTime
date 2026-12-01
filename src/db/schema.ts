@@ -292,7 +292,8 @@ export const personShowTypes = pgTable(
 );
 
 // Dates a person has said they cannot work.
-export const leaveStatus = pgEnum("leave_status", ["pending", "approved", "denied"]);
+// "cancelled": the employee took their own request back, pending or already approved (Dec 1 list, Jake).
+export const leaveStatus = pgEnum("leave_status", ["pending", "approved", "denied", "cancelled"]);
 
 // Time off a crew member asks for. Approving it marks each day unavailable.
 export const leaveRequests = pgTable(
@@ -620,6 +621,8 @@ export const notifications = pgTable(
     emailedAt: localTime("emailed_at"),
     // When they saw it on the Notifications page (Nov 27 list, Jake); null while unread.
     readAt: localTime("read_at"),
+    // Where the notification's item is (Dec 1 list, Jake: notifications link to their item); null on older ones.
+    path: text("path"),
   },
   (t) => [index("notifications_person_created").on(t.personId, t.createdAt)],
 );
@@ -1253,3 +1256,27 @@ export const publishRequests = pgTable(
   },
   (t) => [index("publish_requests_open").on(t.departmentId, t.doneAt)],
 );
+
+/**
+ * Delete Schedule's Undo (Dec 1 list, Jake): a copy of what a delete removed (the games and their shifts, pay rates and
+ * shift details, or the shifts' people), kept so the delete can be taken back. Used once, and only for a day.
+ */
+export const deletedSchedules = pgTable(
+  "deleted_schedules",
+  {
+    id: serial("id").primaryKey(),
+    departmentId: departmentId(),
+    createdAt: localTime("created_at").notNull(),
+    /** "games" (the games were deleted) or "crew" (only the people came off). */
+    what: varchar("what", { length: 10 }).notNull(),
+    payload: jsonb("payload").notNull().$type<DeletedSchedulePayload>(),
+    restoredAt: localTime("restored_at"),
+  },
+  (t) => [index("deleted_schedules_open").on(t.departmentId, t.restoredAt)],
+);
+export type DeletedSchedulePayload = {
+  events: (typeof events.$inferSelect)[];
+  shifts: (typeof shifts.$inferSelect)[];
+  payRates: (typeof eventPayRates.$inferSelect)[];
+  details: (typeof eventShiftDetails.$inferSelect)[];
+};

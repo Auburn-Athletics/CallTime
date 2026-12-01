@@ -8,6 +8,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import {
   copyGames,
   deleteGames,
+  undoDeleteGames,
   gamesInRange,
   publishPreview,
   publishSchedule,
@@ -300,18 +301,33 @@ function DeleteDialog({ dialogRef, start, types, open, onClose }: ToolProps) {
   const { games, picked, setPicked, loading, reload } = useGames(mode, date, open);
   useEffect(() => setConfirming(false), [mode, date, what, picked]);
 
+  // Undo (Dec 1 list, Jake): the last delete can be taken back from the dialog or the toast for a day.
+  const [undoId, setUndoId] = useState<number | null>(null);
+  const undo = (id: number) =>
+    startTransition(async () => {
+      const r = await undoDeleteGames(id);
+      setUndoId(null);
+      setResult(r.ok ?? r.error ?? null);
+      toast(r.ok ?? r.error ?? "Done", r.error ? "error" : "ok");
+      reload();
+      router.refresh();
+    });
   const run = () =>
     startTransition(async () => {
       const r = await deleteGames({ eventIds: [...picked].filter((id) => games.find((g) => g.id === id)?.deletable), what });
-      setResult(
+      const said =
         what === "games"
           ? `Deleted ${r.count} ${r.count === 1 ? "game" : "games"}.`
-          : `Took the crew off ${r.count} ${r.count === 1 ? "game" : "games"}. Their shifts are open again.`,
-      );
+          : `Took the crew off ${r.count} ${r.count === 1 ? "game" : "games"}. Their shifts are open again.`;
+      setResult(said);
+      setUndoId(r.undoId ?? null);
+      if (r.undoId) toast(said, "ok", { run: async () => void (await undo(r.undoId!)) });
       setConfirming(false);
       reload();
       router.refresh();
     });
+  const chosen = games.filter((g) => picked.has(g.id) && g.deletable);
+  const peopleOnThem = chosen.reduce((n, g) => n + g.filled, 0);
 
   return (
     <Dialog dialogRef={dialogRef} title="Delete Schedule" onClose={onClose}>
@@ -325,7 +341,7 @@ function DeleteDialog({ dialogRef, start, types, open, onClose }: ToolProps) {
           {/* Schedulers delete only the trainings they oversee (Nov 27 list, Jake). */}
           {games.some((g) => !g.deletable) && (
             <p className="rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-900">
-              As a scheduler, you can delete only the trainings you oversee, so other games aren&rsquo;t listed.
+              As Full-Time Staff, you can delete only the trainings you oversee, so other games aren&rsquo;t listed.
             </p>
           )}
           <GameChecklist games={games.filter((g) => g.deletable)} picked={picked} setPicked={setPicked} types={types} loading={loading} />
@@ -341,14 +357,26 @@ function DeleteDialog({ dialogRef, start, types, open, onClose }: ToolProps) {
             </label>
           </fieldset>
           {result && (
-            <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">
+            <p className="flex flex-wrap items-center gap-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">
               {result}
+              {undoId != null && (
+                <button type="button" className="btn-secondary btn-sm" disabled={pending} onClick={() => undo(undoId)}>
+                  Undo
+                </button>
+              )}
             </p>
           )}
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 px-5 py-3">
-        {confirming && <span className="mr-auto text-sm text-red-700">This can&rsquo;t be undone.</span>}
+        {confirming && (
+          <span className="mr-auto text-sm text-red-700" role="alert">
+            {what === "games"
+              ? `This deletes ${chosen.length} ${chosen.length === 1 ? "game" : "games"}${peopleOnThem ? ` and takes ${peopleOnThem} ${peopleOnThem === 1 ? "person" : "people"} off the schedule` : ""}.`
+              : `This takes ${peopleOnThem} ${peopleOnThem === 1 ? "person" : "people"} off ${chosen.length} ${chosen.length === 1 ? "game" : "games"}.`}{" "}
+            You can undo it for a day.
+          </span>
+        )}
         <button type="button" className="btn-secondary" onClick={() => dialogRef.current?.close()}>
           {result ? "Done" : "Cancel"}
         </button>
@@ -845,9 +873,15 @@ function PublishDialog({
           </div>
         )}
         {valid && !result && !!problems && (
-          <p className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
-            {problems} {problems === 1 ? "thing" : "things"} to look at first, like unfilled spots or double-booked people.
-            <button type="button" className="font-semibold underline" onClick={() => onCheck(from, last)}>
+          // Left-aligned, with the link right after the words (Dec 1 list, Jake: the warning sat shifted to the right).
+          <p
+            className="flex flex-wrap items-center justify-start gap-x-3 gap-y-1 rounded-lg bg-amber-50 px-3 py-2 text-left text-sm text-amber-900"
+            role="status"
+          >
+            <span>
+              {problems} {problems === 1 ? "thing" : "things"} to look at first, like unfilled spots or double-booked people.
+            </span>
+            <button type="button" className="font-semibold whitespace-nowrap underline" onClick={() => onCheck(from, last)}>
               See Them
             </button>
           </p>
@@ -855,6 +889,13 @@ function PublishDialog({
         {result && (
           <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">
             {result}
+          </p>
+        )}
+        {/* This Will Notify the Crew (Dec 1 list, Jake): said plainly right before the Publish button. */}
+        {valid && !result && chosenShifts > 0 && (
+          <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900" role="note">
+            <strong>This Will Notify the Crew.</strong> Publishing sends everyone on the selected shifts a notification by email and push, and tells
+            qualified people about any open shifts. Uncheck anything you aren&rsquo;t ready to share.
           </p>
         )}
       </div>

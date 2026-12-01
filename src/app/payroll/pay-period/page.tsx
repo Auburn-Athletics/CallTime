@@ -7,6 +7,7 @@ import { requirePagePower } from "@/lib/permissions";
 import { payPeriodStart } from "@/lib/settings";
 import { formatDay, today } from "@/lib/time";
 import { rules } from "@/lib/rules";
+import { HelpTip } from "@/components/help-tip";
 import { PayrollHeader, Tile, windowLabel } from "../window";
 import { DownloadButtons } from "./download-buttons";
 import { FoldOnPhone } from "./fold-on-phone";
@@ -110,7 +111,9 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
         <DownloadButtons qs={qs} problems={problems} />
       </div>
 
-      {features().clockIn && <PayPeriodLock from={from} to={to} lockedThrough={locked} ended={to < today()} canChange={isAdmin(me)} lastChange={lockChange} />}
+      {features().clockIn && (
+        <PayPeriodLock from={from} to={to} lockedThrough={locked} ended={to < today()} canChange={isAdmin(me)} lastChange={lockChange} />
+      )}
 
       <p className="mb-4 text-sm text-slate-600">
         {features().clockIn
@@ -158,12 +161,20 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
                     <th className="px-2 py-2 text-right font-medium">Football</th>
                     <th className="px-2 py-2 text-right font-medium">{other.many}</th>
                     <th className="px-2 py-2 text-right font-medium">Total</th>
-                    <th className="px-2 py-2 text-right font-medium">Units</th>
-                    <th className="px-2 py-2 text-right font-medium">Adjusted Unit</th>
+                    <th className="px-2 py-2 text-right font-medium whitespace-nowrap">
+                      <HelpTip term="Units" />
+                    </th>
+                    <th className="px-2 py-2 text-right font-medium whitespace-nowrap">
+                      <HelpTip term="Adjusted Unit" />
+                    </th>
                     {ownTypes.map((t) => (
                       <Fragment key={t}>
-                        <th className="px-2 py-2 text-right font-medium">{t} Unit</th>
-                        <th className="px-2 py-2 text-right font-medium last:pr-4">{t} Adjusted Unit</th>
+                        <th className="px-2 py-2 text-right font-medium whitespace-nowrap">
+                          <HelpTip term={`${t} Unit`} />
+                        </th>
+                        <th className="px-2 py-2 text-right font-medium whitespace-nowrap last:pr-4">
+                          <HelpTip term={`${t} Adjusted Unit`} />
+                        </th>
                       </Fragment>
                     ))}
                   </tr>

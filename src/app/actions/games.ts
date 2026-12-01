@@ -1,7 +1,7 @@
 "use server";
 
 import { departmentForNew, inDepartment, requireHere } from "@/lib/department";
-import { and, desc, eq, inArray, isNull, lt, ne, notInArray, or } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, lt, ne, notInArray, or } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -28,6 +28,7 @@ import { hintsFrom, type NewGameHints } from "@/lib/new-game-hints";
 import { audit } from "@/lib/audit";
 import { canSchedule, deleteCheck, isAdmin, publishCheck, requireRole, viewer } from "@/lib/permissions";
 import { notify } from "@/lib/notify";
+import { checkSchedule } from "@/lib/schedule-check";
 import { personLimit, weeklyLimits } from "@/lib/settings";
 import { publishPosition } from "@/app/schedule/tools-actions";
 import { hoursBetween, addDays, dayKey, formatDay, formatTime, fromInputValue, toDate } from "@/lib/time";
@@ -184,7 +185,8 @@ export async function createEvent(form: FormData) {
   const adder = await requireRole("scheduler");
   if (!isAdmin(adder)) {
     const trainingTypes = new Set((await listShowTypes()).filter(isTrainingType).map((t) => t.id));
-    if (![game.showTypeId, showTypeId2].every((id) => !id || trainingTypes.has(id))) throw new Error("As a scheduler, you can add trainings only.");
+    if (![game.showTypeId, showTypeId2].every((id) => !id || trainingTypes.has(id)))
+      throw new Error("As Full-Time Staff, you can add trainings only.");
   }
   const db = await getDb();
   // Call Time Rules (Jake, 2026-11-24): each position's call comes from the game time (on air), unless the
@@ -381,8 +383,45 @@ export async function updateEvent(form: FormData) {
   await audit("game.updated", `Edited ${title}${moved ? `: now ${formatDay(callTime)} ${formatTime(callTime)} – ${formatTime(endsAt)}` : ""}.`, {
     eventId,
   });
+  // Editing a published game (Dec 1 list, Jake): the crew hears about it, and the schedule is checked again.
+  const changedPlace = !!before && (before.venue !== venue || before.opponent !== opponent || before.title !== title);
+  let told = 0;
+  let problems = 0;
+  if (moved || changedPlace) {
+    const group = before?.groupId ?? eventId;
+    const crewEvents = await db
+      .select({ id: events.id })
+      .from(events)
+      .where(or(eq(events.id, eventId), eq(events.groupId, group), eq(events.id, group)));
+    const crewed = await db
+      .select({ personId: shifts.personId, positionId: shifts.positionId, startsAt: shifts.startsAt, endsAt: shifts.endsAt })
+      .from(shifts)
+      .where(
+        and(
+          inArray(
+            shifts.eventId,
+            crewEvents.map((e) => e.id),
+          ),
+          isNotNull(shifts.publishedAt),
+          isNotNull(shifts.personId),
+        ),
+      );
+    if (crewed.length) {
+      const byPerson = new Map<number, typeof crewed>();
+      for (const r of crewed) byPerson.set(r.personId!, [...(byPerson.get(r.personId!) ?? []), r]);
+      const when = `${formatDay(callTime)}, ${formatTime(callTime)} – ${formatTime(endsAt)}${venue ? ` at ${venue}` : ""}`;
+      for (const [personId] of byPerson) {
+        await notify(personId, "changed", { subject: "A game you're scheduled for changed", text: `${title}: now ${when}.` });
+        told++;
+      }
+      const day = dayKey(callTime);
+      const { issues } = await checkSchedule(day, addDays(day, 1));
+      const ids = new Set(crewEvents.map((e) => e.id));
+      problems = issues.filter((i) => i.eventId != null && ids.has(i.eventId)).length;
+    }
+  }
   revalidatePath("/", "layout");
-  redirect(`/events/${eventId}`);
+  redirect(`/events/${eventId}${told ? `?saved=changed&told=${told}&issues=${problems}` : ""}`);
 }
 
 export async function deleteEvent(form: FormData) {
@@ -396,7 +435,7 @@ export async function deleteEvent(form: FormData) {
   await needGames(event?.showTypeId ?? null);
   // Schedulers delete only the trainings they oversee (Nov 27 list, Jake).
   if (!(await deleteCheck(await viewer()))(event?.showTypeId ?? null))
-    throw new Error("As a scheduler, you can delete only the trainings you oversee.");
+    throw new Error("As Full-Time Staff, you can delete only the trainings you oversee.");
   // Deleting a game deletes all its crews.
   if (event?.groupId) {
     const crews = await db.select({ showTypeId: events.showTypeId }).from(events).where(eq(events.groupId, event.groupId));
@@ -509,19 +548,24 @@ export async function saveCrew(_prev: { ok?: string; error?: string } | null, fo
   const [v, event] = await Promise.all([viewer(), getEvent(id.parse(form.get("eventId")))]);
   const mayPublish = !!event && (await publishCheck(v))(event.showTypeId, id.parse(form.get("positionId")));
   if (publish && !mayPublish) return { error: "Only administrators can publish games. Use Update to save the crew." };
-  const saved = await applyCrew(form);
+  // The picker refreshes the page itself once it has closed (Dec 1 list, Jake: Select Crew got stuck on Saving). Answering
+  // before the whole schedule is drawn again is what lets the dialog close right away.
+  const saved = await applyCrew(form, { revalidate: false });
   if (!saved) return { error: "That game is gone. Go back and refresh." };
   if ("error" in saved) return { error: saved.error };
   if (!publish)
     return { ok: mayPublish ? "Updated. Publish when you're ready to notify them." : "Updated. An administrator will publish it and notify them." };
-  const r = await publishPosition(saved.eventId, saved.positionId);
+  const r = await publishPosition(saved.eventId, saved.positionId, { revalidate: false });
   if (!r.shifts) return { ok: "Updated. Everything here was already published." };
   const told = r.people + r.openNotified;
   return { ok: `Published. ${told} ${told === 1 ? "person was" : "people were"} notified.` };
 }
 
 // Scheduled people go straight on as confirmed; there's no confirm step (Jake, 2026-10-13).
-async function applyCrew(form: FormData): Promise<{ eventId: number; positionId: number } | { error: string } | null> {
+async function applyCrew(
+  form: FormData,
+  opts: { revalidate?: boolean } = {},
+): Promise<{ eventId: number; positionId: number } | { error: string } | null> {
   const eventId = id.parse(form.get("eventId"));
   const positionId = id.parse(form.get("positionId"));
   await Promise.all([requireHere(events, eventId), requireHere(positions, positionId)]);
@@ -685,7 +729,7 @@ async function applyCrew(form: FormData): Promise<{ eventId: number; positionId:
   ].filter(Boolean);
   if (changes.length) await audit("crew.saved", `${event.title}, ${positionLabel}: ${changes.join("; ")}.`, { eventId });
 
-  revalidatePath("/", "layout");
+  if (opts.revalidate !== false) revalidatePath("/", "layout");
   return { eventId, positionId };
 }
 
@@ -910,6 +954,16 @@ export async function setShowLevel(eventId: number, level: number): Promise<{ er
   );
   revalidatePath("/", "layout");
   return { ok: `Now Level ${next}.` };
+}
+
+/**
+ * Everything New Game looks up, in one trip (Dec 1 list, Jake: picking a sport was slow). Four separate server
+ * actions ran one behind another, each checking the sign-in again; this runs the lookups side by side.
+ */
+export async function newGameLookups() {
+  await requireRole("scheduler");
+  const [levels, formats, rules, hints] = await Promise.all([showLevels(), showFormats(), activeCallRules(), newGameHints()]);
+  return { levels, formats, rules, hints };
 }
 
 export async function newGameCallRules() {

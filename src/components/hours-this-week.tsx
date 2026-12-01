@@ -1,6 +1,7 @@
+import { formatHours } from "@/lib/time";
 import { CLOSE_TO_LIMIT_HOURS } from "@/lib/data/staff-watch";
 
-const hrs = (n: number) => `${+n.toFixed(1)}`;
+const hrs = formatHours;
 
 /**
  * Hours This Week on an employee's Dashboard (Jake, 2026-11-17): their scheduled hours this week against their weekly

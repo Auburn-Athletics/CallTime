@@ -96,10 +96,10 @@ export default function PrivacyPage() {
       <p>We never sell your information or share it for advertising. It is shared only:</p>
       <ul>
         <li>
-          <strong>Inside your department:</strong> administrators and schedulers see what they need to staff games. Your Banner ID and pay are seen
-          only by administrators and people with the Payroll role. Coworkers on your shifts see your name, photo, position and shift times on crew
-          lists and the schedule. To help with questions, an administrator can see a read-only copy of your Dashboard as it looks to you (See What
-          They See); they can&rsquo;t do anything as you, and each look is logged.
+          <strong>Inside your department:</strong> administrators and full-time staff see what they need to staff games. Your Banner ID and pay are
+          seen only by administrators and people with the Payroll role. Coworkers on your shifts see your name, photo, position and shift times on
+          crew lists and the schedule. To help with questions, an administrator can see a read-only copy of your Dashboard as it looks to you (See
+          What They See); they can&rsquo;t do anything as you, and each look is logged.
         </li>
         <li>
           <strong>Birthdays, only if you turn on Show My Birthday on your Profile:</strong> it is off unless you turn it on. When it&rsquo;s on,

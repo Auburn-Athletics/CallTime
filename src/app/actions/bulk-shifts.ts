@@ -92,7 +92,7 @@ export async function bulkEditShifts(raw: BulkEditInput): Promise<{ ok?: string;
   if (input.positionId) {
     await requireHere(positions, input.positionId);
     for (const p of picked)
-      if (!canSchedule(viewer, p.event.showTypeId, input.positionId)) return { error: "That position isn't in your scheduler permissions." };
+      if (!canSchedule(viewer, p.event.showTypeId, input.positionId)) return { error: "That position isn't in your Full-Time Staff permissions." };
   }
 
   // Work out each shift's new values first, so nothing is saved if one of them doesn't work.

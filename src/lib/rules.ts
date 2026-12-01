@@ -160,7 +160,7 @@ export const PASSWORD_MIN_CHOICES = [12, 14, 16] as const;
 export function duration(minutes: number) {
   if (minutes < 120) return `${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
   const h = minutes / 60;
-  return `${Number.isInteger(h) ? h : h.toFixed(1)} hours`;
+  return `${+h.toFixed(2)} hours`;
 }
 
 const num = (v: string | undefined, ok: (n: number) => boolean) => {

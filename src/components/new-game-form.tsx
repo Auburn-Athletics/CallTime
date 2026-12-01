@@ -4,13 +4,14 @@ import { toast } from "@/components/toaster";
 
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
-import { createEvent, newGameCallRules, newGameHints, newGameShowFormats, newGameShowLevels } from "@/app/actions";
+import { createEvent, newGameLookups } from "@/app/actions";
 import { minutesBefore, ruleFor, type CallRule } from "@/lib/call-rules";
 import type { ShowTypeWithPositions } from "@/lib/data";
 import { addedOnSelectGames, isTrainingType } from "@/lib/positions";
 import { levelsOf, takenAway, type ShowLevelMap } from "@/lib/show-levels";
 import { formatsFor, type ShowFormat, type ShowFormatMap } from "@/lib/show-formats";
 import { showColor } from "@/lib/show-colors";
+import { RequiredNote } from "@/components/ui";
 import { addDays, formatDay, formatTime, toDate } from "@/lib/time";
 import { hintKey, lastGameFor, type NewGameHints } from "@/lib/new-game-hints";
 
@@ -56,10 +57,20 @@ export function NewGameForm({
   // Show Levels (Jake, 2026-11-26): a linear show is Level 1, 2 or 3, and each level takes positions away. Until the
   // scheduler picks one, a crew is at its show type's starting level.
   const [levels, setLevels] = useState<ShowLevelMap>({});
+  const [formats, setFormats] = useState<ShowFormatMap>({});
+  const [rules, setRules] = useState<CallRule[]>([]);
+  const [hints, setHints] = useState<NewGameHints | null>(null);
+  // One trip for levels, formats, call rules and hints (Dec 1 list, Jake: picking a sport was slow).
   useEffect(() => {
     let live = true;
-    newGameShowLevels()
-      .then((l) => live && setLevels(l))
+    newGameLookups()
+      .then((l) => {
+        if (!live) return;
+        setLevels(l.levels);
+        setFormats(l.formats);
+        setRules(l.rules);
+        setHints(l.hints);
+      })
       .catch(() => {});
     return () => {
       live = false;
@@ -71,16 +82,6 @@ export function NewGameForm({
   const level2 = levelsOf(levels, showType2?.id) ? (pickedLevel2 ?? levelsOf(levels, showType2?.id)!.defaultLevel) : null;
   // Show Formats (Jake, 2026-11-26): a smaller named crew instead of the usual positions, e.g. PCR-C on digital
   // baseball and softball (Director, 2 Cameras, EIC, Bug Op). Offered only for the sports it's set up for.
-  const [formats, setFormats] = useState<ShowFormatMap>({});
-  useEffect(() => {
-    let live = true;
-    newGameShowFormats()
-      .then((f) => live && setFormats(f))
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, []);
   const [formatName, setFormatName] = useState("");
   const [formatName2, setFormatName2] = useState("");
   const formatList = showType && !needSport ? formatsFor(formats, showType.id, sport?.name, showType.sports.length > 0) : [];
@@ -94,7 +95,6 @@ export function NewGameForm({
   const away2 = format2 ? new Set<number>() : takenAway(levels, showType2?.id, level2);
   // Sport, venue and network (fresh-eyes review, Jake 2026-11-26), as Edit Game has them. A show type with a sports
   // list picks one above; any other types it, with the sports used before offered.
-  const [hints, setHints] = useState<NewGameHints | null>(null);
   const [sportText, setSportText] = useState("");
   const sportName = sport?.name ?? (showType?.sports.length ? "" : sportText.trim());
   const [venueTyped, setVenue] = useState<string | null>(null);
@@ -118,19 +118,6 @@ export function NewGameForm({
   const setTitle = (t: string) => setTypedTitle(t);
   // Call Time Rules (Jake, 2026-11-24): each position's call comes from the game time (on air). Until the scheduler
   // types a call time, the call time box shows the earliest one; positions no rule covers start then.
-  const [rules, setRules] = useState<CallRule[]>([]);
-  useEffect(() => {
-    let live = true;
-    newGameCallRules()
-      .then((r) => live && setRules(r))
-      .catch(() => {});
-    newGameHints()
-      .then((h) => live && setHints(h))
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, []);
   const [useRules, setUseRules] = useState(true);
   const [useRules2, setUseRules2] = useState(true);
   const [startTyped, setStartTyped] = useState(false);
@@ -179,6 +166,7 @@ export function NewGameForm({
       className={onDone ? "divide-y divide-slate-100" : "card max-w-3xl divide-y divide-slate-100"}
     >
       {onDone && <input type="hidden" name="stay" value="1" />}
+      <RequiredNote className="px-5 pt-4" />
       <Step n={1} title="Day and show type">
         <div className="grid gap-4 sm:grid-cols-2">
           <label>

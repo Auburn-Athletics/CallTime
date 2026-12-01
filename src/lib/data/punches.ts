@@ -161,7 +161,7 @@ export type LeaveRow = {
   startDay: string;
   endDay: string;
   notes: string | null;
-  status: "pending" | "approved" | "denied";
+  status: "pending" | "approved" | "denied" | "cancelled";
   createdAt: string;
   decidedAt: string | null;
   /** Shifts the person is on during the leave, for the approver to see. */

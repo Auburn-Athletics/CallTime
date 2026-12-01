@@ -92,7 +92,7 @@ export async function idleStaff(day: string): Promise<Idle[]> {
     slotsBetween(from, end),
   ]);
   const excused = new Set<number>([...recent.map((r) => r.personId!), ...offDays.map((r) => r.personId)]);
-  for (const l of leave) if (l.status !== "denied" && l.startDay <= day && l.endDay >= from) excused.add(l.personId);
+  for (const l of leave) if (l.status !== "denied" && l.status !== "cancelled" && l.startDay <= day && l.endDay >= from) excused.add(l.personId);
   for (const s of slots) {
     if (s.startTime || s.endTime) continue;
     for (let d = from; d <= day; d = addDays(d, 1))

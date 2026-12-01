@@ -185,7 +185,7 @@ const TITLES: Record<Which, { title: string; intro: string }> = {
   releases: { title: "Shift releases", intro: "Shifts employees have released. Approve a coworker who picked one up to move it to them." },
   open: { title: "Open shift requests", intro: "Employees asking to work an open shift." },
   leave: { title: "Leave requests", intro: "Time off waiting for a decision." },
-  publish: { title: "Ready to publish", intro: "Schedulers who finished a stretch of schedule and asked you to publish it." },
+  publish: { title: "Ready to publish", intro: "Full-time staff who finished a stretch of schedule and asked you to publish it." },
   swaps: { title: "Shift swaps", intro: "Trades both employees agreed to. Approve one to switch who works each shift." },
 };
 

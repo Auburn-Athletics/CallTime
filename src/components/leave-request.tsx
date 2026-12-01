@@ -6,7 +6,7 @@ import { requestLeave } from "@/app/actions";
 import { MONTHS, monthWeeks } from "./mini-calendar";
 import { dateLocale, weekdayHeaders } from "@/lib/time";
 import { PersonSelect } from "@/components/person-select";
-import { XIcon } from "@/components/ui";
+import { RequiredNote, XIcon } from "@/components/ui";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const label = (d: string) =>
@@ -230,6 +230,7 @@ function LeaveForm({
         </button>
       </div>
       <div className="space-y-4 overflow-y-auto p-5">
+        <RequiredNote />
         {token && <input type="hidden" name="token" value={token} />}
         {person && !token && <input type="hidden" name="personId" value={person.id} />}
         <input type="hidden" name="startDay" value={start} />
@@ -301,7 +302,7 @@ function LeaveForm({
 
         <label className="block text-sm">
           <span className="label">Notes</span>
-          <textarea name="notes" rows={3} className="input" placeholder="Reason, or anything the scheduler should know" />
+          <textarea name="notes" rows={3} className="input" placeholder="Reason, or anything your supervisor should know" />
         </label>
 
         {state?.error && (

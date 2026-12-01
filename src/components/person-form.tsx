@@ -5,6 +5,7 @@ import type { Person, PersonType, Position, ShowType } from "@/db/schema";
 import { graduationTerms, graduationTerm } from "@/lib/people";
 import { employeeTypeFor, employeeTypeList } from "@/lib/employee-types";
 import { showColor } from "@/lib/show-colors";
+import { RequiredNote } from "@/components/ui";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
@@ -46,6 +47,7 @@ export function ProfileFields({
 
   return (
     <div className="grid gap-4 sm:grid-cols-2">
+      <RequiredNote className="sm:col-span-2" />
       <div className="flex items-center gap-4 sm:col-span-2">
         {preview ? (
           // eslint-disable-next-line @next/next/no-img-element

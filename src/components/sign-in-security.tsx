@@ -448,7 +448,7 @@ function SignInMethodChoice({ method, faceName }: { method: "email" | "app" | "f
     <form action={save} className="rounded-lg border border-slate-200 p-3">
       <fieldset>
         <legend className="font-medium">How I Sign In</legend>
-        <p className="mb-2 text-slate-500">Administrators and schedulers pick one. The others stay available as backups.</p>
+        <p className="mb-2 text-slate-500">Administrators and full-time staff pick one. The others stay available as backups.</p>
         <div className="space-y-2">
           {METHODS.map((m) => (
             <label key={m.value} className="flex items-start gap-2">

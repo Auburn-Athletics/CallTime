@@ -55,6 +55,36 @@ export async function saveNotifyTemplates(templates: Templates) {
   cached = undefined;
 }
 
+/**
+ * Where a notification takes you when you tap it on the Notifications page (Dec 1 list, Jake): the page the item lives on.
+ * A caller's own path wins; otherwise by what it's about. The one for a person's schedule is the signed-in My Schedule.
+ */
+export function itemPath(event: NotifyEvent, subject: string, path?: string): string {
+  if (path) return path;
+  if (/leave/i.test(subject)) return event === "leave_asked" ? "/leave" : "/my/leave";
+  if (/swap/i.test(subject)) return "/";
+  switch (event) {
+    case "pickup":
+    case "pickup_asked":
+    case "released":
+    case "running_late":
+    case "clockout":
+      return "/";
+    case "availability_due":
+      return "/availability";
+    case "tardy":
+    case "tardy_admin":
+    case "birthday":
+    case "birthday_wish":
+    case "achievement":
+      return "/";
+    case "cert_expiring":
+      return "/profile";
+    default:
+      return "/my";
+  }
+}
+
 const link = (path?: string) => (process.env.APP_URL && path ? `${process.env.APP_URL.replace(/\/$/, "")}${path}` : null);
 
 /**
@@ -77,7 +107,7 @@ export async function notify(
 
   const [note] = await db
     .insert(notifications)
-    .values({ personId, message: `${message.subject}\n${message.text}`, createdAt: nowLocal() })
+    .values({ personId, message: `${message.subject}\n${message.text}`, createdAt: nowLocal(), path: itemPath(event, message.subject, message.path) })
     .returning();
   // The department's wording for this alert (Admin settings › Notifications), filled in for this person.
   const [template, department] = await Promise.all([notifyTemplates().then((t) => t[event]), departmentName()]);

@@ -6,6 +6,7 @@ import { ConfirmButton } from "@/components/confirm-button";
 import { PageHeader } from "@/components/ui";
 import { listPeople, listPositions, listShowTypesWithPositions } from "@/lib/data";
 import { positionRatesLabel, ratesOf } from "@/lib/pay";
+import { RateChips } from "@/components/help-tip";
 import { requirePage } from "@/lib/permissions";
 import { showColor } from "@/lib/show-colors";
 import { StaffTabs } from "../tabs";
@@ -55,7 +56,9 @@ export default async function PositionsPage() {
                       showTypes={showTypes.map((t) => ({ id: t.id, name: t.name }))}
                       uses={usedIn.map((t) => ({ showTypeId: t.id, count: t.positions.find((tp) => tp.positionId === p.id)?.count ?? 1 }))}
                     />
-                    <p className="mt-0.5 text-xs text-slate-600 time">{positionRatesLabel(p)}</p>
+                    <p className="mt-0.5 text-xs text-slate-600 time">
+                      <RateChips label={positionRatesLabel(p)} />
+                    </p>
                     <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
                       {usedIn.length ? (
                         usedIn.map((t) => (

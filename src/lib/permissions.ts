@@ -31,7 +31,7 @@ export type Viewer = NonNullable<Awaited<ReturnType<typeof currentPerson>>> & {
 
 const RANK: Record<Role, number> = { employee: 0, scheduler: 1, admin: 2 };
 
-export const ROLE_LABEL: Record<Role, string> = { employee: "Employee", scheduler: "Scheduler", admin: "Administrator" };
+export const ROLE_LABEL: Record<Role, string> = { employee: "Employee", scheduler: "Full-Time Staff", admin: "Administrator" };
 
 /** The show types and positions someone schedules (set when they're a scheduler). */
 export async function schedulerScope(personId: number) {

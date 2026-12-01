@@ -41,7 +41,7 @@ export const HELP: HelpTopic[] = [
       },
       {
         q: "I can't work a shift. What do I do?",
-        a: "Under the shift, tap Release Shift and give a reason. It stays yours until a coworker picks it up and an administrator approves, so keep it until you hear back. Close to call time (6 hours, unless your department changed it) shifts can't be released; talk to your scheduler instead. Crew List, Matchup Preview and Shift Details are under More.",
+        a: "Under the shift, tap Release Shift and give a reason. It stays yours until a coworker picks it up and an administrator approves, so keep it until you hear back. Close to call time (6 hours, unless your department changed it) shifts can't be released; talk to your supervisor instead. Crew List, Matchup Preview and Shift Details are under More.",
       },
       {
         q: "How do I swap a shift with someone?",
@@ -126,7 +126,7 @@ export const HELP: HelpTopic[] = [
       },
       {
         q: "What's the difference between Update and Publish?",
-        a: "Update saves the crew. Publish also tells them, by email and push. Crew only see published shifts. Schedulers publish what Admin settings › Scheduling allows (to start, trainings and Office Hours); an administrator publishes the rest.",
+        a: "Update saves the crew. Publish also tells them, by email and push. Crew only see published shifts. Full-Time Staff publish what Admin settings › Scheduling allows (to start, trainings and Office Hours); an administrator publishes the rest.",
       },
       {
         q: "How do I check the week before publishing?",

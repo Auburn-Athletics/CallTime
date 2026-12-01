@@ -82,7 +82,7 @@ export function ReleaseShift({
       <div className="mt-3">
         {extra && <div className="flex flex-wrap gap-2">{extra}</div>}
         <p className="mt-2 text-xs text-slate-500">
-          Within {closedHours} {closedHours === 1 ? "hour" : "hours"} of call time, shifts can&rsquo;t be released. Talk to your scheduler.
+          Within {closedHours} {closedHours === 1 ? "hour" : "hours"} of call time, shifts can&rsquo;t be released. Talk to your supervisor.
         </p>
       </div>
     );

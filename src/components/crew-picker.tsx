@@ -3,6 +3,7 @@
 import { rules } from "@/lib/rules";
 import { celebrate } from "./celebrate";
 import { toast } from "@/components/toaster";
+import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { deletePositionShifts, saveCrew } from "@/app/actions";
 import type { Eligible, LateEligible, OnShowEligible } from "@/lib/data";
@@ -71,6 +72,7 @@ export function CrewPicker({
   onClose?: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const router = useRouter();
   const [state, action, pending] = useActionState(saveCrew, null);
   const [deleting, startDelete] = useTransition();
   const deleteShift = () => {
@@ -103,8 +105,12 @@ export function CrewPicker({
     if (state?.ok) {
       toast(state.ok);
       dialog.current?.close();
+      // The save answered before the schedule was drawn again, so draw it now (Dec 1 list, Jake).
+      router.refresh();
     }
     if (state?.ok && publishing.current) celebrate("onair");
+    // Only a new answer counts; the router doesn't change what happened.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
   const openNumber = Math.min(MAX_OPEN, Math.max(0, Math.floor(Number(openShifts) || 0)));
   const match = (p: Eligible) => p.name.toLowerCase().includes(query.toLowerCase());
@@ -409,6 +415,11 @@ export function CrewPicker({
                 </button>
               )}
             </div>
+            {canPublish && (
+              <p className="mt-2 rounded-lg bg-amber-50 px-3 py-1.5 text-xs text-amber-900" role="note">
+                <strong>Publish Will Notify the Crew.</strong> Everyone on this shift is told by email and push. Update saves quietly.
+              </p>
+            )}
             <p className="mt-2 text-xs text-slate-500">
               {deleting
                 ? "Deleting…"

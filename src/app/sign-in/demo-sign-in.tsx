@@ -2,7 +2,7 @@ import { demoSignIn, type DemoRole } from "@/app/demo-actions";
 
 const ROLES: { role: DemoRole; label: string; detail: string }[] = [
   { role: "admin", label: "Administrator", detail: "Everything: publishing, the time clock, payroll, reports and settings." },
-  { role: "scheduler", label: "Scheduler", detail: "Adds games and builds crews for the show types and positions they run." },
+  { role: "scheduler", label: "Full-Time Staff", detail: "Adds games and builds crews for the show types and positions they run." },
   { role: "employee", label: "Employee", detail: "Their schedule, clocking in, availability, and picking up shifts." },
 ];
 

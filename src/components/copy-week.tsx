@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { useActionDone } from "@/components/toaster";
 import { copyAvailabilityWeek } from "@/app/actions";
 
 /** Copy This Week (Jake, 2026-11-26): repeat this week's one-off times on each later week of the month. */
@@ -20,6 +21,7 @@ export function CopyWeek({
   token?: string;
 }) {
   const [state, action, pending] = useActionState(copyAvailabilityWeek, null);
+  useActionDone(state);
   return (
     <form action={action} className="flex flex-wrap items-center gap-2">
       {token ? <input type="hidden" name="token" value={token} /> : <input type="hidden" name="personId" value={personId} />}

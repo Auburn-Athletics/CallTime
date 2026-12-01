@@ -56,7 +56,7 @@ export function PageHeader({
   title: string;
   /** A game's or person's name: normal case instead of the all-caps tab title (walkthrough, 2026-11-13). */
   plain?: boolean;
-  subtitle?: string;
+  subtitle?: React.ReactNode;
   actions?: React.ReactNode;
   /** Sits right beside the title, like the Dashboard's Customize button (Jake, 2026-11-03). */
   beside?: React.ReactNode;
@@ -300,5 +300,17 @@ export function SectionTitle({ icon, id, children }: { icon?: keyof typeof SECTI
       )}
       {children}
     </h2>
+  );
+}
+
+/** Under a form's title: says what the red star on a label means (Dec 1 list, Jake: make required fields clear). */
+export function RequiredNote({ className = "" }: { className?: string }) {
+  return (
+    <p className={`text-xs text-slate-600 ${className}`}>
+      <span aria-hidden="true" className="font-semibold text-red-700">
+        *
+      </span>{" "}
+      marks a required field.
+    </p>
   );
 }

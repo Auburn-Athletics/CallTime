@@ -1,10 +1,13 @@
 import "server-only";
 import type { DayEntry } from "@/components/availability-week";
-import { and, gte, lte } from "drizzle-orm";
+import { and, gte, lt, lte } from "drizzle-orm";
 import { getDb } from "@/db";
 import { unavailability } from "@/db/schema";
 import { blocks, occursOn, repeatLabel, repeatList } from "@/lib/availability";
 import { eligibleByPosition, getPerson, listEvents, listPeople, slotsBetween, upcomingShiftsFor } from "@/lib/data";
+import type { EventWithShifts, PersonWithPositions } from "@/lib/data";
+import { inDepartment } from "@/lib/department";
+import { events as eventsTable } from "@/db/schema";
 import { availabilityDueFor } from "@/lib/availability-reminders";
 import { addDays, dayKey, formatTime, weekStart } from "@/lib/time";
 
@@ -98,17 +101,21 @@ export const TEAM_HOURS = Array.from({ length: 18 }, (_, i) => i + 6);
  * employees picked on Availability): who is free at each game's call time, how many are free each hour, and who is
  * unavailable when.
  */
-export async function teamAvailabilityWeek(date: string | undefined, today: string, only?: number[]) {
+export async function teamAvailabilityWeek(date: string | undefined, today: string, only?: number[], loaded?: PersonWithPositions[]) {
   const start = weekStart(isDay(date) ? date! : today);
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
   const db = await getDb();
-  const [staff, slots, offDays] = await Promise.all([
-    listPeople().then((all) => (only ? all.filter((p) => only.includes(p.id)) : all)),
+  // The page already loaded everyone for its picker; loading them again was most of this tab's wait (Dec 1 list, Jake).
+  const roster = loaded ?? (await listPeople());
+  const [staff, slots, offDays, weekGames, around] = await Promise.all([
+    Promise.resolve(only ? roster.filter((p) => only.includes(p.id)) : roster),
     slotsBetween(days[0], addDays(days[6], 1)),
     db
       .select()
       .from(unavailability)
       .where(and(gte(unavailability.day, days[0]), lte(unavailability.day, days[6]))),
+    listEvents(days[0], addDays(days[6], 1)),
+    gameCallTimes(addDays(start, -14), addDays(start, 7 * 7)),
   ]);
   const ids = new Set(staff.map((p) => p.id));
   const nameOf = new Map(staff.map((p) => [p.id, p.name]));
@@ -131,7 +138,6 @@ export async function teamAvailabilityWeek(date: string | undefined, today: stri
 
   // Games and conflicts by hour (Nov 27 list, Jake: "14 of 14 free" said nothing): how many games run in each hour,
   // and who is scheduled then but marked unavailable or off.
-  const weekGames = await listEvents(days[0], addDays(days[6], 1));
   const gameGrid: Record<string, number[]> = {};
   const conflicts: Record<string, string[][]> = {};
   for (const d of days) {
@@ -177,13 +183,12 @@ export async function teamAvailabilityWeek(date: string | undefined, today: stri
     }
     out[d] = list.sort((a, b) => a.name.localeCompare(b.name));
   }
-  const games = await gameCoverWeek(days, today, only);
+  const games = await gameCoverWeek(days, today, only, { roster, weekGames });
   // The weeks around this one with how many games each has, so busy weeks stand out in the week picker.
   const ahead = Array.from({ length: 8 }, (_, i) => addDays(start, (i - 2) * 7));
-  const span = await listEvents(ahead[0], addDays(ahead[7], 7));
   const weeks = ahead.map((w) => ({
     start: w,
-    games: span.filter((g) => g.callTime >= `${w} 00:00:00` && g.callTime < `${addDays(w, 7)} 00:00:00`).length,
+    games: around.filter((t) => t >= `${w} 00:00:00` && t < `${addDays(w, 7)} 00:00:00`).length,
   }));
   return { days, total: staff.length, grid, gameGrid, conflicts, weeks, games, unavailable: out, prev: addDays(start, -7), next: addDays(start, 7) };
 }
@@ -198,13 +203,22 @@ export type GameCover = { id: number; title: string; day: string; callTime: stri
  * not blocked by an unavailable time, and not working anything else then (the same rules as the crew picker).
  * With `only`, just the employees picked on Availability are counted.
  */
-export async function gameCoverWeek(days: string[], today: string, only?: number[]): Promise<GameCover[]> {
+export async function gameCoverWeek(
+  days: string[],
+  today: string,
+  only?: number[],
+  loaded?: { roster?: PersonWithPositions[]; weekGames?: EventWithShifts[] },
+): Promise<GameCover[]> {
   const from = days[0] > today ? days[0] : today;
   if (from > days[6]) return [];
-  const games = await listEvents(from, addDays(days[6], 1));
+  const roster = loaded?.roster ?? (await listPeople());
+  // The week's games are usually in hand already; from today on is the part that can still be crewed.
+  const games = loaded?.weekGames ? loaded.weekGames.filter((g) => g.callTime >= `${from} 00:00:00`) : await listEvents(from, addDays(days[6], 1));
+  // Each game's check is its own set of lookups; running them side by side instead of one after another.
+  const eligibles = await Promise.all(games.map((g) => eligibleByPosition(g, roster)));
   const out: GameCover[] = [];
-  for (const g of games) {
-    const eligible = await eligibleByPosition(g);
+  for (const [i, g] of games.entries()) {
+    const eligible = eligibles[i];
     const positions = new Map<number, PositionCover>();
     for (const s of g.shifts) {
       const row = positions.get(s.positionId) ?? { positionId: s.positionId, name: s.positionName, open: 0, free: 0 };
@@ -224,4 +238,20 @@ export async function gameCoverWeek(days: string[], today: string, only?: number
     });
   }
   return out.sort((a, b) => a.callTime.localeCompare(b.callTime));
+}
+
+/** Just the call times of games in a stretch of days, for counting games per week without loading their crews. */
+async function gameCallTimes(fromDay: string, toDay: string): Promise<string[]> {
+  const db = await getDb();
+  const rows = await db
+    .select({ callTime: eventsTable.callTime })
+    .from(eventsTable)
+    .where(
+      and(
+        await inDepartment(eventsTable.departmentId),
+        gte(eventsTable.callTime, `${fromDay} 00:00:00`),
+        lt(eventsTable.callTime, `${toDay} 00:00:00`),
+      ),
+    );
+  return rows.map((r) => r.callTime);
 }

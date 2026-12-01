@@ -3,7 +3,7 @@ import { viewer } from "@/lib/permissions";
 
 export const metadata = { title: "No access" };
 
-const WHO: Record<string, string> = { admin: "administrators", scheduler: "schedulers and administrators" };
+const WHO: Record<string, string> = { admin: "administrators", scheduler: "full-time staff and administrators" };
 
 /**
  * A page someone's role can't open (Nov 27 list, Jake): it says so on its own page, with where to go next,

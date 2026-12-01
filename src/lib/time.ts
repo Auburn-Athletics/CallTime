@@ -234,6 +234,12 @@ export function hoursBetween(start: string, end: string, timeZone = zone()): num
   return Math.max(0, (instantOf(end, timeZone) - instantOf(start, timeZone)) / 3_600_000);
 }
 
+/**
+ * Hours as shown anywhere in the app (Dec 1 list, Jake: one employee had three different hours on three pages): two
+ * decimals with the zeros trimmed, so 7.75 reads 7.75 everywhere, and 8 reads 8. Pages used to round to one or two.
+ */
+export const formatHours = (n: number) => `${+n.toFixed(2)}`;
+
 /** Value for an <input type="datetime-local">. */
 export function toInputValue(local: string): string {
   return local.slice(0, 16).replace(" ", "T");

@@ -96,7 +96,7 @@ const EMPLOYEE_TIPS: Record<string, Tip> = {
     ],
   },
   "/my": { title: "My Schedule", lines: ["Your shifts, coming up and past.", "The calendar link at the bottom adds them to your phone's calendar."] },
-  "/availability": { title: "Availability", lines: ["Mark the days and times you can't work.", "Schedulers see this when they build crews."] },
+  "/availability": { title: "Availability", lines: ["Mark the days and times you can't work.", "Full-time staff see this when they build crews."] },
   "/leave": { title: "Leave", lines: ["Ask for days off here. You'll get a notification when it's approved."] },
 };
 

@@ -1,6 +1,7 @@
 import { features } from "@/lib/features";
 import Link from "next/link";
 import { positionRates } from "@/lib/data";
+import { RateChips } from "@/components/help-tip";
 import { positionRatesLabel, rateKinds, rateLabel, ratesLabel, ratesOf, startingHourly } from "@/lib/pay";
 import { showColor } from "@/lib/show-colors";
 import { PayrollHeader } from "../window";
@@ -53,7 +54,9 @@ export default async function TimeCardPage() {
               <div className="min-w-0">
                 <p className="font-medium">
                   {p.name}
-                  <span className="ml-2 text-sm font-normal text-slate-500">{positionRatesLabel(p)}</span>
+                  <span className="ml-2 text-sm font-normal text-slate-500">
+                    <RateChips label={positionRatesLabel(p)} />
+                  </span>
                 </p>
                 <div className="mt-1 flex flex-wrap gap-1.5">
                   {p.showTypes.length ? (
@@ -78,7 +81,9 @@ export default async function TimeCardPage() {
                           <Link href={`/staff/${s.personId}`} className="truncate hover:underline">
                             {s.lastName}, {s.firstName}
                           </Link>
-                          <span className={`time ${!same(s, p) ? "font-medium text-amber-700" : "text-slate-500"}`}>{personLabel(s, p)}</span>
+                          <span className={`time ${!same(s, p) ? "font-medium text-amber-700" : "text-slate-500"}`}>
+                            <RateChips label={personLabel(s, p)} />
+                          </span>
                         </li>
                       ))}
                     </ul>
