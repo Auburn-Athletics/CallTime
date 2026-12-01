@@ -138,7 +138,7 @@ await test("employee home on a phone", phone, async (page) => {
 });
 
 await test("scheduler opens the schedule on a phone", phone, async (page) => {
-  await signIn(page, "Scheduler");
+  await signIn(page, "Full-Time Staff");
   await opens(page, "/schedule", /schedule/i);
 });
 
