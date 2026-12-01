@@ -24,7 +24,7 @@ export function AvailabilityBody({
     repeating: { id: number; time: string; repeat: string; notes: string | null }[];
     prev: string;
     next: string;
-    due: { month: string; monthName: string; dueText: string; done: boolean } | null;
+    due: { month: string; monthName: string; dueText: string; done: boolean; countdown: string; daysLeft: number } | null;
     copy: { through: string; count: number } | null;
   };
 }) {
@@ -37,7 +37,8 @@ export function AvailabilityBody({
           className={`mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border px-4 py-3 text-sm ${week.due.done ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-amber-200 bg-amber-50 text-amber-900"}`}
         >
           <span className="font-semibold">
-            {week.due.monthName} availability is due {week.due.dueText}.
+            {week.due.monthName} availability is due by the end of the day on {week.due.dueText}
+            {week.due.done ? "." : ` (${week.due.countdown}).`}
           </span>
           <span>
             {week.due.done

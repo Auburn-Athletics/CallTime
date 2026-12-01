@@ -21,7 +21,7 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
   return (
     <div className="mx-auto max-w-2xl">
       <h1 className="text-2xl font-semibold tracking-tight">Create your crew profile</h1>
-      <p className="mt-1 mb-6 text-sm text-slate-500">Welcome aboard. Fill in every field once and your scheduler will add you to the roster.</p>
+      <p className="mt-1 mb-6 text-sm text-slate-500">Welcome aboard. Fill in every field once and your supervisor will add you to the roster.</p>
       <form action={submitProfile} className="card p-5">
         <input type="hidden" name="code" value={code} />
         <ProfileFields joining />

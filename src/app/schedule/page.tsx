@@ -126,9 +126,15 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   const { from, to } = rangeFor(view, date, search);
   const span = spanOf(view, search);
 
-  const [showTypes, allEvents, people] = await Promise.all([listShowTypesWithPositions(), listEvents(from, to), listPeople()]);
-  const crew =
-    view === "positions" || view === "employees" ? await Promise.all([listPositions(), unavailableBetween(from, to), payRateLookup()]) : null;
+  // All the lookups side by side (Dec 1 list, Jake: the Schedule tab was slow). The crew views' extras used to wait
+  // for the first batch to finish before starting.
+  const wantsCrew = view === "positions" || view === "employees";
+  const [showTypes, allEvents, people, crew] = await Promise.all([
+    listShowTypesWithPositions(),
+    listEvents(from, to),
+    listPeople(),
+    wantsCrew ? Promise.all([listPositions(), unavailableBetween(from, to), payRateLookup()]) : null,
+  ]);
 
   // Searching for an employee narrows every view to the games they work, and each game to their own shifts.
   const focus = people.find((p) => p.id === Number(search.person));

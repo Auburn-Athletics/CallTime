@@ -15,7 +15,7 @@ import { Avatar, Empty, SegmentTabs } from "@/components/ui";
 import { attendanceItems, getPerson, hoursWorked, workHistoryFor } from "@/lib/data";
 import { WorkHistorySection } from "@/components/work-history";
 import { graduationLabel } from "@/lib/staff-list";
-import { addDays, formatDay, timeSince, today, nowLocal } from "@/lib/time";
+import { addDays, formatDay, formatHours, timeSince, today, nowLocal } from "@/lib/time";
 import { AssignmentsSection, HourLimitSection, profileData, PscRateSection, ShiftSections } from "./profile-parts";
 import { can, isAdmin, listCustomRoles, requirePage, schedulerScope } from "@/lib/permissions";
 import { PermissionForm } from "@/app/admin/permissions";
@@ -29,13 +29,15 @@ import { TwoStepAdminRow } from "@/components/two-step-admin";
 import { twoStepStatus } from "@/lib/two-step";
 import { staffNotesFor } from "@/lib/data/staff-notes";
 import { StaffNoteBox } from "../staff-note";
+import { AddedNotice } from "@/components/added-notice";
 
-export default async function PersonPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function PersonPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams?: Promise<{ added?: string }> }) {
   const me = await requirePage("scheduler");
   const admin = isAdmin(me);
   // Banner ID and pay are for administrators and the Payroll role, not every scheduler (security review, 2026-11-18).
   const pay = can(me, "payroll");
   const { id } = await params;
+  const { added } = (await searchParams) ?? {};
   const person = await getPerson(Number(id), { here: true });
   if (!person) notFound();
   const scope = admin ? await schedulerScope(person.id) : null;
@@ -94,6 +96,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
       <Link href="/staff" className="mb-3 inline-block text-sm text-brand hover:underline">
         ‹ Staff
       </Link>
+      {added && admin && <AddedNotice name={`${person.firstName} ${person.lastName}`} href={`/staff/${person.id}`} />}
 
       <header className="mb-6 overflow-hidden rounded-xl bg-brand text-white shadow-sm">
         <div className="flex flex-wrap items-center gap-4 p-5">
@@ -223,7 +226,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                 <p className="text-xs text-slate-500">Since {formatDay(`${person.joinedOn} 00:00:00`)}</p>
               </div>
               <div className="border-x border-slate-100 p-3">
-                <p className="font-semibold time">{worked.hours.toFixed(1)}</p>
+                <p className="font-semibold time">{formatHours(worked.hours)}</p>
                 <p className="text-xs text-slate-500">Hours worked</p>
               </div>
               <div className="p-3">
@@ -237,7 +240,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
           <section className="card p-4">
             <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="font-semibold">Notes</h2>
-              <p className="text-xs text-slate-500">Only schedulers and administrators see these.</p>
+              <p className="text-xs text-slate-500">Only full-time staff and administrators see these.</p>
             </div>
             <StaffNoteBox personId={person.id} name={person.name} body={note?.body ?? ""} rows={3} />
             {note?.updatedByName && (
@@ -333,7 +336,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
             <section className="card" id="permissions">
               <div className="border-b border-slate-100 p-4">
                 <h2 className="font-semibold">Role and scheduling</h2>
-                <p className="text-xs text-slate-500">Make them a scheduler, then check the show types they can schedule.</p>
+                <p className="text-xs text-slate-500">Make them Full-Time Staff, then check the show types they can schedule.</p>
               </div>
               <PermissionForm
                 person={{ ...person, role: person.role, showTypeIds: scope.showTypeIds, positionIds: scope.positionIds }}

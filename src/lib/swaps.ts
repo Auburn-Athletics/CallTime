@@ -9,7 +9,7 @@ import { blocks } from "@/lib/availability";
 import { listPeople, slotsBetween } from "@/lib/data";
 import { worksAt } from "@/lib/people";
 import { personLimit, weeklyLimits } from "@/lib/settings";
-import { addDays, formatShortDay, formatTime, hoursBetween, weekStart } from "@/lib/time";
+import { addDays, formatShortDay, formatTime, hoursBetween, nowLocal, weekStart } from "@/lib/time";
 
 /** How far ahead someone can look for a shift to swap with. */
 /** How many days ahead a swap can reach: Admin settings › Scheduling, 60 by default (Jake, 2026-11-01). */
@@ -216,12 +216,24 @@ export async function openSwaps(opts: { personId?: number; status?: "asked" | "a
     .orderBy(asc(shiftSwaps.createdAt));
   const list = await loadShifts({ ids: rows.flatMap((r) => [r.fromShiftId, r.toShiftId]) });
   const byId = new Map(list.map((s) => [s.id, s]));
-  return rows.flatMap(({ fromShiftId, toShiftId, ...r }) => {
+  const now = nowLocal();
+  const stale: number[] = [];
+  const open = rows.flatMap(({ fromShiftId, toShiftId, ...r }) => {
     const from = byId.get(fromShiftId);
     const to = byId.get(toShiftId);
-    // A shift that has since changed hands drops the swap from the lists; approving it would fail anyway.
-    return from && to && from.personId === r.requester.id && to.personId === r.partner.id ? [{ ...r, from, to }] : [];
+    // A shift that has since changed hands drops the swap from the lists; approving it would fail anyway. So does one
+    // whose game has started or passed (Dec 1 list, Jake: old swaps kept showing, pointing at a shift that's gone).
+    const live = !!from && !!to && from.personId === r.requester.id && to.personId === r.partner.id && from.startsAt > now && to.startsAt > now;
+    if (!live) stale.push(r.id);
+    return live ? [{ ...r, from: from!, to: to! }] : [];
   });
+  // Ended for good, so they don't come back or wait forever on someone's Dashboard.
+  if (stale.length)
+    await db
+      .update(shiftSwaps)
+      .set({ status: "cancelled", decidedAt: now })
+      .where(and(inArray(shiftSwaps.id, stale), inArray(shiftSwaps.status, ["asked", "accepted"])));
+  return open;
 }
 
 /** Ends every open swap that involves one of these shifts (after a trade, or when a shift changes hands). */

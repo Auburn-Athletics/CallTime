@@ -24,7 +24,8 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
   if (v.role === "employee") redirect("/my/availability");
   const search = await searchParams;
   const today = todayFn();
-  const people = (await listPeople()).map((p) => ({ id: p.id, name: p.name }));
+  const roster = await listPeople();
+  const people = roster.map((p) => ({ id: p.id, name: p.name }));
   const admin = isAdmin(v);
   const known = new Set(people.map((p) => p.id));
   const many = [...new Set((search.people ?? "").split(",").map(Number))].filter((id) => known.has(id));
@@ -35,7 +36,7 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
   const all = admin && !personId && !group;
   const [week, team] = await Promise.all([
     personId && !group ? availabilityWeek(personId, search.date, today) : null,
-    all || group ? teamAvailabilityWeek(search.date, today, group ?? undefined) : null,
+    all || group ? teamAvailabilityWeek(search.date, today, group ?? undefined, roster) : null,
   ]);
   const date = week?.days[0] ?? team?.days[0] ?? search.date ?? today;
 

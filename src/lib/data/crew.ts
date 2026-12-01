@@ -17,9 +17,10 @@ export type Eligible = Pick<PersonWithPositions, "id" | "name" | "firstName" | "
  * shift that overlaps this event's time. People already on this position
  * count as eligible so they can stay selected.
  */
-export async function eligibleByPosition(event: EventWithShifts): Promise<Record<number, Eligible[]>> {
+export async function eligibleByPosition(event: EventWithShifts, people?: PersonWithPositions[]): Promise<Record<number, Eligible[]>> {
   const db = await getDb();
-  const roster = await listPeople();
+  // A caller working through many games passes the roster it already loaded (Dec 1 list, Jake: Availability was slow).
+  const roster = people ?? (await listPeople());
   const off = await db
     .select()
     .from(unavailability)

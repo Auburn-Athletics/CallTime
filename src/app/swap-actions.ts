@@ -125,7 +125,12 @@ export async function answerSwap(_prev: Result, form: FormData): Promise<Result>
   const problem = accept && from && to ? await swapProblem(from, to, now) : null;
   if (accept && problem && auto) {
     await db.update(shiftSwaps).set({ status: "cancelled", answeredAt: now }).where(eq(shiftSwaps.id, swap.id));
-    await audit("shift.swap_cancelled", `Couldn't swap ${line(to!)} for ${line(from!)}: ${problem}.`, { eventId: to!.eventId, personId: person.id }, person);
+    await audit(
+      "shift.swap_cancelled",
+      `Couldn't swap ${line(to!)} for ${line(from!)}: ${problem}.`,
+      { eventId: to!.eventId, personId: person.id },
+      person,
+    );
     await notify(swap.requesterId, "changed", {
       subject: "Your shift swap couldn't go through",
       text: `${person.firstName} ${person.lastName} accepted trading ${line(from!)} for ${line(to!)}, but ${problem}. Your shifts stay as they were.`,
@@ -147,9 +152,7 @@ export async function answerSwap(_prev: Result, form: FormData): Promise<Result>
   if (from && to) {
     await audit(
       accept ? "shift.swap_accepted" : "shift.swap_declined",
-      accept
-        ? `accepted swapping ${line(to)} for ${line(from)}. Waiting for admin approval.`
-        : `declined swapping ${line(to)} for ${line(from)}.`,
+      accept ? `accepted swapping ${line(to)} for ${line(from)}. Waiting for admin approval.` : `declined swapping ${line(to)} for ${line(from)}.`,
       { eventId: to.eventId, personId: person.id },
       person,
     );
@@ -205,7 +208,7 @@ export async function approveSwap(_prev: Result, form: FormData): Promise<Result
   if (!isAdmin(admin)) {
     const both = await Promise.all([swapShift(swap.fromShiftId), swapShift(swap.toShiftId)]);
     if (both.some((s) => s && !canSchedule(admin, s.showTypeId, s.positionId)))
-      return { error: "One of those shifts isn't in your scheduler permissions." };
+      return { error: "One of those shifts isn't in your Full-Time Staff permissions." };
   }
   return tradeAccepted(swap, admin);
 }
@@ -216,9 +219,7 @@ async function tradeAccepted(swap: NonNullable<Awaited<ReturnType<typeof loadSwa
   const now = nowLocal();
   const db = await getDb();
   const problem =
-    !from || !to || from.personId !== swap.requesterId || to.personId !== swap.partnerId
-      ? "a shift changed hands"
-      : await swapProblem(from, to, now);
+    !from || !to || from.personId !== swap.requesterId || to.personId !== swap.partnerId ? "a shift changed hands" : await swapProblem(from, to, now);
   if (problem) {
     // Only while it's still waiting: a second tap right after an approval must not undo it.
     const [cancelled] = await db
@@ -227,7 +228,12 @@ async function tradeAccepted(swap: NonNullable<Awaited<ReturnType<typeof loadSwa
       .where(and(eq(shiftSwaps.id, swap.id), eq(shiftSwaps.status, "accepted")))
       .returning({ id: shiftSwaps.id });
     if (!cancelled) return { error: "That swap was already handled." };
-    await audit("shift.swap_cancelled", `A shift swap couldn't go through: ${problem}.`, { eventId: from?.eventId, personId: swap.requesterId }, actor);
+    await audit(
+      "shift.swap_cancelled",
+      `A shift swap couldn't go through: ${problem}.`,
+      { eventId: from?.eventId, personId: swap.requesterId },
+      actor,
+    );
     for (const pid of [swap.requesterId, swap.partnerId])
       await notify(pid, "changed", {
         subject: "Your shift swap couldn't go through",

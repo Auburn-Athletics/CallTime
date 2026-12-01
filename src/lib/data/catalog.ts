@@ -96,27 +96,39 @@ export async function listShowTypes(): Promise<ShowType[]> {
 /** Approved, active people by default: the ones a scheduler can put on shifts. */
 export async function listPeople(opts: { includeInactive?: boolean; pendingOnly?: boolean } = {}): Promise<PersonWithPositions[]> {
   const db = await getDb();
-  const rows = await db
-    .select()
-    .from(people)
-    .where(
-      and(
-        // Staff of the department this request works in (departments, phase 2).
-        await peopleInDepartment(people.id),
-        opts.pendingOnly ? eq(people.approved, false) : and(eq(people.approved, true), opts.includeInactive ? undefined : eq(people.active, true)),
-      ),
-    )
-    .orderBy(asc(people.lastName), asc(people.firstName));
-  const links = await db.select().from(personPositions);
-  const levels = await db.select().from(personPositionShowTypes);
-  const photos = await db.select({ personId: personPhotos.personId, updatedAt: personPhotos.updatedAt }).from(personPhotos);
-  const certs = await certUntilFor();
+  // Every lookup at once, then grouped by person once (Dec 1 list, Jake: Availability and Schedule were slow). Each
+  // person used to be matched against the whole links, levels and photos lists, one person at a time.
+  const [rows, links, levels, photos, certs] = await Promise.all([
+    db
+      .select()
+      .from(people)
+      .where(
+        and(
+          // Staff of the department this request works in (departments, phase 2).
+          await peopleInDepartment(people.id),
+          opts.pendingOnly ? eq(people.approved, false) : and(eq(people.approved, true), opts.includeInactive ? undefined : eq(people.active, true)),
+        ),
+      )
+      .orderBy(asc(people.lastName), asc(people.firstName)),
+    db.select().from(personPositions),
+    db.select().from(personPositionShowTypes),
+    db.select({ personId: personPhotos.personId, updatedAt: personPhotos.updatedAt }).from(personPhotos),
+    certUntilFor(),
+  ]);
+  const group = <T extends { personId: number }>(list: T[]) => {
+    const by = new Map<number, T[]>();
+    for (const r of list) by.set(r.personId, [...(by.get(r.personId) ?? []), r]);
+    return by;
+  };
+  const linksBy = group(links);
+  const levelsBy = group(levels);
+  const photoBy = new Map(photos.map((ph) => [ph.personId, ph.updatedAt]));
   return rows.map((p) => ({
     ...p,
     certUntil: certs(p.id),
-    photoVersion: photos.find((ph) => ph.personId === p.id)?.updatedAt ?? null,
-    positionIds: links.filter((l) => l.personId === p.id).map((l) => l.positionId),
-    ...levelsOf(levels.filter((l) => l.personId === p.id)),
+    photoVersion: photoBy.get(p.id) ?? null,
+    positionIds: (linksBy.get(p.id) ?? []).map((l) => l.positionId),
+    ...levelsOf(levelsBy.get(p.id) ?? []),
   }));
 }
 
@@ -173,11 +185,13 @@ export async function getPerson(id: number, opts: { here?: boolean } = {}) {
     .from(people)
     .where(and(eq(people.id, id), opts.here ? await peopleInDepartment(people.id) : undefined));
   if (!person) return null;
-  const links = await db.select().from(personPositions).where(eq(personPositions.personId, id));
-  const levels = await db.select().from(personPositionShowTypes).where(eq(personPositionShowTypes.personId, id));
-  const [photo] = await db.select({ updatedAt: personPhotos.updatedAt }).from(personPhotos).where(eq(personPhotos.personId, id));
-  const off = await db.select().from(unavailability).where(eq(unavailability.personId, id)).orderBy(asc(unavailability.day));
-  const certs = await certUntilFor(id);
+  const [links, levels, [photo], off, certs] = await Promise.all([
+    db.select().from(personPositions).where(eq(personPositions.personId, id)),
+    db.select().from(personPositionShowTypes).where(eq(personPositionShowTypes.personId, id)),
+    db.select({ updatedAt: personPhotos.updatedAt }).from(personPhotos).where(eq(personPhotos.personId, id)),
+    db.select().from(unavailability).where(eq(unavailability.personId, id)).orderBy(asc(unavailability.day)),
+    certUntilFor(id),
+  ]);
   return {
     ...person,
     certUntil: certs(id),

@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
-const WHO: Record<string, string> = { admin: "administrators", scheduler: "schedulers and administrators" };
+const WHO: Record<string, string> = { admin: "administrators", scheduler: "full-time staff and administrators" };
 
 /**
  * After a page someone can't open sent them to the Dashboard (src/lib/permissions.ts), says why instead of

@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { ScheduleLinkGone, signInHref } from "@/components/schedule-link-notice";
+import { CancelLeave } from "@/components/cancel-leave";
 import { RequestLeave } from "@/components/leave-request";
 import { features } from "@/lib/features";
 import { viewer } from "@/lib/permissions";
@@ -14,6 +15,7 @@ const STATUS = {
   pending: ["Waiting for approval", "bg-amber-50 text-amber-800 ring-amber-200"],
   approved: ["Approved", "bg-emerald-50 text-emerald-800 ring-emerald-200"],
   denied: ["Denied", "bg-red-50 text-red-700 ring-red-200"],
+  cancelled: ["Cancelled", "bg-slate-100 text-slate-600 ring-slate-200"],
 } as const;
 
 /**
@@ -34,7 +36,7 @@ export default async function MyLeavePage({ params }: { params: Promise<{ token:
   const now = nowLocal();
   // Shifts they already have inside a requested or approved leave, to release or swap (review, 2026-11-26).
   const during = (l: (typeof leave)[number]) =>
-    l.status === "denied"
+    l.status === "denied" || l.status === "cancelled"
       ? []
       : shifts.filter((s) => s.startsAt > now && s.startsAt.slice(0, 10) >= l.startDay && s.startsAt.slice(0, 10) <= l.endDay);
 
@@ -64,6 +66,11 @@ export default async function MyLeavePage({ params }: { params: Promise<{ token:
                   {STATUS[l.status][0]}
                 </span>
               </div>
+              {(l.status === "pending" || l.status === "approved") && (
+                <div className="mt-3">
+                  <CancelLeave id={l.id} approved={l.status === "approved"} token={token} />
+                </div>
+              )}
               {during(l).length > 0 && (
                 <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3">
                   <p className="font-medium text-amber-900">

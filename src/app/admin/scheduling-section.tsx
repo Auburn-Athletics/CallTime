@@ -397,7 +397,7 @@ export async function Scheduling({ meId, group }: { meId: number; group: AdminGr
 
       {show("scheduler-publishing") && (
         <section id="scheduler-publishing" className="card mb-6 scroll-mt-4 p-5">
-          <h2 className="font-semibold">Scheduler Publishing</h2>
+          <h2 className="font-semibold">Full-Time Staff Publishing</h2>
           <p className="mb-4 text-sm text-slate-500">
             Schedulers publish only the trainings they oversee (Jake, Nov 27): pick which training show types. Games, broadcasts and Office Hours wait
             for an administrator to publish.
@@ -412,7 +412,7 @@ export async function Scheduling({ meId, group }: { meId: number; group: AdminGr
 
       {show("scheduler-alerts") && (
         <section id="scheduler-alerts" className="card mb-6 scroll-mt-4 p-5">
-          <h2 className="font-semibold">Scheduler Alerts</h2>
+          <h2 className="font-semibold">Full-Time Staff Alerts</h2>
           <p className="mb-4 text-sm text-slate-500">
             Schedulers you turn on get an email (and a push notification, if they use them) when someone releases a shift or asks to pick one up in
             the show types and positions they schedule. Administrators already get these.
@@ -439,7 +439,8 @@ export async function Scheduling({ meId, group }: { meId: number; group: AdminGr
         <section id="roles" className="card mb-6 scroll-mt-4 p-5">
           <h2 className="text-lg font-semibold">Roles</h2>
           <p className="mb-4 text-sm text-slate-500">
-            The three built-in roles, and roles your department adds. A role built on Scheduler can also do the administrator jobs you pick for it.
+            The three built-in roles, and roles your department adds. A role built on Full-Time Staff can also do the administrator jobs you pick for
+            it.
           </p>
           <RolesCard
             roles={roles}

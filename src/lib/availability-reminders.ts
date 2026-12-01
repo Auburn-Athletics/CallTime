@@ -83,7 +83,25 @@ export async function availabilityDueFor(person: { id: number; role: string; typ
   const month = dueMonths(dates, day).find((m) => dates[m]);
   if (!month) return null;
   const done = (await putInFor(month, person.id)).has(person.id);
-  return { month, monthName: monthName(month).split(" ")[0], due: dates[month], dueText: formatDay(`${dates[month]} 00:00:00`), done };
+  const daysLeft = daysBetween(day, dates[month]);
+  return {
+    month,
+    monthName: monthName(month).split(" ")[0],
+    due: dates[month],
+    dueText: formatDay(`${dates[month]} 00:00:00`),
+    done,
+    // Said the same way everywhere it shows (Dec 1 list, Jake: define the due date clearly): the day, how long is left,
+    // and that it means the end of that day.
+    daysLeft,
+    countdown:
+      daysLeft < 0
+        ? `${-daysLeft === 1 ? "1 day" : `${-daysLeft} days`} overdue`
+        : daysLeft === 0
+          ? "due today"
+          : daysLeft === 1
+            ? "1 day left"
+            : `${daysLeft} days left`,
+  };
 }
 
 /**
@@ -113,7 +131,7 @@ export async function sendAvailabilityReminders(now = nowLocal()) {
     for (const p of await missingAvailability(month)) {
       await notify(p.id, "availability_due", {
         subject: `Your ${monthName(month)} availability is due ${when}`,
-        text: `Please put in your availability for ${monthName(month)} by ${dueText}. Add the times you can't work on the Availability tab. If you can work any time that month, you can ignore this.`,
+        text: `Please put in your availability for ${monthName(month)} by the end of the day on ${dueText}. Add the times you can't work on the Availability tab. If you can work any time that month, you can ignore this.`,
         path: "/availability",
         tag: `availability-due-${month}`,
       })

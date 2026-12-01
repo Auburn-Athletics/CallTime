@@ -22,6 +22,7 @@ const DEPARTMENT = [
   "staff_notes",
   "work_history",
   "publish_requests",
+  "deleted_schedules",
 ];
 
 /** Rows that belong to a department through the row they hang off (a show type, position, event, shift or poll). */

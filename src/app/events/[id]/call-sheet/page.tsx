@@ -39,8 +39,8 @@ export default async function CallSheetPage({ params }: { params: Promise<{ id: 
           <p className="mt-1 text-slate-700">{formatDay(event.startsAt)}</p>
           <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-4">
             {[
-              ["Crew call", formatTime(event.callTime)],
-              ["On air", formatTime(event.startsAt)],
+              ["Call Time", formatTime(event.callTime)],
+              ["Game Time", formatTime(event.startsAt)],
               ["Ends", formatTime(event.endsAt)],
               ["Venue", event.venue ?? "—"],
               ...(event.outlet ? [["Network", event.outlet]] : []),

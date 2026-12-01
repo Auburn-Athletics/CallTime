@@ -88,7 +88,9 @@ export async function saveAvailability(_prev: { error?: string; ok?: string } | 
   return {
     ok: `Saved. Heads up: you're still on ${clashes.length === 1 ? "a shift" : `${clashes.length} shifts`} during this time (${list
       .slice(0, 3)
-      .join("; ")}${clashes.length > 3 ? "; …" : ""}). Your scheduler was told. Release or swap ${clashes.length === 1 ? "it" : "them"} if you can't work.`,
+      .join(
+        "; ",
+      )}${clashes.length > 3 ? "; …" : ""}). Your supervisor was told. Release or swap ${clashes.length === 1 ? "it" : "them"} if you can't work.`,
   };
 }
 

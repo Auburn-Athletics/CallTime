@@ -2,6 +2,7 @@ import Link from "next/link";
 import { approveLeave, denyLeave } from "@/app/actions";
 import { ToastForm } from "@/components/toast-form";
 import { ConfirmButton } from "@/components/confirm-button";
+import { CancelLeave } from "@/components/cancel-leave";
 import { RequestLeave } from "@/components/leave-request";
 import { Avatar, Empty, PageHeader } from "@/components/ui";
 import { listLeave, listPeople, type LeaveRow } from "@/lib/data";
@@ -35,7 +36,7 @@ export default async function LeavePage() {
   const [requests, people] = await Promise.all([admin ? listLeave() : listLeave({ personId: me.id }), admin ? listPeople() : []]);
   const pending = requests.filter((r) => r.status === "pending");
   const approved = requests.filter((r) => r.status === "approved" && r.endDay >= day).sort((a, b) => a.startDay.localeCompare(b.startDay));
-  const history = requests.filter((r) => r.status === "denied" || (r.status === "approved" && r.endDay < day));
+  const history = requests.filter((r) => r.status === "denied" || r.status === "cancelled" || (r.status === "approved" && r.endDay < day));
 
   return (
     <>
@@ -63,6 +64,7 @@ export default async function LeavePage() {
           <ul className="space-y-3">
             {pending.map((r) => (
               <LeaveCard key={r.id} r={r} showNotes={admin || r.personId === me.id}>
+                {!admin && <CancelLeave id={r.id} approved={false} />}
                 {admin && (
                   <>
                     <ToastForm action={denyLeave} message="Leave denied.">
@@ -89,6 +91,7 @@ export default async function LeavePage() {
           <ul className="space-y-3">
             {approved.map((r) => (
               <LeaveCard key={r.id} r={r} showNotes={admin || r.personId === me.id}>
+                {!admin && <CancelLeave id={r.id} approved />}
                 {admin && (
                   <>
                     <form action={denyLeave}>
@@ -129,6 +132,7 @@ function LeaveCard({ r, children, showNotes }: { r: LeaveRow; children?: React.R
     pending: "bg-amber-50 text-amber-800 ring-amber-200",
     approved: "bg-emerald-50 text-emerald-800 ring-emerald-200",
     denied: "bg-red-50 text-red-700 ring-red-200",
+    cancelled: "bg-slate-100 text-slate-600 ring-slate-200",
   }[r.status];
   return (
     <li className="card p-4">
@@ -146,7 +150,7 @@ function LeaveCard({ r, children, showNotes }: { r: LeaveRow; children?: React.R
           </p>
           {showNotes && r.notes && <p className="mt-1 text-sm whitespace-pre-line text-slate-600">{r.notes}</p>}
           <p className="mt-1 text-xs text-slate-500">Requested {formatShortDay(r.createdAt)}</p>
-          {r.conflicts.length > 0 && r.status !== "denied" && (
+          {r.conflicts.length > 0 && r.status !== "denied" && r.status !== "cancelled" && (
             <div className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
               <p className="font-medium">Scheduled during this leave:</p>
               <ul>

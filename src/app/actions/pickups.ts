@@ -289,7 +289,8 @@ async function cantDecide(me: Viewer, requestId: number): Promise<string | null>
   if (!req) return null; // already gone: the claim below says so
   if (!(await mayActOnOwn(me, [req.personId, req.releasedBy])))
     return "You can't approve a pickup of your own shift or for yourself. Ask another administrator.";
-  if (!isAdmin(me) && !canSchedule(me, req.showTypeId, req.positionId)) return "That show type or position isn't in your scheduler permissions.";
+  if (!isAdmin(me) && !canSchedule(me, req.showTypeId, req.positionId))
+    return "That show type or position isn't in your Full-Time Staff permissions.";
   return null;
 }
 
@@ -330,11 +331,11 @@ async function releasable(person: { id: number }, shiftId: number | undefined) {
     .from(shifts)
     .where(eq(shifts.id, shiftId ?? 0));
   if (!shift || shift.personId !== person.id || !shift.publishedAt) return { error: "That shift isn't on your schedule anymore." };
-  if (shift.startsAt <= nowLocal()) return { error: "That shift has already started, so it can't be released. Talk to your scheduler." };
+  if (shift.startsAt <= nowLocal()) return { error: "That shift has already started, so it can't be released. Talk to your supervisor." };
   // No releases close to call time (Jake, 2026-11-26): the hours are set in Admin settings › Scheduling.
   const cutoff = rules().releaseCutoff;
   if (tooLateToRelease(shift.startsAt, nowLocal(), cutoff))
-    return { error: `Shifts can't be released within ${cutoff} ${cutoff === 1 ? "hour" : "hours"} of call time. Talk to your scheduler.` };
+    return { error: `Shifts can't be released within ${cutoff} ${cutoff === 1 ? "hour" : "hours"} of call time. Talk to your supervisor.` };
   const open = await openPunch(person.id);
   if (open?.shiftId === shift.id) return { error: "You're clocked in for that shift, so it can't be released." };
   return { shift };
@@ -527,7 +528,7 @@ export async function releaseShift(_prev: ClockResult, form: FormData): Promise<
   return {
     ok: candidates.length
       ? `Your shift is released and was sent to ${candidates.length === 1 ? candidates[0].name : `${candidates.length} people`}. It stays yours until someone picks it up${rules().pickupApproval === "auto" ? "" : " and an administrator approves"}.`
-      : "Your shift is released, but no one qualified is free then right now. It stays yours until someone picks it up, so let your scheduler know.",
+      : "Your shift is released, but no one qualified is free then right now. It stays yours until someone picks it up, so let your supervisor know.",
   };
 }
 

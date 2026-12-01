@@ -2,7 +2,7 @@
 
 import { DeleteClockIn, FixButton } from "../fix-punch";
 import { useState, useTransition } from "react";
-import { approvePunches, unapprovePunch, updatePunch } from "@/app/actions";
+import { approvePunches, undoApprovePunches, unapprovePunch, updatePunch } from "@/app/actions";
 import { PunchTimeField } from "../punch-time-field";
 import { PunchForm } from "../punch-form";
 import type { Punch } from "@/lib/data";
@@ -40,7 +40,25 @@ export function TimeSheet({ punches }: { punches: Punch[] }) {
       ids.forEach((id) => form.append("punchIds", String(id)));
       const r = await approvePunches(form);
       setSaid(r);
-      if (r?.ok) toast(r.ok);
+      if (r?.ok) {
+        const approved = r.approvedIds ?? [];
+        // Undo (Dec 1 list, Jake): for fifteen seconds the toast offers to take the whole batch back.
+        toast(
+          r.ok,
+          "ok",
+          approved.length > 1 || (approved.length === 1 && ids.length > 1)
+            ? {
+                run: async () => {
+                  const f = new FormData();
+                  approved.forEach((id) => f.append("punchIds", String(id)));
+                  const u = await undoApprovePunches(f);
+                  setSaid(u);
+                  toast(u?.ok ?? u?.error ?? "Undone", u?.error ? "error" : "ok");
+                },
+              }
+            : undefined,
+        );
+      }
       setChecked((c) => new Set([...c].filter((id) => !ids.includes(id))));
     });
   const toggle = (id: number) =>
@@ -71,7 +89,11 @@ export function TimeSheet({ punches }: { punches: Punch[] }) {
           {pending ? "Approving…" : `Approve selected${checked.size ? ` (${checked.size})` : ""}`}
         </button>
         {said && (
-          <p role={said.error ? "alert" : "status"} className={`text-sm ${said.error ? "text-red-700" : "text-emerald-800"}`}>
+          // On its own full-width row, left-aligned: it used to sit beside the buttons and read as shifted right (Dec 1 list, Jake).
+          <p
+            role={said.error ? "alert" : "status"}
+            className={`w-full basis-full rounded-lg px-3 py-2 text-left text-sm ${said.error ? "bg-red-50 text-red-800" : "bg-emerald-50 text-emerald-800"}`}
+          >
             {said.error ?? said.ok}
           </p>
         )}

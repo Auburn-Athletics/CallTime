@@ -17,7 +17,7 @@ export default async function NewGamePage({ searchParams }: { searchParams: Prom
     return (
       <>
         <PageHeader title="New Game" />
-        <Empty>Adding games needs a show type in your scheduler permissions. Ask an administrator.</Empty>
+        <Empty>Adding games needs a show type in your Full-Time Staff permissions. Ask an administrator.</Empty>
       </>
     );
   }

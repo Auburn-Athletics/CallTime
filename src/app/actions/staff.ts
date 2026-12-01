@@ -62,7 +62,8 @@ export async function createPerson(form: FormData) {
   await savePhoto(person.id, form);
   await audit("person.added", `Added ${person.firstName} ${person.lastName} to staff.`, { personId: person.id });
   revalidatePath("/staff");
-  redirect(`/staff/${person.id}`);
+  // Dec 1 list (Jake): say the person was added. "Add and Add Another" comes back to a fresh form with the note.
+  redirect(form.get("then") === "another" ? `/staff/new?added=${person.id}` : `/staff/${person.id}?added=1`);
 }
 
 export async function updatePerson(form: FormData) {
@@ -152,7 +153,7 @@ export async function submitProfile(form: FormData) {
   const code = String(form.get("code") ?? "");
   const current = await joinCode();
   if (code.length !== current.length || !timingSafeEqual(Buffer.from(code), Buffer.from(current)))
-    throw new Error("This sign-up link is out of date. Ask your scheduler for the new one.");
+    throw new Error("This sign-up link is out of date. Ask your supervisor for the new one.");
   if (!(await allowFromAddress("join", 5, 3600, { failClosed: true }))) throw new Error("Too many sign-ups from here. Try again in an hour.");
   const db = await getDb();
   const waiting = await db
@@ -160,13 +161,13 @@ export async function submitProfile(form: FormData) {
     .from(people)
     .where(and(eq(people.approved, false), eq(people.joinedOn, today())))
     .limit(JOINS_PER_DAY);
-  if (waiting.length >= JOINS_PER_DAY) throw new Error("Too many sign-ups today. Try again tomorrow, or ask your scheduler to add you.");
+  if (waiting.length >= JOINS_PER_DAY) throw new Error("Too many sign-ups today. Try again tomorrow, or ask your supervisor to add you.");
   const data = await personFields(form);
   // On the join link every field is required, the picture and phone number too (Jake, 2026-10-14).
   if ((data.phone ?? "").replace(/\D/g, "").length < 10) throw new Error("Enter your phone number");
   const photo = form.get("photo");
   if (!(photo instanceof File) || photo.size === 0) throw new Error("Add a profile picture");
-  if (await emailTaken(data.email)) throw new Error("That email is already on a CallTime profile. Ask your scheduler to help you sign in.");
+  if (await emailTaken(data.email)) throw new Error("That email is already on a CallTime profile. Ask your supervisor to help you sign in.");
   const [person] = await db
     .insert(people)
     .values({ ...data, joinedOn: today(), notes: null, approved: false })
@@ -583,9 +584,13 @@ export async function resetCalendarLink(form: FormData) {
     await requirePeopleHere(personId);
   }
   await newCalendarToken(personId);
-  await audit("person.calendar_reset", personId === me.id ? "Reset their own calendar link." : `Reset ${await personName(personId)}'s calendar link.`, {
-    personId,
-  });
+  await audit(
+    "person.calendar_reset",
+    personId === me.id ? "Reset their own calendar link." : `Reset ${await personName(personId)}'s calendar link.`,
+    {
+      personId,
+    },
+  );
   revalidatePath(personId === me.id ? "/profile" : `/staff/${personId}`);
 }
 

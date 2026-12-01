@@ -103,8 +103,8 @@ it("asks for at least one change", async () => {
 it("keeps schedulers to their own show types and positions", async () => {
   const ids = (await shiftsOf(game)).map((s) => s.id);
   await signInAs(d.sched.id);
-  expect((await actions.bulkEditShifts({ shiftIds: ids, callTime: "12:00" })).error).toMatch(/scheduler permissions/);
-  expect((await actions.bulkDeleteShifts({ shiftIds: ids })).error).toMatch(/scheduler permissions/);
+  expect((await actions.bulkEditShifts({ shiftIds: ids, callTime: "12:00" })).error).toMatch(/Full-Time Staff permissions/);
+  expect((await actions.bulkDeleteShifts({ shiftIds: ids })).error).toMatch(/Full-Time Staff permissions/);
   await signInAs(d.ben.id);
   await expect(actions.bulkEditShifts({ shiftIds: ids, callTime: "12:00" })).rejects.toThrow();
   await signInAs(d.admin.id);

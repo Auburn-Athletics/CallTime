@@ -232,7 +232,7 @@ const addHours = (local: string, n: number) => {
  * Approves finished clock-ins for payroll (one, or every checked row). Nobody approves their own time (the only
  * administrator excepted), nor time in a closed pay period: those are left out, and the reply says how many.
  */
-export async function approvePunches(form: FormData): Promise<Result> {
+export async function approvePunches(form: FormData): Promise<Result & { approvedIds?: number[] }> {
   const me = await needPunches();
   const punchIds = [...new Set(form.getAll("punchIds").map((v) => id.parse(v)))];
   if (!punchIds.length) return { error: "Pick the clock times to approve." };
@@ -261,9 +261,45 @@ export async function approvePunches(form: FormData): Promise<Result> {
     closed.length && `${closed.length} in a closed pay period`,
   ].filter(Boolean);
   const approved = `Approved ${done.length} clock ${done.length === 1 ? "time" : "times"}.`;
-  if (!skipped.length) return { ok: approved };
+  const approvedIds = done.map((d) => d.id);
+  if (!skipped.length) return { ok: approved, approvedIds };
   const note = `Skipped ${skipped.join(" and ")}.`;
-  return done.length ? { ok: `${approved} ${note}` } : { error: note };
+  return done.length ? { ok: `${approved} ${note}`, approvedIds } : { error: note };
+}
+
+/**
+ * Undo for Approve Selected (Dec 1 list, Jake): takes approval back from the clock times that batch approved. Times that
+ * have changed since, or sit in a pay period that has closed in the meantime, are left as they are.
+ */
+export async function undoApprovePunches(form: FormData): Promise<Result> {
+  const me = await needPunches();
+  const punchIds = [...new Set(form.getAll("punchIds").map((v) => id.parse(v)))];
+  if (!punchIds.length) return { error: "Nothing to undo." };
+  await requireHere(timePunches, ...punchIds);
+  const db = await getDb();
+  const rows = await db
+    .select()
+    .from(timePunches)
+    .where(and(inArray(timePunches.id, punchIds), isNotNull(timePunches.approvedAt)));
+  const undone: number[] = [];
+  for (const r of rows) {
+    if (await punchProblem(me, r)) continue;
+    const [u] = await db
+      .update(timePunches)
+      .set({ approvedAt: null })
+      .where(and(eq(timePunches.id, r.id), isNotNull(timePunches.approvedAt)))
+      .returning();
+    if (u) {
+      undone.push(u.id);
+      await audit("punch.unapproved", `Undid approval of ${await personName(u.personId)}'s clock time, ${punchWithHours(u)}.`, {
+        personId: u.personId,
+      });
+    }
+  }
+  revalidatePath("/time-clock", "layout");
+  return undone.length
+    ? { ok: `Took back ${undone.length} ${undone.length === 1 ? "approval" : "approvals"}.` }
+    : { error: "Nothing could be undone: those times were already changed or their pay period is closed." };
 }
 
 export async function unapprovePunch(form: FormData): Promise<Result> {

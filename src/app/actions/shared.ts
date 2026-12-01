@@ -43,7 +43,7 @@ export const id = z.coerce.number().int().positive();
 // Permissions: every action below checks who is signed in (see lib/permissions).
 // A crew member's My schedule link only views; their own changes need them signed in (see clockPerson).
 
-export const OUT_OF_SCOPE = "That show type or position isn't in your scheduler permissions.";
+export const OUT_OF_SCOPE = "That show type or position isn't in your Full-Time Staff permissions.";
 
 export async function needGames(showTypeId: number | null) {
   const v = await requireRole("scheduler");
@@ -309,7 +309,9 @@ export const personInput = z
     message: "Pick both the month and the day of your birthday",
     path: ["birthdayDay"],
   })
-  .transform(({ birthdayMonth, birthdayDay, ...p }) => (birthdayMonth != null || birthdayDay != null ? { ...p, birthday: birthdayOf(birthdayMonth, birthdayDay) } : p))
+  .transform(({ birthdayMonth, birthdayDay, ...p }) =>
+    birthdayMonth != null || birthdayDay != null ? { ...p, birthday: birthdayOf(birthdayMonth, birthdayDay) } : p,
+  )
   .transform(({ graduationMonth, ...p }) =>
     p.type === "student" ? { ...p, graduationDate: `${graduationMonth}-01` } : { ...p, bannerId: null, graduationDate: null },
   );

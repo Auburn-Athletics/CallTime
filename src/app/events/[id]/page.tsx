@@ -33,15 +33,25 @@ import { dayKey, formatDay, formatTime, nowLocal, toInputValue } from "@/lib/tim
 import { can, canManageGames, canSchedule, isAdmin, publishCheck, requirePage } from "@/lib/permissions";
 import { gameShiftDetails, listShiftDetailTemplates, shiftDetailsFor } from "@/lib/shift-details";
 import { GameShiftDetailsForm } from "./game-shift-details";
+import { HelpTip } from "@/components/help-tip";
 import { payBasis, perHour, pickRate, rateLabel, ratesOf, type Rate } from "@/lib/pay";
 import { GamePay, type GamePayRow } from "./game-pay";
 import { UseCrewFrom } from "@/components/use-crew-from";
 import { ShowLevelPicker } from "@/components/show-level-picker";
 import { levelsOf } from "@/lib/show-levels";
 
-export default async function EventPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string }> }) {
+export default async function EventPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ saved?: string; told?: string; issues?: string }>;
+}) {
   const viewer = await requirePage("scheduler");
-  const savedDraft = (await searchParams).saved === "draft";
+  const query = await searchParams;
+  const savedDraft = query.saved === "draft";
+  const told = query.saved === "changed" ? Number(query.told) || 0 : 0;
+  const issueCount = Number(query.issues) || 0;
   const mayPublish = await publishCheck(viewer);
   const { id } = await params;
   const opened = await getEvent(Number(id));
@@ -113,8 +123,12 @@ export default async function EventPage({ params, searchParams }: { params: Prom
   const twoCrews = crews.length > 1;
   // Each crew can have its own call time and on air (Jake, 2026-10-13); then the times show by each crew.
   const ownTimes = crews.some((c) => c.callTime !== event.callTime || c.startsAt !== event.startsAt || c.endsAt !== event.endsAt);
-  const timesOf = (c: EventWithShifts) =>
-    `${c.callTime !== c.startsAt ? `Call ${formatTime(c.callTime)} · On air ` : ""}${formatTime(c.startsAt)} – ${formatTime(c.endsAt)}`;
+  // Always both, by name (Dec 1 list, Jake: make call time and game time clearer in the header).
+  const timesOf = (c: EventWithShifts) => (
+    <>
+      <HelpTip term="Call Time" /> {formatTime(c.callTime)} · <HelpTip term="Game Time" /> {formatTime(c.startsAt)} – {formatTime(c.endsAt)}
+    </>
+  );
 
   /** One crew's positions, with its picker, coverage and Add a spot. */
   const crewBlock = (
@@ -342,11 +356,13 @@ export default async function EventPage({ params, searchParams }: { params: Prom
         plain
         title={event.title}
         subtitle={
-          ownTimes
-            ? formatDay(event.startsAt)
-            : `${formatDay(event.startsAt)} · ${formatTime(event.startsAt)} – ${formatTime(event.endsAt)}${
-                event.callTime !== event.startsAt ? ` · Crew call ${formatTime(event.callTime)}` : ""
-              }`
+          ownTimes ? (
+            `${formatDay(event.startsAt)} · each crew has its own times, listed with it below`
+          ) : (
+            <>
+              {formatDay(event.startsAt)} · {timesOf(event)}
+            </>
+          )
         }
         actions={
           <>
@@ -390,6 +406,18 @@ export default async function EventPage({ params, searchParams }: { params: Prom
       {savedDraft && (
         <p className="mb-6 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-900 ring-1 ring-emerald-200" role="status">
           ✓ Saved as a draft. Pick the crew, then publish; the crew won&rsquo;t see it until it&rsquo;s published.
+        </p>
+      )}
+      {/* Editing a published game (Dec 1 list, Jake): who was told, and whether the schedule check found anything. */}
+      {told > 0 && (
+        <p
+          className={`mb-6 rounded-lg px-4 py-3 text-sm ring-1 ${issueCount ? "bg-amber-50 text-amber-900 ring-amber-200" : "bg-emerald-50 text-emerald-900 ring-emerald-200"}`}
+          role="status"
+        >
+          ✓ Saved. {told} {told === 1 ? "person was" : "people were"} told this game changed.{" "}
+          {issueCount
+            ? `The schedule check found ${issueCount} ${issueCount === 1 ? "thing" : "things"} to look at with the new times. Open Check Schedule on the Schedule page.`
+            : "The schedule check found no conflicts with the new times."}
         </p>
       )}
       {event.notes && (

@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { pickUpShift } from "@/app/actions";
+import { useActionDone } from "@/components/toaster";
 import type { OpenShiftOffer } from "@/lib/data";
 import { formatDay, formatTime } from "@/lib/time";
 
@@ -9,6 +10,8 @@ import { formatDay, formatTime } from "@/lib/time";
 export function OpenShifts({ offers, token }: { offers: OpenShiftOffer[]; token?: string }) {
   // One action for the list, so its message stays after the picked shift leaves the list.
   const [state, action, pending] = useActionState(pickUpShift, null);
+  // A toast once it is picked up or requested (Dec 1 list, Jake: toasts on all requests).
+  useActionDone(state, { toastErrors: true });
   const message = <Message state={state} />;
   if (!offers.length) return message;
   return (
@@ -31,6 +34,7 @@ export function OpenShifts({ offers, token }: { offers: OpenShiftOffer[]; token?
  */
 export function ReleasedShiftBoard({ offers }: { offers: OpenShiftOffer[] }) {
   const [state, action, pending] = useActionState(pickUpShift, null);
+  useActionDone(state, { toastErrors: true });
   return (
     <section id="released" className="mb-6 scroll-mt-4" aria-labelledby="released-title">
       <Message state={state} />

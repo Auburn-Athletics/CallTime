@@ -9,6 +9,26 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-12-01",
+    for: "admin",
+    text: "Adding a person is smoother: a green note and a message confirm they were added, with Add and Add Another for a batch. Required fields are marked with a red star. Delete Schedule asks you to confirm with the counts, and has an Undo for 24 hours. Undo is also on the message after Approve All on Time Sheets. The Publish window says it will notify the crew.",
+  },
+  {
+    date: "2026-12-01",
+    for: "scheduler",
+    text: "The Scheduler permission now reads Full-Time Staff everywhere people see it (the permission itself is unchanged). Select Crew closes as soon as it saves and the lists update, and Use Crew From refreshes right away. Editing a published game tells the crew and checks the schedule again.",
+  },
+  {
+    date: "2026-12-01",
+    for: "employee",
+    text: "You can cancel a pending or approved leave request from Leave. Availability shows its due date as the end of that day, with a countdown, on your Dashboard and Availability page. A shift you released says Released on its Dashboard card, finished swaps no longer show, and notifications open the thing they are about. Your hours match across pages.",
+  },
+  {
+    date: "2026-12-01",
+    for: "all",
+    text: "Call Time and Game Time are labeled in each game's header, with a hover explanation. Pay rate labels no longer break across lines, and terms like VB and Adjusted Unit have hover help. Add Game, Availability and Schedule open faster.",
+  },
+  {
     date: "2026-11-30",
     for: "admin",
     text: "Weekly hour limits are now enforced when a crew is saved: no one is put on a shift that takes them over. Admin settings › Scheduling › Weekly Hour Limits has Dates Without Limits for breaks when school isn't in session. Full-time staff don't clock in, so they never show as missing, late or without a clock-in on the Game Day Board, Fix Before Payroll or any report.",

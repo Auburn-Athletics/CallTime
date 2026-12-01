@@ -27,14 +27,17 @@ export default async function NotificationsPage() {
             const [subject, ...rest] = n.message.split("\n");
             return (
               <li key={n.id} className={`flex gap-3 p-4 text-sm ${n.readAt ? "" : "bg-sky-50/60"}`}>
-                <span
-                  aria-hidden
-                  className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${n.readAt ? "bg-transparent" : "bg-sky-600"}`}
-                />
+                <span aria-hidden className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${n.readAt ? "bg-transparent" : "bg-sky-600"}`} />
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold text-slate-900">
                     {!n.readAt && <span className="sr-only">New: </span>}
-                    {subject}
+                    {n.path ? (
+                      <Link href={n.path} className="hover:underline">
+                        {subject} <span aria-hidden="true">›</span>
+                      </Link>
+                    ) : (
+                      subject
+                    )}
                   </p>
                   {rest.join("\n").trim() && <p className="mt-0.5 whitespace-pre-line text-slate-700">{rest.join("\n").trim()}</p>}
                   <p className="mt-1 text-xs text-slate-600">

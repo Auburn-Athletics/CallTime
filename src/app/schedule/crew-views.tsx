@@ -8,7 +8,7 @@ import { money } from "@/lib/money";
 import { showColor } from "@/lib/show-colors";
 import { sportOf, withoutSport } from "@/lib/matchup-sports";
 import { SportIcon } from "@/components/sport-icon";
-import { dateLocale, dayKey, formatNumericDate, formatTime, hoursBetween, toDate, today } from "@/lib/time";
+import { dateLocale, dayKey, formatHours, formatNumericDate, formatTime, hoursBetween, toDate, today } from "@/lib/time";
 import { PickBlock } from "./pick-block";
 import { AddShift, type AddShiftGame } from "./add-shift";
 import { DaySelectAll, SelectableShift } from "./bulk-edit";
@@ -21,7 +21,7 @@ type Placed = { shift: ShiftRow; event: EventWithShifts; type?: ShowType };
 /** Whether the viewer can pick crew for a position on a show type; those shifts open the crew picker. */
 type CanPick = (showTypeId: number | null, positionId: number) => boolean;
 
-const hours = (n: number) => `${Number.isInteger(n) ? n : n.toFixed(1)}h`;
+const hours = (n: number) => `${formatHours(n)}h`;
 const timeRange = (s: { startsAt: string; endsAt: string }) => `${formatTime(s.startsAt)} – ${formatTime(s.endsAt)}`;
 const lastFirst = (p: { firstName: string; lastName: string }) => `${p.lastName}, ${p.firstName}`;
 
@@ -217,7 +217,7 @@ export function PositionView({
           return (
             <Fragment key={showTypeId ?? "none"}>
               <GridSection type={type}>
-                {totals.hours.toFixed(2)} hrs{showPay && totals.budget > 0 && <> · {money(totals.budget)}</>}
+                {formatHours(totals.hours)} hrs{showPay && totals.budget > 0 && <> · {money(totals.budget)}</>}
               </GridSection>
               {positions
                 .filter((pos) => inGroup.some((p) => p.shift.positionId === pos.id))
@@ -273,7 +273,7 @@ export function PositionView({
             <div key={d} className="border-b border-slate-100 bg-slate-50 p-2 text-xs text-slate-600 time">
               {dayShifts.length > 0 && (
                 <>
-                  <p>{dayHours.toFixed(2)} hrs</p>
+                  <p>{formatHours(dayHours)} hrs</p>
                   {showPay && dayBudget > 0 && <p className="font-medium text-slate-800">{money(dayBudget)}</p>}
                 </>
               )}
@@ -295,7 +295,7 @@ function PositionTotals({ hours: h, people, budget }: { hours: number; people: n
           <circle cx="10" cy="10" r="7.5" />
           <path d="M10 6v4l2.5 1.5" />
         </svg>
-        {h.toFixed(2)}
+        {formatHours(h)}
         <span className="sr-only">hours</span>
       </span>
       <span className="inline-flex items-center gap-1" title="People">

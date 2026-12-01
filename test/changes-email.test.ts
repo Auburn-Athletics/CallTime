@@ -38,7 +38,7 @@ describe("What Changed This Week", () => {
     const email = await ce.buildChangesEmail("2026-10-15", "2026-10-21", "2000-01-01 00:00:00", "2999-01-01 00:00:00");
     expect(email.text).toMatch(/All Permissions \(\d+\)\n- Oct/);
     expect(email.text).toMatch(/Administrators \(\d+\)/);
-    expect(email.text).toMatch(/Schedulers \(\d+\)/);
+    expect(email.text).toMatch(/Full-Time Staff \(\d+\)/);
     expect(email.text).toMatch(/Employees \(\d+\)/);
     expect(email.text).toMatch(/Feature Requests \(1\)\n- Ann [^\n]*: A dark calendar/);
     expect(email.text).toMatch(/Feedback \(1\)\n- Ann [^\n]*: Love it/);

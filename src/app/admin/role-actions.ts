@@ -43,7 +43,7 @@ export async function savePermissions(_prev: Result, form: FormData): Promise<Re
   const showTypeIds = [...new Set(form.getAll("showTypeIds").map((v) => id.parse(v)))];
   const positionIds = [...new Set(form.getAll("positionIds").map((v) => id.parse(v)))];
   if (role === "scheduler" && !showTypeIds.length && !positionIds.length) {
-    return { error: "Pick at least one show type or position for this scheduler." };
+    return { error: "Pick at least one show type or position for this full-time staff member." };
   }
 
   const db = await getDb();
@@ -66,7 +66,7 @@ export async function savePermissions(_prev: Result, form: FormData): Promise<Re
       .from(people)
       .where(and(eq(people.role, "admin"), eq(people.active, true), isNull(people.removedAt), ne(people.id, personId)));
     if (admins.length >= MAX_ADMINS)
-      return { error: `You already have ${MAX_ADMINS} administrators, the most a plan includes. Make one of them a scheduler first.` };
+      return { error: `You already have ${MAX_ADMINS} administrators, the most a plan includes. Make one of them Full-Time Staff first.` };
   }
 
   const departmentId = await currentDepartmentId();
@@ -131,7 +131,7 @@ const roleInput = z.object({
   base: z.enum(["employee", "scheduler"], { message: "Pick what the role starts from." }),
 });
 
-/** A role's name, starting role and jobs from the Roles card; jobs only count on a role built on Scheduler. */
+/** A role's name, starting role and jobs from the Roles card; jobs only count on a role built on Full-Time Staff. */
 function readRole(form: FormData) {
   const parsed = roleInput.safeParse({ name: form.get("name") ?? "", base: form.get("base") });
   if (!parsed.success) return { error: parsed.error.issues[0].message } as const;

@@ -123,7 +123,7 @@ describe("own time and approvals", () => {
       ])
       .returning();
     expect((await actions.approvePickup(null, form({ id: own.id })))?.error).toMatch(/your own shift or for yourself/);
-    expect((await actions.approvePickup(null, form({ id: outside.id })))?.error).toMatch(/scheduler permissions/);
+    expect((await actions.approvePickup(null, form({ id: outside.id })))?.error).toMatch(/Full-Time Staff permissions/);
     const status = async (id: number) => (await d.db.select().from(d.s.pickupRequests).where(eq(d.s.pickupRequests.id, id)))[0].status;
     expect(await status(own.id)).toBe("pending");
 

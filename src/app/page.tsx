@@ -12,6 +12,7 @@ import { after } from "next/server";
 import { ReleaseShift } from "@/components/release-shift";
 import { SwapRequests, SwapShift } from "@/components/swap-shift";
 import { swapItemsFor } from "@/lib/swaps";
+import { availabilityDueFor } from "@/lib/availability-reminders";
 import { CrewList } from "@/components/crew-list";
 import { MatchupPreview } from "@/components/matchup-preview";
 import { ShiftDetails } from "@/components/shift-details";
@@ -739,6 +740,8 @@ async function EmployeeHome({
     listShowTypes(),
   ]);
   const typeById = new Map(types.map((t) => [t.id, t]));
+  // The next availability due date, when they haven't put theirs in (Dec 1 list, Jake: say it clearly everywhere).
+  const availabilityDue = await availabilityDueFor(me, day);
   const cutoff = rules().releaseCutoff;
   // Semester Wrap (Jake, 2026-11-17): from 3 weeks before a semester ends to 4 weeks after, once they've worked a game.
   const wrapFor = wrapTerm(day);
@@ -787,6 +790,18 @@ async function EmployeeHome({
       </div>
       {!features().clockIn && help && <GameDayHelp shift={help} contact={contact && { name: contact.firstName, phone: contact.phone }} />}
       {notices}
+      {availabilityDue && !availabilityDue.done && (
+        <Link
+          href="/availability"
+          className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 hover:bg-amber-100"
+        >
+          <span className="font-semibold">
+            {availabilityDue.monthName} availability is due by the end of the day on {availabilityDue.dueText} ({availabilityDue.countdown}).
+          </span>
+          <span>Add the times you can&rsquo;t work, or skip it if you can work any time.</span>
+          <span className="font-semibold underline underline-offset-2">Open Availability ›</span>
+        </Link>
+      )}
       <SwapRequests items={swaps} />
       {features().pickups && <ReleasedShiftBoard offers={offers.filter((o) => o.released)} />}
       {/* Released shifts get their own board (Jake, 2026-11-20); open spots stay in their own list. */}
@@ -805,7 +820,13 @@ async function EmployeeHome({
               {/* Venue and show type, as on My Schedule (Jake, 2026-11-26). */}
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="font-semibold text-brand">{formatDay(s.startsAt)}</p>
+                  <p className="font-semibold text-brand">
+                    {formatDay(s.startsAt)}
+                    {/* A released shift says so on its card (Dec 1 list, Jake). */}
+                    {s.releasedAt && (
+                      <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">Released</span>
+                    )}
+                  </p>
                   <p className="font-medium">{s.title}</p>
                   <p className="text-slate-600">
                     {s.positionName} · {formatTime(s.startsAt)} – {formatTime(s.endsAt)}

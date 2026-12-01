@@ -23,7 +23,7 @@ function Message({ state }: { state: { error?: string; ok?: string } | null }) {
 const BUILT_IN = [
   { name: "Employee", detail: "Updates their profile, views their schedule, and sets their availability." },
   {
-    name: "Scheduler",
+    name: "Full-Time Staff",
     detail:
       "Everything an employee can, plus adding games and picking crew for the show types and positions you pick. Clocks in for Office Hours and training.",
   },
@@ -48,7 +48,7 @@ function RoleFields({ role }: { role?: CustomRole }) {
           <span className="label">Starts From</span>
           <select name="base" value={base} onChange={(e) => setBase(e.target.value as "employee" | "scheduler")} className="input w-auto">
             <option value="employee">Employee</option>
-            <option value="scheduler">Scheduler</option>
+            <option value="scheduler">Full-Time Staff</option>
           </select>
         </label>
       </div>
@@ -84,7 +84,7 @@ function RoleRow({ role, count }: { role: CustomRole; count: number }) {
         <div className="min-w-0">
           <p className="font-semibold">{role.name}</p>
           <p className="text-sm text-slate-600">
-            Starts from {role.base === "scheduler" ? "Scheduler" : "Employee"}
+            Starts from {role.base === "scheduler" ? "Full-Time Staff" : "Employee"}
             {role.base === "scheduler" && <>. {powersLabel(role.powers)}</>}. {count === 1 ? "1 person" : `${count} people`}.
           </p>
         </div>
@@ -99,7 +99,7 @@ function RoleRow({ role, count }: { role: CustomRole; count: number }) {
               disabled={deleting}
               onClick={(e) => {
                 const who = count
-                  ? ` ${count === 1 ? "The 1 person" : `The ${count} people`} who have it become ${role.base === "scheduler" ? "Schedulers" : "Employees"}.`
+                  ? ` ${count === 1 ? "The 1 person" : `The ${count} people`} who have it become ${role.base === "scheduler" ? "Full-Time Staff" : "Employees"}.`
                   : "";
                 if (!confirm(`Delete the ${role.name} role?${who}`)) e.preventDefault();
               }}

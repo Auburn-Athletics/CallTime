@@ -176,3 +176,41 @@ export async function denyLeave(form: FormData) {
   }
   revalidatePath("/", "layout");
 }
+
+/**
+ * An employee takes back their own leave request (Dec 1 list, Jake): one that's still waiting, or one already
+ * approved that hasn't ended. The days it marked unavailable open up again, and administrators are told.
+ */
+export async function cancelLeave(leaveId: number, token?: string): Promise<{ error?: string; ok?: string }> {
+  const me = await actingPerson(token);
+  if (!me) return { error: signInFirst("cancel leave") };
+  const db = await getDb();
+  const [leave] = await db
+    .select()
+    .from(leaveRequests)
+    .where(eq(leaveRequests.id, id.parse(leaveId)));
+  if (!leave || leave.personId !== me.id) return { error: "That leave request isn't yours to cancel." };
+  if (leave.status === "cancelled") return { ok: "That leave was already cancelled." };
+  if (leave.status === "denied") return { error: "That request was denied, so there's nothing to cancel." };
+  if (leave.endDay < nowLocal().slice(0, 10)) return { error: "That leave is over, so it can't be cancelled." };
+  const wasApproved = leave.status === "approved";
+  await db.transaction(async (tx) => {
+    await tx.update(leaveRequests).set({ status: "cancelled", decidedAt: nowLocal() }).where(eq(leaveRequests.id, leave.id));
+    await tx.delete(unavailability).where(eq(unavailability.leaveRequestId, leave.id));
+  });
+  const name = await personName(me.id);
+  await notifyAdmins(
+    "leave_asked",
+    {
+      subject: `${name} cancelled ${wasApproved ? "approved " : ""}leave`,
+      text: `${name} cancelled their ${wasApproved ? "approved " : ""}leave for ${leaveDates(leave)}.${wasApproved ? " Those days are open for shifts again." : ""}`,
+      sender: name,
+    },
+    me.id,
+  );
+  await audit("leave.cancelled", `${name} cancelled their ${wasApproved ? "approved " : ""}leave, ${leave.startDay} to ${leave.endDay}.`, {
+    personId: me.id,
+  });
+  revalidatePath("/", "layout");
+  return { ok: wasApproved ? "Approved leave cancelled. Those days are open for shifts again." : "Leave request cancelled." };
+}

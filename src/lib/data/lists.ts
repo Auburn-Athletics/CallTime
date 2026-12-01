@@ -19,7 +19,7 @@ import {
 } from "@/db/schema";
 import { blocks, occursOn } from "@/lib/availability";
 import { historyTotals } from "./work-history";
-import { addDays, formatTime, hoursBetween } from "@/lib/time";
+import { addDays, formatTime, hoursBetween, nowLocal } from "@/lib/time";
 
 /**
  * Whether someone has a published shift from `fromDay` on: schedulers and administrators who also work
@@ -253,7 +253,17 @@ export async function hoursWorked(personId: number, beforeDay: string) {
   const rows = await db
     .select({ startsAt: shifts.startsAt, endsAt: shifts.endsAt })
     .from(shifts)
-    .where(and(eq(shifts.personId, personId), eq(shifts.status, "confirmed"), lt(shifts.startsAt, `${beforeDay} 00:00:00`)));
+    // The same shifts Season Stats counts (Dec 1 list, Jake: hours disagreed between pages): confirmed, over, and not
+    // marked a no-show or excused. Before, one still to come today or one marked no-show added to the total.
+    .where(
+      and(
+        eq(shifts.personId, personId),
+        eq(shifts.status, "confirmed"),
+        isNull(shifts.attendance),
+        lt(shifts.startsAt, `${beforeDay} 00:00:00`),
+        lt(shifts.endsAt, nowLocal()),
+      ),
+    );
   // Shifts worked before CallTime, imported from Humanity (Work History, 2026-11-23), count too.
   const before = await historyTotals(personId, beforeDay);
   return { shifts: rows.length + before.shifts, hours: rows.reduce((n, r) => n + hoursBetween(r.startsAt, r.endsAt), 0) + before.hours };
