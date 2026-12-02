@@ -100,14 +100,14 @@ describe("Staff tab", () => {
     await signInAs(d.admin.id);
   });
 
-  it("gathers every note under Employee Notes, for administrators only", async () => {
+  it("gathers every note under Employee Notes, for administrators and Full-Time Staff", async () => {
     const { allStaffNotes } = await import("@/lib/data/staff-notes");
     await actions.saveStaffNote(null, form({ personId: d.ann.id, body: "Great on camera" }));
     await actions.saveStaffNote(null, form({ personId: d.ben.id, body: "Needs a mic check" }));
     const admin = await data.getPerson(d.admin.id);
     const all = await allStaffNotes({ role: admin!.role });
     expect([...all.keys()].sort()).toEqual([d.ann.id, d.ben.id].sort());
-    expect((await allStaffNotes({ role: "scheduler" })).size).toBe(0);
+    expect((await allStaffNotes({ role: "scheduler" })).size).toBe(2);
     expect((await allStaffNotes({ role: "employee" })).size).toBe(0);
     const { staffList } = await import("@/lib/staff-list");
     const { people, list } = await staffList({ list: "notes" }, { noteIds: new Set(all.keys()) });

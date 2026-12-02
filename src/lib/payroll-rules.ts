@@ -112,6 +112,34 @@ export async function setLockedThrough(departmentId: number, day: string | null)
       .onConflictDoUpdate({ target: appSettings.key, set: { value: day } });
 }
 
+const undoKey = (departmentId: number) => `${lockKey(departmentId)}:undo`;
+
+/**
+ * Undo Close Pay Period (Dec 2 list, Jake): what pay periods were closed through just before the last close or reopen,
+ * kept in a setting (no table). `{ day: null }` means none were closed then; null means there is nothing to undo.
+ */
+export async function lockUndo(departmentId: number): Promise<{ day: string | null } | null> {
+  const db = await getDb();
+  const [row] = await db
+    .select()
+    .from(appSettings)
+    .where(eq(appSettings.key, undoKey(departmentId)));
+  if (!row) return null;
+  return { day: /^\d{4}-\d{2}-\d{2}$/.test(row.value) ? row.value : null };
+}
+
+/** Remembers the previous closed-through day (or "none") so the last change can be undone, or forgets it with `undefined`. */
+export async function setLockUndo(departmentId: number, day: string | null | undefined) {
+  const db = await getDb();
+  const key = undoKey(departmentId);
+  if (day === undefined) await db.delete(appSettings).where(eq(appSettings.key, key));
+  else
+    await db
+      .insert(appSettings)
+      .values({ key, value: day ?? "none" })
+      .onConflictDoUpdate({ target: appSettings.key, set: { value: day ?? "none" } });
+}
+
 /** Who last closed or reopened pay periods here, and when (Nov 27 list, Jake): from the activity log. */
 export async function lastLockChange(): Promise<{ by: string | null; at: string; closed: boolean } | null> {
   const { listAudit } = await import("@/lib/audit");

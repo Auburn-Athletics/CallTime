@@ -1,8 +1,8 @@
 import "server-only";
 import { and, gte, inArray, isNotNull, lt, max, min } from "drizzle-orm";
 import { getDb } from "@/db";
-import { shifts, unavailability } from "@/db/schema";
-import { occursOn } from "@/lib/availability";
+import { events, shifts, unavailability } from "@/db/schema";
+import { blocks } from "@/lib/availability";
 import { features } from "@/lib/features";
 import { personLimit, weeklyLimits } from "@/lib/settings";
 import { addDays } from "@/lib/time";
@@ -39,13 +39,20 @@ export async function closeToHourLimits(day: string): Promise<CloseToLimit[]> {
     .sort((a, b) => b.hours / b.limit - a.hours / a.limit || a.person.lastName.localeCompare(b.person.lastName));
 }
 
-export type Idle = { person: PersonWithPositions; lastShift: string | null; nextShift: string | null };
+export type Idle = {
+  person: PersonWithPositions;
+  lastShift: string | null;
+  nextShift: string | null;
+  /** Games and events in the window the person couldn't work (day off, leave, or an availability block), out of `eventCount`. */
+  unavailableFor: number;
+  eventCount: number;
+};
 
 /**
  * No Shift in 2+ Weeks (Jake, 2026-11-13): staff with no shift that started in the last 14 days.
- * Left off: anyone who asked for leave (pending or approved) or blocked out a whole day
- * (an unavailable day, or an all-day availability block) in those 14 days, since they told us
- * they couldn't work. Class-time blocks for part of a day don't count. Longest without a shift first.
+ * Dec 2 update (Jake): nobody is left off any more. Each row says how many of the games and events in those
+ * 14 days the person was unavailable for (a day off, leave, or an availability block that overlaps it), so a
+ * scheduler can tell "wasn't free" from "wasn't scheduled". Longest without a shift first.
  */
 export async function idleStaff(day: string): Promise<Idle[]> {
   const from = addDays(day, -IDLE_DAYS);
@@ -55,7 +62,7 @@ export async function idleStaff(day: string): Promise<Idle[]> {
   const ids = staff.map((p) => p.id);
   if (!ids.length) return [];
   const worked = ["offered", "confirmed"] as const;
-  const [recent, last, next, leave, offDays, slots] = await Promise.all([
+  const [recent, last, next, leave, offDays, slots, gameRows] = await Promise.all([
     db
       .selectDistinct({ personId: shifts.personId })
       .from(shifts)
@@ -86,25 +93,48 @@ export async function idleStaff(day: string): Promise<Idle[]> {
       .groupBy(shifts.personId),
     listLeave(),
     db
-      .selectDistinct({ personId: unavailability.personId })
+      .select({ personId: unavailability.personId, day: unavailability.day })
       .from(unavailability)
       .where(and(inArray(unavailability.personId, ids), gte(unavailability.day, from), lt(unavailability.day, end))),
     slotsBetween(from, end),
+    db
+      .select({ id: events.id, groupId: events.groupId, callTime: events.callTime, startsAt: events.startsAt, endsAt: events.endsAt })
+      .from(events)
+      .where(and(gte(events.startsAt, `${from} 00:00:00`), lt(events.startsAt, `${end} 00:00:00`))),
   ]);
-  const excused = new Set<number>([...recent.map((r) => r.personId!), ...offDays.map((r) => r.personId)]);
-  for (const l of leave) if (l.status !== "denied" && l.status !== "cancelled" && l.startDay <= day && l.endDay >= from) excused.add(l.personId);
-  for (const s of slots) {
-    if (s.startTime || s.endTime) continue;
-    for (let d = from; d <= day; d = addDays(d, 1))
-      if (occursOn(s, d)) {
-        excused.add(s.personId);
-        break;
-      }
-  }
+  const workedRecently = new Set(recent.map((r) => r.personId!));
+  const offOf = new Map<number, Set<string>>();
+  for (const r of offDays) (offOf.get(r.personId) ?? offOf.set(r.personId, new Set()).get(r.personId)!).add(r.day);
+  const slotsOf = new Map<number, typeof slots>();
+  for (const sl of slots) (slotsOf.get(sl.personId) ?? slotsOf.set(sl.personId, []).get(sl.personId)!).push(sl);
+  const leaveOf = leave.filter((l) => l.status !== "denied" && l.status !== "cancelled" && l.startDay <= day && l.endDay >= from);
+  // One game with two crews is several event rows sharing a groupId; count it once.
+  const seen = new Set<number>();
+  const games = gameRows.filter((g) => {
+    const key = g.groupId ?? g.id;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  const unavailableFor = (id: number) =>
+    games.filter((g) => {
+      const d = g.startsAt.slice(0, 10);
+      return (
+        offOf.get(id)?.has(d) ||
+        leaveOf.some((l) => l.personId === id && l.startDay <= d && l.endDay >= d) ||
+        (slotsOf.get(id) ?? []).some((sl) => blocks(sl, g.callTime, g.endsAt))
+      );
+    }).length;
   const lastOf = new Map(last.map((r) => [r.personId!, r.at]));
   const nextOf = new Map(next.map((r) => [r.personId!, r.at]));
   return staff
-    .filter((p) => !excused.has(p.id))
-    .map((p) => ({ person: p, lastShift: lastOf.get(p.id) ?? null, nextShift: nextOf.get(p.id) ?? null }))
+    .filter((p) => !workedRecently.has(p.id))
+    .map((p) => ({
+      person: p,
+      lastShift: lastOf.get(p.id) ?? null,
+      nextShift: nextOf.get(p.id) ?? null,
+      unavailableFor: unavailableFor(p.id),
+      eventCount: games.length,
+    }))
     .sort((a, b) => (a.lastShift ?? "").localeCompare(b.lastShift ?? "") || a.person.lastName.localeCompare(b.person.lastName));
 }

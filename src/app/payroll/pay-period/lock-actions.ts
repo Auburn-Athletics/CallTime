@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { audit } from "@/lib/audit";
 import { departmentForNew } from "@/lib/department";
 import { requireRole } from "@/lib/permissions";
-import { lockedThrough, setLockedThrough } from "@/lib/payroll-rules";
+import { lockUndo, lockedThrough, setLockedThrough, setLockUndo } from "@/lib/payroll-rules";
 import { formatDay, today } from "@/lib/time";
 
 type Result = { error?: string; ok?: string } | null;
@@ -25,6 +25,7 @@ export async function setPayPeriodLock(_prev: Result, form: FormData): Promise<R
   const was = await lockedThrough(departmentId);
   if (was === through) return { ok: "Nothing changed." };
   await setLockedThrough(departmentId, through);
+  await setLockUndo(departmentId, was);
   const closing = through != null && (was == null || through > was);
   await audit(
     closing ? "payroll.closed" : "payroll.reopened",
@@ -34,4 +35,25 @@ export async function setPayPeriodLock(_prev: Result, form: FormData): Promise<R
   );
   revalidatePath("/", "layout");
   return { ok: closing ? `Closed through ${dayText(through)}.` : "Reopened." };
+}
+
+/**
+ * Undo Close Pay Period (Dec 2 list, Jake): puts pay periods back to how they were before the last close or reopen.
+ * One step back; the undo is in the activity log like the change it undoes.
+ */
+export async function undoPayPeriodLock(): Promise<Result> {
+  await requireRole("admin");
+  const departmentId = await departmentForNew();
+  const back = await lockUndo(departmentId);
+  if (!back) return { error: "There's nothing to undo." };
+  const was = await lockedThrough(departmentId);
+  await setLockedThrough(departmentId, back.day);
+  await setLockUndo(departmentId, undefined);
+  const closing = back.day != null && (was == null || back.day > was);
+  await audit(
+    closing ? "payroll.closed" : "payroll.reopened",
+    `Undid the last change to pay periods: ${back.day ? `now closed through ${dayText(back.day)}` : "none are closed"}${was ? ` (they were closed through ${dayText(was)})` : ""}.`,
+  );
+  revalidatePath("/", "layout");
+  return { ok: back.day ? `Back to closed through ${dayText(back.day)}.` : "Back to no closed pay periods." };
 }

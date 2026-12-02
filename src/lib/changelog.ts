@@ -9,6 +9,16 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-12-02",
+    for: "admin",
+    text: "Full-time staff and administrators no longer have any clock-in: no Clock In on the Dashboard, and Office Hours clock-in is gone for them (students, TES and PSC still clock in). Pay rates can no longer be typed in someone's profile; they come from Payroll › Pay Rates. No Shift in 2+ Weeks lists everyone and says how many shifts each person was unavailable for. Close Pay Period has Undo Last Change. Event Coverage shows Employees, Avg. Hours and Cost for each event in place of Filled and Open.",
+  },
+  {
+    date: "2026-12-02",
+    for: "scheduler",
+    text: "Full-Time Staff can read and write Employee Notes on Staff. Add Game no longer asks for Opponent, Home or Away, Sport or Venue, and the videoboard Sport box sits under the second show type.",
+  },
+  {
     date: "2026-12-01",
     for: "admin",
     text: "Staff has an Employee Notes list under Inactive that gathers every private note on an employee in one place to read through and edit. Copy and Paste Schedule and Import Schedule are now for administrators only.",

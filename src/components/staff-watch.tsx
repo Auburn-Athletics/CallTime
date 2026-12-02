@@ -34,23 +34,26 @@ export function CloseToLimitsPanel({ rows, weekOf }: { rows: CloseToLimit[]; wee
   );
 }
 
-/** No Shift in 2+ Weeks (Jake, 2026-11-13): who hasn't been on a shift lately and didn't say they were away. */
+/** No Shift in 2+ Weeks (Jake, 2026-11-13): who hasn't been on a shift lately, with how many shifts they were unavailable for. */
 export function IdlePanel({ rows, day }: { rows: Idle[]; day: string }) {
-  if (!rows.length) return <Empty>Everyone has had a shift in the last {IDLE_DAYS / 7} weeks, or told you they were away.</Empty>;
+  if (!rows.length) return <Empty>Everyone has had a shift in the last {IDLE_DAYS / 7} weeks.</Empty>;
   return (
     <div className="card">
       <p className="border-b border-slate-100 px-4 py-2 text-xs text-slate-500">
-        No shift in the last {IDLE_DAYS} days. People who asked for leave or blocked out a whole day in that time aren&rsquo;t listed.
+        No shift in the last {IDLE_DAYS} days. Each row shows how many of the games and events in that time the person was unavailable for.
       </p>
       <ul className="divide-y divide-slate-100">
-        {rows.map(({ person: p, lastShift, nextShift }) => (
+        {rows.map(({ person: p, lastShift, nextShift, unavailableFor, eventCount }) => (
           <li key={p.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
             <Avatar person={p} size={32} />
             <div className="min-w-0 flex-1">
               <Link href={`/staff/${p.id}`} className="block truncate font-medium hover:underline">
                 {p.lastName}, {p.firstName}
               </Link>
-              {nextShift && <span className="block text-xs text-slate-500">Next shift {formatShortDay(nextShift)}</span>}
+              <span className="block text-xs text-slate-500">
+                Unavailable for {unavailableFor} of {eventCount} {eventCount === 1 ? "shift" : "shifts"}
+                {nextShift && <> · Next shift {formatShortDay(nextShift)}</>}
+              </span>
             </div>
             <span className="shrink-0 text-right text-slate-600">
               {lastShift ? (

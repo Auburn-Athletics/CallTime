@@ -94,14 +94,10 @@ export function NewGameForm({
   // A format lists the whole crew, so a level takes nothing more away.
   const away = format ? new Set<number>() : takenAway(levels, showType?.id, level);
   const away2 = format2 ? new Set<number>() : takenAway(levels, showType2?.id, level2);
-  // Sport, venue and network (fresh-eyes review, Jake 2026-11-26), as Edit Game has them. A show type with a sports
-  // list picks one above; any other types it, with the sports used before offered.
-  const [sportText, setSportText] = useState("");
-  const sportName = sport?.name ?? (showType?.sports.length ? "" : sportText.trim());
-  const [venueTyped, setVenue] = useState<string | null>(null);
+  // Dec 2 list (Jake): New Game no longer asks for the sport (typed), venue, opponent or home and away. A show type
+  // with a sports list (videoboard) still picks its sport above, and Network stays.
+  const sportName = sport?.name ?? "";
   const [outlet, setOutlet] = useState("");
-  // The venue that sport was last played at, until the scheduler types one.
-  const venue = venueTyped ?? (sportName ? (hints?.venueBySport[sportName.toLowerCase()] ?? "") : "");
   // The first crew's times start from the last game of that sport (or show type) instead of the same 5p/6p/9p for
   // every game; the second crew's follow them until changed.
   const lastGame = lastGameFor(hints, showTypeId, sportName);
@@ -109,12 +105,10 @@ export function NewGameForm({
   const times: Times = typedTimes ?? (lastGame ? { start: lastGame.start, onAir: lastGame.onAir, end: lastGame.end } : DEFAULT_TIMES);
   const [times2, setTimes2] = useState<Partial<Times>>({});
   const [gameDay, setGameDay] = useState(day);
-  // Opponent, home or away, and the game's name made from them until the scheduler types one (Nov 27 list, Jake).
-  const [opponent, setOpponent] = useState("");
-  const [homeAway, setHomeAway] = useState<"home" | "away" | "">("");
+  // The game's name starts as the sport (or the show type) until the scheduler types one.
   const [typedTitle, setTypedTitle] = useState<string | null>(null);
   const titleTyped = typedTitle !== null;
-  const suggestedTitle = opponent.trim() ? `${sportName || showType?.name || "Game"} ${homeAway === "away" ? "at" : "vs."} ${opponent.trim()}` : "";
+  const suggestedTitle = showType ? sportName || showType.name : "";
   const title = typedTitle ?? suggestedTitle;
   const setTitle = (t: string) => setTypedTitle(t);
   // Call Time Rules (Jake, 2026-11-24): each position's call comes from the game time (on air). Until the scheduler
@@ -209,17 +203,6 @@ export function NewGameForm({
               }}
             />
           )}
-          {showType2 && showType2.sports.length > 0 && (
-            <SportSelect
-              name="sport2"
-              showType={showType2}
-              value={sportId2}
-              onChange={(id) => {
-                setSportId2(id);
-                setFormatName2("");
-              }}
-            />
-          )}
           {showType && formatList.length > 0 && (
             <FormatSelect
               name="format"
@@ -308,37 +291,22 @@ export function NewGameForm({
               </button>
             )
           )}
+          {/* Dec 2 list (Jake): the videoboard sport box sits right below the second show type. */}
+          {showType2 && showType2.sports.length > 0 && (
+            <SportSelect
+              name="sport2"
+              showType={showType2}
+              value={sportId2}
+              onChange={(id) => {
+                setSportId2(id);
+                setFormatName2("");
+              }}
+            />
+          )}
           {training ? (
             <input type="hidden" name="title" value={showType?.name ?? ""} />
           ) : (
             <>
-              {/* Opponent and home or away as their own fields (Nov 27 list, Jake); the game's name fills in from them. */}
-              <label>
-                <span className="label">Opponent</span>
-                <input
-                  name="opponent"
-                  list="new-game-opponents"
-                  value={opponent}
-                  onChange={(e) => setOpponent(e.target.value)}
-                  maxLength={80}
-                  placeholder="Riverside"
-                  className="input"
-                />
-              </label>
-              <fieldset>
-                <legend className="label">Home or away</legend>
-                <div className="flex gap-1.5" role="radiogroup">
-                  {(["home", "away"] as const).map((h) => (
-                    <label
-                      key={h}
-                      className="flex h-10 flex-1 cursor-pointer items-center justify-center rounded-lg border border-slate-300 text-sm font-medium capitalize has-[:checked]:border-brand has-[:checked]:bg-brand has-[:checked]:text-white"
-                    >
-                      <input type="radio" name="homeAway" value={h} checked={homeAway === h} onChange={() => setHomeAway(h)} className="sr-only" />
-                      {h}
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
               <label className="sm:col-span-2">
                 <span className="label">Game</span>
                 <input
@@ -350,39 +318,13 @@ export function NewGameForm({
                   className="input"
                 />
                 {!titleTyped && suggestedTitle && (
-                  <span className="mt-1 block text-xs text-slate-600">Filled in from the sport and opponent. Change it if you like.</span>
+                  <span className="mt-1 block text-xs text-slate-600">Filled in from the show type or sport. Add the opponent if you like.</span>
                 )}
               </label>
             </>
           )}
           {!training && (
-            <div className="grid gap-4 sm:col-span-2 sm:grid-cols-3">
-              {!showType?.sports.length && (
-                <label>
-                  <span className="label">Sport</span>
-                  <input
-                    name="sport"
-                    list="new-game-sports"
-                    value={sportText}
-                    onChange={(e) => setSportText(e.target.value)}
-                    maxLength={40}
-                    placeholder="Volleyball"
-                    className="input"
-                  />
-                </label>
-              )}
-              <label>
-                <span className="label">Venue</span>
-                <input
-                  name="venue"
-                  list="new-game-venues"
-                  value={venue}
-                  onChange={(e) => setVenue(e.target.value)}
-                  maxLength={120}
-                  placeholder="Main Arena"
-                  className="input"
-                />
-              </label>
+            <div className="grid gap-4 sm:col-span-2 sm:grid-cols-2">
               <label>
                 <span className="label">Network</span>
                 <input
@@ -395,10 +337,7 @@ export function NewGameForm({
                   className="input"
                 />
               </label>
-              <Suggestions id="new-game-sports" values={hints?.sports} />
-              <Suggestions id="new-game-venues" values={hints?.venues} />
               <Suggestions id="new-game-outlets" values={hints?.outlets} />
-              <Suggestions id="new-game-opponents" values={hints?.opponents} />
             </div>
           )}
         </div>

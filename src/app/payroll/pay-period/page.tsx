@@ -28,7 +28,7 @@ import { features } from "@/lib/features";
 import { payrollChecks } from "@/lib/data/payroll-checks";
 import { FixBeforePayroll, problemCount } from "./fix-list";
 import { PayPeriodLock } from "./lock-form";
-import { lastLockChange, lockedThrough } from "@/lib/payroll-rules";
+import { lastLockChange, lockedThrough, lockUndo } from "@/lib/payroll-rules";
 import { departmentForNew } from "@/lib/department";
 
 export const metadata = { title: "Payroll · Pay Period" };
@@ -44,11 +44,12 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
   const me = await requirePagePower("payroll");
   const anchor = await payPeriodStart(DEFAULT_PERIOD_START);
   const { from, to, end } = pickPeriod((await searchParams).start, anchor);
-  const [{ lines, rows, totals, ownTypes }, checks, locked, lockChange] = await Promise.all([
+  const [{ lines, rows, totals, ownTypes }, checks, locked, lockChange, undoable] = await Promise.all([
     periodTotals(from, end),
     payrollChecks(from, end),
     departmentForNew().then(lockedThrough),
     lastLockChange(),
+    departmentForNew().then(lockUndo),
   ]);
   const current = periodStartFor(today(), anchor);
   // The page opens on the last finished period: the one to send (walkthrough, 2026-11-13).
@@ -112,7 +113,15 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
       </div>
 
       {features().clockIn && (
-        <PayPeriodLock from={from} to={to} lockedThrough={locked} ended={to < today()} canChange={isAdmin(me)} lastChange={lockChange} />
+        <PayPeriodLock
+          from={from}
+          to={to}
+          lockedThrough={locked}
+          ended={to < today()}
+          canChange={isAdmin(me)}
+          lastChange={lockChange}
+          canUndo={!!undoable}
+        />
       )}
 
       <p className="mb-4 text-sm text-slate-600">
