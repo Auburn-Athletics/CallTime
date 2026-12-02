@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { savePositionAssignments } from "@/app/actions";
-import { perHour, rateField, rateKindLabel, rateKinds, type RateKind, type RateSet } from "@/lib/pay";
+import { rateField, rateKinds, type RateKind, type RateSet } from "@/lib/pay";
 import { showColor } from "@/lib/show-colors";
 
 type ShowLevel = {
@@ -79,7 +79,7 @@ export function PositionAssignments({
   const [picked, setPicked] = useState(new Set(rates.map((r) => r.positionId)));
   const [levels, setLevels] = useState(new Set(levelKeys));
   // Rate boxes keyed "<kind>-<position>", e.g. "linear-12".
-  const [rateText, setRateText] = useState<Record<string, string>>(() => {
+  const [rateText] = useState<Record<string, string>>(() => {
     const out: Record<string, string> = {};
     for (const p of positions) for (const k of rateKinds()) out[`${k}-${p.id}`] = dollars(p.rates[k]);
     for (const r of rates) for (const k of rateKinds()) out[`${k}-${r.positionId}`] = dollars(r.rates[k]);
@@ -140,25 +140,6 @@ export function PositionAssignments({
         setLevels(new Set(positions.flatMap((p) => showTypes.map((t) => levelKey(p.id, t.id)))));
       }
     });
-
-  const rateBox = (p: PositionRow, basis: RateKind, label: string) => {
-    const flat = !perHour(basis);
-    const key = `${basis}-${p.id}`;
-    return (
-      <span className="relative inline-flex shrink-0 items-center">
-        <span className="pointer-events-none absolute left-2.5 text-xs text-slate-500">$</span>
-        <input
-          inputMode="decimal"
-          value={rateText[key] ?? ""}
-          onChange={(e) => change(() => setRateText({ ...rateText, [key]: e.target.value }))}
-          placeholder="0.00"
-          className={`rounded-lg border border-slate-300 py-1 pl-5 text-right text-sm time ${flat ? "w-28 pr-12" : "w-24 pr-8"}`}
-          aria-label={label}
-        />
-        <span className="pointer-events-none absolute right-2.5 text-xs text-slate-500">{flat ? "/game" : "/hr"}</span>
-      </span>
-    );
-  };
 
   if (readOnly) {
     const mine = positions.filter((p) => picked.has(p.id));
@@ -249,7 +230,6 @@ export function PositionAssignments({
                     </span>
                   )}
                 </button>
-                {on && p.hourlyOnly && rateBox(p, "hourly", `${p.name} hourly rate`)}
               </div>
               {isOpen && (
                 <div className="mx-4 mb-3 rounded-lg border border-slate-200 bg-slate-50/70 py-1">
@@ -270,7 +250,6 @@ export function PositionAssignments({
                             <span className="truncate">{t.name}</span>
                             {!p.usedBy.includes(t.id) && <span className="shrink-0 text-[11px] text-slate-500">not on its games yet</span>}
                           </label>
-                          {checked && !p.hourlyOnly && rateBox(p, t.basis, `${p.name} ${rateKindLabel(t.basis).toLowerCase()} rate (${t.name})`)}
                         </li>
                       );
                     })}

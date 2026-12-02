@@ -3,7 +3,9 @@ import { typeLabel } from "@/lib/employee-types";
 import { features } from "@/lib/features";
 import Link from "next/link";
 import { Empty, PageHeader, SegmentTabs, ShowTypeChip } from "@/components/ui";
-import { coverage, hoursReport, listEvents, listPeople, listShowTypes } from "@/lib/data";
+import { hoursReport, listEvents, listPeople, listShowTypes } from "@/lib/data";
+import { eventCosts } from "@/lib/data/event-costs";
+import { money } from "@/lib/money";
 import { graduationTerm } from "@/lib/people";
 import { isTrainingType } from "@/lib/positions";
 import { showColor } from "@/lib/show-colors";
@@ -205,6 +207,8 @@ export default async function ReportsPage({
     .sort((a, b) => b.n - a.n || a.type.name.localeCompare(b.type.name));
   const untyped = allEvents.filter((e) => !e.showTypeId || !typeById.has(e.showTypeId)).length;
   const events = showId ? allEvents.filter((e) => e.showTypeId === showId) : allEvents;
+  // Event Coverage's employees, average hours and cost per event (Dec 2 list, Jake).
+  const costs = report === "coverage" ? await eventCosts(events, (id) => showTypes.find((t) => t.id === id)?.name ?? null) : new Map();
 
   return (
     <>
@@ -397,13 +401,14 @@ export default async function ReportsPage({
                       </th>
                       <th className="px-4 py-2">Event</th>
                       <th className="hidden px-4 py-2 sm:table-cell">Show type</th>
-                      <th className="px-4 py-2 text-right">Filled</th>
-                      <th className="px-4 py-2 text-right">Open</th>
+                      <th className="px-4 py-2 text-right">Employees</th>
+                      <th className="px-4 py-2 text-right">Avg. Hours</th>
+                      <th className="px-4 py-2 text-right">Cost</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {events.map((e) => {
-                      const c = coverage(e);
+                      const c = costs.get(e.id)!;
                       return (
                         <tr key={e.id}>
                           <td className="py-2 pr-0 pl-4 align-top">
@@ -429,10 +434,19 @@ export default async function ReportsPage({
                           <td className="hidden px-4 py-2 sm:table-cell">
                             <ShowTypeChip showType={typeById.get(e.showTypeId ?? -1)} />
                           </td>
+                          <td className="px-4 py-2 text-right time">{c.people}</td>
+                          <td className="px-4 py-2 text-right time">{c.avgHours == null ? "–" : formatHours(c.avgHours)}</td>
                           <td className="px-4 py-2 text-right time">
-                            {c.confirmed}/{c.total}
+                            {money(c.costCents)}
+                            {c.unpriced > 0 && (
+                              <span
+                                className="block text-xs font-normal text-amber-700"
+                                title="These shifts have no pay rate set, so they aren't in the cost."
+                              >
+                                {c.unpriced} no rate
+                              </span>
+                            )}
                           </td>
-                          <td className={`px-4 py-2 text-right time ${c.open ? "font-medium text-amber-700" : ""}`}>{c.open}</td>
                         </tr>
                       );
                     })}

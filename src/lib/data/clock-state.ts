@@ -57,6 +57,9 @@ export type ClockState = {
   checksLocation: boolean;
 };
 
+/** Whether this person clocks themselves in at all: students, TES and PSC do; full-time staff and administrators never do. */
+export const clocksSelfIn = (me: { role: string; type: string } | undefined) => !!me && me.role !== "admin" && clocksIn(me.type);
+
 /** Everything the clock card needs for one person. */
 export async function clockState(personId: number, now: string): Promise<ClockState> {
   const db = await getDb();
@@ -128,11 +131,12 @@ export async function clockState(personId: number, now: string): Promise<ClockSt
         }
       : null,
     // Full-time staff don't clock in (Nov 30 list, Jake): no clock card for their shifts.
-    shift: next && opensAt && clocksIn(me?.type) ? { ...next, opensAt, earlyMinutes, canClockIn: opensAt <= now } : null,
+    // Dec 2 list (Jake): admins never clock in either, and neither do full-time staff for Office Hours (no "anytime" clock-in).
+    shift: next && opensAt && clocksSelfIn(me) ? { ...next, opensAt, earlyMinutes, canClockIn: opensAt <= now } : null,
     lastOut: last ? { clockIn: last.clockIn, clockOut: last.clockOut!, approved: !!last.approvedAt } : null,
     positions: positionsRows.map(({ id, name }) => ({ id, name })),
     checksLocation: await autoClockOutOn(),
-    anytime: me && me.role !== "employee" ? positionsRows.filter((p) => p.hourlyOnly).map(({ id, name }) => ({ id, name })) : [],
+    anytime: me && me.role !== "employee" && clocksSelfIn(me) ? positionsRows.filter((p) => p.hourlyOnly).map(({ id, name }) => ({ id, name })) : [],
   };
 }
 

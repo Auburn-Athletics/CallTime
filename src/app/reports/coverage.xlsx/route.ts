@@ -1,5 +1,6 @@
 import ExcelJS from "exceljs";
 import { coverage, getEvents, listShowTypes } from "@/lib/data";
+import { eventCosts } from "@/lib/data/event-costs";
 import { viewer, can } from "@/lib/permissions";
 import { formatTime } from "@/lib/time";
 
@@ -36,13 +37,15 @@ export async function GET(req: Request) {
     { header: "On air", key: "air", width: 10 },
     { header: "End", key: "end", width: 10 },
     { header: "Spots", key: "total", width: 8 },
-    { header: "Filled", key: "confirmed", width: 11 },
-    { header: "Offered", key: "offered", width: 9 },
-    { header: "Open", key: "open", width: 8 },
+    { header: "Employees", key: "people", width: 11 },
+    { header: "Avg. hours", key: "avgHours", width: 11, style: { numFmt: "0.00" } },
+    { header: "Cost", key: "cost", width: 12, style: { numFmt: "$#,##0.00" } },
     { header: "Open positions", key: "openPositions", width: 34 },
   ];
+  const costs = await eventCosts(events, (id) => (id ? (typeName.get(id) ?? null) : null));
   for (const e of events) {
     const c = coverage(e);
+    const k = costs.get(e.id)!;
     const openSpots = e.shifts.filter((s) => s.status === "open" || s.status === "declined");
     const counts = new Map<string, number>();
     for (const s of openSpots) counts.set(s.positionName, (counts.get(s.positionName) ?? 0) + 1);
@@ -55,9 +58,9 @@ export async function GET(req: Request) {
       air: formatTime(e.startsAt),
       end: formatTime(e.endsAt),
       total: c.total,
-      confirmed: c.confirmed,
-      offered: c.offered,
-      open: c.open,
+      people: k.people,
+      avgHours: k.avgHours == null ? "" : Math.round(k.avgHours * 100) / 100,
+      cost: k.costCents / 100,
       openPositions: [...counts].map(([p, n]) => (n > 1 ? `${p} ×${n}` : p)).join(", "),
     });
   }

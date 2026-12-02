@@ -93,7 +93,7 @@ describe("Fix Before Payroll and the admin Dashboard panels", () => {
     expect(count("unapproved")).toHaveLength(0);
   });
 
-  it("lists who is close to their hour limit and who hasn't had a shift, leaving out people who were away", async () => {
+  it("lists who is close to their hour limit and who hasn't had a shift, and how many shifts they were unavailable for", async () => {
     const { closeToHourLimits, idleStaff } = await import("@/lib/data/staff-watch");
     const day = time.today();
     // At least 18 of Ben's 20 student hours this week (yesterday's 3 count too when it's the same week).
@@ -114,9 +114,18 @@ describe("Fix Before Payroll and the admin Dashboard panels", () => {
     await d.db
       .insert(d.s.leaveRequests)
       .values({ personId: eve.id, startDay: time.addDays(day, -7), endDay: time.addDays(day, -5), createdAt: `${day} 08:00:00` });
-    const idle = (await idleStaff(day)).map((r) => r.person.id);
+    const gameDay = time.addDays(day, -6);
+    await d.db
+      .insert(d.s.events)
+      .values({ title: "Past Game", callTime: `${gameDay} 16:00:00`, startsAt: `${gameDay} 18:00:00`, endsAt: `${gameDay} 21:00:00` });
+    const rows = await idleStaff(day);
+    const idle = rows.map((r) => r.person.id);
     expect(idle).toContain(dee.id);
-    expect(idle).not.toContain(eve.id);
+    expect(idle).toContain(eve.id);
     expect(idle).not.toContain(d.ben.id);
+    const of = (id: number) => rows.find((r) => r.person.id === id)!;
+    expect(of(eve.id).eventCount).toBeGreaterThanOrEqual(1);
+    expect(of(eve.id).unavailableFor).toBeGreaterThanOrEqual(1);
+    expect(of(dee.id).unavailableFor).toBe(0);
   });
 });

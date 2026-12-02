@@ -27,11 +27,11 @@ export async function staffNotesFor(v: Pick<Viewer, "role"> | null, personIds: n
 }
 
 /**
- * Every staff note in this department, by person, for Staff › Employee Notes (Dec 1 list, Jake): administrators only,
- * so Full-Time Staff and employees get none here. Notes stay read in this file alone.
+ * Every staff note in this department, by person, for Staff › Employee Notes (Dec 1 list, Jake): administrators and
+ * Full-Time Staff (Dec 2 list, Jake); employees get none here. Notes stay read in this file alone.
  */
 export async function allStaffNotes(v: Pick<Viewer, "role"> | null): Promise<Map<number, StaffNote>> {
-  if (!atLeast(v, "admin")) return new Map();
+  if (!atLeast(v, "scheduler")) return new Map();
   const db = await getDb();
   const departmentId = (await currentDepartmentId()) ?? 1;
   const rows = await db

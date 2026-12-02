@@ -32,10 +32,10 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
   const me = await requirePage("scheduler");
   const admin = isAdmin(me);
   const search = await searchParams;
-  // Employee Notes (Dec 1 list, Jake): administrators see every note in one place; Full-Time Staff don't see who's waiting for approval.
+  // Employee Notes (Dec 1 list, Jake): administrators and Full-Time Staff (Dec 2 list) see every note in one place; Full-Time Staff don't see who's waiting for approval.
   const allNotes = await allStaffNotes(me);
   const { q, list, show, positionId, people, heading, active, inactive, pending, withNotes, showTypes, positions, positionsOf, inShow } =
-    await staffList(search, { hidePending: !admin, noteIds: admin ? new Set(allNotes.keys()) : undefined });
+    await staffList(search, { hidePending: !admin, noteIds: new Set(allNotes.keys()) });
   // One page of the list at a time. Search narrows the whole list first, so a match is never on a later page.
   const pages = Math.max(1, Math.ceil(people.length / PAGE_SIZE));
   const page = Math.min(pages, Math.max(1, Math.floor(Number(search.page)) || 1));
@@ -60,7 +60,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
     <nav className="space-y-4" aria-label="Staff lists">
       <div className="space-y-0.5">
         {(Object.keys(LISTS) as List[])
-          .filter((l) => (l === "pending" ? admin : l === "notes" ? admin : true))
+          .filter((l) => (l === "pending" ? admin : true))
           .map((l) => {
             const n = l === "pending" ? pending.length : l === "inactive" ? inactive.length : l === "notes" ? withNotes.length : active.length;
             return (

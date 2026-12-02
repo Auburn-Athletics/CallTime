@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { useActionDone } from "@/components/toaster";
 import { formatShortDay, formatTime } from "@/lib/time";
-import { setPayPeriodLock } from "./lock-actions";
+import { setPayPeriodLock, undoPayPeriodLock } from "./lock-actions";
 
 /**
  * Close Pay Period (security review, 2026-11-18): after payroll is sent, an administrator closes the period so its
@@ -16,6 +16,7 @@ export function PayPeriodLock({
   ended,
   canChange,
   lastChange,
+  canUndo,
 }: {
   from: string;
   to: string;
@@ -24,11 +25,15 @@ export function PayPeriodLock({
   canChange: boolean;
   /** Who last closed or reopened pay periods, from the activity log. */
   lastChange?: { by: string | null; at: string; closed: boolean } | null;
+  /** There is a last close or reopen to take back (Dec 2 list, Jake). */
+  canUndo?: boolean;
 }) {
   const [state, action, pending] = useActionState(setPayPeriodLock, null);
   // Close and Reopen ask first (Nov 27 list, Jake): one stray click used to lock or unlock clock times.
   const [asking, setAsking] = useState(false);
   useActionDone(state, { onOk: () => setAsking(false) });
+  const [undoState, undo, undoing] = useActionState(undoPayPeriodLock, null);
+  useActionDone(undoState, {});
   const closed = lockedThrough != null && lockedThrough >= to;
   const partly = lockedThrough != null && !closed && lockedThrough >= from;
   // Reopening this period keeps the ones before it closed.
@@ -69,9 +74,25 @@ export function PayPeriodLock({
           </div>
         </div>
       )}
+      {canChange && canUndo && !asking && (
+        <button type="submit" formAction={undo} formNoValidate className="btn-secondary btn-sm" disabled={pending || undoing}>
+          {undoing ? "Undoing…" : "Undo Last Change"}
+        </button>
+      )}
       {lastChange && (lockedThrough != null || !lastChange.closed) && (
         <p className="basis-full text-xs text-slate-500">
-          {lastChange.closed ? "Closed" : "Reopened"} by {lastChange.by ?? "someone"} on {formatShortDay(lastChange.at)} at {formatTime(lastChange.at)}.
+          {lastChange.closed ? "Closed" : "Reopened"} by {lastChange.by ?? "someone"} on {formatShortDay(lastChange.at)} at{" "}
+          {formatTime(lastChange.at)}.
+        </p>
+      )}
+      {undoState?.error && (
+        <p role="alert" className="basis-full text-sm text-red-700">
+          {undoState.error}
+        </p>
+      )}
+      {undoState?.ok && (
+        <p role="status" className="basis-full text-sm text-emerald-800">
+          {undoState.ok}
         </p>
       )}
       {state?.error && (
