@@ -353,7 +353,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
         </div>
 
         <div className="min-w-0 space-y-6 lg:col-span-2">
-          {pay && <PscRateSection person={person} editable={false} />}
+          {admin && <PscRateSection person={person} editable={false} />}
           {features().hourLimits && <HourLimitSection personId={person.id} data={data} editable={admin} />}
           {(certTypes.length > 0 || certs.length > 0) && (
             <PersonCertifications
