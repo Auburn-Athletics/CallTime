@@ -11,6 +11,11 @@ export const CHANGES: Change[] = [
   {
     date: "2026-12-02",
     for: "admin",
+    text: "A PSC's rate shows on their profile for administrators only.",
+  },
+  {
+    date: "2026-12-02",
+    for: "admin",
     text: "Full-time staff and administrators no longer have any clock-in: no Clock In on the Dashboard, and Office Hours clock-in is gone for them (students, TES and PSC still clock in). Pay rates can no longer be typed in someone's profile; they come from Payroll › Pay Rates. No Shift in 2+ Weeks lists everyone and says how many shifts each person was unavailable for. Close Pay Period has Undo Last Change. Event Coverage shows Employees, Avg. Hours and Cost for each event in place of Filled and Open.",
   },
   {
