@@ -33,6 +33,7 @@ import {
   saveTabNames,
   GAME_DAY_CONTACT_KEY,
 } from "@/lib/settings";
+import { LOG_KEEP_CHOICES } from "@/lib/settings-choices";
 import { WIDGETS, type WidgetId } from "@/lib/dashboard-prefs";
 import { MAX_TAB_NAME, TABS } from "@/lib/tab-names";
 import { checkSlack, removeSlackConnection, saveSlackConnection, savedSlackToken } from "@/lib/slack";
@@ -230,6 +231,21 @@ export async function saveLimitOffDates(_prev: Result, form: FormData): Promise<
   );
   revalidatePath("/", "layout");
   return { ok: ranges.length ? "Saved. Limits aren't enforced on those dates." : "Saved. Limits are enforced on every date." };
+}
+
+/** Admin settings › Activity: how long the activity log keeps entries. The nightly job removes older ones. */
+export async function saveAuditKeep(_prev: Result, form: FormData): Promise<Result> {
+  await requireRole("admin");
+  const raw = String(form.get("days") ?? "");
+  const choice = LOG_KEEP_CHOICES.find((c) => String(c.days ?? "all") === raw);
+  if (!choice) return { error: "Pick how long to keep the activity log." };
+  await setSettings({ auditKeepDays: choice.days == null ? null : String(choice.days) });
+  await audit(
+    "settings.activity_keep",
+    choice.days == null ? "The activity log keeps everything." : `The activity log keeps ${choice.label}; older entries are removed.`,
+  );
+  revalidatePath("/admin");
+  return { ok: choice.days == null ? "Saved. Nothing is removed." : `Saved. Entries older than ${choice.label} are removed each night.` };
 }
 
 /** Admin settings › Scheduling › Pay Period (moved from Payroll, 2026-11-14): how long pay periods are, and for weekly and 2-week ones, the first day of any of them. */

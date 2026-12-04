@@ -19,3 +19,26 @@ describe("activity log redaction", () => {
     for (const a of ["crew.saved", "schedule.published", "person.email"]) expect(isPayAction(a)).toBe(false);
   });
 });
+
+describe("activity log retention", () => {
+  it("removes only entries older than the setting, and nothing when it keeps everything", async () => {
+    const { getDb } = await import("@/db");
+    const { auditLog } = await import("@/db/schema");
+    const { setSettings } = await import("@/lib/settings");
+    const { purgeOldAudit } = await import("@/lib/audit");
+    const { addDays, today } = await import("@/lib/time");
+    const db = await getDb();
+    await db.insert(auditLog).values([
+      { at: `${addDays(today(), -800)} 09:00:00`, action: "x.old", summary: "old" },
+      { at: `${addDays(today(), -10)} 09:00:00`, action: "x.new", summary: "new" },
+    ]);
+    await setSettings({ auditKeepDays: null });
+    expect(await purgeOldAudit()).toBe(0);
+    await setSettings({ auditKeepDays: "730" });
+    expect(await purgeOldAudit()).toBe(1);
+    const left = (await db.select().from(auditLog)).map((r) => r.action);
+    expect(left).toContain("x.new");
+    expect(left).not.toContain("x.old");
+    await setSettings({ auditKeepDays: null });
+  });
+});

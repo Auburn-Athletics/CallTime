@@ -5,11 +5,12 @@ import { ActivityList } from "@/components/activity-list";
 import { errorCount } from "@/lib/errors";
 import { PageHeader, SegmentTabs } from "@/components/ui";
 import { listAudit } from "@/lib/audit";
+import { ActivityKeepForm } from "./activity-keep";
 import { getDb } from "@/db";
 import { people } from "@/db/schema";
 import { and, isNull, ne, sql } from "drizzle-orm";
 import { requirePage } from "@/lib/permissions";
-import { DEFAULT_WEATHER_PLACE, weatherEnabled, weatherPlace, matchupSchool, emailSender, departmentName } from "@/lib/settings";
+import { DEFAULT_WEATHER_PLACE, weatherEnabled, weatherPlace, matchupSchool, emailSender, departmentName, auditKeepDays } from "@/lib/settings";
 import { WeatherPlaceForm } from "./weather-place";
 import { MatchupSchoolForm } from "./matchup-school";
 import { saveWeather } from "./actions";
@@ -278,7 +279,7 @@ async function DataSection({ meId }: { meId: number }) {
 
 async function ActivitySection() {
   // Grouped by day, each day opening and closing (Jake, 2026-11-03), so a longer list stays easy to scan.
-  const [recent, errors] = await Promise.all([listAudit({ limit: 40 }), errorCount(7)]);
+  const [recent, errors, keepDays] = await Promise.all([listAudit({ limit: 40 }), errorCount(7), auditKeepDays()]);
   return (
     <section id="activity" className="card mb-6 scroll-mt-4">
       <div className="flex items-baseline justify-between gap-3 border-b border-slate-100 p-5 pb-3">
@@ -295,6 +296,9 @@ async function ActivitySection() {
         <button className="btn-secondary">Search</button>
       </form>
       <ActivityList entries={recent} byDay />
+      <div className="border-t border-slate-100 px-5 py-4">
+        <ActivityKeepForm days={keepDays} />
+      </div>
       <div className="flex items-baseline justify-between gap-3 border-t border-slate-100 px-5 py-3">
         <p className="text-sm text-slate-500">
           {errors === 0 ? "No errors in the last 7 days." : `${errors} ${errors === 1 ? "error" : "errors"} in the last 7 days.`}

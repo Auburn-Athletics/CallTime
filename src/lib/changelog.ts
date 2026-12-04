@@ -9,6 +9,11 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-12-04",
+    for: "admin",
+    text: "The Activity log no longer records dollar amounts or email addresses, and a game's History hides pay entries from schedulers. Admin settings › Activity has a Keep the activity log for setting (keep everything, or 1, 2, 3 or 5 years); older entries are removed each night.",
+  },
+  {
     date: "2026-12-02",
     for: "admin",
     text: "A PSC's rate shows on their profile for administrators only.",

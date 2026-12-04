@@ -19,7 +19,9 @@ export function SchedulerPublishForm({
       <fieldset>
         <legend className="label">Training show types schedulers can publish</legend>
         <div className="grid gap-1 sm:grid-cols-2">
-          {!showTypes.length && <p className="text-sm text-slate-500">No training show types yet. A show type with &ldquo;train&rdquo; in its name counts.</p>}
+          {!showTypes.length && (
+            <p className="text-sm text-slate-500">No training show types yet. A show type with &ldquo;train&rdquo; in its name counts.</p>
+          )}
           {showTypes.map((t) => (
             <label key={t.id} className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 text-sm hover:bg-slate-50">
               <input type="checkbox" name="showTypeIds" value={t.id} defaultChecked={checked.includes(t.id)} className="h-4 w-4 accent-brand" />

@@ -4,7 +4,8 @@ import { getDb } from "@/db";
 import { auditLog } from "@/db/schema";
 import { departmentForNew, inDepartment } from "@/lib/department";
 import { currentPerson } from "@/lib/session";
-import { nowLocal } from "@/lib/time";
+import { auditKeepDays } from "@/lib/settings";
+import { addDays, nowLocal, today } from "@/lib/time";
 
 /**
  * A safety net on every entry (Campus IT advice, Dec 4 2026: keep pay rates and personal details out of the log):
@@ -63,4 +64,14 @@ export async function listAudit(opts: { eventIds?: number[]; personId?: number; 
     .where(and(...where))
     .orderBy(desc(auditLog.id))
     .limit(opts.limit ?? 100);
+}
+
+/** Removes activity entries older than the administrator's keep-for setting (Admin settings › Activity). Returns how many went. */
+export async function purgeOldAudit(): Promise<number> {
+  const days = await auditKeepDays();
+  if (!days) return 0;
+  const db = await getDb();
+  const cutoff = `${addDays(today(), -days)} 00:00:00`;
+  const gone = await db.delete(auditLog).where(lt(auditLog.at, cutoff)).returning({ id: auditLog.id });
+  return gone.length;
 }
