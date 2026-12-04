@@ -256,7 +256,7 @@ export async function saveUnitDollars(_prev: Result, form: FormData): Promise<Re
   const rounded = Math.round(dollars * 100) / 100;
   await setSettings({ [RULE_KEYS.unitDollars]: String(rounded) });
   forgetTimePrefs();
-  await audit("settings.kronos_unit", `One Kronos unit is now $${rounded.toFixed(2)}.`);
+  await audit("settings.kronos_unit", "Changed the dollars in one Kronos unit (the amount isn't kept in the log).");
   revalidatePath("/payroll", "layout");
   revalidatePath("/admin");
   return { ok: `Saved. One unit is now $${rounded.toFixed(2)}.` };
@@ -509,7 +509,10 @@ export async function saveEmailSender(_prev: Result, form: FormData): Promise<Re
   if (replies.length > 10) return { error: "Up to 10 addresses for replies." };
   const replyTo = replies.join(", ");
   await setSettings({ emailFromName: fromName || null, emailReplyTo: replyTo || null });
-  await audit("settings.email_sender", `Email now comes from "${fromName || "CallTime"}"${replyTo ? `, replies to ${replyTo}` : ""}.`);
+  await audit(
+    "settings.email_sender",
+    `Email now comes from "${fromName || "CallTime"}"${replyTo ? `, with ${replies.length === 1 ? "a reply address" : `${replies.length} reply addresses`}` : ""}.`,
+  );
   revalidatePath("/admin");
   return { ok: "Saved." };
 }
@@ -522,7 +525,7 @@ export async function saveFeedbackCopy(_prev: Result, form: FormData): Promise<R
   await setSettings({ feedbackCopyTo: to || null });
   await audit(
     "settings.feedback_copy",
-    to ? `Feedback and feature requests are now copied to ${to}.` : "Feedback and feature requests are no longer copied.",
+    to ? "Feedback and feature requests are now copied to an email address." : "Feedback and feature requests are no longer copied.",
   );
   revalidatePath("/admin");
   return { ok: to ? `Saved. Copies go to ${to}.` : "Saved. No copies." };

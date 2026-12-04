@@ -158,7 +158,7 @@ describe("pay rates", () => {
       /Only administrators/,
     );
     expect((await actions.setPositionRate(null, form({ positionId: d.camera.id, rate: "14" })))?.ok).toBe("Saved.");
-    expect(await lastAudit("rates.changed")).toBe("Changed Camera's pay rates: Digital from $12.50 to $14.00.");
+    expect(await lastAudit("rates.changed")).toBe("Changed Camera's pay rates: Digital (amounts aren't kept in the log).");
     const { saveGamePay } = await import("@/app/events/[id]/game-pay-actions");
     const [game] = await d.db
       .insert(d.s.events)
@@ -174,14 +174,16 @@ describe("pay rates", () => {
       /position you work/,
     );
     expect((await saveGamePay(null, form({ eventId: game.id, positionId: [d.camera.id], [`rate_${d.camera.id}`]: "20" }))).ok).toMatch(/Saved/);
-    expect(await lastAudit("pay.game_rate")).toBe("Pay for This Game on Rate game: Camera from the usual rate to $20.00.");
+    expect(await lastAudit("pay.game_rate")).toBe(
+      "Pay for This Game on Rate game: Camera set to its own rate for this game (amounts aren't kept in the log).",
+    );
 
     // Administrators can do both.
     await signInAs(d.admin.id);
     const r = await actions.setPositionRate(null, form({ positionId: d.camera.id, rate: "15", applyToStaff: "on" }));
     expect(r?.ok).toMatch(/updated 3 people/);
     expect(await lastAudit("rates.changed")).toBe(
-      "Changed Camera's pay rates: Digital from $14.00 to $15.00, and gave them to 3 people with the position.",
+      "Changed Camera's pay rates: Digital (amounts aren't kept in the log), and gave them to 3 people with the position.",
     );
   });
 });
