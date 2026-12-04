@@ -8,6 +8,7 @@ import { DEFAULT_NAV_COLOR, normalizeHex, textOn } from "@/lib/colors";
 import { features } from "@/lib/features";
 import { typeHourLimit } from "@/lib/employee-types";
 import type { Place } from "@/lib/geo";
+import { LOG_KEEP_CHOICES } from "@/lib/settings-choices";
 
 export { NAV_COLOR_CHOICES } from "@/lib/colors";
 
@@ -482,4 +483,14 @@ export async function tabNames(): Promise<TabNames> {
 export async function saveTabNames(names: TabNames) {
   const clean = cleanTabNames(names);
   await setSettings({ [TAB_NAMES]: Object.keys(clean).length ? JSON.stringify(clean) : null });
+}
+
+export async function auditKeepDays(): Promise<number | null> {
+  const db = await getDb();
+  const [row] = await db
+    .select()
+    .from(appSettings)
+    .where(inArray(appSettings.key, ["auditKeepDays"]));
+  const n = Number(row?.value);
+  return LOG_KEEP_CHOICES.some((c) => c.days === n) ? n : null;
 }

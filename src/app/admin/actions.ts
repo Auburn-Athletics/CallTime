@@ -33,6 +33,7 @@ import {
   saveTabNames,
   GAME_DAY_CONTACT_KEY,
 } from "@/lib/settings";
+import { LOG_KEEP_CHOICES } from "@/lib/settings-choices";
 import { WIDGETS, type WidgetId } from "@/lib/dashboard-prefs";
 import { MAX_TAB_NAME, TABS } from "@/lib/tab-names";
 import { checkSlack, removeSlackConnection, saveSlackConnection, savedSlackToken } from "@/lib/slack";
@@ -232,6 +233,21 @@ export async function saveLimitOffDates(_prev: Result, form: FormData): Promise<
   return { ok: ranges.length ? "Saved. Limits aren't enforced on those dates." : "Saved. Limits are enforced on every date." };
 }
 
+/** Admin settings › Activity: how long the activity log keeps entries. The nightly job removes older ones. */
+export async function saveAuditKeep(_prev: Result, form: FormData): Promise<Result> {
+  await requireRole("admin");
+  const raw = String(form.get("days") ?? "");
+  const choice = LOG_KEEP_CHOICES.find((c) => String(c.days ?? "all") === raw);
+  if (!choice) return { error: "Pick how long to keep the activity log." };
+  await setSettings({ auditKeepDays: choice.days == null ? null : String(choice.days) });
+  await audit(
+    "settings.activity_keep",
+    choice.days == null ? "The activity log keeps everything." : `The activity log keeps ${choice.label}; older entries are removed.`,
+  );
+  revalidatePath("/admin");
+  return { ok: choice.days == null ? "Saved. Nothing is removed." : `Saved. Entries older than ${choice.label} are removed each night.` };
+}
+
 /** Admin settings › Scheduling › Pay Period (moved from Payroll, 2026-11-14): how long pay periods are, and for weekly and 2-week ones, the first day of any of them. */
 export async function savePayPeriodStart(_prev: Result, form: FormData): Promise<Result> {
   await requirePower("payroll");
@@ -256,7 +272,7 @@ export async function saveUnitDollars(_prev: Result, form: FormData): Promise<Re
   const rounded = Math.round(dollars * 100) / 100;
   await setSettings({ [RULE_KEYS.unitDollars]: String(rounded) });
   forgetTimePrefs();
-  await audit("settings.kronos_unit", `One Kronos unit is now $${rounded.toFixed(2)}.`);
+  await audit("settings.kronos_unit", "Changed the dollars in one Kronos unit (the amount isn't kept in the log).");
   revalidatePath("/payroll", "layout");
   revalidatePath("/admin");
   return { ok: `Saved. One unit is now $${rounded.toFixed(2)}.` };
@@ -509,7 +525,10 @@ export async function saveEmailSender(_prev: Result, form: FormData): Promise<Re
   if (replies.length > 10) return { error: "Up to 10 addresses for replies." };
   const replyTo = replies.join(", ");
   await setSettings({ emailFromName: fromName || null, emailReplyTo: replyTo || null });
-  await audit("settings.email_sender", `Email now comes from "${fromName || "CallTime"}"${replyTo ? `, replies to ${replyTo}` : ""}.`);
+  await audit(
+    "settings.email_sender",
+    `Email now comes from "${fromName || "CallTime"}"${replyTo ? `, with ${replies.length === 1 ? "a reply address" : `${replies.length} reply addresses`}` : ""}.`,
+  );
   revalidatePath("/admin");
   return { ok: "Saved." };
 }
@@ -522,7 +541,7 @@ export async function saveFeedbackCopy(_prev: Result, form: FormData): Promise<R
   await setSettings({ feedbackCopyTo: to || null });
   await audit(
     "settings.feedback_copy",
-    to ? `Feedback and feature requests are now copied to ${to}.` : "Feedback and feature requests are no longer copied.",
+    to ? "Feedback and feature requests are now copied to an email address." : "Feedback and feature requests are no longer copied.",
   );
   revalidatePath("/admin");
   return { ok: to ? `Saved. Copies go to ${to}.` : "Saved. No copies." };

@@ -6,7 +6,7 @@ import { getDb } from "@/db";
 import { eventPayRates, events, positions } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import { inDepartment } from "@/lib/department";
-import { money, parseRate } from "@/lib/money";
+import { parseRate } from "@/lib/money";
 import { isAdmin, requirePower } from "@/lib/permissions";
 import { heldPositions, OWN_RATE } from "@/lib/payroll-rules";
 
@@ -51,17 +51,17 @@ export async function saveGamePay(_prev: Result, form: FormData): Promise<NonNul
     if ((had?.rateCents ?? null) === cents) continue;
     if (cents == null) {
       await db.delete(eventPayRates).where(and(eq(eventPayRates.eventId, eventId), eq(eventPayRates.positionId, positionId)));
-      said.push(`${names.get(positionId)} from ${money(had!.rateCents)} back to the usual rate`);
+      said.push(`${names.get(positionId)} back to the usual rate`);
     } else {
       await db
         .insert(eventPayRates)
         .values({ eventId, positionId, rateCents: cents })
         .onConflictDoUpdate({ target: [eventPayRates.eventId, eventPayRates.positionId], set: { rateCents: cents } });
-      said.push(`${names.get(positionId)} from ${had ? money(had.rateCents) : "the usual rate"} to ${money(cents)}`);
+      said.push(`${names.get(positionId)} set to its own rate for this game`);
     }
   }
   if (!said.length) return { ok: "Nothing changed." };
-  await audit("pay.game_rate", `Pay for This Game on ${game.title}: ${said.join(", ")}.`, { eventId });
+  await audit("pay.game_rate", `Pay for This Game on ${game.title}: ${said.join(", ")} (amounts aren't kept in the log).`, { eventId });
   revalidatePath("/", "layout");
   return { ok: "Saved the pay for this game." };
 }

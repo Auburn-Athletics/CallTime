@@ -4,7 +4,6 @@ import { getDb, type Db } from "@/db";
 import { appSettings, departmentMembers, people, personPositions, timePunches } from "@/db/schema";
 import { departmentForNew } from "@/lib/department";
 import { isAdmin, type Viewer } from "@/lib/permissions";
-import { money } from "@/lib/money";
 import { rateKinds, rateName, ratesOf } from "@/lib/pay";
 import { nowLocal } from "@/lib/time";
 
@@ -171,11 +170,11 @@ export const OWN_RATE = "You can't change the pay for a position you work yourse
 export const APPLY_TO_STAFF = "Only administrators can give a rate to everyone who already has the position.";
 
 type Rates = Parameters<typeof ratesOf>[0] & { tesRateCents?: number | null };
-const cents = (n: number | null | undefined) => (n == null ? "no rate" : money(n));
 
 /**
- * What changed between two sets of rates, for the activity log: "Digital from $12.50 to $14.00, VB from no rate to
- * $10.00". An hourly-only position's are "student" and "TES". Empty when nothing changed.
+ * Which rates changed between two sets of rates, for the activity log: "Digital, VB". An hourly-only position's are
+ * "student" and "TES". Names only: dollar amounts stay out of the log (Campus IT advice, Dec 4 2026). Empty when
+ * nothing changed.
  */
 export function rateChanges(before: Rates | null | undefined, after: Rates, hourlyOnly = false) {
   const pairs: [string, number | null | undefined, number | null | undefined][] = hourlyOnly
@@ -186,6 +185,6 @@ export function rateChanges(before: Rates | null | undefined, after: Rates, hour
     : rateKinds().map((k) => [rateName(k), ratesOf(before)[k], ratesOf(after)[k]]);
   return pairs
     .filter(([, a, b]) => (a ?? null) !== (b ?? null))
-    .map(([name, a, b]) => `${name} from ${cents(a)} to ${cents(b)}`)
+    .map(([name]) => name)
     .join(", ");
 }

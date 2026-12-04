@@ -180,6 +180,12 @@ const ENTRIES: SettingEntry[] = [
     words: "passkey touch id biometric two factor mfa 2-step authenticator app totp backup codes",
   },
   // Integration
+  {
+    title: "Activity Log Retention",
+    where: "Admin settings › Activity",
+    href: "/admin?section=activity#activity-keep",
+    words: "keep delete purge old entries audit log how long records",
+  },
   { title: "Weather", where: "Admin settings › Integration", href: A("integration", "weather"), words: "game day forecast city" },
   { title: "Matchup Preview", where: "Admin settings › Integration", href: A("integration", "matchup"), words: "espn school opponent record" },
   { title: "Slack", where: "Admin settings › Integration", href: A("integration", "slack"), words: "channels dashboard messages" },

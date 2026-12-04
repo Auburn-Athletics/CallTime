@@ -299,7 +299,7 @@ export async function confirmEmailChange(_prev: EmailChangeState, form: FormData
     if (isUniqueViolation(error)) return { error: EMAIL_TAKEN };
     throw error;
   }
-  await audit("person.email", `Changed their email from ${me.email ?? "none"} to ${latest.newEmail} (confirmed with a code).`, { personId: me.id });
+  await audit("person.email", "Changed their email address (confirmed with a code).", { personId: me.id });
   // The old email no longer signs in: warn it, in case this wasn't them.
   if (me.email)
     await sendEmail(

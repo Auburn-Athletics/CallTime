@@ -120,7 +120,7 @@ export async function savePositionAssignments(_prev: { error?: string; ok?: stri
     ...[...rates].flatMap(([pid, r]) => {
       const before = had.find((h) => h.positionId === pid);
       const changed = before && rateChanges(before, r);
-      return changed ? [`${names.get(pid)} ${changed}`] : [];
+      return changed ? [`${names.get(pid)}: ${changed} rate changed`] : [];
     }),
     ...positionIds.filter((pid) => !had.some((h) => h.positionId === pid)).map((pid) => `added ${names.get(pid)}`),
     ...had.filter((h) => !kept.has(h.positionId)).map((h) => `removed ${names.get(h.positionId)}`),

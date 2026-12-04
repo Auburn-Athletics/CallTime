@@ -533,6 +533,13 @@
       "when": 1792941901100,
       "tag": "0075_dec1_list",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1792942001100,
+      "tag": "0076_activity_log_redaction",
+      "breakpoints": true
     }
   ]
 }

@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { addShift, removeShift, updateShiftTimes } from "@/app/actions";
 import { ActivityList } from "@/components/activity-list";
 import { CrewPicker, type CrewHours } from "@/components/crew-picker";
-import { listAudit } from "@/lib/audit";
+import { isPayAction, listAudit } from "@/lib/audit";
 import { personLimit, weeklyLimits } from "@/lib/settings";
 import { CoverageBar, PageHeader, SeenEye, ShiftTag, ShowTypeChip } from "@/components/ui";
 import {
@@ -92,7 +92,11 @@ export default async function EventPage({
   const lateOf = await Promise.all(crews.map((crew) => lateByPosition(crew)));
   const onShowOf = await Promise.all(crews.map((crew) => onShowByPosition(crew)));
   // Who changed this game: crews, publishing, releases and pickups.
-  const history = await listAudit({ eventIds: [...new Set([event.groupId ?? event.id, ...crews.map((c) => c.id)])], limit: 50 });
+  // Pay entries stay with people who may see pay: a scheduler reads this too (Campus IT advice, Dec 4 2026).
+  const mayPayEntries = can(viewer, "payroll");
+  const history = (await listAudit({ eventIds: [...new Set([event.groupId ?? event.id, ...crews.map((c) => c.id)])], limit: 50 })).filter(
+    (e) => mayPayEntries || !isPayAction(e.action),
+  );
   const canGame = crews.every((crew) => canManageGames(viewer, crew.showTypeId));
   // Pay for This Game (Jake, 2026-10-29): administrators (and roles with Payroll and Reports) set a different rate per position.
   const mayPay = can(viewer, "payroll");

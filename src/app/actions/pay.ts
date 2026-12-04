@@ -40,11 +40,11 @@ export async function setPositionRate(_prev: { error?: string; ok?: string } | n
       ? await applyHourlyOnly(tx, positionId, rates)
       : (await tx.update(personPositions).set(rates).where(eq(personPositions.positionId, positionId)).returning()).length;
   });
-  // The rates before and after, so the activity log shows exactly what changed.
+  // Which rates changed, never the dollar amounts (Campus IT advice, Dec 4 2026: keep pay out of the activity log).
   const changed = rateChanges(position, rates, position.hourlyOnly);
   await audit(
     "rates.changed",
-    `Changed ${position.name}'s pay rates${changed ? `: ${changed}` : " (no amounts changed)"}${updated ? `, and gave them to ${updated} ${updated === 1 ? "person" : "people"} with the position` : ""}.`,
+    `Changed ${position.name}'s pay rates${changed ? `: ${changed} (amounts aren't kept in the log)` : " (no amounts changed)"}${updated ? `, and gave them to ${updated} ${updated === 1 ? "person" : "people"} with the position` : ""}.`,
   );
   revalidatePath("/", "layout");
   return { ok: updated ? `Saved, and updated ${updated} ${updated === 1 ? "person" : "people"}.` : "Saved." };
