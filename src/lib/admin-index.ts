@@ -183,7 +183,7 @@ const ENTRIES: SettingEntry[] = [
   {
     title: "Activity Log Retention",
     where: "Admin settings › Activity",
-    href: "/admin?section=activity",
+    href: "/admin?section=activity#activity-keep",
     words: "keep delete purge old entries audit log how long records",
   },
   { title: "Weather", where: "Admin settings › Integration", href: A("integration", "weather"), words: "game day forecast city" },

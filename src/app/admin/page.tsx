@@ -296,7 +296,7 @@ async function ActivitySection() {
         <button className="btn-secondary">Search</button>
       </form>
       <ActivityList entries={recent} byDay />
-      <div className="border-t border-slate-100 px-5 py-4">
+      <div id="activity-keep" className="scroll-mt-4 border-t border-slate-100 px-5 py-4">
         <ActivityKeepForm days={keepDays} />
       </div>
       <div className="flex items-baseline justify-between gap-3 border-t border-slate-100 px-5 py-3">
