@@ -62,7 +62,10 @@ export default function CookiesPage() {
           </tr>
           <tr>
             <td>calltime-theme (browser storage)</td>
-            <td>Remembers whether you picked Light or Dark in Profile › Appearance.</td>
+            <td>
+              Remembers whether you picked Light or Dark in Profile › Accessibility Settings. When you are signed in, your saved choice is copied
+              here.
+            </td>
             <td>Until you clear your browser data</td>
           </tr>
           <tr>

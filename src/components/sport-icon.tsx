@@ -33,10 +33,10 @@ export function SportIcon({ sport, className = "h-4 w-4" }: { sport: SportDef | 
       strokeWidth={1.8}
       strokeLinecap="round"
       strokeLinejoin="round"
-      role="img"
-      aria-label={sport.label}
+      // Decorative (Dec 7 list, Jake: screen readers read duplicates): the sport's name is always written beside it.
+      aria-hidden="true"
+      focusable="false"
     >
-      <title>{sport.label}</title>
       <path d={d} />
     </svg>
   );

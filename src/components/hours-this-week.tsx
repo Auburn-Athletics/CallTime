@@ -32,7 +32,7 @@ export function HoursThisWeek({ scheduled, limit }: { scheduled: number; limit: 
           role="progressbar"
           aria-valuemin={0}
           aria-valuemax={limit}
-          aria-valuenow={Math.round(scheduled * 10) / 10}
+          aria-valuenow={Math.round(scheduled * 100) / 100}
           aria-label="Scheduled hours this week"
         >
           <div className={`h-full rounded-full ${bar}`} style={{ width: `${pct}%` }} />

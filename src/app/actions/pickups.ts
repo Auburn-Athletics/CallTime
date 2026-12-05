@@ -141,13 +141,16 @@ async function declineRequests(reqs: PickupRequest[], why: string) {
         eq(pickupRequests.status, "pending"),
       ),
     );
-  for (const r of reqs) {
-    const shift = await requestShift(r);
-    await notify(r.personId, "changed", {
-      subject: "Shift pickup not approved",
-      text: shift ? `Your request to pick up ${shiftLine(shift)} wasn't approved: ${why}` : `Your shift pickup request wasn't approved: ${why}`,
-    });
-  }
+  // Everyone is told at once instead of one after another (Dec 7 list, Jake: approvals took too long).
+  await Promise.all(
+    reqs.map(async (r) => {
+      const shift = await requestShift(r);
+      await notify(r.personId, "changed", {
+        subject: "Shift pickup not approved",
+        text: shift ? `Your request to pick up ${shiftLine(shift)} wasn't approved: ${why}` : `Your shift pickup request wasn't approved: ${why}`,
+      });
+    }),
+  );
 }
 
 /**
@@ -160,8 +163,8 @@ async function declineRequests(reqs: PickupRequest[], why: string) {
 export async function approvePickup(_prev: ClockResult, form: FormData): Promise<ClockResult> {
   const me = await requirePower("requests");
   const db = await getDb();
-  await requireRequestHere(form);
-  const cant = await cantDecide(me, id.safeParse(form.get("id")).data ?? 0);
+  // The two checks don't depend on each other, so they run together (Dec 7 list, Jake: approvals took too long).
+  const [, cant] = await Promise.all([requireRequestHere(form), cantDecide(me, id.safeParse(form.get("id")).data ?? 0)]);
   if (cant) return { error: cant };
   // Claimed first, so two approvals at once (a double tap, or two admins) can't both fill a spot.
   // It goes back to pending if it can't be approved after all.
@@ -215,23 +218,27 @@ async function approveClaimedPickup(req: PickupRequest, auto = false): Promise<N
       return taken;
     });
     if (!taken) return { error: "That shift was taken back or already filled." };
-    await db
-      .update(shiftReleases)
-      .set({ outcome: "picked_up", pickedUpById: person.id, endedAt: now })
-      .where(and(eq(shiftReleases.shiftId, shift.id), isNull(shiftReleases.outcome)));
     line = shiftLine(shift);
-    await audit("shift.picked_up", `${said} ${person.name} picking up ${shift.releasedByName}'s released shift: ${line}.`, {
-      eventId: shift.eventId,
-      personId: person.id,
-    });
-    await notify(shift.personId!, "changed", {
-      subject: "Your released shift was picked up",
-      text: `${person.name} picked up ${line}. It's off your schedule, and you're marked unavailable for that time.`,
-    });
-    others = await db
-      .select()
-      .from(pickupRequests)
-      .where(and(eq(pickupRequests.shiftId, shift.id), eq(pickupRequests.status, "pending"), ne(pickupRequests.id, req.id)));
+    // The record, the log, the releaser's notice and the list of other askers don't wait on each other.
+    const [, , , rest] = await Promise.all([
+      db
+        .update(shiftReleases)
+        .set({ outcome: "picked_up", pickedUpById: person.id, endedAt: now })
+        .where(and(eq(shiftReleases.shiftId, shift.id), isNull(shiftReleases.outcome))),
+      audit("shift.picked_up", `${said} ${person.name} picking up ${shift.releasedByName}'s released shift: ${line}.`, {
+        eventId: shift.eventId,
+        personId: person.id,
+      }),
+      notify(shift.personId!, "changed", {
+        subject: "Your released shift was picked up",
+        text: `${person.name} picked up ${line}. It's off your schedule, and you're marked unavailable for that time.`,
+      }),
+      db
+        .select()
+        .from(pickupRequests)
+        .where(and(eq(pickupRequests.shiftId, shift.id), eq(pickupRequests.status, "pending"), ne(pickupRequests.id, req.id))),
+    ]);
+    others = rest;
   } else {
     // A pickup can be approved automatically for an employee working in another department.
     const event = await getEvent(req.eventId, { anyDepartment: true });
@@ -267,8 +274,10 @@ async function approveClaimedPickup(req: PickupRequest, auto = false): Promise<N
               ),
             );
   }
-  await notify(person.id, "changed", { subject: "Shift pickup approved", text: `You're on ${line}. It's on your schedule.` });
-  await declineRequests(others, "someone else was approved for it.");
+  await Promise.all([
+    notify(person.id, "changed", { subject: "Shift pickup approved", text: `You're on ${line}. It's on your schedule.` }),
+    declineRequests(others, "someone else was approved for it."),
+  ]);
   revalidatePath("/", "layout");
   return { ok: `Approved. ${person.firstName} ${person.lastName} is on ${line}.` };
 }

@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { deletePositionShifts, saveCrew } from "@/app/actions";
 import type { Eligible, LateEligible, OnShowEligible } from "@/lib/data";
-import { formatTime } from "@/lib/time";
+import { formatHours, formatTime } from "@/lib/time";
 import { Avatar, SeenEye } from "./ui";
 import { ShiftMenu } from "./shift-history";
 
@@ -15,7 +15,7 @@ const MAX_OPEN = 100;
 
 export type CrewHours = Record<number, { week: number; limit: number | null }>;
 
-const hrs = (h: number) => `${Math.round(h * 10) / 10}h`;
+const hrs = (h: number) => `${formatHours(h)}h`;
 
 /**
  * The pop-up a scheduler opens on a position, laid out like Humanity's: Who is
@@ -97,6 +97,8 @@ export function CrewPicker({
   const minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
   const shiftHours = call && end ? ((minutes(end) - minutes(call) + 1440) % 1440 || 1440) / 60 : 0;
   const [round, setRound] = useState(0);
+  // Publish without telling anyone (Dec 7 list, Jake).
+  const [quiet, setQuiet] = useState(false);
   // The message from Update or Publish shows until the picker is closed and opened again.
   const [sentRound, setSentRound] = useState(-1);
   // Update and Publish close the picker once they save (Jake, 2026-10-13).
@@ -190,7 +192,7 @@ export function CrewPicker({
           <span className={`time ${over ? "font-medium text-amber-700" : "text-slate-500"}`} title="Hours scheduled this week">
             {h.limit != null ? (
               <>
-                {Math.round(h.week * 10) / 10} of {h.limit} hrs this week
+                {formatHours(h.week)} of {h.limit} hrs this week
               </>
             ) : (
               <>{hrs(h.week)} this week</>
@@ -416,9 +418,22 @@ export function CrewPicker({
               )}
             </div>
             {canPublish && (
-              <p className="mt-2 rounded-lg bg-amber-50 px-3 py-1.5 text-xs text-amber-900" role="note">
-                <strong>Publish Will Notify the Crew.</strong> Everyone on this shift is told by email and push. Update saves quietly.
-              </p>
+              <div className="mt-2 space-y-1.5 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900" role="note">
+                <p>
+                  <strong>
+                    {quiet
+                      ? "No one will be notified."
+                      : `This will notify ${picked.length} ${picked.length === 1 ? "person" : "people"}${openNumber ? `, plus qualified people about ${openNumber} open ${openNumber === 1 ? "shift" : "shifts"}` : ""}.`}
+                  </strong>{" "}
+                  {quiet
+                    ? "Publish shows the shifts on My Schedule without an email or push."
+                    : "Publish sends them an email and push. Update saves quietly."}
+                </p>
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" name="notify" value="off" checked={quiet} onChange={(e) => setQuiet(e.target.checked)} />
+                  Don&rsquo;t Notify When Publishing
+                </label>
+              </div>
             )}
             <p className="mt-2 text-xs text-slate-500">
               {deleting

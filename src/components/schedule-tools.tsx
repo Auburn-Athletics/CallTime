@@ -31,6 +31,7 @@ type Mode = "day" | "week" | "month";
 const pad = (n: number) => String(n).padStart(2, "0");
 /** The last day of the month `day` is in. */
 const monthEnd = (day: string) => new Date(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)), 0)).toISOString().slice(0, 10);
+const addDaysKey = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const monthName = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString(dateLocale(), { month: "long", timeZone: "UTC" });
 const sundayOf = weekStart;
 const short = (d: string) =>
@@ -699,6 +700,8 @@ function PublishDialog({
   // Games and positions left out of this publish (Nov 30 list, Jake): the list under the dates lets them be unchecked.
   const [skipped, setSkipped] = useState<Set<string>>(new Set());
   const [note, setNote] = useState("");
+  // Publish without notifying anyone (Dec 7 list, Jake).
+  const [quiet, setQuiet] = useState(false);
   const [asking, startAsking] = useTransition();
   const [asked, setAsked] = useState(false);
   const valid = !!from && !!last && last >= from;
@@ -715,10 +718,13 @@ function PublishDialog({
     };
   }, []);
   const month = { from: `${initialFrom.slice(0, 7)}-01`, to: monthEnd(initialFrom) };
+  // The week runs Sunday to Saturday around the first date on screen.
+  const weekFrom = addDaysKey(initialFrom, -new Date(`${initialFrom}T00:00:00Z`).getUTCDay());
   const presets = [
+    { label: "One Day", from: initialFrom, to: initialFrom },
+    { label: "Current Week", from: weekFrom, to: addDaysKey(weekFrom, 6) },
+    { label: `Current Month (${monthName(initialFrom)})`, from: month.from, to: month.to },
     { label: "Dates on Screen", from: initialFrom, to: initialTo },
-    { label: `All of ${monthName(initialFrom)}`, from: month.from, to: month.to },
-    { label: "One Day", from, to: from },
     ...(ahead ? [{ label: `Everything Unpublished (through ${shortDay(ahead.to)})`, from: ahead.from, to: ahead.to }] : []),
   ];
 
@@ -740,6 +746,9 @@ function PublishDialog({
   const items = preview?.items ?? [];
   const chosen = items.filter((i) => !skipped.has(i.key));
   const chosenShifts = chosen.reduce((n, i) => n + i.shiftIds.length, 0);
+  // How many different people the notification reaches, and how many open spots would go out to qualified people.
+  const notifyPeople = new Set(chosen.flatMap((i) => i.personIds)).size;
+  const notifyOpen = chosen.reduce((n, i) => n + i.openSpots, 0);
   const toggle = (key: string) =>
     setSkipped((prev) => {
       const next = new Set(prev);
@@ -756,14 +765,16 @@ function PublishDialog({
     });
   const run = () =>
     startTransition(async () => {
-      const r = await publishSchedule({ from, to: end, exclude: items.filter((i) => skipped.has(i.key)).flatMap((i) => i.shiftIds) });
+      const r = await publishSchedule({ from, to: end, exclude: items.filter((i) => skipped.has(i.key)).flatMap((i) => i.shiftIds), notify: !quiet });
       if (r.shifts > 0) celebrate("onair");
       const text =
         r.shifts === 0
           ? "Nothing new to publish."
-          : `Published ${r.shifts} ${r.shifts === 1 ? "shift" : "shifts"} and notified ${r.people} ${r.people === 1 ? "person" : "people"}${
-              r.openNotified ? `, and told ${r.openNotified} qualified ${r.openNotified === 1 ? "person" : "people"} about open shifts` : ""
-            }${r.emailed ? ` (${r.emailed} by email)` : ""}.`;
+          : r.quiet
+            ? `Published ${r.shifts} ${r.shifts === 1 ? "shift" : "shifts"} without notifying anyone.`
+            : `Published ${r.shifts} ${r.shifts === 1 ? "shift" : "shifts"} and notified ${r.people} ${r.people === 1 ? "person" : "people"}${
+                r.openNotified ? `, and told ${r.openNotified} qualified ${r.openNotified === 1 ? "person" : "people"} about open shifts` : ""
+              }${r.emailed ? ` (${r.emailed} by email)` : ""}.`;
       setResult(text);
       router.refresh();
       // Done: close and confirm, instead of leaving the dialog open on "Publishing…" (Nov 27 list, Jake).
@@ -891,12 +902,20 @@ function PublishDialog({
             {result}
           </p>
         )}
-        {/* This Will Notify the Crew (Dec 1 list, Jake): said plainly right before the Publish button. */}
+        {/* This Will Notify XX People (Dec 7 list, Jake), with a Don't Notify choice. */}
         {valid && !result && chosenShifts > 0 && (
-          <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900" role="note">
-            <strong>This Will Notify the Crew.</strong> Publishing sends everyone on the selected shifts a notification by email and push, and tells
-            qualified people about any open shifts. Uncheck anything you aren&rsquo;t ready to share.
-          </p>
+          <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900" role="note">
+            <p>
+              <strong>{quiet ? "No one will be notified." : `This will notify ${notifyPeople} ${notifyPeople === 1 ? "person" : "people"}.`}</strong>{" "}
+              {quiet
+                ? "The shifts go live on My Schedule, but no email or push is sent."
+                : `Each gets an email and push about their shifts${notifyOpen ? `, and qualified people hear about ${notifyOpen} open ${notifyOpen === 1 ? "spot" : "spots"}` : ""}. Uncheck anything you aren’t ready to share.`}
+            </p>
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={quiet} onChange={(e) => setQuiet(e.target.checked)} />
+              Don&rsquo;t Notify Anyone
+            </label>
+          </div>
         )}
       </div>
       <div className="flex justify-end gap-2 border-t border-slate-100 px-5 py-3">
@@ -904,7 +923,11 @@ function PublishDialog({
           {result ? "Done" : "Cancel"}
         </button>
         <button type="button" className="btn-primary" disabled={!valid || pending || !chosenShifts} data-pending={pending} onClick={run}>
-          {pending ? "Publishing…" : chosenShifts ? `Publish ${chosenShifts} ${chosenShifts === 1 ? "Shift" : "Shifts"}` : "Publish"}
+          {pending
+            ? "Publishing…"
+            : chosenShifts
+              ? `Publish ${chosenShifts} ${chosenShifts === 1 ? "Shift" : "Shifts"}${quiet ? " Quietly" : ""}`
+              : "Publish"}
         </button>
       </div>
     </Dialog>

@@ -1,9 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 
-const pad = (n: number) => String(n).padStart(2, "0");
+import { timerText, useTimer } from "./use-timer";
+
 const seconds = (local: string) => Date.parse(`${local.replace(" ", "T")}Z`) / 1000;
 
 /**
@@ -13,23 +14,18 @@ const seconds = (local: string) => Date.parse(`${local.replace(" ", "T")}Z`) / 1
 export function Countdown({ now, to, className = "" }: { now: string; to: string; className?: string }) {
   const router = useRouter();
   const total = Math.max(0, Math.round(seconds(to) - seconds(now)));
-  const [start] = useState(() => Date.now());
-  const [gone, setGone] = useState(0);
+  // Ticks as the person chose in Profile › Accessibility Settings (Live, Calm, Paused or Hidden); the page still moves on at zero.
+  const t = useTimer(total, -1);
   useEffect(() => {
-    const id = setInterval(() => setGone(Math.floor((Date.now() - start) / 1000)), 1000);
-    return () => clearInterval(id);
-  }, [start]);
-  const left = Math.max(0, total - gone);
-  useEffect(() => {
-    if (total > 0 && left === 0) router.refresh();
-  }, [left, total, router]);
-  const d = Math.floor(left / 86400);
-  const h = Math.floor((left % 86400) / 3600);
-  const m = Math.floor((left % 3600) / 60);
-  const text = d > 0 ? `${d}d ${h}h ${pad(m)}m` : `${pad(h)}:${pad(m)}:${pad(left % 60)}`;
+    if (total <= 0) return;
+    const id = setTimeout(() => router.refresh(), Math.max(0, t.read()) * 1000 + 500);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [total, router]);
+  if (t.hidden) return <span className={className}>Timer hidden</span>;
   return (
     <span className={`tabular-nums ${className}`} role="timer" aria-live="off">
-      {text}
+      {timerText(t.seconds, t.calm, "countdown")}
     </span>
   );
 }

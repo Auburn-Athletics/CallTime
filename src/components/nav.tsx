@@ -73,6 +73,19 @@ const employeeItems = (): Item[] => [
 ];
 
 /**
+ * An employee's tabs (Dec 7 list, Jake: the Leave tab was wrong for employees with added permissions). Everyone gets their own
+ * Leave tab; someone whose role may Approve Leave gets the Leave page that approves it instead (it has their own requests
+ * too), and a role with Time Clock, Payroll or Reports gets those tabs, so the sidebar and the phone's tab bar match
+ * what the person is allowed to open.
+ */
+function employeeTabs(powers: string[]): Item[] {
+  const own = employeeItems();
+  const extra = ITEMS.filter((i) => !!i.power && powers.includes(i.power) && i.href !== "/leave");
+  const tabs = own.map((i) => (i.href === "/my/leave" && powers.includes("leave") ? ITEMS[3] : i));
+  return [...tabs, ...extra];
+}
+
+/**
  * A My schedule link (/my/<token>/…) that isn't this person's own: no tabs, as when signed out. Their own tabs use the
  * plain /my, /my/leave and /my/availability addresses (Jake, 2026-11-26), so the private link stays out of the address bar.
  */
@@ -149,7 +162,7 @@ export function Nav({
   };
   const items = (
     me.role === "employee"
-      ? employeeItems().filter((i) => !hidden.some((h) => h !== "/" && i.href.endsWith(h)))
+      ? employeeTabs(me.powers ?? []).filter((i) => !hidden.some((h) => h !== "/" && i.href.endsWith(h)))
       : ITEMS.filter((i) => (RANK[me.role] >= RANK[i.min] || (!!i.power && !!me.powers?.includes(i.power))) && !hidden.includes(i.href)).flatMap(
           (i) =>
             i.href === "/" && me.myShifts

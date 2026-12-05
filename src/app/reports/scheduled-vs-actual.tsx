@@ -7,9 +7,9 @@ import { money } from "@/lib/money";
 import { payFor, paysNothing } from "@/lib/pay";
 import { workedHours } from "@/lib/clock";
 import { features } from "@/lib/features";
-import { formatShortDay, formatTime, nowLocal } from "@/lib/time";
+import { formatHours, formatShortDay, formatTime, nowLocal } from "@/lib/time";
 
-const hrs = (h: number) => h.toFixed(2);
+const hrs = formatHours;
 const signed = (h: number) => (Math.abs(h) < 0.005 ? "0.00" : `${h > 0 ? "+" : "−"}${Math.abs(h).toFixed(2)}`);
 const signedMoney = (c: number) => (c === 0 ? "$0.00" : `${c > 0 ? "+" : "−"}${money(Math.abs(c))}`);
 const payTone = (c: number) => (c === 0 ? "text-slate-600" : c > 0 ? "text-amber-800" : "text-sky-800");

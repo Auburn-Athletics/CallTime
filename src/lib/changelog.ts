@@ -9,6 +9,21 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-12-07",
+    for: "all",
+    text: "Accessibility Settings on Profile: each person picks their own Text Size, High Contrast, Dark Mode, Reduced Motion and how ticking timers behave (Live, Calm, Paused or Hidden), and the choices follow them to every device. Disabled buttons are easier to read, icon buttons are at least 24 by 24 pixels, form errors are tied to the box they are about, screen readers no longer read the same words twice, and the phone's bottom tab bar no longer covers what you are tabbing to. Every timer on the Dashboard, the next-game card and the Clock In button now reads the same way (1:02:05), and each can be paused.",
+  },
+  {
+    date: "2026-12-07",
+    for: "admin",
+    text: "Publish says how many people it will notify, and has Don't Notify to publish quietly (the crew picker too). Its quick picks are One Day, Current Week, Current Month and Everything Unpublished. Approving a released shift or an open shift request is quicker. Weekly hour limits are now enforced in bulk edit, Copy Crew and changing a shift's times, and hours read the same on every page. A role with Approve Leave, Time Clock, Payroll or Reports gets those tabs on the sidebar and the phone's tab bar.",
+  },
+  {
+    date: "2026-12-07",
+    for: "employee",
+    text: "My Schedule keeps a shift under Waiting for Clock-Out or Approval until you have clocked out and an administrator has approved it; only then does it move to Past Shifts. You can cancel a leave request that is still waiting from the Leave tab.",
+  },
+  {
     date: "2026-12-04",
     for: "admin",
     text: "The Activity log no longer records dollar amounts or email addresses, and a game's History hides pay entries from schedulers. Admin settings › Activity has a Keep the activity log for setting (keep everything, or 1, 2, 3 or 5 years); older entries are removed each night.",

@@ -2,7 +2,12 @@
 // after approving. Skipped for anyone with Reduce Motion on (globals.css hides .celebrate too).
 
 export function celebrate(kind: "onair" | "check") {
-  if (typeof window === "undefined" || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  if (
+    typeof window === "undefined" ||
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ||
+    document.documentElement.dataset.motion === "reduce"
+  )
+    return;
   const layer = document.createElement("div");
   layer.className = "celebrate";
   layer.setAttribute("aria-hidden", "true");

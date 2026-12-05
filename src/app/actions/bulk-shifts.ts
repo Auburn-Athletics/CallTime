@@ -8,7 +8,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { positions, shifts } from "@/db/schema";
-import { getEvents, listPeople, type EventWithShifts, type ShiftRow } from "@/lib/data";
+import { getEvents, listPeople, overHourLimit, type EventWithShifts, type ShiftRow } from "@/lib/data";
 import { audit } from "@/lib/audit";
 import { canSchedule, requireRole, staffShiftCheck } from "@/lib/permissions";
 import { notify } from "@/lib/notify";
@@ -148,6 +148,17 @@ export async function bulkEditShifts(raw: BulkEditInput): Promise<{ ok?: string;
       .limit(1);
     if (other) return { error: `${nameOf(p.personId!, roster)} already works another shift during ${p.event.title}.` };
   }
+
+  // Weekly hour limits hold here too (Dec 7 list, Jake): nobody is put over theirs by a bulk edit.
+  const tooMany = await overHourLimit(
+    placed.map((p) => ({
+      personId: p.personId!,
+      startsAt: p.startsAt,
+      endsAt: p.endsAt,
+      was: p.personId === p.shift.personId ? { startsAt: p.shift.startsAt, endsAt: p.shift.endsAt } : undefined,
+    })),
+  );
+  if (tooMany.length) return { error: `Not saved. This would put ${tooMany.join(", ")} over their weekly hour limit.` };
 
   // Save it all together, or nothing.
   const told: { personId: number; title: string; positionName: string; startsAt: string; endsAt: string }[] = [];

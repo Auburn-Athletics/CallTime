@@ -7,12 +7,10 @@ import { PunchForm } from "./punch-form";
 import type { Punch } from "@/lib/data";
 import { formatDay, formatTime, hoursBetween, toInputValue } from "@/lib/time";
 import { rules } from "@/lib/rules";
+import { hoursMinutesText } from "@/lib/duration";
 
 /** Hours as h:mm, the same way the Dashboard's timer reads (Nov 27 list, Jake: it said 1:15:59 here 1.27h). */
-export const hours = (n: number) => {
-  const minutes = Math.round(n * 60);
-  return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
-};
+export const hours = (n: number) => hoursMinutesText(n * 60);
 
 /** Minutes late against the shift's start, when more than the grace period (Admin settings › Scheduling › Late Clock-Ins). */
 export function lateBy(p: Punch) {

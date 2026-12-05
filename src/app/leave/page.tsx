@@ -7,7 +7,7 @@ import { RequestLeave } from "@/components/leave-request";
 import { Avatar, Empty, PageHeader } from "@/components/ui";
 import { listLeave, listPeople, type LeaveRow } from "@/lib/data";
 import { formatDay, formatShortDay, formatTime, today } from "@/lib/time";
-import { can, requirePage } from "@/lib/permissions";
+import { can, requirePage, viewer } from "@/lib/permissions";
 import { features } from "@/lib/features";
 import { redirect } from "next/navigation";
 
@@ -27,7 +27,9 @@ const range = (r: LeaveRow) =>
 export default async function LeavePage() {
   // Administrators, and added roles with Approve Leave (Jake, 2026-10-21), decide requests.
   // The reason someone gave is for whoever approves it: schedulers see the dates (walkthrough, 2026-11-13).
-  const me = await requirePage("scheduler");
+  // Employees whose added role may Approve Leave open it too (Dec 7 list, Jake); everyone else below a scheduler goes to My Leave.
+  const viewing = await viewer();
+  const me = can(viewing, "leave") && viewing ? viewing : await requirePage("scheduler");
   const admin = can(me, "leave");
   // The department can turn the Leave tab off (Admin settings › Scheduling, Jake 2026-10-21).
   if (!features().leave) redirect("/");
@@ -64,7 +66,7 @@ export default async function LeavePage() {
           <ul className="space-y-3">
             {pending.map((r) => (
               <LeaveCard key={r.id} r={r} showNotes={admin || r.personId === me.id}>
-                {!admin && <CancelLeave id={r.id} approved={false} />}
+                {(!admin || r.personId === me.id) && <CancelLeave id={r.id} approved={false} />}
                 {admin && (
                   <>
                     <ToastForm action={denyLeave} message="Leave denied.">
@@ -91,7 +93,7 @@ export default async function LeavePage() {
           <ul className="space-y-3">
             {approved.map((r) => (
               <LeaveCard key={r.id} r={r} showNotes={admin || r.personId === me.id}>
-                {!admin && <CancelLeave id={r.id} approved />}
+                {(!admin || r.personId === me.id) && <CancelLeave id={r.id} approved />}
                 {admin && (
                   <>
                     <form action={denyLeave}>

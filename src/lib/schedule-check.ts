@@ -8,7 +8,7 @@ import { listCertifications } from "@/lib/certifications";
 import { paysNothing } from "@/lib/pay";
 import { certCurrent, worksAt } from "@/lib/people";
 import { personLimit, weeklyLimits } from "@/lib/settings";
-import { addDays, formatShortDay, formatTime, hoursBetween, nowLocal, weekStart } from "@/lib/time";
+import { addDays, formatHours, formatShortDay, formatTime, hoursBetween, nowLocal, weekStart } from "@/lib/time";
 import type { CheckIssue } from "@/lib/check-kinds";
 
 /**
@@ -117,7 +117,7 @@ export async function checkSchedule(from: string, to: string, showTypeIds?: Set<
     issues.push({
       kind: "hours",
       when: `${week} 00:00:00`,
-      text: `${who.name}: ${Math.round(hours * 10) / 10} hours the week of ${formatShortDay(`${week} 00:00:00`)}, limit ${limit}`,
+      text: `${who.name}: ${formatHours(hours)} hours the week of ${formatShortDay(`${week} 00:00:00`)}, limit ${limit}`,
     });
   }
 

@@ -6,23 +6,11 @@ import { clockIn, clockOut, takeBreak } from "@/app/actions";
 import type { ClockState } from "@/lib/data";
 import { formatDay, formatShortDay, formatTime } from "@/lib/time";
 import { opensInText } from "@/lib/opens-in";
+import { clockText } from "@/lib/duration";
+import { TimerControls, timerText, useTimer } from "@/components/use-timer";
 
-const pad = (n: number) => String(n).padStart(2, "0");
-const clock = (s: number) => `${Math.floor(s / 3600)}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`;
+const clock = clockText;
 const secondsBetween = (a: string, b: string) => (Date.parse(`${b.replace(" ", "T")}Z`) - Date.parse(`${a.replace(" ", "T")}Z`)) / 1000;
-
-/** Seconds on the clock, counting up from what the server said when the page loaded (standing still while `paused`). */
-function useElapsed(start: number, paused = false) {
-  const [elapsed, setElapsed] = useState(start);
-  useEffect(() => {
-    setElapsed(start);
-    if (paused) return;
-    const t0 = Date.now();
-    const id = setInterval(() => setElapsed(start + Math.floor((Date.now() - t0) / 1000)), 1000);
-    return () => clearInterval(id);
-  }, [start, paused]);
-  return elapsed;
-}
 
 function Notice({ state }: { state: { error?: string; ok?: string } | null }) {
   if (state?.error)
@@ -69,7 +57,12 @@ export function ClockCard({
 
 function OnTheClock({ open, token }: { open: NonNullable<ClockState["open"]>; token?: string }) {
   const onBreak = !!open.onBreakSince;
-  const elapsed = useElapsed(open.elapsedSeconds, onBreak);
+  // Counts up from what the server said when the page loaded, standing still on a break, as the person chose in
+  // Profile › Accessibility Settings (Live, Calm, Paused or Hidden); each timer can also be paused here.
+  const timer = useTimer(open.elapsedSeconds, 1, onBreak);
+  const elapsed = timer.seconds;
+  // What the confirmation says is the real time worked at the moment it opened, even if the display is paused or hidden.
+  const [workedAtClockOut, setWorkedAtClockOut] = useState(open.elapsedSeconds);
   const [result, action, pending] = useActionState(clockOut, null);
   const [breakResult, breakAction, breakPending] = useActionState(takeBreak, null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -95,8 +88,8 @@ function OnTheClock({ open, token }: { open: NonNullable<ClockState["open"]>; to
           )}
           {open.missedShift && (
             <p className="mt-2 text-sm font-medium text-[#fcd34d]" role="status">
-              Your shift ({open.missedShift}) has started, but this clock-in isn&rsquo;t for it. Clock out, then clock in for your
-              shift, or ask a scheduler to fix it on Time Clock.
+              Your shift ({open.missedShift}) has started, but this clock-in isn&rsquo;t for it. Clock out, then clock in for your shift, or ask a
+              scheduler to fix it on Time Clock.
             </p>
           )}
           <p className="on-dark-muted mt-1.5 text-sm">
@@ -114,10 +107,15 @@ function OnTheClock({ open, token }: { open: NonNullable<ClockState["open"]>; to
           </p>
         </div>
         <div className="text-right">
-          <span className={`score-digits block text-3xl sm:text-4xl ${onBreak ? "opacity-60" : ""}`} aria-label="Time worked" role="timer">
-            {clock(elapsed)}
-          </span>
+          {timer.hidden ? (
+            <span className="score-digits block text-xl sm:text-2xl">Timer hidden</span>
+          ) : (
+            <span className={`score-digits block text-3xl sm:text-4xl ${onBreak ? "opacity-60" : ""}`} aria-label="Time worked" role="timer">
+              {timerText(elapsed, timer.calm)}
+            </span>
+          )}
           <span className="on-dark-muted text-xs font-semibold">{onBreak ? "worked before the break" : "worked so far"}</span>
+          {!onBreak && <TimerControls t={timer} className="on-dark-muted mt-1 block" />}
         </div>
       </div>
       {total > 0 && (
@@ -139,7 +137,10 @@ function OnTheClock({ open, token }: { open: NonNullable<ClockState["open"]>; to
         <button
           type="button"
           className="btn min-w-40 flex-1 border border-[#fca5a5] bg-transparent text-white hover:bg-[rgb(220_38_38/0.35)] sm:flex-none"
-          onClick={() => dialog.current?.showModal()}
+          onClick={() => {
+            setWorkedAtClockOut(onBreak ? open.elapsedSeconds : timer.read());
+            dialog.current?.showModal();
+          }}
         >
           Clock Out
         </button>
@@ -157,7 +158,7 @@ function OnTheClock({ open, token }: { open: NonNullable<ClockState["open"]>; to
           {token && <input type="hidden" name="token" value={token} />}
           <h2 className="text-lg font-semibold">Clock out?</h2>
           <p className="mt-1 mb-4 text-sm text-slate-600">
-            You&rsquo;ve worked {clock(elapsed)}
+            You&rsquo;ve worked {clock(workedAtClockOut)}
             {open.breakSeconds >= 60 && `, not counting ${Math.round(open.breakSeconds / 60)} min on break`}. Your hours go to an administrator for
             approval.
           </p>
@@ -328,16 +329,15 @@ function AnytimeClockIn({ positions, token }: { positions: ClockState["anytime"]
 
 /**
  * The waiting Clock In button always says how long until it opens (Jake, 2026-11-26; before, only the last hour):
- * "Clock In opens in 2 hr 38 min", then minutes and seconds in the last hour.
+ * "Clock In opens in 2:38:05", written like every other timer.
  */
 function OpensIn({ now, opensAt }: { now: string; opensAt: string }) {
   const left = secondsBetween(now, opensAt);
-  const [start] = useState(() => Date.now());
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    // Every second in the last hour; every 15 seconds before that, which is plenty for minutes.
-    const id = setInterval(() => setTick(Math.floor((Date.now() - start) / 1000)), left > 3600 ? 15_000 : 1000);
-    return () => clearInterval(id);
-  }, [left, start]);
-  return <span className="time">Clock In opens in {opensInText(Math.max(0, Math.round(left - tick)))}</span>;
+  // Ticks like every other timer, as the person chose in Profile › Accessibility Settings.
+  const t = useTimer(Math.max(0, Math.round(left)), -1);
+  return (
+    <span className="time">
+      Clock In opens {t.hidden ? "soon" : `in ${t.calm ? timerText(t.seconds, true, "countdown") : opensInText(t.seconds)}`}
+    </span>
+  );
 }

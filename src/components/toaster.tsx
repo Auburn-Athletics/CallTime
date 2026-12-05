@@ -31,16 +31,14 @@ export function Toaster() {
     window.addEventListener(EVENT, show);
     return () => window.removeEventListener(EVENT, show);
   }, []);
-  return (
-    <div
-      aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 bottom-20 z-[60] flex flex-col items-center gap-2 px-4 md:bottom-6"
-      style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
-    >
-      {toasts.map((t) => (
+  // One live region for confirmations and one alert region for errors, always on the page, so each message is read once
+  // (Dec 7 list, Jake: screen readers read duplicates; every message used to sit in a live region with its own role).
+  const shown = (tone: Toast["tone"]) =>
+    toasts
+      .filter((t) => t.tone === tone)
+      .map((t) => (
         <p
           key={t.id}
-          role={t.tone === "error" ? "alert" : "status"}
           className={`pop-in pointer-events-auto max-w-md rounded-xl px-4 py-2.5 text-sm font-medium shadow-lg ${
             t.tone === "error" ? "bg-red-700 text-white" : "bg-slate-900 text-white"
           }`}
@@ -50,7 +48,7 @@ export function Toaster() {
           {t.undo && (
             <button
               type="button"
-              className="ml-3 rounded-md bg-white/20 px-2 py-0.5 font-semibold underline hover:bg-white/30"
+              className="ml-3 min-h-6 rounded-md bg-white/20 px-2 py-0.5 font-semibold underline hover:bg-white/30"
               onClick={async () => {
                 setToasts((all) => all.filter((x) => x.id !== t.id));
                 await t.undo!.run();
@@ -61,7 +59,18 @@ export function Toaster() {
             </button>
           )}
         </p>
-      ))}
+      ));
+  return (
+    <div
+      className="pointer-events-none fixed inset-x-0 bottom-20 z-[60] flex flex-col items-center gap-2 px-4 md:bottom-6"
+      style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+    >
+      <div role="status" className="flex flex-col items-center gap-2">
+        {shown("ok")}
+      </div>
+      <div role="alert" className="flex flex-col items-center gap-2">
+        {shown("error")}
+      </div>
     </div>
   );
 }
