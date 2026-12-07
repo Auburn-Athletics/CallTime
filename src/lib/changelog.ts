@@ -11,6 +11,41 @@ export const CHANGES: Change[] = [
   {
     date: "2026-12-07",
     for: "all",
+    text: 'Pages no longer scroll sideways because of a hidden help tip (Payroll\'s Pay Period was the worst). The Game Day Board\'s small labels and the Achievements dates are easier to read, the Board and Season Wrap have page titles for screen readers, and the Cookies page fits a phone. Dashboard panel names are in Title Case, the birthday confetti stays clear of the greeting, and "open" now only means a spot posted for pickup: unfilled spots on game cards say "empty".',
+  },
+  {
+    date: "2026-12-07",
+    for: "employee",
+    text: "Before a shift there's one countdown, on Clock In; the pass shows when you're off instead. The Clocked out badge only shows after you clock out of the shift on the card. A game's page has Shift Details and Add to Calendar. My Schedule says Waiting for Approval once everything there is clocked out, the hours bar shows which week it counts (Dec 6 – 12), and typing /leave opens your own leave.",
+  },
+  {
+    date: "2026-12-07",
+    for: "scheduler",
+    text: "The Requests menu shows releases, pickups and swaps in the show types and positions you schedule, and you can approve or decline them. Your Trainings at the top of the Dashboard lists the trainings you oversee in the next two weeks (with anything unpublished) and who came to the last few. When you have nothing to publish, the Schedule says so. Tab tips no longer mention things you can't do.",
+  },
+  {
+    date: "2026-12-07",
+    for: "admin",
+    text: "Pay Period keeps the Employee column in place while the numbers scroll, shows time sheet hours as H:MM with the decimal hours Kronos takes (5:50, 5.83 h), and adds vs. Last Period with Changes From Last Period to look at before downloading. Fix Before Payroll can approve the time sheets that match the schedule within 5 minutes at both ends, with Undo. The Requests button names its biggest kind (7 time sheets). New in Admin settings: Full-Time Staff Access (emails and Staff Notes, and phone numbers on the Game Day Board, both on as before) and Coverage Outlook, a Week Ahead-day email of every empty spot in the next 14 days with how many qualified people are free (off until you turn it on).",
+  },
+  {
+    date: "2026-12-07",
+    for: "all",
+    text: "Timers on the Dashboard and the Time Clock all read H:MM now, and every Time Clock total adds up the same minutes, so the Overview, Manage Time Sheets and Payroll agree. Game links open a read-only game page for employees (when, where, their shift and the published crew) instead of No Access.",
+  },
+  {
+    date: "2026-12-07",
+    for: "admin",
+    text: "Publish opens on Everything Unpublished, and the Ready to Publish request is gone: full-time staff publish trainings and Office Hours themselves. The Fix pop-up on Manage Time Sheets opens upward when it would run off the bottom of the screen, and the Requests list loads faster after each approval.",
+  },
+  {
+    date: "2026-12-07",
+    for: "employee",
+    text: "A shift you have clocked out of now says Clocked out. Waiting for approval, instead of Waiting for Clock-Out.",
+  },
+  {
+    date: "2026-12-07",
+    for: "all",
     text: "Accessibility Settings on Profile: each person picks their own Text Size, High Contrast, Dark Mode, Reduced Motion and how ticking timers behave (Live, Calm, Paused or Hidden), and the choices follow them to every device. Disabled buttons are easier to read, icon buttons are at least 24 by 24 pixels, form errors are tied to the box they are about, screen readers no longer read the same words twice, and the phone's bottom tab bar no longer covers what you are tabbing to. Every timer on the Dashboard, the next-game card and the Clock In button now reads the same way (1:02:05), and each can be paused.",
   },
   {

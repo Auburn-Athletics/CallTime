@@ -14,7 +14,8 @@ export default function CookiesPage() {
       </p>
 
       <h2>What CallTime stores</h2>
-      <table data-nosort className="w-full text-sm">
+      {/* Long cookie names wrap on a phone instead of pushing the page sideways (walkthrough, Dec 7). */}
+      <table data-nosort className="w-full text-sm [overflow-wrap:anywhere]">
         <thead>
           <tr>
             <th>Name</th>

@@ -1,5 +1,6 @@
 "use server";
 
+import { features } from "@/lib/features";
 import { currentDepartmentId, requireHere, requirePeopleHere, tagTransaction } from "@/lib/department";
 import { and, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -516,6 +517,7 @@ export async function saveStaffNote(
   form: FormData,
 ): Promise<{ error?: string; ok?: string; body?: string }> {
   const me = await requireRole("scheduler");
+  if (me.role === "scheduler" && !features().staffContact) return { error: "An administrator turned off Staff Notes for full-time staff." };
   const personId = id.parse(form.get("personId"));
   await requirePeopleHere(personId);
   const body = String(form.get("body") ?? "")

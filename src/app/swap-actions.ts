@@ -300,6 +300,12 @@ export async function declineSwap(_prev: Result, form: FormData): Promise<Result
   const swap = await loadSwap(id.safeParse(form.get("id")).data ?? 0);
   if (!swap || swap.status !== "accepted") return { error: "That swap was already handled." };
   await requireHere(shifts, swap.fromShiftId);
+  // Full-time staff decline only swaps between shifts they schedule (walkthrough, Dec 7), the same as approving.
+  if (!isAdmin(admin)) {
+    const both = await Promise.all([swapShift(swap.fromShiftId), swapShift(swap.toShiftId)]);
+    if (both.some((s) => s && !canSchedule(admin, s.showTypeId, s.positionId)))
+      return { error: "One of those shifts isn't in your Full-Time Staff permissions." };
+  }
   const db = await getDb();
   await db.update(shiftSwaps).set({ status: "declined", decidedAt: nowLocal() }).where(eq(shiftSwaps.id, swap.id));
   const [from, to] = await Promise.all([swapShift(swap.fromShiftId), swapShift(swap.toShiftId)]);

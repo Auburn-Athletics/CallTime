@@ -114,8 +114,8 @@ function OnTheClock({ open, token }: { open: NonNullable<ClockState["open"]>; to
               {timerText(elapsed, timer.calm)}
             </span>
           )}
-          <span className="on-dark-muted text-xs font-semibold">{onBreak ? "worked before the break" : "worked so far"}</span>
-          {!onBreak && <TimerControls t={timer} className="on-dark-muted mt-1 block" />}
+          <span className="on-dark-muted block text-xs font-semibold">{onBreak ? "worked before the break" : "worked so far"}</span>
+          {!onBreak && <TimerControls t={timer} className="on-dark-muted mt-1" />}
         </div>
       </div>
       {total > 0 && (
@@ -217,7 +217,10 @@ function ClockInStep({ state, token }: { state: ClockState; token?: string }) {
             <p className="text-sm text-slate-500">No upcoming shift to clock in for.</p>
           )}
         </div>
-        <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">Clocked out</span>
+        {/* Only after clocking out of this shift: a badge left over from the last shift read like a missed punch (walkthrough, Dec 7). */}
+        {state.lastOut && (!shift || state.lastOut.clockOut >= shift.startsAt) && (
+          <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">Clocked out</span>
+        )}
       </div>
 
       {state.lastOut && (

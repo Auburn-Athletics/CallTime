@@ -7,10 +7,13 @@ type Birthday = { id: number; name: string; firstName: string; lastName: string;
 
 const COLORS = ["#e86100", "#13294b", "#0ea5e9", "#22c55e", "#eab308", "#ec4899", "#8b5cf6"];
 
-/** A burst of confetti across the top of its box. Fixed positions so server and browser agree. */
+/**
+ * A burst of confetti down the right side of its box, clear of the greeting (it drew over the text, walkthrough Dec 7).
+ * Fixed positions so server and browser agree; none on a phone, where the text fills the box.
+ */
 function Confetti() {
   return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
+    <div className="pointer-events-none absolute inset-y-0 right-0 hidden w-1/4 overflow-hidden sm:block" aria-hidden>
       {Array.from({ length: 28 }, (_, i) => (
         <span
           key={i}
@@ -44,7 +47,7 @@ export function BirthdayBanner({
   return (
     <div className="relative mb-6 overflow-hidden rounded-xl border border-orange-200 bg-gradient-to-r from-orange-50 via-amber-50 to-pink-50 p-4 sm:p-5">
       <Confetti />
-      <div className="relative flex items-center gap-4">
+      <div className="relative z-10 flex items-center gap-4 sm:pr-[25%]">
         <span className="balloon text-4xl" aria-hidden>
           {mine ? "🎉" : "🎂"}
         </span>

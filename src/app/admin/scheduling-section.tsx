@@ -435,6 +435,28 @@ export async function Scheduling({ meId, group }: { meId: number; group: AdminGr
         </section>
       )}
 
+      {/* Walkthrough (Dec 7, Jake): what full-time staff see about the crew is a choice made here, on purpose. */}
+      {show("staff-access") && (
+        <section id="staff-access" className="card mb-6 scroll-mt-4 p-5">
+          <h2 className="mb-1 font-semibold">Full-Time Staff Access</h2>
+          <p className="mb-4 text-sm text-slate-500">What full-time staff see about the crew. Administrators always see all of it.</p>
+          <div className="space-y-4">
+            <FeatureHeader feature="staffContact" on={on.staffContact} title="Emails and Staff Notes">
+              {on.staffContact
+                ? "Full-time staff see each employee's email on Staff, and read and write Staff Notes. Expected Graduation shows to them but only administrators change it."
+                : "Off: full-time staff don't see employees' emails or Staff Notes. Phone numbers still show on Staff."}
+            </FeatureHeader>
+            <div className="border-t border-slate-100 pt-4">
+              <FeatureHeader feature="boardPhones" on={on.boardPhones} title="Phone Numbers on the Game Day Board">
+                {on.boardPhones
+                  ? "Full-time staff get a Call button with the phone number of anyone due or missing on the Game Day Board."
+                  : "Off: only people who manage the Time Clock see phone numbers on the Game Day Board."}
+              </FeatureHeader>
+            </div>
+          </div>
+        </section>
+      )}
+
       {show("roles") && (
         <section id="roles" className="card mb-6 scroll-mt-4 p-5">
           <h2 className="text-lg font-semibold">Roles</h2>

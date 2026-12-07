@@ -80,12 +80,17 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
         "—"
       ),
     ],
-    [
-      "Email",
-      <a key="email" href={`mailto:${person.email}`} className="break-all hover:underline">
-        {person.email}
-      </a>,
-    ],
+    // Full-Time Staff Access (walkthrough, Dec 7): an administrator can keep emails from full-time staff.
+    ...(admin || features().staffContact
+      ? [
+          [
+            "Email",
+            <a key="email" href={`mailto:${person.email}`} className="break-all hover:underline">
+              {person.email}
+            </a>,
+          ] as [string, React.ReactNode],
+        ]
+      : []),
     ...(person.type === "student" ? [["Expected graduation", graduationLabel(person.graduationDate) || "—"] as [string, string]] : []),
     // Student ID: administrators and the Payroll role only (security review, 2026-11-18).
     ...(pay && person.type === "student" && person.bannerId ? [["Banner ID", person.bannerId] as [string, string]] : []),
@@ -237,18 +242,20 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
           </section>
 
           {/* Private staff notes (Jake, 2026-11-20): schedulers and administrators only; employees never see them. */}
-          <section className="card p-4">
-            <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="font-semibold">Notes</h2>
-              <p className="text-xs text-slate-500">Only full-time staff and administrators see these.</p>
-            </div>
-            <StaffNoteBox personId={person.id} name={person.name} body={note?.body ?? ""} rows={3} />
-            {note?.updatedByName && (
-              <p className="mt-1 text-xs text-slate-500">
-                Last saved by {note.updatedByName}, {formatDay(note.updatedAt)}
-              </p>
-            )}
-          </section>
+          {(admin || features().staffContact) && (
+            <section className="card p-4">
+              <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="font-semibold">Notes</h2>
+                <p className="text-xs text-slate-500">Only full-time staff and administrators see these.</p>
+              </div>
+              <StaffNoteBox personId={person.id} name={person.name} body={note?.body ?? ""} rows={3} />
+              {note?.updatedByName && (
+                <p className="mt-1 text-xs text-slate-500">
+                  Last saved by {note.updatedByName}, {formatDay(note.updatedAt)}
+                </p>
+              )}
+            </section>
+          )}
 
           {admin && person.approved && (
             <section className="card">

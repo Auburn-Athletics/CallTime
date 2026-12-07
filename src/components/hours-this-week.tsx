@@ -1,4 +1,4 @@
-import { formatHours } from "@/lib/time";
+import { addDays, formatHours, formatShortDay, weekStart } from "@/lib/time";
 import { CLOSE_TO_LIMIT_HOURS } from "@/lib/data/staff-watch";
 
 const hrs = formatHours;
@@ -7,8 +7,14 @@ const hrs = formatHours;
  * Hours This Week on an employee's Dashboard (Jake, 2026-11-17): their scheduled hours this week against their weekly
  * limit, so they know why a pickup isn't offered. Hours only, never pay. Hidden with no limit and no hours.
  */
-export function HoursThisWeek({ scheduled, limit }: { scheduled: number; limit: number | null }) {
+export function HoursThisWeek({ scheduled, limit, day }: { scheduled: number; limit: number | null; day: string }) {
   if (limit == null && scheduled <= 0) return null;
+  // Which week it counts, "Dec 6 – 12" (walkthrough, Dec 7), in the department's week.
+  const from = weekStart(day);
+  const to = addDays(from, 6);
+  const start = formatShortDay(`${from} 00:00:00`);
+  const end = formatShortDay(`${to} 00:00:00`);
+  const week = from.slice(5, 7) === to.slice(5, 7) && !/^\d/.test(end) ? `${start} – ${end.replace(/^\D+/, "")}` : `${start} – ${end}`;
   const over = limit != null && scheduled > limit + 1e-9;
   const close = limit != null && !over && scheduled >= limit - CLOSE_TO_LIMIT_HOURS && scheduled > 0;
   const pct = limit ? Math.min(100, (scheduled / limit) * 100) : 0;
@@ -19,6 +25,7 @@ export function HoursThisWeek({ scheduled, limit }: { scheduled: number; limit: 
         <p>
           <span className="time text-lg font-semibold">{hrs(scheduled)}</span>
           {limit != null && <span className="text-slate-600"> of {limit}</span>} hours this week
+          <span className="text-slate-500 time">, {week}</span>
         </p>
         {limit != null && (
           <p className={`shrink-0 text-xs ${over ? "font-semibold text-red-700" : close ? "text-amber-800" : "text-slate-500"}`}>

@@ -45,6 +45,7 @@ import { sendPush } from "@/lib/push";
 import { CALL_RULES_KEY, listPositions, listShowTypes } from "@/lib/data";
 import { cleanRules, MAX_CALL_MINUTES } from "@/lib/call-rules";
 import { sendWeekAheadPreview, setWeekAheadChoice, WEEK_AHEAD_CHOICES, type WeekAheadChoice } from "@/lib/week-ahead";
+import { OUTLOOK_KEY } from "@/lib/coverage-outlook";
 import { isDemo } from "@/lib/demo-mode";
 import {
   CLOCK_IN_EARLY_CHOICES,
@@ -341,6 +342,8 @@ const FEATURE_NAMES: Record<keyof Features, string> = {
   pickups: "Shift Releases and Pickups",
   swaps: "Shift Swaps",
   birthdays: "Birthdays",
+  staffContact: "Full-Time Staff See Emails and Staff Notes",
+  boardPhones: "Phone Numbers on the Game Day Board",
 };
 
 /** Admin settings: turning a part of the app on or off (src/lib/features.ts). */
@@ -545,6 +548,15 @@ export async function saveFeedbackCopy(_prev: Result, form: FormData): Promise<R
   );
   revalidatePath("/admin");
   return { ok: to ? `Saved. Copies go to ${to}.` : "Saved. No copies." };
+}
+
+/** Admin settings › Notifications › Coverage Outlook (walkthrough, Dec 7): on or off for everyone. Off until turned on. */
+export async function saveCoverageOutlook(form: FormData) {
+  await requireRole("admin");
+  const on = form.get("on") === "1";
+  await setSettings({ [OUTLOOK_KEY]: on ? "on" : null });
+  await audit("settings.feature", `Turned Coverage Outlook ${on ? "on" : "off"}.`);
+  revalidatePath("/admin");
 }
 
 /** Emails this administrator the coming week's The Week Ahead now. */

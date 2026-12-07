@@ -374,6 +374,8 @@ export async function recentShiftsFor(
   // The shift has a clock-in that was clocked out and approved (editing a punch's times clears its approval).
   const done = sql`exists (select 1 from time_punches tp where tp.shift_id = ${shifts.id} and tp.clock_out is not null and tp.approved_at is not null)`;
   const clockedIn = sql`exists (select 1 from time_punches tp where tp.shift_id = ${shifts.id})`;
+  // Clocked out already, so all that's left is the administrator's approval (Dec 7 list, Jake).
+  const clockedOut = sql`exists (select 1 from time_punches tp where tp.shift_id = ${shifts.id} and tp.clock_out is not null)`;
   return db
     .select({
       id: shifts.id,
@@ -386,6 +388,7 @@ export async function recentShiftsFor(
       endsAt: shifts.endsAt,
       showTypeId: events.showTypeId,
       clockedIn: sql<boolean>`${clockedIn}`,
+      clockedOut: sql<boolean>`${clockedOut}`,
     })
     .from(shifts)
     .innerJoin(events, eq(events.id, shifts.eventId))

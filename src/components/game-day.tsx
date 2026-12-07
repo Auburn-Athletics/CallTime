@@ -94,7 +94,7 @@ export function GameDayCard({
             </span>
           )}
           <span className="on-dark-muted text-sm">
-            {c.confirmed}/{c.total} filled{c.open > 0 && <span className="font-semibold text-[#fdba74]"> · {c.open} open</span>}
+            {c.confirmed}/{c.total} filled{c.open > 0 && <span className="font-semibold text-[#fdba74]"> · {c.open} empty</span>}
           </span>
         </div>
         {mine && (
@@ -198,14 +198,9 @@ export function Credential({
           <dd className="time text-lg font-semibold">{formatTime(shift.gameStartsAt)}</dd>
         </div>
         <div>
-          <dt className="on-dark-label">{now < shift.startsAt ? "Call in" : "Off"}</dt>
-          <dd className="text-lg font-semibold">
-            {now < shift.startsAt ? (
-              <Countdown now={now} to={shift.startsAt} className="time" />
-            ) : (
-              <span className="time">{formatTime(shift.endsAt)}</span>
-            )}
-          </dd>
+          {/* One countdown before a shift: the clock card's "Clock In opens in" is the one they act on (walkthrough, Dec 7). */}
+          <dt className="on-dark-label">Off</dt>
+          <dd className="time text-lg font-semibold">{formatTime(shift.endsAt)}</dd>
         </div>
       </dl>
       <span className="pass-stripes pass-stripes-bottom" aria-hidden />

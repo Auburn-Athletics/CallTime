@@ -3,13 +3,13 @@
 // profile once there are accounts.
 
 export const WIDGETS = [
-  { id: "working", label: "Who's working today" },
-  { id: "events", label: "Events in the next 7 days" },
+  { id: "working", label: "Who's Working Today" },
+  { id: "events", label: "Events in the Next 7 Days" },
   { id: "weather", label: "Game Day Weather" },
   { id: "birthdays", label: "Birthdays" },
-  { id: "anniversaries", label: "Work anniversaries in the next 7 days" },
-  { id: "open", label: "Open shifts" },
-  { id: "files", label: "Shared files" },
+  { id: "anniversaries", label: "Work Anniversaries in the Next 7 Days" },
+  { id: "open", label: "Open Shifts" },
+  { id: "files", label: "Shared Files" },
   { id: "slack", label: "Slack" },
   // Administrators only (Jake, 2026-11-13).
   { id: "hourlimits", label: "Close to Hour Limits", adminOnly: true },

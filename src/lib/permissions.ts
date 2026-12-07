@@ -97,7 +97,10 @@ async function customRoleOf(id: number) {
 }
 
 /** Administrators, or someone whose added role may do this administrator job. */
-export const can = (v: Pick<Viewer, "role" | "powers"> | null, power: Power) => isAdmin(v) || !!v?.powers.has(power);
+// Full-time staff approve releases, pickups and swaps for the show types and positions they schedule (walkthrough,
+// Dec 7, Jake: let them see releases and requests for their areas). Each action still checks canSchedule.
+export const can = (v: Pick<Viewer, "role" | "powers"> | null, power: Power) =>
+  isAdmin(v) || !!v?.powers.has(power) || (power === "requests" && v?.role === "scheduler");
 
 /** For pages: people who can't do `power` go to their dashboard. */
 export async function requirePagePower(power: Power): Promise<Viewer> {

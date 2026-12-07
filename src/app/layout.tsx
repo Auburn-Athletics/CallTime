@@ -11,7 +11,7 @@ import { SubmitGuard } from "@/components/submit-guard";
 import { Toaster } from "@/components/toaster";
 import { FormErrorLinker } from "@/components/form-error-linker";
 import { LocationWatcher } from "@/components/location-watcher";
-import { can, isAdmin, viewer } from "@/lib/permissions";
+import { can, canSchedule, isAdmin, viewer } from "@/lib/permissions";
 import { autoClockOutOn, getBranding, tabNames } from "@/lib/settings";
 import { BackgroundImage } from "@/components/background-image";
 import { readableOnWhite } from "@/lib/colors";
@@ -88,18 +88,18 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     ...(waiting ? [{ label: "Time Sheets to Approve", count: waiting, href: timeSheetsHref }] : []),
     ...(pendingProfiles ? [{ label: "New Profiles", count: pendingProfiles, href: "/staff?list=pending" }] : []),
   ];
+  // Anyone but an administrator sees only the releases, pickups and swaps in the show types and positions they schedule.
+  const mine = (a: { showTypeId: number | null; positionId: number }) => shiftAsks && canSchedule(me, a.showTypeId, a.positionId);
   const requests =
     all && !admin
       ? {
           ...all,
-          releases: shiftAsks ? all.releases : [],
-          open: shiftAsks ? all.open : [],
-          swaps: shiftAsks ? all.swaps : [],
+          releases: all.releases.filter(mine),
+          open: all.open.filter(mine),
+          swaps: all.swaps.filter((s) => mine(s.from) && mine(s.to)),
           leave: leaveAsks ? all.leave : [],
-          // Ready to Publish is for administrators and added roles that may publish.
-          publish: can(me, "publish") ? all.publish : [],
         }
-      : (all ?? (requestLinks.length ? { releases: [], open: [], swaps: [], leave: [], publish: [] } : null));
+      : (all ?? (requestLinks.length ? { releases: [], open: [], swaps: [], leave: [] } : null));
   const requestKinds = { shifts: shiftAsks, leave: leaveAsks };
   // Their own Text Size, High Contrast, Reduced Motion and timer choices (Accessibility Settings, Dec 7 list, Jake).
   const access = parseAccess(me?.a11yPrefs);

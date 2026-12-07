@@ -7,7 +7,8 @@ import { PunchTimeField } from "../punch-time-field";
 import { PunchForm } from "../punch-form";
 import type { Punch } from "@/lib/data";
 import { dateLocale, formatTime } from "@/lib/time";
-import { workedHours } from "@/lib/clock";
+import { workedMinutes } from "@/lib/clock";
+import { hoursMinutesText } from "@/lib/duration";
 import { CheckIcon } from "@/components/ui";
 import { toast } from "@/components/toaster";
 
@@ -15,12 +16,8 @@ const toDate = (local: string) => new Date(`${local.replace(" ", "T")}Z`);
 const clock = (local: string) => formatTime(local);
 const dayLabel = (day: string) =>
   toDate(`${day} 00:00:00`).toLocaleDateString(dateLocale(), { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
-/** Time worked on a finished clock-in, breaks taken out: "4h 5m". */
-const worked = (p: Punch) => {
-  const mins = Math.round(workedHours(p, p.clockOut!) * 60);
-  const h = Math.floor(mins / 60);
-  return h ? `${h}h ${mins % 60}m` : `${mins}m`;
-};
+/** Time worked on a finished clock-in, breaks taken out, as H:MM like the Dashboard and the Time Clock Overview. */
+const worked = (p: Punch) => hoursMinutesText(workedMinutes(p, p.clockOut!));
 
 /**
  * Finished clock-ins grouped by day, with the scheduled times under the actual

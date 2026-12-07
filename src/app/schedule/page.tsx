@@ -61,7 +61,7 @@ function spanOf(view: View, search: Search): Span | null {
 const MAX_TIMELINE_DAYS = 92;
 const isDay = (v?: string) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
-type Search = { publish?: string; view?: string; date?: string; from?: string; to?: string; f?: string; person?: string; span?: string };
+type Search = { view?: string; date?: string; from?: string; to?: string; f?: string; person?: string; span?: string };
 
 /** The date range a view covers: [from, to). */
 function rangeFor(view: View, date: string, search: Search): { from: string; to: string } {
@@ -211,6 +211,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   // Bulk Edit (Jake, 2026-11-26): the Positions and Employees views can check shifts and change them together.
   // Full-Time Staff's Edit works on Training and Clock-In shifts only (Dec 1 list, Jake); null = no limit.
   const mayEdit = await staffShiftCheck(viewer);
+  const unpublishedMine = allEvents.reduce((n, e) => n + e.shifts.filter((s) => !s.publishedAt && mayPublish(e.showTypeId, s.positionId)).length, 0);
   const editableShiftIds = isAdmin(viewer) ? null : allEvents.filter((e) => mayEdit(e.showTypeId)).flatMap((e) => e.shifts.map((s) => s.id));
   const bulkPositions = crew ? crew[0].filter((p) => showTypes.some((t) => canPick(t.id, p.id))) : [];
   return (
@@ -262,19 +263,12 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
               from={from}
               to={to}
               showTypes={showTypes.map(({ id, name, color }) => ({ id, name, color }))}
-              unpublished={allEvents.reduce((n, e) => n + e.shifts.filter((s) => !s.publishedAt && mayPublish(e.showTypeId, s.positionId)).length, 0)}
+              unpublished={unpublishedMine}
               canDelete={isAdmin(viewer)}
               canCopyImport={isAdmin(viewer)}
-              // Schedulers open it for anything of theirs that's unpublished: they publish trainings, and ask an
-              // administrator to publish games (Nov 30 list, Jake).
-              canPublish={
-                !limitedPublisher || allEvents.some((e) => e.shifts.some((s) => !s.publishedAt && canSchedule(viewer, e.showTypeId, s.positionId)))
-              }
-              publishLabel={limitedPublisher ? "Ready to Publish" : "Publish"}
-              openPublish={(() => {
-                const [f, t] = (search.publish ?? "").split("_");
-                return isDay(f) && isDay(t) && (isAdmin(viewer) || viewer.powers.has("publish")) ? { from: f, to: t } : null;
-              })()}
+              // Schedulers open it when they have something unpublished that they may publish (Dec 7 list, Jake:
+              // the Ready to Publish request is gone; full-time staff publish trainings and Office Hours themselves).
+              canPublish={!limitedPublisher || unpublishedMine > 0}
               exportQuery={new URLSearchParams(
                 Object.entries({ from, to, f: search.f, person: focus ? String(focus.id) : undefined }).filter((e): e is [string, string] => !!e[1]),
               ).toString()}

@@ -13,7 +13,8 @@ import { requirePage } from "@/lib/permissions";
 import { DEFAULT_WEATHER_PLACE, weatherEnabled, weatherPlace, matchupSchool, emailSender, departmentName, auditKeepDays } from "@/lib/settings";
 import { WeatherPlaceForm } from "./weather-place";
 import { MatchupSchoolForm } from "./matchup-school";
-import { saveWeather } from "./actions";
+import { saveCoverageOutlook, saveWeather } from "./actions";
+import { coverageOutlookOn } from "@/lib/coverage-outlook";
 import { EmailSenderForm, FeedbackCopyForm, ReminderTimesForm, WeekAheadTimeForm } from "./rule-forms";
 import { CODE_MINUTE_CHOICES, LOCK_ATTEMPT_CHOICES, LOCK_MINUTE_CHOICES, PASSWORD_MIN_CHOICES, rules, SESSION_DAY_CHOICES } from "@/lib/rules";
 import { RuleChoices } from "./rule-choices";
@@ -27,7 +28,7 @@ import { Scheduling } from "./scheduling-section";
 import { GroupNav, SECTIONS, type Section } from "./group-nav";
 import { TimeLanguageForm } from "./time-language";
 import { timePrefs } from "@/lib/time";
-import { FeatureHeader } from "./toggle";
+import { FeatureHeader, Toggle } from "./toggle";
 import { features } from "@/lib/features";
 import { SlackForm } from "./social";
 import { AchievementTracker } from "./achievement-tracker";
@@ -100,7 +101,7 @@ async function TimeSection() {
 async function NotificationsSection({ group }: { group: AdminGroup | null }) {
   const me = await requirePage("admin");
   const show = (id: string) => groupOf("notifications", id) === (group?.id ?? null);
-  const [templates, weekAhead, sender] = await Promise.all([notifyTemplates(), weekAheadChoice(me.id), emailSender()]);
+  const [templates, weekAhead, sender, outlook] = await Promise.all([notifyTemplates(), weekAheadChoice(me.id), emailSender(), coverageOutlookOn()]);
   return (
     <>
       <GroupNav section="notifications" group={group} />
@@ -114,6 +115,21 @@ async function NotificationsSection({ group }: { group: AdminGroup | null }) {
           <WeekAheadSetting choice={weekAhead} email={me.email} />
           <div className="mt-4 border-t border-slate-100 pt-4">
             <WeekAheadTimeForm day={rules().weekAheadDay} hour={rules().weekAheadHour} />
+          </div>
+        </section>
+      )}
+      {show("coverage-outlook") && (
+        <section id="coverage-outlook" className="card mb-6 scroll-mt-4 p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <h2 className="text-lg font-semibold">Coverage Outlook</h2>
+              <p className="text-sm text-slate-500">
+                {outlook
+                  ? "On the Week Ahead's day and time, administrators and full-time staff get every empty spot in the next 14 days, with how many qualified people are free for each. Full-time staff only get the show types and positions they schedule, and nothing when those are all filled."
+                  : "Off: no Coverage Outlook email. Turn it on to send administrators and full-time staff the empty spots in the next 14 days, with how many qualified people are free for each."}
+              </p>
+            </div>
+            <Toggle on={outlook} label="Coverage Outlook" action={saveCoverageOutlook} />
           </div>
         </section>
       )}

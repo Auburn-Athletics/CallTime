@@ -25,7 +25,19 @@ export type PayrollCheck = {
   href: string;
   linkLabel: string;
   items: PayrollIssue[];
+  /** Time sheets here that match their shift within MATCH_MINUTES both ends, approvable from the list (walkthrough, Dec 7). */
+  matching?: number[];
 };
+
+/** How close a clock-in and clock-out must be to the shift's times to approve straight from Fix Before Payroll. */
+export const MATCH_MINUTES = 5;
+
+/** Minutes between two times, either way round. */
+const apart = (a: string, b: string) => Math.max(hoursBetween(a, b), hoursBetween(b, a)) * 60;
+
+/** Whether a finished time sheet matches its shift: in and out each within MATCH_MINUTES of the scheduled times. */
+export const matchesShift = (p: { clockIn: string; clockOut: string | null; shiftStart: string | null; shiftEnd: string | null }) =>
+  !!p.clockOut && !!p.shiftStart && !!p.shiftEnd && apart(p.shiftStart, p.clockIn) <= MATCH_MINUTES && apart(p.shiftEnd, p.clockOut) <= MATCH_MINUTES;
 
 const nameOf = (p: { firstName: string; lastName: string }) => `${p.lastName}, ${p.firstName}`;
 
@@ -191,6 +203,7 @@ export async function payrollChecks(from: string, end: string): Promise<PayrollC
       href: manage,
       linkLabel: "Approve Time Sheets",
       items: unapproved.sort(byDay),
+      matching: punches.filter((p) => p.clockOut && !p.approvedAt && matchesShift(p)).map((p) => p.id),
     },
     {
       id: "noclock",

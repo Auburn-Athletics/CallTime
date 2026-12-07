@@ -4,7 +4,8 @@ import { payRateLookup, punchesBetween, type Punch } from "@/lib/data";
 import { money } from "@/lib/money";
 import { payFor, rateLabel } from "@/lib/pay";
 import { formatDay, formatTime } from "@/lib/time";
-import { workedHours } from "@/lib/clock";
+import { workedHours, workedMinutes } from "@/lib/clock";
+import { hoursMinutesText } from "@/lib/duration";
 import { PayrollHeader, payrollWindow, Tile, type WindowSearch } from "../window";
 import { requirePagePower } from "@/lib/permissions";
 import { features } from "@/lib/features";
@@ -12,7 +13,8 @@ import { redirect } from "next/navigation";
 
 export const metadata = { title: "Payroll · Confirmed Time Sheets" };
 
-const h = (n: number) => n.toFixed(2);
+// Hours read H:MM like the Time Clock and the Dashboard; the downloads keep decimals for Kronos (Dec 7 list, Jake).
+const h = (minutes: number) => hoursMinutesText(minutes);
 
 /**
  * Confirmed time sheets: clock-outs in the window that an administrator has
@@ -30,7 +32,8 @@ export default async function ConfirmedTimeSheetsPage({ searchParams }: { search
   ]);
   const rows = [...approved].reverse();
   const hoursOf = (p: Punch) => workedHours(p, p.clockOut!);
-  const total = rows.reduce((n, p) => n + hoursOf(p), 0);
+  const minsOf = (p: Punch) => workedMinutes(p, p.clockOut!);
+  const total = rows.reduce((n, p) => n + minsOf(p), 0);
   // Pay in cents: the person's Linear or Football rate per game for those show types, else hours times their hourly rate.
   const rate = (p: Punch) => rateOf(p.personId, p.positionId, p.showTypeName, p.eventId);
   const payOf = (p: Punch) => {
@@ -44,7 +47,7 @@ export default async function ConfirmedTimeSheetsPage({ searchParams }: { search
   for (const p of rows) {
     const t = byPerson.get(p.personId) ?? { p, count: 0, hours: 0, pay: 0 };
     t.count += 1;
-    t.hours += hoursOf(p);
+    t.hours += minsOf(p);
     t.pay += payOf(p) ?? 0;
     byPerson.set(p.personId, t);
   }
@@ -177,7 +180,7 @@ export default async function ConfirmedTimeSheetsPage({ searchParams }: { search
                             {formatTime(p.clockOut!)}
                             {p.clockOut!.slice(0, 10) !== day && <span className="block text-xs text-slate-500">next day</span>}
                           </td>
-                          <td className="px-2 py-1.5 text-right time">{h(hoursOf(p))}</td>
+                          <td className="px-2 py-1.5 text-right time">{h(minsOf(p))}</td>
                           <td className="px-2 py-1.5 text-right text-slate-500 time">{rate(p) == null ? "—" : rateLabel(rate(p)!)}</td>
                           <td className="px-2 py-1.5 text-right font-medium time">{payOf(p) == null ? "—" : money(payOf(p)!)}</td>
                           <td className="px-2 py-1.5">{p.showTypeName ?? "—"}</td>

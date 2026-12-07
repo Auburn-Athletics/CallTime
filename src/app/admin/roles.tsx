@@ -25,7 +25,7 @@ const BUILT_IN = [
   {
     name: "Full-Time Staff",
     detail:
-      "Everything an employee can, plus adding games and picking crew for the show types and positions you pick. Clocks in for Office Hours and training.",
+      "Everything an employee can, plus adding games and picking crew for the show types and positions you pick, and approving releases, pickups and swaps there. Clocks in for Office Hours and training.",
   },
   {
     name: "Administrator",

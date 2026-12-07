@@ -71,14 +71,19 @@ const SCHEDULER_TIPS: Record<string, Tip> = {
   "/schedule": {
     title: "The Schedule",
     lines: [
-      "+ Add Game, or click an empty day, to add a game.",
-      "Click a shift to pick its crew. Update saves it; an administrator publishes and tells the crew.",
+      "+ Add Training adds a training or Office Hours for the positions you oversee.",
+      "Click a shift to pick its crew. Update saves it; Publish tells the crew for your trainings and Office Hours.",
       "Check Schedule (under Tools on a phone) finds open spots and double-booked people.",
     ],
   },
+  // Walkthrough (Dec 7): full-time staff only see their own leave, and the Board is the only Time Clock page they open.
   "/leave": {
     title: "Leave",
-    lines: ["See who's off, and ask for your own days off.", "Administrators approve requests. Approved leave keeps people off new shifts."],
+    lines: ["Ask for your own days off here.", "An administrator approves requests. You'll get a notification when it's decided."],
+  },
+  "/time-clock": {
+    title: "Game Day Board",
+    lines: ["Who's called for today's games, who's here and who's late.", "It updates by itself, so it works on a control room screen."],
   },
   "/staff": {
     title: "Staff",

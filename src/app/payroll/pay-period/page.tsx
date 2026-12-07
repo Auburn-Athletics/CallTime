@@ -11,7 +11,7 @@ import { HelpTip } from "@/components/help-tip";
 import { PayrollHeader, Tile, windowLabel } from "../window";
 import { DownloadButtons } from "./download-buttons";
 import { FoldOnPhone } from "./fold-on-phone";
-import { isAdmin } from "@/lib/permissions";
+import { can, isAdmin } from "@/lib/permissions";
 import { PERIOD_LENGTHS } from "@/lib/rules";
 import {
   DEFAULT_PERIOD_START,
@@ -30,6 +30,9 @@ import { FixBeforePayroll, problemCount } from "./fix-list";
 import { PayPeriodLock } from "./lock-form";
 import { lastLockChange, lockedThrough, lockUndo } from "@/lib/payroll-rules";
 import { departmentForNew } from "@/lib/department";
+import { hoursMinutesText } from "@/lib/duration";
+import { comparePeriods } from "@/lib/pay-compare";
+import { PeriodChanges } from "./period-changes";
 
 export const metadata = { title: "Payroll · Pay Period" };
 
@@ -44,13 +47,18 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
   const me = await requirePagePower("payroll");
   const anchor = await payPeriodStart(DEFAULT_PERIOD_START);
   const { from, to, end } = pickPeriod((await searchParams).start, anchor);
-  const [{ lines, rows, totals, ownTypes }, checks, locked, lockChange, undoable] = await Promise.all([
+  const before = pickPeriod(periodBefore(from, anchor), anchor);
+  const [{ lines, rows, totals, ownTypes }, checks, locked, lockChange, undoable, last] = await Promise.all([
     periodTotals(from, end),
     payrollChecks(from, end),
     departmentForNew().then(lockedThrough),
     lastLockChange(),
     departmentForNew().then(lockUndo),
+    // Pay Period Compare (walkthrough, Dec 7): last period's totals, to show each person's change.
+    periodTotals(before.from, before.end),
   ]);
+  const changes = comparePeriods(rows, last.rows, rules().unitDollars);
+  const changeOf = new Map(changes.map((c) => [c.personId, c]));
   const current = periodStartFor(today(), anchor);
   // The page opens on the last finished period: the one to send (walkthrough, 2026-11-13).
   const toSend = periodBefore(current, anchor);
@@ -103,7 +111,7 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
         </p>
       </div>
 
-      <FixBeforePayroll checks={checks} missingIds={missingIds} unpriced={totals.unpriced} />
+      <FixBeforePayroll checks={checks} missingIds={missingIds} unpriced={totals.unpriced} canApprove={can(me, "timeClock")} />
 
       <div className="card mb-6 flex flex-wrap items-center gap-3 p-4">
         <p className="flex-1 text-sm text-slate-600">
@@ -111,6 +119,8 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
         </p>
         <DownloadButtons qs={qs} problems={problems} />
       </div>
+
+      <PeriodChanges changes={changes} lastLabel={windowLabel(before.from, before.to)} />
 
       {features().clockIn && (
         <PayPeriodLock
@@ -163,13 +173,15 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
               <table className="w-full min-w-[64rem] text-sm">
                 <thead className="bg-slate-50 text-left text-xs text-slate-500">
                   <tr>
-                    <th className="px-4 py-2 font-medium">Employee</th>
+                    {/* The Employee column stays put while the numbers scroll sideways (walkthrough, Dec 7). */}
+                    <th className="sticky left-0 z-10 bg-slate-50 px-4 py-2 font-medium">Employee</th>
                     <th className="px-2 py-2 font-medium">ID</th>
                     <th className="px-2 py-2 font-medium">Pay codes</th>
                     <th className="px-2 py-2 text-right font-medium">Linear</th>
                     <th className="px-2 py-2 text-right font-medium">Football</th>
                     <th className="px-2 py-2 text-right font-medium">{other.many}</th>
                     <th className="px-2 py-2 text-right font-medium">Total</th>
+                    <th className="px-2 py-2 text-right font-medium whitespace-nowrap">vs. Last Period</th>
                     <th className="px-2 py-2 text-right font-medium whitespace-nowrap">
                       <HelpTip term="Units" />
                     </th>
@@ -191,7 +203,7 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
                 <tbody className="divide-y divide-slate-100">
                   {rows.map((r) => (
                     <tr key={r.personId} className="align-top">
-                      <td className="px-4 py-2 font-medium whitespace-nowrap">
+                      <td className="sticky left-0 z-10 bg-white px-4 py-2 font-medium whitespace-nowrap">
                         <Link href={`/staff/${r.personId}`} className="hover:underline">
                           {r.lastName}, {r.firstName}
                         </Link>
@@ -226,9 +238,15 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
                       </td>
                       <td className="px-2 py-2 text-right time">
                         {money(r.timesheets.pay)}
-                        <span className="block text-xs text-slate-500">{r.timesheets.hours ? `${n2(r.timesheets.hours)} hrs` : ""}</span>
+                        <span className="block text-xs text-slate-500">
+                          {/* H:MM like the Time Clock, with the decimal hours Kronos takes (walkthrough, Dec 7). */}
+                          {r.timesheets.hours ? `${hoursMinutesText(Math.round(r.timesheets.hours * 60))}, ${n2(r.timesheets.hours)} h` : ""}
+                        </span>
                       </td>
                       <td className="px-2 py-2 text-right time">{money(r.totalCents)}</td>
+                      <td className="px-2 py-2 text-right whitespace-nowrap time">
+                        <ChangeCell change={changeOf.get(r.personId)} />
+                      </td>
                       <td className="px-2 py-2 text-right time">{n2(r.units)}</td>
                       <td className="px-2 py-2 text-right font-semibold time">{n2(r.adjustedUnits)}</td>
                       {ownTypes.map((t) => (
@@ -242,13 +260,15 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
                 </tbody>
                 <tfoot className="border-t border-slate-200 bg-slate-50 font-semibold">
                   <tr>
-                    <td className="px-4 py-2" colSpan={3}>
-                      Total
-                    </td>
+                    <td className="sticky left-0 z-10 bg-slate-50 px-4 py-2">Total</td>
+                    <td className="px-2 py-2" colSpan={2} />
                     <td className="px-2 py-2 text-right time">{money(totals.linear)}</td>
                     <td className="px-2 py-2 text-right time">{money(totals.football)}</td>
                     <td className="px-2 py-2 text-right time">{money(totals.timesheets)}</td>
                     <td className="px-2 py-2 text-right time">{money(totals.total)}</td>
+                    <td className="px-2 py-2 text-right whitespace-nowrap time">
+                      <ChangeCell change={{ diffCents: totals.total - last.totals.total, flag: null }} />
+                    </td>
                     <td className="px-2 py-2 text-right time">{n2(totals.units)}</td>
                     <td className="px-2 py-2 text-right time">{n2(totals.adjustedUnits)}</td>
                     {ownTypes.map((t) => (
@@ -303,6 +323,21 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
           </details>
         </div>
       )}
+    </>
+  );
+}
+
+/** "+$120.00" or "−$40.00" against last period, in amber with a word when it's a big swing. */
+function ChangeCell({ change }: { change?: { diffCents: number; flag: string | null } }) {
+  if (!change) return <>—</>;
+  const sign = change.diffCents > 0 ? "+" : change.diffCents < 0 ? "−" : "";
+  const word = { new: "New", gone: "None now", up: "Big jump", down: "Big drop" }[change.flag ?? ""];
+  return (
+    <>
+      <span className={change.flag === "up" || change.flag === "down" ? "font-semibold text-amber-800" : "text-slate-600"}>
+        {change.diffCents ? `${sign}${money(Math.abs(change.diffCents))}` : "Same"}
+      </span>
+      {word && <span className="block text-xs text-amber-800">{word}</span>}
     </>
   );
 }

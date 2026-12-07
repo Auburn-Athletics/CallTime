@@ -109,7 +109,13 @@ describe("Past Shifts", () => {
       .values({ personId: d.cal.id, shiftId: shift.id, clockIn: "2026-01-02 16:00:00", clockOut: null })
       .returning();
     expect((await recentShiftsFor(d.cal.id, now, 8, "approved")).some((s) => s.id === shift.id)).toBe(false);
+    // Clocked in but not out: still waiting on the clock-out.
+    const open = (await recentShiftsFor(d.cal.id, now, 8, "waiting")).find((s) => s.id === shift.id)!;
+    expect([open.clockedIn, open.clockedOut]).toEqual([true, false]);
     await d.db.update(d.s.timePunches).set({ clockOut: "2026-01-02 19:00:00" }).where(eq(d.s.timePunches.id, punch.id));
+    // Clocked out: it says Waiting for Approval (Dec 7 list, Jake).
+    const out = (await recentShiftsFor(d.cal.id, now, 8, "waiting")).find((s) => s.id === shift.id)!;
+    expect(out.clockedOut).toBe(true);
     expect((await recentShiftsFor(d.cal.id, now, 8, "approved")).some((s) => s.id === shift.id)).toBe(false);
     await d.db.update(d.s.timePunches).set({ approvedAt: "2026-01-03 08:00:00" }).where(eq(d.s.timePunches.id, punch.id));
     expect((await recentShiftsFor(d.cal.id, now, 8, "approved")).some((s) => s.id === shift.id)).toBe(true);
@@ -162,10 +168,21 @@ describe("timer formats", () => {
   it("writes every timer the same way", async () => {
     const { clockText, countdownText, hoursMinutesText } = await import("@/lib/duration");
     const { opensInText } = await import("@/lib/opens-in");
-    expect(clockText(3725)).toBe("1:02:05");
-    expect(countdownText(3725)).toBe("1:02:05");
-    expect(opensInText(3725)).toBe("1:02:05");
+    expect(clockText(3725)).toBe("1:02");
+    expect(countdownText(3725)).toBe("1:02");
+    expect(opensInText(3725)).toBe("1:02");
     expect(countdownText(100_000)).toBe("1d 3h 46m");
     expect(hoursMinutesText(75)).toBe("1:15");
+  });
+});
+
+describe("worked minutes", () => {
+  it("add up the rounded rows, so a total equals what is listed", async () => {
+    const { workedMinutes } = await import("@/lib/clock");
+    const base = { breakSeconds: 0, breakStartedAt: null, clockInOffset: null, clockOutOffset: null };
+    const a = { ...base, clockIn: "2026-01-02 16:00:00", clockOut: "2026-01-02 16:20:20" };
+    const b = { ...base, clockIn: "2026-01-02 17:00:00", clockOut: "2026-01-02 17:20:20" };
+    expect(workedMinutes(a, a.clockOut)).toBe(20);
+    expect(workedMinutes(a, a.clockOut) + workedMinutes(b, b.clockOut)).toBe(40);
   });
 });
