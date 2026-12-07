@@ -19,7 +19,8 @@ import { profileData, ShiftSections } from "@/app/staff/[id]/profile-parts";
 import { ConfirmEmailChange, SignInSettings } from "@/components/sign-in-security";
 import { pendingEmailChange } from "@/lib/sign-in-codes";
 import { EMAIL_TAKEN } from "@/lib/auth-rules";
-import { Appearance } from "@/components/appearance";
+import { AccessibilitySettings } from "@/components/accessibility-settings";
+import { parseAccess } from "@/lib/accessibility";
 import { ShowTipsAgain } from "@/components/tab-tips";
 import { effectiveSignInMethod, signInMethods } from "@/lib/auth";
 import { PersonCertifications } from "@/components/certifications";
@@ -127,9 +128,9 @@ export default async function ProfilePage({
                 </div>
                 <div className="min-w-0 space-y-6 lg:col-span-2">
                   <section id="appearance" className="card scroll-mt-4 p-5">
-                    <h2 className="font-semibold">Appearance</h2>
-                    <p className="mb-3 text-sm text-slate-500">Dark mode for this device.</p>
-                    <Appearance />
+                    <h2 className="font-semibold">Accessibility Settings</h2>
+                    <p className="mb-3 text-sm text-slate-600">Text size, contrast, dark mode, motion and timers. They follow you to every device.</p>
+                    <AccessibilitySettings initial={parseAccess(me.a11yPrefs)} />
                     <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4">
                       <p className="text-sm text-slate-500">
                         Tips show once, on the first tab you open. The ? beside each page title opens that tab&apos;s tips any time.

@@ -9,7 +9,13 @@ export function CountUp({ value, decimals = 0, prefix = "", suffix = "" }: { val
   const [shown, setShown] = useState(value);
   const ran = useRef(false);
   useEffect(() => {
-    if (ran.current || !value || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    if (
+      ran.current ||
+      !value ||
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ||
+      document.documentElement.dataset.motion === "reduce"
+    )
+      return;
     ran.current = true;
     const start = performance.now();
     const ms = 700;

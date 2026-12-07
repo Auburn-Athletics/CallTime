@@ -1,7 +1,7 @@
 import "server-only";
 import { listPositions, listShowTypes } from "./catalog";
 import { inDepartment, peopleInDepartment } from "@/lib/department";
-import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, or } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { gameRate, personRate } from "@/lib/pay";
 import {
@@ -360,8 +360,20 @@ export async function gamePayRates(eventIds: number[]) {
 
 /** Someone's most recent shifts that started before `beforeDay`, newest first. */
 /** Shifts before a day, or (given a date and time) every shift that has ended by then, newest first. */
-export async function recentShiftsFor(personId: number, beforeDay: string, limit = 10) {
+export async function recentShiftsFor(
+  personId: number,
+  beforeDay: string,
+  limit = 10,
+  /**
+   * `approved`: only shifts they clocked out of and an administrator approved (Dec 7 list, Jake: a shift isn't in Past
+   * Shifts until then). `waiting`: the other ended shifts, still to clock out of or to be approved.
+   */
+  only?: "approved" | "waiting",
+) {
   const db = await getDb();
+  // The shift has a clock-in that was clocked out and approved (editing a punch's times clears its approval).
+  const done = sql`exists (select 1 from time_punches tp where tp.shift_id = ${shifts.id} and tp.clock_out is not null and tp.approved_at is not null)`;
+  const clockedIn = sql`exists (select 1 from time_punches tp where tp.shift_id = ${shifts.id})`;
   return db
     .select({
       id: shifts.id,
@@ -373,6 +385,7 @@ export async function recentShiftsFor(personId: number, beforeDay: string, limit
       startsAt: shifts.startsAt,
       endsAt: shifts.endsAt,
       showTypeId: events.showTypeId,
+      clockedIn: sql<boolean>`${clockedIn}`,
     })
     .from(shifts)
     .innerJoin(events, eq(events.id, shifts.eventId))
@@ -382,6 +395,9 @@ export async function recentShiftsFor(personId: number, beforeDay: string, limit
         eq(shifts.personId, personId),
         // Ended shifts count as past as soon as they end, not the next day (Nov 27 list, Jake).
         beforeDay.length > 10 ? lte(shifts.endsAt, beforeDay) : lt(shifts.startsAt, `${beforeDay} 00:00:00`),
+        only === "approved" ? done : only === "waiting" ? sql`not ${done}` : undefined,
+        // Waiting shifts are the recent ones, not every old shift nobody clocked in for.
+        only === "waiting" ? gte(shifts.endsAt, `${addDays(beforeDay.slice(0, 10), -14)} 00:00:00`) : undefined,
       ),
     )
     .orderBy(desc(shifts.startsAt))

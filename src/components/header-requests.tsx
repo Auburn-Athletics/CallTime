@@ -11,7 +11,7 @@ import { celebrate } from "./celebrate";
 import { toast, useActionDone } from "./toaster";
 import { useRouter } from "next/navigation";
 import type { AdminRequests } from "@/lib/data";
-import { formatDay, formatShortDay, formatTime } from "@/lib/time";
+import { formatDay, formatHours, formatShortDay, formatTime } from "@/lib/time";
 
 type Which = "releases" | "open" | "leave" | "swaps" | "publish";
 
@@ -337,7 +337,7 @@ function Releases({ releases, done }: { releases: AdminRequests["releases"]; don
                             Picked up {when(q.createdAt)}
                             {q.hoursLeft !== undefined &&
                               features().hourLimits &&
-                              ` · ${q.hoursLeft == null ? "No hour limit" : `${Math.round(q.hoursLeft * 10) / 10} hrs left that week`}`}
+                              ` · ${q.hoursLeft == null ? "No hour limit" : `${formatHours(q.hoursLeft)} hrs left that week`}`}
                           </p>
                         </div>
                       </div>

@@ -29,7 +29,7 @@ import {
   weekHours,
   showLevels,
 } from "@/lib/data";
-import { dayKey, formatDay, formatTime, nowLocal, toInputValue } from "@/lib/time";
+import { dayKey, formatDay, formatHours, formatTime, nowLocal, toInputValue } from "@/lib/time";
 import { can, canManageGames, canSchedule, isAdmin, publishCheck, requirePage } from "@/lib/permissions";
 import { gameShiftDetails, listShiftDetailTemplates, shiftDetailsFor } from "@/lib/shift-details";
 import { GameShiftDetailsForm } from "./game-shift-details";
@@ -507,7 +507,7 @@ export default async function EventPage({
   );
 }
 
-const hrs = (h: number) => `${Math.round(h * 10) / 10} ${h === 1 ? "hr" : "hrs"}`;
+const hrs = (h: number) => `${formatHours(h)} ${h === 1 ? "hr" : "hrs"}`;
 
 /** Under a released shift: who was told about it and can pick it up, with the hours each has left that week. */
 function Takers({ note, list }: { note: string | null; list: PickupCandidate[] }) {

@@ -9,7 +9,7 @@ import { inDepartment, myDepartmentIds } from "@/lib/department";
 import { and, asc, count, eq, gt, gte, inArray, isNotNull, isNull, lt } from "drizzle-orm";
 import { getDb } from "@/db";
 import { events, people, personPhotos, positions, shifts, unavailability, pickupRequests, publishRequests, type Person } from "@/db/schema";
-import { addDays, dayKey, hoursBetween, weekStart } from "@/lib/time";
+import { addDays, dayKey, formatHours, hoursBetween, weekStart } from "@/lib/time";
 import { personLimit, weeklyLimits } from "@/lib/settings";
 import { worksAt } from "@/lib/people";
 
@@ -427,4 +427,39 @@ export async function adminRequests(now: string): Promise<AdminRequests> {
         }),
     ),
   };
+}
+
+export type HourAdd = {
+  personId: number;
+  startsAt: string;
+  endsAt: string;
+  /** The shift they're already on that this replaces (new times for it), so its hours aren't counted twice. */
+  was?: { startsAt: string; endsAt: string };
+};
+
+/**
+ * Who would go over their weekly hour limit if these were added (Dec 7 list, Jake: limits must be enforced everywhere
+ * someone is put on a shift, not just in the crew picker). Adds in the same call count toward each other. Each is
+ * "First Last (7.5 of 10 hrs)": hours that week with the shift, then the limit.
+ */
+export async function overHourLimit(adds: HourAdd[]): Promise<string[]> {
+  if (!adds.length) return [];
+  const [limits, roster] = await Promise.all([weeklyLimits(), listPeople()]);
+  const weeks = new Map<string, number>();
+  const base = new Map<string, number>();
+  const over = new Map<string, string>();
+  for (const a of adds) {
+    const p = roster.find((x) => x.id === a.personId);
+    const limit = p ? personLimit(p, limits, dayKey(a.startsAt)) : null;
+    if (!p || limit == null) continue;
+    const week = weekStart(dayKey(a.startsAt));
+    const key = `${a.personId}|${week}`;
+    if (!base.has(key)) base.set(key, (await weekHours([a.personId], week)).get(a.personId) ?? 0);
+    let hours = weeks.get(key) ?? base.get(key)!;
+    if (a.was && weekStart(dayKey(a.was.startsAt)) === week) hours -= hoursBetween(a.was.startsAt, a.was.endsAt);
+    hours += hoursBetween(a.startsAt, a.endsAt);
+    weeks.set(key, hours);
+    if (hours > limit + 1e-9) over.set(key, `${p.name} (${formatHours(hours)} of ${limit} hrs)`);
+  }
+  return [...over.values()];
 }

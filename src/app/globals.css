@@ -46,7 +46,7 @@ body {
 }
 
 @utility btn {
-  @apply inline-flex items-center justify-center gap-1 rounded-lg px-3 py-2 text-sm font-medium transition-colors disabled:opacity-50;
+  @apply inline-flex items-center justify-center gap-1 rounded-lg px-3 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed;
 }
 @utility btn-primary {
   @apply btn bg-brand text-white hover:bg-brand/90;
@@ -977,4 +977,118 @@ body:has(form[aria-busy="true"])::before {
     display: inline-block;
     padding-block: 0.25rem;
   }
+}
+
+/*
+ * Accessibility (Dec 7 list, Jake; WCAG 2.2 AA). Each employee's own choices arrive as attributes on <html>
+ * (data-text-size, data-contrast, data-motion), set by layout.tsx from Profile › Accessibility Settings.
+ */
+
+/* Text Size: everything is sized in rem, so changing the root size scales the words, buttons and spacing together. */
+html[data-text-size="large"] {
+  font-size: 112.5%;
+}
+html[data-text-size="larger"] {
+  font-size: 125%;
+}
+
+/* Disabled buttons used to fade to half strength, which left their words too faint to read (about 2:1). They now keep
+   a flat gray face with dark gray words (6:1 in light mode; the gray scale flips in dark mode) and a visible edge. */
+:is(.btn, .btn-primary, .btn-secondary, .btn-danger):is(:disabled, [aria-disabled="true"]),
+html[data-theme="dark"] :is(.btn, .btn-primary, .btn-secondary, .btn-danger):is(:disabled, [aria-disabled="true"]) {
+  background: var(--color-slate-200);
+  color: var(--color-slate-600);
+  border: 1px solid var(--color-slate-400);
+  opacity: 1;
+  cursor: not-allowed;
+}
+:is(.btn, .btn-primary, .btn-secondary, .btn-danger):is(:disabled, [aria-disabled="true"]):hover {
+  background: var(--color-slate-200);
+}
+:is(input, select, textarea):disabled {
+  color: var(--color-slate-600);
+  background: var(--color-slate-100);
+  cursor: not-allowed;
+}
+
+/* Small targets (WCAG 2.5.8): icon-only buttons and links are at least 24 by 24 pixels, and checkboxes and radio
+   buttons are 20 pixels with 2 pixels around them, so no two targets crowd each other. */
+:is(button, a, [role="button"], summary):has(> svg:only-child) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
+}
+input[type="checkbox"],
+input[type="radio"] {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 2px;
+  flex-shrink: 0;
+}
+
+/* Keyboard focus is never hidden behind the phone's bottom tab bar (WCAG 2.4.11): the page scrolls to leave room. */
+html {
+  scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+}
+@media (min-width: 48rem) {
+  html {
+    scroll-padding-bottom: 1.5rem;
+  }
+}
+
+/* High Contrast: the gray text steps darker (light mode) or lighter (dark mode), borders get strong, links are
+   underlined and the focus ring is thick. */
+html[data-contrast="more"] {
+  --color-slate-400: #334155;
+  --color-slate-500: #1e293b;
+  --color-slate-600: #0f172a;
+  --color-slate-700: #0f172a;
+  --color-slate-200: #94a3b8;
+  --color-slate-300: #475569;
+}
+html[data-contrast="more"][data-theme="dark"] {
+  --color-slate-400: #cbd5e1;
+  --color-slate-500: #e2e8f0;
+  --color-slate-600: #f1f5f9;
+  --color-slate-700: #f8fafc;
+  --color-slate-200: #94a3b8;
+  --color-slate-300: #cbd5e1;
+}
+html[data-contrast="more"] :is(.card, .input, .btn-secondary, .btn-danger, table, dialog, select, textarea) {
+  border-color: var(--color-slate-300);
+}
+html[data-contrast="more"] a:not([class*="btn"]):not(nav a) {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+html[data-contrast="more"] :focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 2px;
+}
+html[data-contrast="more"] :is(.btn, .btn-primary, .btn-secondary, .btn-danger) {
+  font-weight: 600;
+}
+
+/* Reduced Motion (their own setting, on top of the device's): nothing animates, slides or fades, and the confetti,
+   ON AIR stamp and green check don't appear. */
+html[data-motion="reduce"] *,
+html[data-motion="reduce"] *::before,
+html[data-motion="reduce"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+html[data-motion="reduce"] :is(.confetti-piece, .celebrate) {
+  display: none;
+}
+html[data-motion="reduce"] .balloon {
+  animation: none;
+}
+html[data-motion="reduce"] body:has(form[aria-busy="true"])::before {
+  animation: none;
+  background: var(--color-accent);
+  opacity: 0.6;
 }

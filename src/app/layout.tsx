@@ -1,4 +1,5 @@
-import { THEME_SCRIPT } from "@/lib/theme";
+import { themeScript } from "@/lib/theme";
+import { accessAttrs, hasSavedAccess, parseAccess } from "@/lib/accessibility";
 import type { Metadata, Viewport } from "next";
 import { AccountMenu } from "@/components/account-menu";
 import { Nav } from "@/components/nav";
@@ -8,6 +9,7 @@ import { SortableTables } from "@/components/sortable-tables";
 import { OfflineSaver } from "@/components/offline-saver";
 import { SubmitGuard } from "@/components/submit-guard";
 import { Toaster } from "@/components/toaster";
+import { FormErrorLinker } from "@/components/form-error-linker";
 import { LocationWatcher } from "@/components/location-watcher";
 import { can, isAdmin, viewer } from "@/lib/permissions";
 import { autoClockOutOn, getBranding, tabNames } from "@/lib/settings";
@@ -99,11 +101,19 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         }
       : (all ?? (requestLinks.length ? { releases: [], open: [], swaps: [], leave: [], publish: [] } : null));
   const requestKinds = { shifts: shiftAsks, leave: leaveAsks };
+  // Their own Text Size, High Contrast, Reduced Motion and timer choices (Accessibility Settings, Dec 7 list, Jake).
+  const access = parseAccess(me?.a11yPrefs);
   return (
-    <html lang="en" style={brandVars(branding)} data-bg={fullBackground ? "full" : undefined} suppressHydrationWarning>
+    <html
+      lang="en"
+      style={brandVars(branding)}
+      data-bg={fullBackground ? "full" : undefined}
+      {...(me ? accessAttrs(access) : {})}
+      suppressHydrationWarning
+    >
       <head>
         {/* Dark mode (Profile › Appearance), set before anything is drawn so pages don't flash white. */}
-        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeScript(me && hasSavedAccess(me.a11yPrefs) ? access.theme : null) }} />
         {/* The browser formats dates and times the same way the server did (Admin settings › Time and Language). */}
         {fullBackground?.fit === "fill" && (
           // The text color worked out for this picture last time, before anything is drawn.
@@ -135,6 +145,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         {watchLocation && <LocationWatcher active={onTheClock} consented={!!me!.locationConsentAt} />}
         {me && <OfflineSaver />}
         <SubmitGuard />
+        <FormErrorLinker />
         <Toaster />
         <div className="md:flex md:min-h-screen">
           <Nav
@@ -170,7 +181,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
               requestLinks={requestLinks}
               unread={unread}
             />
-            <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl px-4 pb-8 outline-none md:px-8">
+            <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl px-4 pb-28 outline-none md:px-8 md:pb-8">
               {me ? (
                 <TipsProvider role={me.role} token={me.scheduleToken} hidden={!!me.tipsHiddenAt}>
                   <Suspense>

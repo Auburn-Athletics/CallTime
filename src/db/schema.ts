@@ -129,6 +129,8 @@ export const people = pgTable(
     locationConsentAt: localTime("location_consent_at"),
     // Tab tips put away (Got It or Hide All Tips), remembered for the person, not the device (Nov 27 list, Jake).
     tipsHiddenAt: localTime("tips_hidden_at"),
+    // Accessibility Settings (Dec 7 list, Jake): Text Size, High Contrast, Dark Mode, Reduced Motion and timers, as JSON text (src/lib/accessibility.ts).
+    a11yPrefs: text("a11y_prefs"),
     // How an administrator or scheduler finishes signing in (Jake, 2026-11-30): "email" (password, then an emailed
     // code), "app" (password, then the authenticator app) or "face_id" (Face ID only; the password alone is refused).
     signInMethod: text("sign_in_method").notNull().default("email"),

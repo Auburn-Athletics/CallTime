@@ -27,11 +27,11 @@ describe("release window rule", () => {
 
 describe("Clock In countdown text", () => {
   it("reads in days, hours and minutes, then minutes and seconds", () => {
-    expect(opensInText(3 * 86400 + 100)).toBe("3 days");
-    expect(opensInText(2 * 3600 + 38 * 60 + 5)).toBe("2 hr 38 min");
-    expect(opensInText(3600)).toBe("1 hr");
-    expect(opensInText(45 * 60 + 7)).toBe("45:07");
-    expect(opensInText(0)).toBe("0:00");
+    expect(opensInText(3 * 86400 + 100)).toBe("3d 0h 01m");
+    expect(opensInText(2 * 3600 + 38 * 60 + 5)).toBe("2:38:05");
+    expect(opensInText(3600)).toBe("1:00:00");
+    expect(opensInText(45 * 60 + 7)).toBe("0:45:07");
+    expect(opensInText(0)).toBe("0:00:00");
   });
 });
 

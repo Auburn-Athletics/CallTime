@@ -59,6 +59,10 @@ export default function PrivacyPage() {
           your browser gives us to deliver them.
         </li>
         <li>
+          <strong>Accessibility settings:</strong> the text size, high contrast, dark mode, reduced motion and timer choices you make in Profile ›
+          Accessibility Settings, saved with your profile so they follow you to other devices.
+        </li>
+        <li>
           <strong>Sign-in:</strong> a one-time 6-digit code we email you the first time (or when you forget your password); your password, which we
           keep only in scrambled form (a salted scrypt hash) that can&rsquo;t be turned back into the password; and, if you turn on Face ID or
           fingerprint sign-in, a passkey&rsquo;s public key and the kind of device it&rsquo;s on. Your face and fingerprint never leave your device;

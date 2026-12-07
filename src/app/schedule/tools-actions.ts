@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { deletedSchedules, eventPayRates, events, eventShiftDetails, people, positions, publishRequests, shifts, unavailability } from "@/db/schema";
-import { blockedDuring, coverage, eligibleByPosition, getEvent, listEvents } from "@/lib/data";
+import { blockedDuring, coverage, eligibleByPosition, getEvent, listEvents, overHourLimit } from "@/lib/data";
 import { audit } from "@/lib/audit";
 import { notify, notifyAdmins } from "@/lib/notify";
 import type { TemplateShift } from "@/lib/notify-templates";
@@ -254,6 +254,23 @@ export async function copyGames(input: {
         if (s.personId && s.status !== "declined")
           free.set(s.id, activeIds.has(s.personId) && (await isFree(s.personId, moveDays(s.startsAt, offset), moveDays(s.endsAt, offset))));
 
+  // Weekly hour limits hold on copies too (Dec 7 list, Jake): someone who'd go over is left off, the spot open. Worked out
+  // here, before the save, in the order the copies are made, because the save itself can't ask the database anything else.
+  const withinLimit = new Map<number, boolean>();
+  if (withCrew) {
+    const sim: { personId: number; startsAt: string; endsAt: string }[] = [];
+    for (const e of source)
+      for (const s of e.shifts) {
+        if (!s.personId || s.status === "declined" || !free.get(s.id)) continue;
+        const startsAt = moveDays(s.startsAt, offset);
+        const endsAt = moveDays(s.endsAt, offset);
+        if (sim.some((p) => p.personId === s.personId && p.startsAt < endsAt && p.endsAt > startsAt)) continue;
+        const ok = (await overHourLimit([...sim.filter((p) => p.personId === s.personId), { personId: s.personId, startsAt, endsAt }])).length === 0;
+        withinLimit.set(s.id, ok);
+        if (ok) sim.push({ personId: s.personId, startsAt, endsAt });
+      }
+  }
+
   let assigned = 0;
   let leftOpen = 0;
   await db.transaction(async (tx) => {
@@ -290,7 +307,7 @@ export async function copyGames(input: {
         let personId: number | null = null;
         if (withCrew && s.personId && s.status !== "declined") {
           const clash = placed.some((p) => p.personId === s.personId && p.startsAt < endsAt && p.endsAt > startsAt);
-          if (free.get(s.id) && !clash) personId = s.personId;
+          if (free.get(s.id) && !clash && withinLimit.get(s.id) !== false) personId = s.personId;
           else leftOpen++;
         }
         if (personId) {
@@ -378,7 +395,19 @@ export async function scheduleCheck(input: { from: string; to: string }) {
 }
 
 /** One game and position with unpublished shifts, a line in the Publish list (Nov 30 list, Jake). */
-export type PublishItem = { key: string; title: string; positionName: string; day: string; startsAt: string; shiftIds: number[]; people: number };
+export type PublishItem = {
+  key: string;
+  title: string;
+  positionName: string;
+  day: string;
+  startsAt: string;
+  shiftIds: number[];
+  people: number;
+  /** Who is on these shifts, so the dialog can say how many different people the notification reaches. */
+  personIds: number[];
+  /** Open spots in this item that qualified people would be told about. */
+  openSpots: number;
+};
 
 export async function publishPreview(input: { from: string; to: string }) {
   const v = await requireRole("scheduler");
@@ -396,13 +425,18 @@ export async function publishPreview(input: { from: string; to: string }) {
       startsAt: r.startsAt,
       shiftIds: [],
       people: 0,
+      personIds: [],
+      openSpots: 0,
       who: new Set<number>(),
     };
     item.shiftIds.push(r.id);
     if (r.personId) item.who.add(r.personId);
+    else if (r.pickup) item.openSpots++;
     byKey.set(key, item);
   }
-  const items = [...byKey.values()].map(({ who, ...i }) => ({ ...i, people: who.size })).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  const items = [...byKey.values()]
+    .map(({ who, ...i }) => ({ ...i, people: who.size, personIds: [...who] }))
+    .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
   // What a scheduler can't publish but could ask an administrator to: the rest of their unpublished shifts in these dates.
   const mine = isAdmin(v) ? [] : (await unpublishedAll(from, to)).filter((r) => canSchedule(v, r.showTypeId, r.positionId));
   const mayNot = mine.length - rows.length;
@@ -476,7 +510,7 @@ export async function dismissPublishRequest(_prev: unknown, form: FormData): Pro
  * published (visible on the crew's My schedule pages), and each person on one
  * gets a notification listing their new or changed shifts.
  */
-export async function publishSchedule(input: { from: string; to: string; exclude?: number[] }) {
+export async function publishSchedule(input: { from: string; to: string; exclude?: number[]; notify?: boolean }) {
   const from = day.parse(input.from);
   const to = day.parse(input.to);
   const skip = new Set(ids.parse(input.exclude ?? []));
@@ -484,7 +518,7 @@ export async function publishSchedule(input: { from: string; to: string; exclude
   const v = await requireRole("scheduler");
   const rows = (await unpublished(from, to, v)).filter((r) => !skip.has(r.id));
   const range = `${formatShortDay(`${from} 00:00:00`)} – ${formatShortDay(`${addDays(to, -1)} 00:00:00`)}`;
-  return publishRows(rows, `Your schedule for ${range} is posted`, v.name);
+  return publishRows(rows, `Your schedule for ${range} is posted`, v.name, { notify: input.notify !== false });
 }
 
 /**
@@ -492,10 +526,10 @@ export async function publishSchedule(input: { from: string; to: string; exclude
  * the people on it hear about their shift, and open spots go out to everyone
  * who could pick them up.
  */
-export async function publishPosition(eventId: number, positionId: number, opts: { revalidate?: boolean } = {}) {
+export async function publishPosition(eventId: number, positionId: number, opts: { revalidate?: boolean; notify?: boolean } = {}) {
   const v = await requireRole("scheduler");
   const event = await getEvent(eventId);
-  if (!event) return { shifts: 0, people: 0, emailed: 0, openNotified: 0 };
+  if (!event) return { shifts: 0, people: 0, emailed: 0, openNotified: 0, quiet: false as boolean };
   const first = dayKeyOf(event.shifts.reduce((m, s) => (s.startsAt < m ? s.startsAt : m), event.callTime));
   const rows = (await unpublished(first, addDays(first, 2), v)).filter((r) => r.eventId === eventId && r.positionId === positionId);
   return publishRows(rows, `You're on the schedule: ${event.title}`, v.name, opts);
@@ -504,8 +538,14 @@ export async function publishPosition(eventId: number, positionId: number, opts:
 const dayKeyOf = (local: string) => local.slice(0, 10);
 
 /** Marks shifts published and tells each person on them, and everyone who could pick up the open ones. */
-async function publishRows(rows: Awaited<ReturnType<typeof unpublished>>, addedSubject: string, sender: string, opts: { revalidate?: boolean } = {}) {
-  if (!rows.length) return { shifts: 0, people: 0, emailed: 0, openNotified: 0 };
+async function publishRows(
+  rows: Awaited<ReturnType<typeof unpublished>>,
+  addedSubject: string,
+  sender: string,
+  opts: { revalidate?: boolean; notify?: boolean } = {},
+) {
+  if (!rows.length) return { shifts: 0, people: 0, emailed: 0, openNotified: 0, quiet: false as boolean };
+  const quiet = opts.notify === false;
   const db = await getDb();
   const now = nowLocal();
   const games = new Set(rows.map((r) => r.eventId));
@@ -528,6 +568,16 @@ async function publishRows(rows: Awaited<ReturnType<typeof unpublished>>, addedS
   // Each person hears about new shifts ("schedule posted") and changed ones separately, by the ways they picked.
   // A few at a time instead of one after another: publishing a busy week waited on every email in turn (Dec 1 list, Jake).
   let emailed = 0;
+  // Publish Without Notifying (Dec 7 list, Jake): the shifts go live but nobody is emailed or pushed.
+  if (quiet) {
+    await audit(
+      "schedule.published",
+      `Published ${rows.length} ${rows.length === 1 ? "shift" : "shifts"} across ${games.size} ${games.size === 1 ? "game" : "games"} without notifying anyone.`,
+      { eventId: games.size === 1 ? rows[0].eventId : null },
+    );
+    if (opts.revalidate !== false) revalidatePath("/", "layout");
+    return { shifts: rows.length, people: byPerson.size, emailed: 0, openNotified: 0, quiet: true as boolean };
+  }
   await inBatches([...byPerson], async ([personId, list]) => {
     const added = list.filter((r) => !r.everPublished);
     const changed = list.filter((r) => r.everPublished);
@@ -565,7 +615,7 @@ async function publishRows(rows: Awaited<ReturnType<typeof unpublished>>, addedS
     eventId: games.size === 1 ? rows[0].eventId : null,
   });
   if (opts.revalidate !== false) revalidatePath("/", "layout");
-  return { shifts: rows.length, people: byPerson.size, emailed, openNotified: offers.size };
+  return { shifts: rows.length, people: byPerson.size, emailed, openNotified: offers.size, quiet: false as boolean };
 }
 
 /** Runs `work` on each item, a handful at a time. */

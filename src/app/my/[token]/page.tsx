@@ -2,6 +2,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { Avatar, ShowTypeChip } from "@/components/ui";
 import { features } from "@/lib/features";
+import { clocksIn } from "@/lib/employee-types";
 import { rules, tooLateToRelease } from "@/lib/rules";
 import { OfflineSaver } from "@/components/offline-saver";
 import { viewer } from "@/lib/permissions";
@@ -50,7 +51,13 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
   const me = await viewer();
   const signedInHere = me?.id === person.id;
   const now = nowLocal();
-  const past = (await recentShiftsFor(person.id, now, 8)).filter((s) => s.status !== "declined");
+  // A shift only moves to Past Shifts once it's been clocked out of and approved (Dec 7 list, Jake). Until then it waits
+  // under its own heading. Full-time staff and departments with the Time Clock off don't clock in, so ended is enough.
+  const clocksInHere = features().clockIn && clocksIn(person.type);
+  const [past, waiting] = await Promise.all([
+    recentShiftsFor(person.id, now, 8, clocksInHere ? "approved" : undefined).then((l) => l.filter((s) => s.status !== "declined")),
+    clocksInHere ? recentShiftsFor(person.id, now, 8, "waiting").then((l) => l.filter((s) => s.status !== "declined")) : Promise.resolve([]),
+  ]);
   const typeById = new Map(showTypes.map((t) => [t.id, t]));
   // The synced calendar link (Jake, 2026-11-20), separate from this link so it doesn't expire with it.
   const h = await headers();
@@ -146,6 +153,29 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
             </li>
           ))}
         </ul>
+      )}
+      {waiting.length > 0 && (
+        <section className="mt-8" aria-labelledby="waiting-title">
+          <h2 id="waiting-title" className="mb-1 text-lg font-semibold">
+            Waiting for Clock-Out or Approval
+          </h2>
+          <p className="mb-3 text-sm text-slate-600">
+            These shifts move to Past Shifts once you&rsquo;ve clocked out and an administrator has approved your time.
+          </p>
+          <ul className="card divide-y divide-slate-100">
+            {waiting.map((s) => (
+              <li key={s.id} className="flex flex-wrap items-baseline justify-between gap-x-3 p-4 text-sm">
+                <span className="font-medium">{s.title}</span>
+                <span className="text-slate-600">
+                  {formatDay(s.startsAt)} · {s.positionName} · {formatTime(s.startsAt)} – {formatTime(s.endsAt)}
+                </span>
+                <span className="w-full text-xs text-slate-600">
+                  {s.clockedIn ? "Clocked in. Waiting for you to clock out, or for approval." : "No clock-in yet."}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
       {past.length > 0 && (
         <section className="mt-8">

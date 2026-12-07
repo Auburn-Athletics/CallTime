@@ -15,6 +15,7 @@ import {
   getEvent,
   listPeople,
   weekHours,
+  overHourLimit,
   listShowTypes,
   listShowTypesWithPositions,
   showFormats,
@@ -31,7 +32,7 @@ import { notify } from "@/lib/notify";
 import { checkSchedule } from "@/lib/schedule-check";
 import { personLimit, weeklyLimits } from "@/lib/settings";
 import { publishPosition } from "@/app/schedule/tools-actions";
-import { hoursBetween, addDays, dayKey, formatDay, formatTime, fromInputValue, toDate } from "@/lib/time";
+import { hoursBetween, addDays, dayKey, formatDay, formatHours, formatTime, fromInputValue, toDate } from "@/lib/time";
 
 import { optional, id, needGames, needSchedule, needShift, fields, positionName, NOT_RELEASED } from "./shared";
 
@@ -555,8 +556,10 @@ export async function saveCrew(_prev: { ok?: string; error?: string } | null, fo
   if ("error" in saved) return { error: saved.error };
   if (!publish)
     return { ok: mayPublish ? "Updated. Publish when you're ready to notify them." : "Updated. An administrator will publish it and notify them." };
-  const r = await publishPosition(saved.eventId, saved.positionId, { revalidate: false });
+  const quiet = form.get("notify") === "off";
+  const r = await publishPosition(saved.eventId, saved.positionId, { revalidate: false, notify: !quiet });
   if (!r.shifts) return { ok: "Updated. Everything here was already published." };
+  if (quiet) return { ok: "Published without notifying anyone." };
   const told = r.people + r.openNotified;
   return { ok: `Published. ${told} ${told === 1 ? "person was" : "people were"} notified.` };
 }
@@ -597,7 +600,7 @@ async function applyCrew(
       const p = roster.find((x) => x.id === pid);
       const limit = p ? personLimit(p, limits, dayKey(event.callTime)) : null;
       return p && limit != null && (week.get(pid) ?? 0) - (onShow.has(pid) ? length : 0) + length > limit + 1e-9
-        ? [`${p.name} (${Math.round((week.get(pid) ?? 0) * 10) / 10} of ${limit} hrs)`]
+        ? [`${p.name} (${formatHours(week.get(pid) ?? 0)} of ${limit} hrs)`]
         : [];
     });
     if (over.length)
@@ -776,6 +779,12 @@ export async function updateShiftTimes(form: FormData) {
   const endsAt = fromInputValue(z.string().min(1).parse(form.get("endsAt")));
   if (endsAt <= startsAt) return;
   const db = await getDb();
+  // Longer hours can't put someone over their weekly limit (Dec 7 list, Jake).
+  const [before] = await db.select().from(shifts).where(eq(shifts.id, shiftId));
+  if (before?.personId && before.status !== "declined") {
+    const over = await overHourLimit([{ personId: before.personId, startsAt, endsAt, was: { startsAt: before.startsAt, endsAt: before.endsAt } }]);
+    if (over.length) throw new Error(`Not saved. That would put ${over.join(", ")} over their weekly hour limit.`);
+  }
   const [shift] = await db.update(shifts).set({ startsAt, endsAt, seenAt: null, publishedAt: null }).where(eq(shifts.id, shiftId)).returning();
   if (shift)
     await audit(
@@ -846,7 +855,7 @@ export async function copyCrewFrom(eventId: number, fromEventId: number): Promis
   if (!event || !from) return { error: "That game is gone. Go back and refresh." };
   const eligible = await eligibleByPosition(event);
   const onGame = new Set(event.shifts.map((s) => s.personId).filter((p): p is number => !!p));
-  const fills: { shiftId: number; personId: number; name: string }[] = [];
+  const fills: { shiftId: number; personId: number; name: string; add: { personId: number; startsAt: string; endsAt: string } }[] = [];
   const notFree: string[] = [];
   for (const positionId of [...new Set(event.shifts.map((s) => s.positionId))]) {
     if (!canSchedule(v, event.showTypeId, positionId)) continue;
@@ -861,14 +870,26 @@ export async function copyCrewFrom(eventId: number, fromEventId: number): Promis
         notFree.push(s.personName ?? `#${pid}`);
         continue;
       }
-      fills.push({ shiftId: spots.shift()!.id, personId: pid, name: offered.get(pid)! });
+      // Weekly hour limits hold when a crew is copied too (Dec 7 list, Jake).
+      const spot = spots[0];
+      if ((await overHourLimit([...fills.map((f) => f.add), { personId: pid, startsAt: spot.startsAt, endsAt: spot.endsAt }])).length) {
+        notFree.push(s.personName ?? `#${pid}`);
+        continue;
+      }
+      const taken = spots.shift()!;
+      fills.push({
+        shiftId: taken.id,
+        personId: pid,
+        name: offered.get(pid)!,
+        add: { personId: pid, startsAt: taken.startsAt, endsAt: taken.endsAt },
+      });
       onGame.add(pid);
     }
   }
   if (!fills.length)
     return {
       error: notFree.length
-        ? `No one could be added. ${[...new Set(notFree)].join(", ")} ${notFree.length === 1 ? "isn't" : "aren't"} free or qualified for this game.`
+        ? `No one could be added. ${[...new Set(notFree)].join(", ")} ${notFree.length === 1 ? "isn't" : "aren't"} free, qualified, or under their weekly hour limit for this game.`
         : "There were no empty spots that game's crew could fill.",
     };
   const db = await getDb();
@@ -884,7 +905,7 @@ export async function copyCrewFrom(eventId: number, fromEventId: number): Promis
   const skipped = [...new Set(notFree)];
   return {
     ok: `Added ${fills.length} ${fills.length === 1 ? "person" : "people"} from ${from.title}.${
-      skipped.length ? ` Left out because they aren't free or qualified: ${skipped.join(", ")}.` : ""
+      skipped.length ? ` Left out because they aren't free, qualified, or under their hour limit: ${skipped.join(", ")}.` : ""
     } Check the crew, then publish when you're ready.`,
   };
 }
