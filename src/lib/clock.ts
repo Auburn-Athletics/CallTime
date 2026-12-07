@@ -37,6 +37,14 @@ export function workedHours(p: WithBreaks, now: string) {
   return Math.max(0, span - breakSecondsOf(p, end) / 3600);
 }
 
+/**
+ * Whole minutes worked. Every page adds these up instead of the exact hours, so a total always equals the rows above
+ * it and reads the same everywhere (Dec 7 list, Jake: confirm Time Clock numbers match on all pages).
+ */
+export function workedMinutes(p: WithBreaks, now: string) {
+  return Math.round(workedHours(p, now) * 60);
+}
+
 /** What ending a break at `at` saves: its seconds added to the total, and no break going on. */
 export function endBreakAt(p: WithBreaks, at: string) {
   return { breakSeconds: breakSecondsOf({ ...p, clockOut: null }, at), breakStartedAt: null };

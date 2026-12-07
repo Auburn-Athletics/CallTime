@@ -6,9 +6,9 @@ import { Eligible } from "./crew";
 import { getEvent, listPeople } from "./catalog";
 import { features } from "@/lib/features";
 import { inDepartment, myDepartmentIds } from "@/lib/department";
-import { and, asc, count, eq, gt, gte, inArray, isNotNull, isNull, lt } from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray, isNotNull, isNull, lt } from "drizzle-orm";
 import { getDb } from "@/db";
-import { events, people, personPhotos, positions, shifts, unavailability, pickupRequests, publishRequests, type Person } from "@/db/schema";
+import { events, people, personPhotos, positions, shifts, unavailability, pickupRequests, type Person } from "@/db/schema";
 import { addDays, dayKey, formatHours, hoursBetween, weekStart } from "@/lib/time";
 import { personLimit, weeklyLimits } from "@/lib/settings";
 import { worksAt } from "@/lib/people";
@@ -270,8 +270,6 @@ export type AdminRequests = {
   leave: { id: number; person: Who; startDay: string; endDay: string; notes: string | null; createdAt: string; shifts: LeaveRow["conflicts"] }[];
   /** Shift swaps both employees agreed to, waiting for an administrator (Jake, 2026-10-20). */
   swaps: { id: number; note: string | null; createdAt: string; requester: Who; partner: Who; from: SwapSide; to: SwapSide; problem: string | null }[];
-  /** Schedulers who finished a stretch of schedule and asked an administrator to publish it (Nov 30 list, Jake). */
-  publish: { id: number; person: Who; fromDay: string; toDay: string; note: string | null; createdAt: string; shifts: number }[];
 };
 export type SwapSide = { eventId: number; title: string; positionName: string; startsAt: string; endsAt: string };
 
@@ -335,51 +333,13 @@ export async function adminRequests(now: string): Promise<AdminRequests> {
   }
   // Hours left for each person asking, for the administrator approving (Jake, 2026-10-15).
   const leftOf = new Map<number, Map<number, number | null>>();
-  for (const r of released)
-    if (asks.some((a) => a.shiftId === r.id)) leftOf.set(r.id, new Map((await pickupCandidates(r)).map((c) => [c.id, c.hoursLeft])));
-  // Ready to Publish requests: each with how many shifts in its dates are still unpublished; finished ones drop off.
-  const readyRows = await db
-    .select({
-      id: publishRequests.id,
-      fromDay: publishRequests.fromDay,
-      toDay: publishRequests.toDay,
-      note: publishRequests.note,
-      createdAt: publishRequests.createdAt,
-      personId: people.id,
-      firstName: people.firstName,
-      lastName: people.lastName,
-    })
-    .from(publishRequests)
-    .innerJoin(people, eq(people.id, publishRequests.requesterId))
-    .where(and(isNull(publishRequests.doneAt), await inDepartment(publishRequests.departmentId)))
-    .orderBy(asc(publishRequests.createdAt));
-  const publish: AdminRequests["publish"] = [];
-  for (const r of readyRows) {
-    const [{ n }] = await db
-      .select({ n: count() })
-      .from(shifts)
-      .innerJoin(events, eq(events.id, shifts.eventId))
-      .where(
-        and(
-          isNull(shifts.publishedAt),
-          gte(shifts.startsAt, `${r.fromDay} 00:00:00`),
-          lt(shifts.startsAt, `${addDays(r.toDay, 1)} 00:00:00`),
-          await inDepartment(events.departmentId),
-        ),
-      );
-    if (n > 0)
-      publish.push({
-        id: r.id,
-        person: who(r.personId, r.firstName, r.lastName),
-        fromDay: r.fromDay,
-        toDay: r.toDay,
-        note: r.note,
-        createdAt: r.createdAt,
-        shifts: n,
-      });
-  }
+  // Together, not one after another: every approval refreshes this list, so a long queue made each one slow (Dec 7 list, Jake).
+  await Promise.all(
+    released
+      .filter((r) => asks.some((a) => a.shiftId === r.id))
+      .map(async (r) => leftOf.set(r.id, new Map((await pickupCandidates(r)).map((c) => [c.id, c.hoursLeft])))),
+  );
   return {
-    publish,
     releases: released.map((r) => ({
       shiftId: r.id,
       eventId: r.eventId,

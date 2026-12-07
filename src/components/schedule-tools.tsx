@@ -12,7 +12,6 @@ import {
   gamesInRange,
   publishPreview,
   publishSchedule,
-  requestPublish,
   checkUnpublished,
   scheduleCheck,
   unpublishedRange,
@@ -682,6 +681,7 @@ function PublishDialog({
   open,
   onClose,
   onCheck,
+  explicit,
 }: {
   dialogRef: React.RefObject<HTMLDialogElement | null>;
   from: string;
@@ -689,21 +689,22 @@ function PublishDialog({
   open: boolean;
   onClose: () => void;
   onCheck: (from: string, to: string) => void;
+  /** Dates were handed in (from Check Schedule), so don't replace them with Everything Unpublished. */
+  explicit: boolean;
 }) {
   const [problems, setProblems] = useState<number | null>(null);
   const router = useRouter();
   const [from, setFrom] = useState(initialFrom);
   const [last, setLast] = useState(initialTo);
-  const [preview, setPreview] = useState<{ shifts: number; people: number; limited: boolean; items: PublishItem[]; needsAdmin: number } | null>(null);
+  const [preview, setPreview] = useState<{ shifts: number; people: number; limited: boolean; items: PublishItem[] } | null>(null);
   const [result, setResult] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   // Games and positions left out of this publish (Nov 30 list, Jake): the list under the dates lets them be unchecked.
   const [skipped, setSkipped] = useState<Set<string>>(new Set());
-  const [note, setNote] = useState("");
+  // Publish opens on Everything Unpublished unless dates were handed in or the dates were changed (Dec 7 list, Jake).
+  const touched = useRef(explicit);
   // Publish without notifying anyone (Dec 7 list, Jake).
   const [quiet, setQuiet] = useState(false);
-  const [asking, startAsking] = useTransition();
-  const [asked, setAsked] = useState(false);
   const valid = !!from && !!last && last >= from;
   const end = valid ? new Date(Date.parse(`${last}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10) : "";
   // Quick picks besides the week on screen (Nov 27 list, Jake): the month, one day, or everything unpublished.
@@ -711,7 +712,14 @@ function PublishDialog({
   useEffect(() => {
     let stale = false;
     unpublishedRange()
-      .then((r) => !stale && setAhead(r))
+      .then((r) => {
+        if (stale) return;
+        setAhead(r);
+        if (r && !touched.current) {
+          setFrom(r.from);
+          setLast(r.to);
+        }
+      })
       .catch(() => {});
     return () => {
       stale = true;
@@ -755,14 +763,6 @@ function PublishDialog({
       if (!next.delete(key)) next.add(key);
       return next;
     });
-  const ask = () =>
-    startAsking(async () => {
-      const r = await requestPublish({ from, to: last, note });
-      if (r.error) return toast(r.error, "error");
-      setAsked(true);
-      toast(r.ok ?? "Asked the administrators to publish it.");
-      dialogRef.current?.close();
-    });
   const run = () =>
     startTransition(async () => {
       const r = await publishSchedule({ from, to: end, exclude: items.filter((i) => skipped.has(i.key)).flatMap((i) => i.shiftIds), notify: !quiet });
@@ -790,17 +790,33 @@ function PublishDialog({
         </p>
         {preview?.limited && (
           <p className="rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900">
-            As a scheduler, you publish only the trainings you oversee. Games go to an administrator: tell them when you&rsquo;re ready.
+            You can publish the trainings and Office Hours you oversee. An administrator publishes everything else.
           </p>
         )}
         <div className="flex flex-wrap gap-3">
           <label className="text-sm">
             <span className="label">Start date</span>
-            <input type="date" className="input" value={from} onChange={(e) => setFrom(e.target.value)} />
+            <input
+              type="date"
+              className="input"
+              value={from}
+              onChange={(e) => {
+                touched.current = true;
+                setFrom(e.target.value);
+              }}
+            />
           </label>
           <label className="text-sm">
             <span className="label">End date</span>
-            <input type="date" className="input" value={last} onChange={(e) => setLast(e.target.value)} />
+            <input
+              type="date"
+              className="input"
+              value={last}
+              onChange={(e) => {
+                touched.current = true;
+                setLast(e.target.value);
+              }}
+            />
           </label>
         </div>
         <div className="flex flex-wrap gap-1.5 text-xs" role="group" aria-label="Dates to publish">
@@ -812,6 +828,7 @@ function PublishDialog({
                 type="button"
                 aria-pressed={on}
                 onClick={() => {
+                  touched.current = true;
                   setFrom(p.from);
                   setLast(p.to);
                 }}
@@ -863,25 +880,6 @@ function PublishDialog({
               ))}
             </ul>
           </fieldset>
-        )}
-        {valid && !result && !!preview?.needsAdmin && (
-          <div className="space-y-2 rounded-lg bg-slate-50 px-3 py-3 text-sm">
-            <p>
-              {preview.needsAdmin} more {preview.needsAdmin === 1 ? "shift here is" : "shifts here are"} for an administrator to publish. Ready? Ask
-              them to.
-            </p>
-            <input
-              className="input"
-              maxLength={500}
-              placeholder="Add a note (optional)"
-              aria-label="Note for the administrators"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-            />
-            <button type="button" className="btn-secondary btn-sm" disabled={asking || asked} data-pending={asking} onClick={ask}>
-              {asked ? "Asked" : asking ? "Asking…" : "Ask an Administrator to Publish"}
-            </button>
-          </div>
         )}
         {valid && !result && !!problems && (
           // Left-aligned, with the link right after the words (Dec 1 list, Jake: the warning sat shifted to the right).
@@ -956,16 +954,12 @@ export function ScheduleTools({
   canPublish,
   canDelete = true,
   canCopyImport = true,
-  publishLabel = "Publish",
   exportQuery,
-  openPublish,
 }: {
   /** Delete Schedule is for administrators (Nov 30 list, Jake). */
   canDelete?: boolean;
   /** Copy and Paste Schedule and Import Schedule are for administrators (Dec 1 list, Jake). */
   canCopyImport?: boolean;
-  /** Opens Publish on these dates when the page loads, from a Ready to Publish request. */
-  openPublish?: { from: string; to: string } | null;
   /** The dates, filter and employee in view, for Save as PDF and Export Schedule. */
   exportQuery: string;
   date: string;
@@ -975,8 +969,6 @@ export function ScheduleTools({
   unpublished: number;
   /** Administrators publish everything; schedulers only what Admin settings allows. */
   canPublish: boolean;
-  /** "Publish Trainings" for a scheduler who may only publish trainings and Office Hours. */
-  publishLabel?: string;
 }) {
   const [menu, setMenu] = useState(false);
   const [opened, setOpened] = useState<"delete" | "copy" | "publish" | "check" | null>(null);
@@ -1010,12 +1002,6 @@ export function ScheduleTools({
     setOpened(which);
   };
   const close = () => setOpened(null);
-  useEffect(() => {
-    if (openPublish) show("publish", openPublish);
-    // Once, when the page opens with a request's dates.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   const lastDay = new Date(Date.parse(`${to}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 
   return (
@@ -1027,7 +1013,7 @@ export function ScheduleTools({
       </span>
       {canPublish && (
         <button type="button" className="btn-primary relative" onClick={() => show("publish")}>
-          {publishLabel}
+          Publish
           {unpublished > 0 && (
             <span
               className="ml-1.5 rounded-full bg-accent px-1.5 text-xs font-semibold text-white"
@@ -1129,6 +1115,7 @@ export function ScheduleTools({
           open
           onClose={close}
           onCheck={(f, t) => show("check", { from: f, to: t })}
+          explicit={!!range}
         />
       )}
       {opened === "check" && (

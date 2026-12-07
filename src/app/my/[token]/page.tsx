@@ -170,7 +170,11 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
                   {formatDay(s.startsAt)} · {s.positionName} · {formatTime(s.startsAt)} – {formatTime(s.endsAt)}
                 </span>
                 <span className="w-full text-xs text-slate-600">
-                  {s.clockedIn ? "Clocked in. Waiting for you to clock out, or for approval." : "No clock-in yet."}
+                  {s.clockedOut
+                    ? "Clocked out. Waiting for approval."
+                    : s.clockedIn
+                      ? "Clocked in. Waiting for you to clock out."
+                      : "No clock-in yet."}
                 </span>
               </li>
             ))}

@@ -5,7 +5,6 @@ import { features } from "@/lib/features";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { approveLeave, approvePickup, declinePickup, denyLeave } from "@/app/actions";
 import { approveSwap, declineSwap } from "@/app/swap-actions";
-import { dismissPublishRequest } from "@/app/schedule/tools-actions";
 import { Avatar } from "@/components/ui";
 import { celebrate } from "./celebrate";
 import { toast, useActionDone } from "./toaster";
@@ -13,7 +12,7 @@ import { useRouter } from "next/navigation";
 import type { AdminRequests } from "@/lib/data";
 import { formatDay, formatHours, formatShortDay, formatTime } from "@/lib/time";
 
-type Which = "releases" | "open" | "leave" | "swaps" | "publish";
+type Which = "releases" | "open" | "leave" | "swaps";
 
 const name = (p: { firstName: string; lastName: string }) => `${p.firstName} ${p.lastName}`;
 const when = (local: string) => `${formatShortDay(local)} at ${formatTime(local)}`;
@@ -70,8 +69,6 @@ export function HeaderRequests({
     ...(kinds.shifts && features().swaps
       ? [{ id: "swaps" as const, label: "Shift Swaps", count: data.swaps.length, waiting: data.swaps.length > 0 }]
       : []),
-    // A scheduler's "ready to publish" request (Nov 30 list, Jake): only listed while one is waiting.
-    ...(data.publish.length > 0 ? [{ id: "publish" as const, label: "Ready to Publish", count: data.publish.length, waiting: true }] : []),
     ...(kinds.leave ? [{ id: "leave" as const, label: "Leave Requests", count: data.leave.length, waiting: data.leave.length > 0 }] : []),
   ];
   const total = items.reduce((n, i) => n + i.count, 0) + links.reduce((n, l) => n + l.count, 0);
@@ -125,7 +122,6 @@ export function HeaderRequests({
         {which === "open" && <OpenRequests requests={data.open} done={done} />}
         {which === "leave" && <LeaveRequests leave={data.leave} done={done} />}
         {which === "swaps" && <Swaps swaps={data.swaps} done={done} />}
-        {which === "publish" && <ReadyToPublish requests={data.publish} done={done} />}
       </RequestsDialog>
     </>
   );
@@ -185,7 +181,6 @@ const TITLES: Record<Which, { title: string; intro: string }> = {
   releases: { title: "Shift releases", intro: "Shifts employees have released. Approve a coworker who picked one up to move it to them." },
   open: { title: "Open shift requests", intro: "Employees asking to work an open shift." },
   leave: { title: "Leave requests", intro: "Time off waiting for a decision." },
-  publish: { title: "Ready to publish", intro: "Full-time staff who finished a stretch of schedule and asked you to publish it." },
   swaps: { title: "Shift swaps", intro: "Trades both employees agreed to. Approve one to switch who works each shift." },
 };
 
@@ -528,52 +523,5 @@ function LeaveRequests({ leave, done }: { leave: AdminRequests["leave"]; done: (
         </li>
       ))}
     </ul>
-  );
-}
-
-/** Schedulers asking for a stretch of schedule to be published: open it on the Schedule, or dismiss the request. */
-function ReadyToPublish({ requests, done }: { requests: AdminRequests["publish"]; done: () => void }) {
-  const [dismissed, dismiss, pending] = useActionState(dismissPublishRequest, null);
-  useActionDone(dismissed, { onOk: done });
-  const range = (r: AdminRequests["publish"][number]) =>
-    r.fromDay === r.toDay
-      ? formatShortDay(`${r.fromDay} 00:00:00`)
-      : `${formatShortDay(`${r.fromDay} 00:00:00`)} – ${formatShortDay(`${r.toDay} 00:00:00`)}`;
-  return (
-    <>
-      <Message state={dismissed} />
-      {requests.length === 0 ? (
-        <Empty>Nothing is waiting to be published.</Empty>
-      ) : (
-        <ul className="space-y-3">
-          {requests.map((r) => (
-            <li key={r.id} className="rounded-xl border border-slate-200 p-4">
-              <div className="flex items-start gap-3">
-                <Avatar person={r.person} size={36} />
-                <div className="min-w-0 flex-1 text-sm">
-                  <p className="font-semibold">{name(r.person)} is ready to publish</p>
-                  <p className="text-slate-700">
-                    {range(r)} · {r.shifts} unpublished {r.shifts === 1 ? "shift" : "shifts"}
-                  </p>
-                  {r.note && <p className="mt-1 text-xs text-slate-600">&ldquo;{r.note}&rdquo;</p>}
-                  <p className="mt-1 text-xs text-slate-500">Asked {when(r.createdAt)}.</p>
-                </div>
-              </div>
-              <div className="mt-3 flex justify-end gap-2 border-t border-slate-100 pt-3">
-                <form action={dismiss}>
-                  <input type="hidden" name="id" value={r.id} />
-                  <button className="btn-secondary btn-sm" disabled={pending}>
-                    Dismiss
-                  </button>
-                </form>
-                <Link href={`/schedule?view=week&date=${r.fromDay}&publish=${r.fromDay}_${r.toDay}`} className="btn-primary btn-sm">
-                  Review and Publish
-                </Link>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </>
   );
 }

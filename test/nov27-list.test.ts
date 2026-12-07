@@ -87,9 +87,9 @@ describe("notifications inbox", () => {
 
 describe("Time Clock hours", () => {
   it("read as h:mm like the timer", async () => {
-    const { hours } = await import("@/app/time-clock/punch-table");
-    expect(hours(1.2664)).toBe("1:16");
-    expect(hours(0.5)).toBe("0:30");
+    const { hoursMinutesText } = await import("@/lib/duration");
+    expect(hoursMinutesText(1.2664 * 60)).toBe("1:16");
+    expect(hoursMinutesText(0.5 * 60)).toBe("0:30");
   });
 });
 

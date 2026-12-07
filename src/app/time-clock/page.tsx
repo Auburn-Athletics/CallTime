@@ -1,4 +1,4 @@
-import { workedHours } from "@/lib/clock";
+import { workedMinutes } from "@/lib/clock";
 import { CountUpText } from "@/components/count-up";
 import Link from "next/link";
 import { clockForPerson } from "@/app/actions";
@@ -6,7 +6,8 @@ import { PunchForm } from "./punch-form";
 import { LiveRefresh } from "@/components/live-refresh";
 import { Avatar, Empty } from "@/components/ui";
 import { clockOutsWaiting, listEvents, listPeople, punchesFor } from "@/lib/data";
-import { hours, lateBy, punchLabel, PunchTable } from "./punch-table";
+import { hoursMinutesText } from "@/lib/duration";
+import { lateBy, punchLabel, PunchTable } from "./punch-table";
 import { addDays, formatDay, formatTime, nowLocal, today } from "@/lib/time";
 import { requirePagePower } from "@/lib/permissions";
 import { forgotClockOut } from "@/lib/clock";
@@ -42,7 +43,7 @@ export default async function TimeClockPage({ searchParams }: { searchParams: Pr
   const missing = missingAll.filter((s) => !noShiftOn.has(s.personId!));
   const elsewhere = new Map(missingAll.filter((s) => noShiftOn.has(s.personId!)).map((s) => [s.personId!, s]));
   const late = punches.filter((p) => lateBy(p) > 0).length;
-  const total = punches.reduce((sum, p) => sum + workedHours(p, now), 0);
+  const total = punches.reduce((sum, p) => sum + workedMinutes(p, now), 0);
 
   // The count on the tab shows here too, with the way to them (walkthrough, 2026-11-13).
   const waiting = await clockOutsWaiting();
@@ -85,7 +86,7 @@ export default async function TimeClockPage({ searchParams }: { searchParams: Pr
         <Tile label="On the Clock Now" value={onClock.length} tone="emerald" />
         <Tile label="Clock-ins" value={punches.length} />
         <Tile label="Late" value={late} tone={late ? "amber" : undefined} />
-        <Tile label="Hours so far" value={hours(total)} />
+        <Tile label="Hours so far" value={hoursMinutesText(total)} />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-5">
@@ -119,7 +120,7 @@ export default async function TimeClockPage({ searchParams }: { searchParams: Pr
                         </p>
                       )}
                     </div>
-                    <span className="font-semibold time text-emerald-700">{hours(workedHours(p, now))}</span>
+                    <span className="font-semibold time text-emerald-700">{hoursMinutesText(workedMinutes(p, now))}</span>
                     <PunchForm action={clockForPerson}>
                       <input type="hidden" name="personId" value={p.personId} />
                       <input type="hidden" name="intent" value="out" />

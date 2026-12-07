@@ -1,5 +1,5 @@
 import { DeleteClockIn, FixButton } from "./fix-punch";
-import { breakSecondsOf, workedHours } from "@/lib/clock";
+import { breakSecondsOf, workedMinutes } from "@/lib/clock";
 import Link from "next/link";
 import { updatePunch } from "@/app/actions";
 import { PunchTimeField } from "./punch-time-field";
@@ -8,9 +8,6 @@ import type { Punch } from "@/lib/data";
 import { formatDay, formatTime, hoursBetween, toInputValue } from "@/lib/time";
 import { rules } from "@/lib/rules";
 import { hoursMinutesText } from "@/lib/duration";
-
-/** Hours as h:mm, the same way the Dashboard's timer reads (Nov 27 list, Jake: it said 1:15:59 here 1.27h). */
-export const hours = (n: number) => hoursMinutesText(n * 60);
 
 /** Minutes late against the shift's start, when more than the grace period (Admin settings › Scheduling › Late Clock-Ins). */
 export function lateBy(p: Punch) {
@@ -31,7 +28,7 @@ export function punchLabel(p: Punch) {
  * notes or deleting it. `day` hides the date on punches from that day.
  */
 export function PunchTable({ punches, day, now, showDate }: { punches: Punch[]; day?: string; now: string; showDate?: boolean }) {
-  const total = punches.reduce((sum, p) => sum + workedHours(p, now), 0);
+  const total = punches.reduce((sum, p) => sum + workedMinutes(p, now), 0);
   return (
     <div className="relative overflow-x-auto">
       <table className="w-full text-sm">
@@ -89,7 +86,7 @@ export function PunchTable({ punches, day, now, showDate }: { punches: Punch[]; 
                 )}
               </td>
               <td className="px-4 py-2 text-right time">
-                {hours(workedHours(p, now))}
+                {hoursMinutesText(workedMinutes(p, now))}
                 {breakSecondsOf(p, p.clockOut ?? now) >= 60 && (
                   <span className="block text-xs text-slate-500">{Math.round(breakSecondsOf(p, p.clockOut ?? now) / 60)} min break</span>
                 )}
@@ -128,7 +125,7 @@ export function PunchTable({ punches, day, now, showDate }: { punches: Punch[]; 
             <td className="px-4 py-2" colSpan={4}>
               {punches.length} {punches.length === 1 ? "clock-in" : "clock-ins"}
             </td>
-            <td className="px-4 py-2 text-right time">{hours(total)}</td>
+            <td className="px-4 py-2 text-right time">{hoursMinutesText(total)}</td>
             <td />
           </tr>
         </tfoot>

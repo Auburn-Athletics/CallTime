@@ -5,12 +5,12 @@ import { departmentForNew, inDepartment, requireHere } from "@/lib/department";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { deletedSchedules, eventPayRates, events, eventShiftDetails, people, positions, publishRequests, shifts, unavailability } from "@/db/schema";
+import { deletedSchedules, eventPayRates, events, eventShiftDetails, people, positions, shifts, unavailability } from "@/db/schema";
 import { blockedDuring, coverage, eligibleByPosition, getEvent, listEvents, overHourLimit } from "@/lib/data";
 import { audit } from "@/lib/audit";
-import { notify, notifyAdmins } from "@/lib/notify";
+import { notify } from "@/lib/notify";
 import type { TemplateShift } from "@/lib/notify-templates";
-import { canManageGames, canSchedule, deleteCheck, isAdmin, publishCheck, requirePower, requireRole, type Viewer } from "@/lib/permissions";
+import { canManageGames, deleteCheck, isAdmin, publishCheck, requireRole, type Viewer } from "@/lib/permissions";
 import { checkSchedule } from "@/lib/schedule-check";
 import { addMinutes as addMinutesLocal, addDays, formatDay, formatShortDay, formatTime, nowLocal, toDate, today, weekStart } from "@/lib/time";
 
@@ -437,72 +437,12 @@ export async function publishPreview(input: { from: string; to: string }) {
   const items = [...byKey.values()]
     .map(({ who, ...i }) => ({ ...i, people: who.size, personIds: [...who] }))
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
-  // What a scheduler can't publish but could ask an administrator to: the rest of their unpublished shifts in these dates.
-  const mine = isAdmin(v) ? [] : (await unpublishedAll(from, to)).filter((r) => canSchedule(v, r.showTypeId, r.positionId));
-  const mayNot = mine.length - rows.length;
   return {
     shifts: rows.length,
     people: new Set(rows.map((r) => r.personId).filter(Boolean)).size,
     limited: !isAdmin(v),
     items,
-    needsAdmin: Math.max(0, mayNot),
   };
-}
-
-/** A scheduler telling the administrators the stretch of schedule they finished is ready for them to publish. */
-export async function requestPublish(input: { from: string; to: string; note?: string }): Promise<{ ok?: string; error?: string }> {
-  const v = await requireRole("scheduler");
-  if (isAdmin(v)) return { error: "Administrators publish from the Publish button." };
-  const from = day.parse(input.from);
-  const to = day.parse(input.to);
-  const may = await publishCheck(v);
-  const theirs = (await unpublishedAll(from, to)).filter((r) => canSchedule(v, r.showTypeId, r.positionId) && !may(r.showTypeId, r.positionId));
-  if (!theirs.length) return { error: "Nothing in those dates is waiting on an administrator." };
-  const note =
-    z
-      .string()
-      .trim()
-      .max(500)
-      .safeParse(input.note ?? "").data || null;
-  const db = await getDb();
-  const departmentId = await departmentForNew();
-  const now = nowLocal();
-  // One open request per scheduler: asking again updates it instead of stacking up.
-  const [open] = await db
-    .select({ id: publishRequests.id })
-    .from(publishRequests)
-    .where(and(eq(publishRequests.requesterId, v.id), eq(publishRequests.departmentId, departmentId), isNull(publishRequests.doneAt)));
-  if (open) await db.update(publishRequests).set({ fromDay: from, toDay: to, note, createdAt: now }).where(eq(publishRequests.id, open.id));
-  else await db.insert(publishRequests).values({ departmentId, requesterId: v.id, fromDay: from, toDay: to, note, createdAt: now });
-  const range = from === to ? formatShortDay(`${from} 00:00:00`) : `${formatShortDay(`${from} 00:00:00`)} – ${formatShortDay(`${to} 00:00:00`)}`;
-  await audit(
-    "schedule.publish_requested",
-    `asked an administrator to publish ${theirs.length} ${theirs.length === 1 ? "shift" : "shifts"} (${range}).`,
-    {},
-    v,
-  );
-  await notifyAdmins(
-    "changed",
-    {
-      subject: `${v.name} is ready to publish`,
-      text: `${v.name} finished ${range} and asked you to publish it: ${theirs.length} unpublished ${theirs.length === 1 ? "shift" : "shifts"}.${note ? `\nNote: ${note}` : ""}\n\nOpen Requests › Ready to Publish on your Dashboard.`,
-    },
-    v.id,
-  );
-  revalidatePath("/", "layout");
-  return { ok: "Asked the administrators to publish it." };
-}
-
-/** An administrator clearing a Ready to Publish request. */
-export async function dismissPublishRequest(_prev: unknown, form: FormData): Promise<{ ok?: string; error?: string }> {
-  await requirePower("publish");
-  const id = z.coerce.number().int().positive().safeParse(form.get("id")).data;
-  if (!id) return { error: "That request is gone." };
-  await requireHere(publishRequests, id);
-  const db = await getDb();
-  await db.update(publishRequests).set({ doneAt: nowLocal() }).where(eq(publishRequests.id, id));
-  revalidatePath("/", "layout");
-  return { ok: "Request dismissed." };
 }
 
 /**

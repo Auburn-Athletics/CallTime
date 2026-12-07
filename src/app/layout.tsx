@@ -96,10 +96,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
           open: shiftAsks ? all.open : [],
           swaps: shiftAsks ? all.swaps : [],
           leave: leaveAsks ? all.leave : [],
-          // Ready to Publish is for administrators and added roles that may publish.
-          publish: can(me, "publish") ? all.publish : [],
         }
-      : (all ?? (requestLinks.length ? { releases: [], open: [], swaps: [], leave: [], publish: [] } : null));
+      : (all ?? (requestLinks.length ? { releases: [], open: [], swaps: [], leave: [] } : null));
   const requestKinds = { shifts: shiftAsks, leave: leaveAsks };
   // Their own Text Size, High Contrast, Reduced Motion and timer choices (Accessibility Settings, Dec 7 list, Jake).
   const access = parseAccess(me?.a11yPrefs);

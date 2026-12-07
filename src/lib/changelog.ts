@@ -11,6 +11,21 @@ export const CHANGES: Change[] = [
   {
     date: "2026-12-07",
     for: "all",
+    text: "Timers on the Dashboard and the Time Clock all read H:MM now, and every Time Clock total adds up the same minutes, so the Overview, Manage Time Sheets and Payroll agree. Game links open a read-only game page for employees (when, where, their shift and the published crew) instead of No Access.",
+  },
+  {
+    date: "2026-12-07",
+    for: "admin",
+    text: "Publish opens on Everything Unpublished, and the Ready to Publish request is gone: full-time staff publish trainings and Office Hours themselves. The Fix pop-up on Manage Time Sheets opens upward when it would run off the bottom of the screen, and the Requests list loads faster after each approval.",
+  },
+  {
+    date: "2026-12-07",
+    for: "employee",
+    text: "A shift you have clocked out of now says Clocked out. Waiting for approval, instead of Waiting for Clock-Out.",
+  },
+  {
+    date: "2026-12-07",
+    for: "all",
     text: "Accessibility Settings on Profile: each person picks their own Text Size, High Contrast, Dark Mode, Reduced Motion and how ticking timers behave (Live, Calm, Paused or Hidden), and the choices follow them to every device. Disabled buttons are easier to read, icon buttons are at least 24 by 24 pixels, form errors are tied to the box they are about, screen readers no longer read the same words twice, and the phone's bottom tab bar no longer covers what you are tabbing to. Every timer on the Dashboard, the next-game card and the Clock In button now reads the same way (1:02:05), and each can be paused.",
   },
   {

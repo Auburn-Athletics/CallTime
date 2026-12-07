@@ -66,7 +66,7 @@ export function useTimer(base: number, dir: 1 | -1 = 1, frozen = false) {
   };
 }
 
-/** A timer's text: H:MM:SS, or H:MM when Calm. */
+/** A timer's text: H:MM, the same as worked totals on the Time Clock. */
 export const timerText = (seconds: number, calm: boolean, kind: "clock" | "countdown" = "clock") =>
   calm ? hoursMinutesText(Math.floor(seconds / 60)) : kind === "clock" ? clockText(seconds) : countdownText(seconds);
 

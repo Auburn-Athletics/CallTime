@@ -30,7 +30,8 @@ import {
   showLevels,
 } from "@/lib/data";
 import { dayKey, formatDay, formatHours, formatTime, nowLocal, toInputValue } from "@/lib/time";
-import { can, canManageGames, canSchedule, isAdmin, publishCheck, requirePage } from "@/lib/permissions";
+import { atLeast, can, canManageGames, canSchedule, isAdmin, publishCheck, requirePage } from "@/lib/permissions";
+import { EmployeeGame } from "./employee-game";
 import { gameShiftDetails, listShiftDetailTemplates, shiftDetailsFor } from "@/lib/shift-details";
 import { GameShiftDetailsForm } from "./game-shift-details";
 import { HelpTip } from "@/components/help-tip";
@@ -47,7 +48,9 @@ export default async function EventPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ saved?: string; told?: string; issues?: string }>;
 }) {
-  const viewer = await requirePage("scheduler");
+  const viewer = await requirePage("employee");
+  // Employees get a read-only game page instead of the No Access page (Dec 7 list, Jake).
+  if (!atLeast(viewer, "scheduler")) return <EmployeeGame viewer={viewer} eventId={Number((await params).id)} />;
   const query = await searchParams;
   const savedDraft = query.saved === "draft";
   const told = query.saved === "changed" ? Number(query.told) || 0 : 0;
