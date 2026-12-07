@@ -1,4 +1,5 @@
 import { clocksIn } from "@/lib/employee-types";
+import { hoursMinutesText } from "@/lib/duration";
 import Link from "next/link";
 import { clockForPerson } from "@/app/actions";
 import { PunchForm } from "../punch-form";
@@ -120,7 +121,7 @@ export default async function GameDayBoardPage({ searchParams }: { searchParams:
                         Finished
                       </Tally>
                     ) : toCall > 0 ? (
-                      <span className="text-slate-300">Call in {toCall >= 60 ? `${Math.floor(toCall / 60)}h ${toCall % 60}m` : `${toCall}m`}</span>
+                      <span className="text-slate-300">Call in {hoursMinutesText(toCall)}</span>
                     ) : (
                       <Tally tone="wait" className="!text-amber-200">
                         Crew Call
