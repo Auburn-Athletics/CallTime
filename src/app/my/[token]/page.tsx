@@ -157,7 +157,8 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
       {waiting.length > 0 && (
         <section className="mt-8" aria-labelledby="waiting-title">
           <h2 id="waiting-title" className="mb-1 text-lg font-semibold">
-            Waiting for Clock-Out or Approval
+            {/* Once every shift here is clocked out, all that's left is approval (walkthrough, Dec 7). */}
+            {waiting.every((w) => w.clockedOut) ? "Waiting for Approval" : "Waiting for Clock-Out or Approval"}
           </h2>
           <p className="mb-3 text-sm text-slate-600">
             These shifts move to Past Shifts once you&rsquo;ve clocked out and an administrator has approved your time.

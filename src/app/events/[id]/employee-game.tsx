@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader, ShowTypeChip } from "@/components/ui";
 import { getEvent, getEventGroup, isPublishedGame, listShowTypes } from "@/lib/data";
+import { ShiftDetails } from "@/components/shift-details";
+import { gameShiftDetails, listShiftDetailTemplates, shiftDetailsFor } from "@/lib/shift-details";
 import type { Viewer } from "@/lib/permissions";
 import { formatDay, formatTime } from "@/lib/time";
 
@@ -15,8 +17,18 @@ export async function EmployeeGame({ viewer, eventId }: { viewer: Viewer; eventI
   const crews = (await getEventGroup(opened)).filter(isPublishedGame);
   if (!crews.length) notFound();
   const event = crews[0];
-  const showTypes = await listShowTypes();
-  const mine = crews.flatMap((c) => c.shifts.filter((s) => s.personId === viewer.id && s.publishedAt));
+  const [showTypes, templates, own] = await Promise.all([listShowTypes(), listShiftDetailTemplates(), gameShiftDetails(crews.map((c) => c.id))]);
+  const mine = crews.flatMap((c) =>
+    c.shifts.filter((s) => s.personId === viewer.id && s.publishedAt && s.status !== "declined").map((s) => ({ ...s, crew: c })),
+  );
+  // Shift Details and Add to Calendar here too, so a game link is all a student needs on game day (walkthrough, Dec 7).
+  const details = mine.length
+    ? shiftDetailsFor(
+        templates,
+        { ...mine[0].crew, showTypeName: showTypes.find((t) => t.id === mine[0].crew.showTypeId)?.name },
+        own.get(mine[0].crew.id),
+      )
+    : null;
   return (
     <>
       <PageHeader
@@ -47,9 +59,20 @@ export async function EmployeeGame({ viewer, eventId }: { viewer: Viewer; eventI
       </div>
       {mine.length > 0 && (
         <section className="card mb-6 p-4" aria-labelledby="your-shift">
-          <h2 id="your-shift" className="mb-2 font-semibold">
-            Your {mine.length === 1 ? "Shift" : "Shifts"}
-          </h2>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h2 id="your-shift" className="font-semibold">
+              Your {mine.length === 1 ? "Shift" : "Shifts"}
+            </h2>
+            <div className="flex flex-wrap gap-2">
+              {details && <ShiftDetails details={details} label={event.title} />}
+              <a
+                href={`/events/${event.id}/calendar.ics`}
+                className="rounded-lg bg-white px-3 py-1.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
+              >
+                Add to Calendar
+              </a>
+            </div>
+          </div>
           <ul className="space-y-1 text-sm">
             {mine.map((s) => (
               <li key={s.id}>

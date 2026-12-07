@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { useActionDone } from "@/components/toaster";
 import { requestLeave } from "@/app/actions";
 import { MONTHS, monthWeeks } from "./mini-calendar";
@@ -11,11 +11,27 @@ import { RequiredNote, XIcon } from "@/components/ui";
 const pad = (n: number) => String(n).padStart(2, "0");
 const label = (d: string) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString(dateLocale(), { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+const shiftDay = (d: string, n: number) => {
+  const t = new Date(`${d}T00:00:00Z`);
+  t.setUTCDate(t.getUTCDate() + n);
+  return t.toISOString().slice(0, 10);
+};
+const shiftMonth = (d: string, n: number) => {
+  const t = new Date(`${d}T00:00:00Z`);
+  const day = t.getUTCDate();
+  t.setUTCDate(1);
+  t.setUTCMonth(t.getUTCMonth() + n);
+  const days = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate();
+  t.setUTCDate(Math.min(day, days));
+  return t.toISOString().slice(0, 10);
+};
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000) + 1;
 
 /**
  * A month calendar that picks one day, with month and year dropdowns, and
- * shades the whole leave between `start` and `end`.
+ * shades the whole leave between `start` and `end`. By keyboard (walkthrough, Dec 7: a WCAG AA risk), the days are one
+ * Tab stop: focus lands on the picked day (or today) when it opens, the arrow keys move a day or a week, Page Up and
+ * Page Down a month, Home and End the week, Enter picks, and Escape closes the calendar without closing the dialog.
  */
 function LeaveCalendar({
   value,
@@ -24,6 +40,7 @@ function LeaveCalendar({
   min,
   today,
   onPick,
+  onClose,
   name,
 }: {
   value: string;
@@ -32,12 +49,48 @@ function LeaveCalendar({
   min: string;
   today: string;
   onPick: (d: string) => void;
+  onClose: () => void;
   name: string;
 }) {
-  const shown = value || min;
+  const shown = value || (today >= min ? today : min);
   const [year, setYear] = useState(Number(shown.slice(0, 4)));
   const [month, setMonth] = useState(Number(shown.slice(5, 7)) - 1);
+  const [focusDay, setFocusDay] = useState(shown);
+  const grid = useRef<HTMLTableElement>(null);
+  const moved = useRef(true);
   const weeks = monthWeeks(year, month);
+  const visible = weeks.flat();
+  // The day that takes the Tab stop: the focused day when it's on screen, else the picked day, else the 1st.
+  const tabDay = visible.includes(focusDay) ? focusDay : (visible.find((d) => d === value) ?? `${year}-${pad(month + 1)}-01`);
+  useEffect(() => {
+    if (!moved.current) return;
+    moved.current = false;
+    grid.current?.querySelector<HTMLButtonElement>(`button[data-day="${focusDay}"]`)?.focus();
+  }, [focusDay, year, month]);
+  const goTo = (d: string) => {
+    const day = d < min ? min : d;
+    moved.current = true;
+    setFocusDay(day);
+    setYear(Number(day.slice(0, 4)));
+    setMonth(Number(day.slice(5, 7)) - 1);
+  };
+  const onKey = (e: React.KeyboardEvent, d: string) => {
+    const dow = (new Date(`${d}T00:00:00Z`).getUTCDay() - new Date(`${weeks[0][0]}T00:00:00Z`).getUTCDay() + 7) % 7;
+    const to: Record<string, () => string> = {
+      ArrowLeft: () => shiftDay(d, -1),
+      ArrowRight: () => shiftDay(d, 1),
+      ArrowUp: () => shiftDay(d, -7),
+      ArrowDown: () => shiftDay(d, 7),
+      Home: () => shiftDay(d, -dow),
+      End: () => shiftDay(d, 6 - dow),
+      PageUp: () => shiftMonth(d, -1),
+      PageDown: () => shiftMonth(d, 1),
+    };
+    if (to[e.key]) {
+      e.preventDefault();
+      goTo(to[e.key]());
+    }
+  };
   const step = (dir: 1 | -1) => {
     const m = month + dir;
     setMonth((m + 12) % 12);
@@ -48,7 +101,15 @@ function LeaveCalendar({
   const last = end || start;
 
   return (
-    <div>
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- Escape here closes only the calendar, not the dialog around it
+    <div
+      onKeyDown={(e) => {
+        if (e.key !== "Escape") return;
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }}
+    >
       <div className="mb-2 flex items-center gap-1">
         <button
           type="button"
@@ -91,7 +152,7 @@ function LeaveCalendar({
           ›
         </button>
       </div>
-      <table data-nosort className="w-full text-center text-sm">
+      <table ref={grid} data-nosort className="w-full text-center text-sm">
         <thead>
           <tr className="text-xs text-slate-500">
             {weekdayHeaders()
@@ -113,6 +174,10 @@ function LeaveCalendar({
                   <td key={d} className={`p-0 ${inLeave ? "bg-brand-light" : ""}`}>
                     <button
                       type="button"
+                      data-day={d}
+                      tabIndex={d === tabDay ? 0 : -1}
+                      onKeyDown={(e) => onKey(e, d)}
+                      onFocus={() => setFocusDay(d)}
                       onClick={() => onPick(d)}
                       disabled={d < min}
                       aria-label={`${name} ${label(d)}`}
@@ -141,9 +206,22 @@ function LeaveCalendar({
 }
 
 /** A date box; tapping it opens the calendar under the two boxes. */
-function DateField({ name, value, open, onToggle }: { name: string; value: string; open: boolean; onToggle: () => void }) {
+function DateField({
+  name,
+  value,
+  open,
+  onToggle,
+  ref,
+}: {
+  name: string;
+  value: string;
+  open: boolean;
+  onToggle: () => void;
+  ref?: React.Ref<HTMLButtonElement>;
+}) {
   return (
     <button
+      ref={ref}
       type="button"
       onClick={onToggle}
       aria-expanded={open}
@@ -217,6 +295,13 @@ function LeaveForm({
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [opened, setOpened] = useState<"start" | "end" | null>(null);
+  const startBox = useRef<HTMLButtonElement>(null);
+  const endBox = useRef<HTMLButtonElement>(null);
+  // Closing the calendar puts focus back on the date box it came from.
+  const closeCalendar = () => {
+    (opened === "end" ? endBox : startBox).current?.focus();
+    setOpened(null);
+  };
   const last = end || start;
   // Closes as soon as it's sent, with a toast and fresh lists (Nov 27 list, Jake).
   useActionDone(state, { onOk: close });
@@ -256,9 +341,15 @@ function LeaveForm({
         <div>
           <span className="label">Dates of leave</span>
           <div className="flex items-center gap-2">
-            <DateField name="Start date" value={start} open={opened === "start"} onToggle={() => setOpened(opened === "start" ? null : "start")} />
+            <DateField
+              ref={startBox}
+              name="Start date"
+              value={start}
+              open={opened === "start"}
+              onToggle={() => setOpened(opened === "start" ? null : "start")}
+            />
             <span className="text-slate-500">–</span>
-            <DateField name="End date" value={end} open={opened === "end"} onToggle={() => setOpened(opened === "end" ? null : "end")} />
+            <DateField ref={endBox} name="End date" value={end} open={opened === "end"} onToggle={() => setOpened(opened === "end" ? null : "end")} />
           </div>
           {opened && (
             <div className="mt-2 rounded-xl border border-slate-200 p-3">
@@ -276,6 +367,7 @@ function LeaveForm({
                 end={end}
                 min={opened === "end" && start ? start : today}
                 today={today}
+                onClose={closeCalendar}
               />
               <div className="mt-2 flex justify-between border-t border-slate-100 pt-2">
                 <button
@@ -286,7 +378,11 @@ function LeaveForm({
                 >
                   Today
                 </button>
-                <button type="button" className="btn-primary btn-sm" onClick={() => setOpened(opened === "start" && !end ? "end" : null)}>
+                <button
+                  type="button"
+                  className="btn-primary btn-sm"
+                  onClick={() => (opened === "start" && !end ? setOpened("end") : closeCalendar())}
+                >
                   Done
                 </button>
               </div>

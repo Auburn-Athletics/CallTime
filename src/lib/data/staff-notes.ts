@@ -1,3 +1,4 @@
+import { features } from "@/lib/features";
 import "server-only";
 import { and, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
@@ -17,6 +18,8 @@ export const MAX_STAFF_NOTE = 2000;
 export async function staffNotesFor(v: Pick<Viewer, "role"> | null, personIds: number[]): Promise<Map<number, StaffNote>> {
   const ids = [...new Set(personIds)];
   if (!atLeast(v, "scheduler") || !ids.length) return new Map();
+  // Full-Time Staff Access › Emails and Staff Notes (walkthrough, Dec 7): an administrator can keep notes to administrators.
+  if (v?.role === "scheduler" && !features().staffContact) return new Map();
   const db = await getDb();
   const departmentId = (await currentDepartmentId()) ?? 1;
   const rows = await db

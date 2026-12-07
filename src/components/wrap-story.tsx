@@ -113,6 +113,8 @@ export function WrapStory({ cards, name, department, term }: { cards: WrapCard[]
 
   return (
     <div className="mx-auto max-w-md">
+      {/* The page title screen readers land on; the cards themselves are pictures to share (walkthrough, Dec 7). */}
+      <h1 className="sr-only">Your {term} Wrap</h1>
       <div
         className="relative flex aspect-[9/16] max-h-[78vh] w-full flex-col overflow-hidden rounded-2xl p-7 text-white shadow-lg select-none"
         style={{ background: `linear-gradient(160deg, ${bg}, ${accent})` }}

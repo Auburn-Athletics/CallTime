@@ -82,12 +82,7 @@ async function connect(): Promise<Db> {
 
 /** Whether the embedded database may be used: anywhere but a production server, unless that's said outright. */
 export function embeddedDbAllowed(env: Record<string, string | undefined> = process.env) {
-  return (
-    env.NODE_ENV !== "production" ||
-    isDemo() ||
-    env.ALLOW_EMBEDDED_DB === "1" ||
-    env.NEXT_PHASE === "phase-production-build"
-  );
+  return env.NODE_ENV !== "production" || isDemo() || env.ALLOW_EMBEDDED_DB === "1" || env.NEXT_PHASE === "phase-production-build";
 }
 
 /**
@@ -210,6 +205,8 @@ async function refreshTimePrefs(db: Db) {
         matchup: v[FEATURE_KEYS.matchup] !== "off",
         availabilityReminders:
           v[FEATURE_KEYS.availabilityReminders] !== "off" && v[FEATURE_KEYS.availabilityDue] !== "off" && v[FEATURE_KEYS.availability] !== "off",
+        staffContact: v[FEATURE_KEYS.staffContact] !== "off",
+        boardPhones: v[FEATURE_KEYS.boardPhones] !== "off",
       });
       setRules(parseRules(v));
       prefsState.timePrefsAt = Date.now();

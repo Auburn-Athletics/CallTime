@@ -17,9 +17,10 @@ export function HelpTip({ term, help, children }: { term?: string; help?: string
     >
       {label}
       <span className="sr-only"> ({text})</span>
+      {/* Hidden, not just invisible, until hovered: an invisible tip at the right edge pushed Pay Period sideways (walkthrough, Dec 7). */}
       <span
         aria-hidden="true"
-        className="pointer-events-none invisible absolute bottom-full left-0 z-30 mb-1 w-56 rounded-lg bg-slate-900 px-3 py-2 text-left text-xs font-normal whitespace-normal text-white no-underline shadow-lg group-hover/tip:visible group-focus/tip:visible"
+        className="pointer-events-none absolute bottom-full left-0 z-30 mb-1 hidden w-56 max-w-[calc(100vw-2rem)] rounded-lg bg-slate-900 px-3 py-2 text-left text-xs font-normal whitespace-normal text-white no-underline shadow-lg group-hover/tip:block group-focus/tip:block"
       >
         {text}
       </span>

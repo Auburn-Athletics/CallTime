@@ -251,6 +251,9 @@ export type AdminRequests = {
     releasedAt: string;
     note: string | null;
     by: Who;
+    /** Whose area it is: full-time staff see the ones they schedule (walkthrough, Dec 7). */
+    showTypeId: number | null;
+    positionId: number;
     /** hoursLeft: what the requester has left that week under their limit (null: no limit; undefined: can't take it now). */
     requests: { id: number; person: Who; createdAt: string; hoursLeft?: number | null }[];
   }[];
@@ -265,13 +268,23 @@ export type AdminRequests = {
     endsAt: string;
     spots: number;
     createdAt: string;
+    showTypeId: number | null;
+    positionId: number;
   }[];
   /** Leave waiting for a decision, with how many shifts the person is on during it. */
   leave: { id: number; person: Who; startDay: string; endDay: string; notes: string | null; createdAt: string; shifts: LeaveRow["conflicts"] }[];
   /** Shift swaps both employees agreed to, waiting for an administrator (Jake, 2026-10-20). */
   swaps: { id: number; note: string | null; createdAt: string; requester: Who; partner: Who; from: SwapSide; to: SwapSide; problem: string | null }[];
 };
-export type SwapSide = { eventId: number; title: string; positionName: string; startsAt: string; endsAt: string };
+export type SwapSide = {
+  eventId: number;
+  title: string;
+  positionName: string;
+  startsAt: string;
+  endsAt: string;
+  showTypeId: number | null;
+  positionId: number;
+};
 
 export async function adminRequests(now: string): Promise<AdminRequests> {
   const db = await getDb();
@@ -305,6 +318,7 @@ export async function adminRequests(now: string): Promise<AdminRequests> {
         title: events.title,
         startsAt: shifts.startsAt,
         endsAt: shifts.endsAt,
+        showTypeId: events.showTypeId,
       })
       .from(shifts)
       .innerJoin(events, eq(events.id, shifts.eventId))
@@ -350,14 +364,16 @@ export async function adminRequests(now: string): Promise<AdminRequests> {
       releasedAt: r.releasedAt!,
       note: r.releaseNote,
       by: who(r.personId!, r.releasedByFirst, r.releasedByLast),
+      showTypeId: r.showTypeId,
+      positionId: r.positionId,
       requests: asks.filter((a) => a.shiftId === r.id).map((a) => ({ ...asker(a), hoursLeft: leftOf.get(r.id)?.get(a.personId) })),
     })),
     // Only requests whose open spot is still open; ones for filled or past shifts drop off.
     open: asks.flatMap((a) => {
       const spot = !a.shiftId && spots.get(`${a.eventId}-${a.positionId}`);
       if (!spot) return [];
-      const { title, positionName, startsAt, endsAt } = spot.first;
-      return [{ ...asker(a), eventId: a.eventId, title, positionName, startsAt, endsAt, spots: spot.count }];
+      const { title, positionName, startsAt, endsAt, showTypeId, positionId } = spot.first;
+      return [{ ...asker(a), eventId: a.eventId, title, positionName, startsAt, endsAt, spots: spot.count, showTypeId, positionId }];
     }),
     leave: leave.map((l) => ({
       id: l.id,
@@ -372,7 +388,15 @@ export async function adminRequests(now: string): Promise<AdminRequests> {
       swaps
         .filter((s) => s.from.startsAt > now && s.to.startsAt > now)
         .map(async (s) => {
-          const side = ({ eventId, title, positionName, startsAt, endsAt }: SwapSide) => ({ eventId, title, positionName, startsAt, endsAt });
+          const side = ({ eventId, title, positionName, startsAt, endsAt, showTypeId, positionId }: SwapSide) => ({
+            eventId,
+            title,
+            positionName,
+            startsAt,
+            endsAt,
+            showTypeId,
+            positionId,
+          });
           return {
             id: s.id,
             note: s.note,

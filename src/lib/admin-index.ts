@@ -115,6 +115,12 @@ const ENTRIES: SettingEntry[] = [
     href: A("scheduling", "scheduler-alerts"),
     words: "email schedulers releases pickups notify",
   },
+  {
+    title: "Full-Time Staff Access",
+    where: "Admin settings › Scheduling",
+    href: A("scheduling", "staff-access"),
+    words: "email staff notes phone numbers game day board privacy schedulers",
+  },
   { title: "Roles", where: "Admin settings › Scheduling", href: A("scheduling", "roles"), words: "custom role powers jobs permissions" },
   {
     title: "Pay Period",
@@ -138,6 +144,12 @@ const ENTRIES: SettingEntry[] = [
   },
   // Notifications
   { title: "The Week Ahead", where: "Admin settings › Notifications", href: A("notifications", "week-ahead"), words: "monday email summary weekly" },
+  {
+    title: "Coverage Outlook",
+    where: "Admin settings › Notifications",
+    href: A("notifications", "coverage-outlook"),
+    words: "empty spots open free people email monday two weeks",
+  },
   {
     title: "Shift Reminders",
     where: "Admin settings › Notifications",

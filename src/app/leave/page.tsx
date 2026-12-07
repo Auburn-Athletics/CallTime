@@ -29,6 +29,8 @@ export default async function LeavePage() {
   // The reason someone gave is for whoever approves it: schedulers see the dates (walkthrough, 2026-11-13).
   // Employees whose added role may Approve Leave open it too (Dec 7 list, Jake); everyone else below a scheduler goes to My Leave.
   const viewing = await viewer();
+  // A student who types /leave (or follows an old link) lands on their own leave, like /availability (walkthrough, Dec 7).
+  if (viewing?.role === "employee" && !can(viewing, "leave")) redirect("/my/leave");
   const me = can(viewing, "leave") && viewing ? viewing : await requirePage("scheduler");
   const admin = can(me, "leave");
   // The department can turn the Leave tab off (Admin settings › Scheduling, Jake 2026-10-21).

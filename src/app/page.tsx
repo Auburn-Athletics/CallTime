@@ -24,6 +24,7 @@ import { Credential, GameDayCard, nextGame } from "@/components/game-day";
 import { BirthdayBanner, BirthdayCalendar, daysInMonth } from "@/components/birthdays";
 import { wishesToday } from "@/lib/birthday-wishes";
 import { SlackPanel } from "@/components/slack-panel";
+import { MyTrainings } from "@/components/my-trainings";
 import { FoldOnPhone } from "@/components/fold-on-phone";
 import { slackFeeds } from "@/lib/slack";
 import { loadForecast, weatherAt } from "@/lib/weather";
@@ -268,6 +269,7 @@ async function Dashboard({ viewer, bmonth, preview = false }: { viewer: Viewer; 
       {notices}
       {birthday}
       {await NextGameAndClock(day, viewer.id, clock)}
+      <MyTrainings viewer={viewer} day={day} />
       <OpenShifts offers={offers} />
       {pollsPanel}
 
@@ -478,7 +480,7 @@ async function UpcomingEvents(day: string) {
                       {c.total > 0 && (
                         <span className={`tally ${c.confirmed >= c.total ? "tally-ready" : "tally-wait"} mt-1 !font-medium text-slate-600`}>
                           {c.confirmed}/{c.total} filled
-                          {c.open > 0 && ` · ${c.open} open`}
+                          {c.open > 0 && ` · ${c.open} empty`}
                         </span>
                       )}
                     </span>
@@ -806,7 +808,7 @@ async function EmployeeHome({
       {features().pickups && <ReleasedShiftBoard offers={offers.filter((o) => o.released)} />}
       {/* Released shifts get their own board (Jake, 2026-11-20); open spots stay in their own list. */}
       <OpenShifts offers={offers.filter((o) => !o.released)} />
-      <HoursThisWeek scheduled={hours.scheduled} limit={hours.limit} />
+      <HoursThisWeek scheduled={hours.scheduled} limit={hours.limit} day={day} />
       <div className="mt-8 mb-3 flex items-center justify-between">
         <SectionTitle icon="calendar">Upcoming Shifts</SectionTitle>
         <Link href="/my" className="text-sm font-medium text-brand hover:underline">

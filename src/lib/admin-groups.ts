@@ -32,16 +32,16 @@ export const ADMIN_GROUPS: Record<string, AdminGroup[]> = {
     {
       id: "permissions",
       label: "Permissions",
-      about: "Full-Time Staff Publishing, Full-Time Staff Alerts, Roles, and who has which role.",
-      cards: ["scheduler-publishing", "scheduler-alerts", "roles", "permissions"],
+      about: "Full-Time Staff Publishing, Alerts and Access, Roles, and who has which role.",
+      cards: ["scheduler-publishing", "scheduler-alerts", "staff-access", "roles", "permissions"],
     },
   ],
   notifications: [
     {
       id: "email",
       label: "Email Notifications",
-      about: "The Week Ahead, Email Sender, and Feedback and Feature Requests.",
-      cards: ["week-ahead", "email-sender", "feedback-copy"],
+      about: "The Week Ahead, Coverage Outlook, Email Sender, and Feedback and Feature Requests.",
+      cards: ["week-ahead", "coverage-outlook", "email-sender", "feedback-copy"],
     },
     {
       id: "push",

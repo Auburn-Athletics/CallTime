@@ -315,9 +315,19 @@ async function requireRequestHere(form: FormData) {
 
 /** An administrator turning down a pickup request. */
 export async function declinePickup(_prev: ClockResult, form: FormData): Promise<ClockResult> {
-  await requirePower("requests");
+  const me = await requirePower("requests");
   const db = await getDb();
   await requireRequestHere(form);
+  // Full-time staff decline only in the show types and positions they schedule (walkthrough, Dec 7).
+  if (!isAdmin(me)) {
+    const [area] = await db
+      .select({ positionId: pickupRequests.positionId, showTypeId: events.showTypeId })
+      .from(pickupRequests)
+      .innerJoin(events, eq(events.id, pickupRequests.eventId))
+      .where(eq(pickupRequests.id, id.safeParse(form.get("id")).data ?? 0));
+    if (area && !canSchedule(me, area.showTypeId, area.positionId))
+      return { error: "That show type or position isn't in your Full-Time Staff permissions." };
+  }
   const [req] = await db
     .select()
     .from(pickupRequests)

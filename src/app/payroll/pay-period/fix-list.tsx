@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { PayrollCheck } from "@/lib/data/payroll-checks";
 import { formatShortDay } from "@/lib/time";
+import { MATCH_MINUTES } from "@/lib/data/payroll-checks";
+import { ApproveMatching } from "./approve-matching";
 
 /** How many of a check's cases show before "and N more". */
 const SHOWN = 8;
@@ -13,7 +15,18 @@ const SHOWN = 8;
 export const problemCount = (checks: PayrollCheck[], missingIds: number, unpriced: number) =>
   checks.reduce((n, c) => n + c.items.length, 0) + missingIds + unpriced;
 
-export function FixBeforePayroll({ checks, missingIds, unpriced }: { checks: PayrollCheck[]; missingIds: number; unpriced: number }) {
+export function FixBeforePayroll({
+  checks,
+  missingIds,
+  unpriced,
+  canApprove = false,
+}: {
+  checks: PayrollCheck[];
+  missingIds: number;
+  unpriced: number;
+  /** May approve time sheets (Time Clock), so the ones that match the schedule can be approved right here. */
+  canApprove?: boolean;
+}) {
   const found = checks.filter((c) => c.items.length);
   const total = problemCount(checks, missingIds, unpriced);
   if (!total)
@@ -50,6 +63,7 @@ export function FixBeforePayroll({ checks, missingIds, unpriced }: { checks: Pay
                     {c.linkLabel}
                   </Link>
                 </p>
+                {canApprove && c.matching && <ApproveMatching ids={c.matching} minutes={MATCH_MINUTES} />}
                 <ul className="space-y-1 text-sm">
                   {c.items.slice(0, SHOWN).map((i, n) => (
                     <li key={n} className="flex flex-wrap gap-x-2">

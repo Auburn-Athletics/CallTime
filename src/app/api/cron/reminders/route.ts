@@ -10,6 +10,7 @@ import { purgeOldAudit } from "@/lib/audit";
 import { sendShiftReminders } from "@/lib/reminders";
 import { markReminderRun } from "@/lib/status";
 import { sendWeekAhead } from "@/lib/week-ahead";
+import { sendCoverageOutlook } from "@/lib/coverage-outlook";
 
 function matches(given: string | null | undefined, secret: string) {
   const a = Buffer.from((given ?? "").trim());
@@ -42,6 +43,7 @@ export async function GET(req: Request) {
     sent: sendShiftReminders,
     pollResults: sendPollResults,
     weekAhead: sendWeekAhead,
+    coverageOutlook: () => sendCoverageOutlook(),
     certifications: sendCertReminders,
     achievements: () => checkAchievements(),
     birthdays: () => sendBirthdayGreetings(),

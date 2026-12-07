@@ -99,7 +99,7 @@ export async function AchievementTracker({ only, sort }: { only?: string; sort?:
                         >
                           <span aria-hidden>{e.badge}</span>
                           <span className="font-medium">{e.name}</span>
-                          <span className="text-amber-800/80">· {formatDay(e.awardedAt)}</span>
+                          <span className="text-amber-900">· {formatDay(e.awardedAt)}</span>
                         </li>
                       ))}
                     </ul>

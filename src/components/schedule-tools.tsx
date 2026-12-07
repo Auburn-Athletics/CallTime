@@ -1011,6 +1011,8 @@ export function ScheduleTools({
           Check Schedule
         </button>
       </span>
+      {/* With Ready to Publish gone, a missing button looked broken: say why there's nothing to publish (walkthrough, Dec 7). */}
+      {!canPublish && <span className="self-center text-sm text-slate-600">Nothing of yours to publish</span>}
       {canPublish && (
         <button type="button" className="btn-primary relative" onClick={() => show("publish")}>
           Publish

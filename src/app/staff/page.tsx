@@ -1,3 +1,4 @@
+import { features } from "@/lib/features";
 import Link from "next/link";
 import { typeLabel } from "@/lib/employee-types";
 import { headers } from "next/headers";
@@ -31,6 +32,8 @@ const PAGE_SIZE = 20;
 export default async function StaffPage({ searchParams }: { searchParams: Promise<StaffSearch> }) {
   const me = await requirePage("scheduler");
   const admin = isAdmin(me);
+  // Full-Time Staff Access › Emails and Staff Notes (walkthrough, Dec 7): administrators can turn these off for full-time staff.
+  const contact = admin || features().staffContact;
   const search = await searchParams;
   // Employee Notes (Dec 1 list, Jake): administrators and Full-Time Staff (Dec 2 list) see every note in one place; Full-Time Staff don't see who's waiting for approval.
   const allNotes = await allStaffNotes(me);
@@ -244,10 +247,10 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                     <tr>
                       <th className="px-4 py-2">Name</th>
                       <th className="hidden px-4 py-2 min-[1600px]:table-cell">Phone</th>
-                      <th className="px-4 py-2">Email</th>
+                      {contact && <th className="px-4 py-2">Email</th>}
                       <th className="px-4 py-2">Status</th>
                       <th className="px-4 py-2">Expected graduation</th>
-                      <th className="px-4 py-2">Notes</th>
+                      {contact && <th className="px-4 py-2">Notes</th>}
                       {admin && list === "inactive" && (
                         <th className="px-4 py-2">
                           <span className="sr-only">Delete</span>
@@ -289,15 +292,17 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                             "—"
                           )}
                         </td>
-                        <td className="min-w-0 truncate text-slate-600 md:px-4 md:py-2.5">
-                          {p.email ? (
-                            <a href={`mailto:${p.email}`} title={p.email} className="relative z-10 hover:underline">
-                              {p.email}
-                            </a>
-                          ) : (
-                            "—"
-                          )}
-                        </td>
+                        {contact && (
+                          <td className="min-w-0 truncate text-slate-600 md:px-4 md:py-2.5">
+                            {p.email ? (
+                              <a href={`mailto:${p.email}`} title={p.email} className="relative z-10 hover:underline">
+                                {p.email}
+                              </a>
+                            ) : (
+                              "—"
+                            )}
+                          </td>
+                        )}
                         <td className="md:px-4 md:py-2.5">
                           <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
                             {typeLabel(p.type, p.employeeTypeId)}
@@ -307,17 +312,19 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                           <span className="text-xs text-slate-500 md:hidden">Graduates </span>
                           {graduationLabel(p.graduationDate) || "—"}
                         </td>
-                        <td className="col-span-2 md:w-64 md:min-w-52 md:px-4 md:py-2">
-                          <StaffNoteBox
-                            personId={p.id}
-                            name={`${p.firstName} ${p.lastName}`}
-                            body={notes.get(p.id)?.body ?? ""}
-                            rows={list === "notes" && !show ? 4 : 1}
-                          />
-                          {list === "notes" && !show && notes.get(p.id)?.updatedByName && (
-                            <p className="mt-1 text-xs text-slate-500">Last saved by {notes.get(p.id)!.updatedByName}</p>
-                          )}
-                        </td>
+                        {contact && (
+                          <td className="col-span-2 md:w-64 md:min-w-52 md:px-4 md:py-2">
+                            <StaffNoteBox
+                              personId={p.id}
+                              name={`${p.firstName} ${p.lastName}`}
+                              body={notes.get(p.id)?.body ?? ""}
+                              rows={list === "notes" && !show ? 4 : 1}
+                            />
+                            {list === "notes" && !show && notes.get(p.id)?.updatedByName && (
+                              <p className="mt-1 text-xs text-slate-500">Last saved by {notes.get(p.id)!.updatedByName}</p>
+                            )}
+                          </td>
+                        )}
                         {admin && !p.active && list === "inactive" && (
                           <td className="absolute top-2 right-2 md:static md:px-4 md:py-2.5 md:text-right">
                             <form action={deletePerson} className="relative z-10">

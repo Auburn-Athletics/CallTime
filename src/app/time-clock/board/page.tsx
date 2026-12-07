@@ -1,3 +1,4 @@
+import { features } from "@/lib/features";
 import { clocksIn } from "@/lib/employee-types";
 import { hoursMinutesText } from "@/lib/duration";
 import Link from "next/link";
@@ -24,13 +25,15 @@ export default async function GameDayBoardPage({ searchParams }: { searchParams:
   // Schedulers see the board too, read-only (Jake, 2026-11-26); clocking someone in and No-show stay with Time Clock.
   const me = await requirePage("scheduler");
   const manage = can(me, "timeClock");
+  const Heading = manage ? "h2" : "h1";
   const { all } = await searchParams;
   const now = nowLocal();
   const day = today();
   const [games, punches, people, types] = await Promise.all([listEvents(day, addDays(day, 1)), punchesFor(day), listPeople(), listShowTypes()]);
   // Full-time staff don't clock in, so they're never Missing or Due (Nov 30 list, Jake).
   const fullTime = new Set(people.filter((p) => !clocksIn(p.type)).map((p) => p.id));
-  const phoneOf = new Map(people.map((p) => [p.id, p.phone]));
+  // Full-time staff see phone numbers unless an administrator turned that off (Full-Time Staff Access, Dec 7).
+  const phoneOf = new Map(manage || features().boardPhones ? people.map((p) => [p.id, p.phone]) : []);
   const typeName = new Map(types.map((t) => [t.id, t.name]));
   const punchOf = new Map(punches.filter((p) => p.shiftId).map((p) => [p.shiftId!, p]));
   // Games still to come or under way, unless "Show finished games" is on.
@@ -69,16 +72,17 @@ export default async function GameDayBoardPage({ searchParams }: { searchParams:
   const count = (...s: Status[]) => crew.filter((c) => s.includes(c.status)).length;
 
   return (
-    <div id="game-day-board" className="overflow-auto rounded-2xl bg-[#0b1220] p-4 text-slate-100 sm:p-6">
+    <div id="game-day-board" className="overflow-auto rounded-2xl bg-[#0b1220] p-4 text-[#f1f5f9] sm:p-6">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-3xl leading-none font-bold tracking-wide text-white uppercase sm:text-4xl">Game Day Board</h2>
-          <p className="mt-1 text-sm text-slate-300">
+          {/* The page's own title for full-time staff, who don't get the Time Clock heading above it (walkthrough, Dec 7). */}
+          <Heading className="font-display text-3xl leading-none font-bold tracking-wide text-white uppercase sm:text-4xl">Game Day Board</Heading>
+          <p className="mt-1 text-sm text-[#cbd5e1]">
             {shown.length} {shown.length === 1 ? "game" : "games"} today · updates every 10 seconds
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="[&_span]:!text-slate-300">
+          <span className="[&_span]:!text-[#cbd5e1]">
             <LiveRefresh seconds={10} />
           </span>
           <Link href={all ? "/time-clock/board" : "/time-clock/board?all=1"} className="btn-secondary">
@@ -96,7 +100,7 @@ export default async function GameDayBoardPage({ searchParams }: { searchParams:
       </div>
 
       {rows.length === 0 ? (
-        <div className="rounded-xl bg-white/5 p-6 [&_*]:!text-slate-300">
+        <div className="rounded-xl bg-white/5 p-6 [&_*]:!text-[#cbd5e1]">
           <Empty>No more games today.</Empty>
         </div>
       ) : (
@@ -109,7 +113,7 @@ export default async function GameDayBoardPage({ searchParams }: { searchParams:
                 <header className="flex flex-wrap items-start justify-between gap-2 border-b border-white/10 p-4">
                   <div className="min-w-0">
                     <h3 className="font-display text-2xl leading-tight font-bold tracking-wide text-white uppercase">{game.title}</h3>
-                    <p className="text-sm text-slate-300">{[typeName.get(game.showTypeId ?? -1), game.venue].filter(Boolean).join(" · ")}</p>
+                    <p className="text-sm text-[#cbd5e1]">{[typeName.get(game.showTypeId ?? -1), game.venue].filter(Boolean).join(" · ")}</p>
                   </div>
                   <div className="text-sm sm:text-right">
                     {onAir ? (
@@ -117,17 +121,17 @@ export default async function GameDayBoardPage({ searchParams }: { searchParams:
                         On Air
                       </Tally>
                     ) : game.endsAt <= now ? (
-                      <Tally tone="off" className="!text-slate-300">
+                      <Tally tone="off" className="!text-[#cbd5e1]">
                         Finished
                       </Tally>
                     ) : toCall > 0 ? (
-                      <span className="text-slate-300">Call in {hoursMinutesText(toCall)}</span>
+                      <span className="text-[#cbd5e1]">Call in {hoursMinutesText(toCall)}</span>
                     ) : (
                       <Tally tone="wait" className="!text-amber-200">
                         Crew Call
                       </Tally>
                     )}
-                    <p className="mt-1 text-slate-300 time">
+                    <p className="mt-1 text-[#cbd5e1] time">
                       Call {formatTime(game.callTime)} · Air {formatTime(game.startsAt)}
                     </p>
                   </div>
@@ -137,9 +141,9 @@ export default async function GameDayBoardPage({ searchParams }: { searchParams:
                     const phone = shift.personId ? phoneOf.get(shift.personId) : null;
                     return (
                       <li key={shift.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 text-sm">
-                        <span className="w-28 shrink-0 text-xs font-semibold tracking-wide text-slate-400 uppercase">{shift.positionName}</span>
+                        <span className="w-28 shrink-0 text-xs font-semibold tracking-wide text-[#cbd5e1] uppercase">{shift.positionName}</span>
                         <span className="min-w-32 flex-1 font-medium text-white">
-                          {shift.personName ?? <span className="text-slate-400">Open spot</span>}
+                          {shift.personName ?? <span className="text-[#cbd5e1]">Open spot</span>}
                         </span>
                         <StatusText status={status} late={late} punchIn={punch?.clockIn} startsAt={shift.startsAt} eta={eta} />
                         {(status === "late-missing" || status === "due" || status === "running-late") && phone && (
@@ -180,7 +184,7 @@ export default async function GameDayBoardPage({ searchParams }: { searchParams:
 function BoardTile({ label, value, tone }: { label: string; value: number; tone: string }) {
   return (
     <div className="rounded-xl border border-white/10 bg-white/[0.04] p-4">
-      <p className="text-xs font-semibold tracking-wide text-slate-400 uppercase">{label}</p>
+      <p className="text-xs font-semibold tracking-wide text-[#cbd5e1] uppercase">{label}</p>
       <p className={`mt-1 font-score text-4xl font-semibold ${tone}`}>{value}</p>
     </div>
   );
@@ -215,7 +219,7 @@ function StatusText({
       );
     case "out":
       return (
-        <Tally tone="off" className="!text-slate-300">
+        <Tally tone="off" className="!text-[#cbd5e1]">
           Clocked Out
         </Tally>
       );
@@ -233,14 +237,14 @@ function StatusText({
       );
     case "salaried":
       return (
-        <Tally tone="off" className="!text-slate-300">
+        <Tally tone="off" className="!text-[#cbd5e1]">
           Full-time · no clock-in
         </Tally>
       );
     case "no_show":
     case "excused":
       return (
-        <Tally tone={status === "no_show" ? "live" : "off"} className="!text-slate-200">
+        <Tally tone={status === "no_show" ? "live" : "off"} className="!text-[#e2e8f0]">
           {ATTENDANCE_TEXT[status]}
         </Tally>
       );

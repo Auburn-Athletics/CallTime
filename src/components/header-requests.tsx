@@ -72,12 +72,16 @@ export function HeaderRequests({
     ...(kinds.leave ? [{ id: "leave" as const, label: "Leave Requests", count: data.leave.length, waiting: data.leave.length > 0 }] : []),
   ];
   const total = items.reduce((n, i) => n + i.count, 0) + links.reduce((n, l) => n + l.count, 0);
+  // The biggest kind beside the count, "7 time sheets", so the badge matches the page it comes from (walkthrough, Dec 7).
+  const biggest = [...items, ...links].filter((k) => k.count > 0).sort((a, b) => b.count - a.count)[0];
+  const detail = biggest && biggest.count < total ? `${biggest.count} ${SHORT[biggest.label] ?? biggest.label.toLowerCase()}` : undefined;
   return (
     <>
       <div ref={menuRef} className="relative">
         <HeaderButton
           label="Requests"
           count={total}
+          detail={detail}
           alert={items.some((i) => i.waiting) || links.length > 0}
           onClick={() => setMenu((m) => !m)}
           expanded={menu}
@@ -134,10 +138,12 @@ function HeaderButton({
   alert,
   onClick,
   expanded,
+  detail,
   children,
 }: {
   label: string;
   count: number;
+  detail?: string;
   alert: boolean;
   onClick: () => void;
   expanded?: boolean;
@@ -149,7 +155,7 @@ function HeaderButton({
       onClick={onClick}
       aria-haspopup={expanded === undefined ? "dialog" : "menu"}
       aria-expanded={expanded}
-      title={label}
+      title={detail ? `${label}: ${count}, ${detail}` : label}
       className="bar-pill relative flex items-center gap-1.5 rounded-full px-2.5 py-2 text-sm font-semibold shadow-sm sm:px-3 sm:py-1.5"
     >
       <svg
@@ -173,9 +179,21 @@ function HeaderButton({
         {count > 99 ? "99+" : count}
       </span>
       <span className="sr-only"> waiting</span>
+      {detail && <span className="hidden text-xs font-medium whitespace-nowrap opacity-90 xl:inline">· {detail}</span>}
+      {detail && <span className="sr-only xl:hidden">, {detail}</span>}
     </button>
   );
 }
+
+/** Each kind's short name beside the Requests count. */
+const SHORT: Record<string, string> = {
+  "Time Sheets to Approve": "time sheets",
+  "New Profiles": "new profiles",
+  "Shift Releases": "releases",
+  "Open Shift Requests": "pickups",
+  "Shift Swaps": "swaps",
+  "Leave Requests": "leave",
+};
 
 const TITLES: Record<Which, { title: string; intro: string }> = {
   releases: { title: "Shift releases", intro: "Shifts employees have released. Approve a coworker who picked one up to move it to them." },
