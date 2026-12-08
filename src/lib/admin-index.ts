@@ -208,6 +208,12 @@ const ENTRIES: SettingEntry[] = [
     href: "/admin?section=shift-details",
     words: "where to start pass dress code",
   },
+  {
+    title: "Position Checklists",
+    where: "Admin settings › Position Checklists",
+    href: "/admin?section=checklists",
+    words: "checklist upload pdf word tick off pregame gameday position",
+  },
   { title: "Achievements Tracker", where: "Admin settings › Achievements", href: "/admin?section=achievements", words: "badges earned" },
   { title: "Activity", where: "Admin settings › Activity", href: "/admin?section=activity", words: "log history audit who changed" },
   { title: "Your Data", where: "Admin settings › Your Data", href: "/admin?section=data", words: "export download backup clear staff" },

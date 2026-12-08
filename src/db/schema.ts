@@ -1141,6 +1141,46 @@ export const shiftDetailTemplates = pgTable(
   (t) => [uniqueIndex("shift_detail_templates_key").on(t.showTypeId, sql`lower(${t.sport})`)],
 );
 
+// Position Checklists (Jake, 2026-12-08): the checklist for a position, read from an uploaded PDF or Word file.
+// `sections` is JSON text (see src/lib/checklist-types.ts). A1 has one for linear and one for digital shows.
+export const positionChecklists = pgTable(
+  "position_checklists",
+  {
+    id: serial("id").primaryKey(),
+    departmentId: departmentId(),
+    positionId: integer("position_id")
+      .notNull()
+      .references(() => positions.id, { onDelete: "cascade" }),
+    /** "any", "linear" or "digital". */
+    variant: text("variant").notNull().default("any"),
+    title: text("title").notNull(),
+    sourceName: text("source_name").notNull().default(""),
+    sections: text("sections").notNull(),
+    updatedAt: timestamp("updated_at", { mode: "string" }).notNull().defaultNow(),
+    updatedById: integer("updated_by_id").references(() => people.id, { onDelete: "set null" }),
+  },
+  (t) => [uniqueIndex("position_checklists_key").on(t.positionId, t.variant)],
+);
+
+// What one person has ticked (or written in a Notes box) on one shift's checklist; private to them and gone 90 days after.
+export const checklistProgress = pgTable(
+  "checklist_progress",
+  {
+    id: serial("id").primaryKey(),
+    shiftId: integer("shift_id")
+      .notNull()
+      .references(() => shifts.id, { onDelete: "cascade" }),
+    personId: integer("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    itemKey: text("item_key").notNull(),
+    /** Only for a Notes box. */
+    note: text("note"),
+    checkedAt: timestamp("checked_at", { mode: "string" }).notNull().defaultNow(),
+  },
+  (t) => [unique("checklist_progress_key").on(t.shiftId, t.personId, t.itemKey), index("checklist_progress_checked").on(t.checkedAt)],
+);
+
 // Season Templates (Jake, 2026-11-20): what every game of a season has in common, so a season imports from a
 // file of dates, opponents and start times (or the sport's .ics calendar). Times are minutes.
 export const seasonTemplates = pgTable(

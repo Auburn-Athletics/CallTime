@@ -7,6 +7,7 @@ import { sendChangesEmail } from "@/lib/changes-email";
 import { sendPollResults } from "@/lib/polls";
 import { rotateExpiredScheduleLinks } from "@/lib/schedule-link";
 import { purgeOldAudit } from "@/lib/audit";
+import { purgeOldChecklistProgress } from "@/lib/checklists";
 import { sendShiftReminders } from "@/lib/reminders";
 import { markReminderRun } from "@/lib/status";
 import { sendWeekAhead } from "@/lib/week-ahead";
@@ -53,6 +54,8 @@ export async function GET(req: Request) {
     scheduleLinks: rotateExpiredScheduleLinks,
     // Activity entries older than the administrator's keep-for setting (Dec 4 2026).
     activityLog: purgeOldAudit,
+    // Checklist ticks older than 90 days (Position Checklists, Dec 8 2026).
+    checklistProgress: purgeOldChecklistProgress,
   };
   const results: Record<string, number | string> = {};
   let failed = false;

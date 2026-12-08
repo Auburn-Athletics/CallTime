@@ -27,6 +27,8 @@ export type Features = {
    */
   staffContact: boolean;
   boardPhones: boolean;
+  /** Position Checklists (Jake, 2026-12-08): off until an administrator turns them on (Auburn only). */
+  checklists: boolean;
 };
 export const DEFAULT_FEATURES: Features = {
   clockIn: true,
@@ -43,6 +45,7 @@ export const DEFAULT_FEATURES: Features = {
   availabilityReminders: true,
   staffContact: true,
   boardPhones: true,
+  checklists: false,
 };
 
 /** The app_settings key for each; the value is "off" when turned off and missing when on. */
@@ -61,6 +64,7 @@ export const FEATURE_KEYS: Record<keyof Features, string> = {
   availabilityReminders: "availabilityRemindersOn",
   staffContact: "staffContactOn",
   boardPhones: "boardPhonesOn",
+  checklists: "checklistsOn",
 };
 
 const holder = globalThis as unknown as { __FEATURES?: Features };

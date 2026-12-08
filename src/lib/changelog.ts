@@ -9,6 +9,16 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-12-08",
+    for: "admin",
+    text: "Position Checklists: Admin settings has a new Position Checklists section (off until you turn it on). Upload each position's checklist as a PDF or Word file, check what was read, and approve it. Replace one any time by uploading the new file for the same position. A1 can have one for linear and one for digital shows. Ticks and notes belong to each person for each game and are deleted 90 days after.",
+  },
+  {
+    date: "2026-12-08",
+    for: "employee",
+    text: "Checklist button: when your department has turned on Position Checklists, your shift has a Checklist button next to Shift Details. Tick items off as you go and see how many are done. Only you see your ticks, and every game starts with a clean checklist.",
+  },
+  {
     date: "2026-12-07",
     for: "all",
     text: 'Pages no longer scroll sideways because of a hidden help tip (Payroll\'s Pay Period was the worst). The Game Day Board\'s small labels and the Achievements dates are easier to read, the Board and Season Wrap have page titles for screen readers, and the Cookies page fits a phone. Dashboard panel names are in Title Case, the birthday confetti stays clear of the greeting, and "open" now only means a spot posted for pickup: unfilled spots on game cards say "empty".',
