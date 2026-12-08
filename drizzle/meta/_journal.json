@@ -547,6 +547,13 @@
       "when": 1792942101100,
       "tag": "0077_accessibility_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1792942201100,
+      "tag": "0078_position_checklists",
+      "breakpoints": true
     }
   ]
 }

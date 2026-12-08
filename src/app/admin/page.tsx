@@ -33,6 +33,7 @@ import { features } from "@/lib/features";
 import { SlackForm } from "./social";
 import { AchievementTracker } from "./achievement-tracker";
 import { ShiftDetailsSection } from "./shift-details";
+import { ChecklistsSection } from "./checklists";
 import { ClearStaffForm } from "./clear-staff";
 import { slackStatus } from "@/lib/slack";
 import { notifyTemplates } from "@/lib/notify";
@@ -75,6 +76,7 @@ export default async function AdminSettingsPage({
       {section === "sign-in" && <SignInSection />}
       {section === "integration" && <IntegrationSection />}
       {section === "shift-details" && <ShiftDetailsSection />}
+      {section === "checklists" && <ChecklistsSection />}
       {section === "achievements" && <AchievementTracker only={a} sort={sort} />}
       {section === "activity" && <ActivitySection />}
       {section === "data" && <DataSection meId={me.id} />}

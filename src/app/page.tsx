@@ -16,6 +16,8 @@ import { availabilityDueFor } from "@/lib/availability-reminders";
 import { CrewList } from "@/components/crew-list";
 import { MatchupPreview } from "@/components/matchup-preview";
 import { ShiftDetails } from "@/components/shift-details";
+import { PositionChecklist } from "@/components/position-checklist";
+import { checklistsForShifts } from "@/lib/checklists";
 import { ShiftMore } from "@/components/shift-more";
 import { gameShiftDetails, listShiftDetailTemplates, shiftDetailsFor } from "@/lib/shift-details";
 import { sportOf } from "@/lib/matchup-sports";
@@ -756,6 +758,10 @@ async function EmployeeHome({
   if (unseen.length && !preview) await markShiftsSeen(me.id, day, nowLocal(), unseen);
   const ownDetails = await gameShiftDetails(shifts.map((s) => s.eventId));
   const detailsOf = (s: (typeof shifts)[number]) => shiftDetailsFor(detailTemplates, s, ownDetails.get(s.eventId));
+  // Position Checklists (Jake, 2026-12-08), when an administrator has turned them on; not in an administrator's preview.
+  const checklists = preview ? new Map() : await checklistsForShifts(shifts, me.id);
+  const checklistOf = (s: (typeof shifts)[number]) =>
+    checklists.get(s.id) ? <PositionChecklist shiftId={s.id} data={checklists.get(s.id)!} label={`${s.title} · ${s.positionName}`} /> : null;
   const now = nowLocal();
   // Their next shift that isn't over, as a credential at the top (Jake, 2026-11-02).
   const next = all.find((s) => s.endsAt > now);
@@ -849,6 +855,7 @@ async function EmployeeHome({
                       {!s.releasedAt && <SwapShift shiftId={s.id} label={`${s.title} · ${s.positionName} · ${formatShortDay(s.startsAt)}`} />}
                       {/* One tap, not inside More (review, 2026-11-26). */}
                       {detailsOf(s) && <ShiftDetails details={detailsOf(s)!} label={s.title} />}
+                      {checklistOf(s)}
                       <ShiftMore>
                         <CrewList shiftId={s.id} label={s.title} />
                         {features().matchup && sportOf(s) && <MatchupPreview shiftId={s.id} label={s.title} />}
@@ -861,6 +868,7 @@ async function EmployeeHome({
                   <CrewList shiftId={s.id} label={s.title} />
                   {features().matchup && sportOf(s) && <MatchupPreview shiftId={s.id} label={s.title} />}
                   {detailsOf(s) && <ShiftDetails details={detailsOf(s)!} label={s.title} />}
+                  {checklistOf(s)}
                 </div>
               )}
             </li>

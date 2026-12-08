@@ -33,6 +33,10 @@ export default function PrivacyPage() {
           limits, notes administrators and schedulers keep about your work (only they see these), your role, and when you joined.
         </li>
         <li>
+          <strong>Position checklists:</strong> if your department uses them, what you tick off (and any notes you type) on a shift&rsquo;s checklist.
+          Only you can see it, and it&rsquo;s deleted 90 days after the game.
+        </li>
+        <li>
           <strong>Class schedules you import:</strong> if you use Import Classes on Availability, only the days and times of your weekly classes are
           saved, each marked just &ldquo;Class&rdquo;. Course names and anything else in the calendar file are not kept.
         </li>
@@ -140,11 +144,11 @@ export default function PrivacyPage() {
       <p>
         We keep information while your department uses CallTime. When someone leaves, administrators can deactivate or delete them. Deleting someone
         erases their email, phone number, birthday, graduation term, notes, photo, password, passkeys, sign-in codes, 2-step sign-in keys, push
-        notification devices, notification settings, availability, leave notes, certification card files and messages. What stays is their first and
-        last name, Banner ID and employee ID, with their past shifts, clock-ins, time sheets and pay, because those are payroll records departments
-        are often required to keep and past pay periods have to match what was paid. Demo requests are kept only as emails to us, feedback as emails
-        plus the saved words of the message, and errors for 30 days. When a department stops using CallTime, we delete its information when it asks us
-        to, unless the law requires us to keep it.
+        notification devices, notification settings, availability, leave notes, certification card files, checklist ticks and messages. What stays is
+        their first and last name, Banner ID and employee ID, with their past shifts, clock-ins, time sheets and pay, because those are payroll
+        records departments are often required to keep and past pay periods have to match what was paid. Demo requests are kept only as emails to us,
+        feedback as emails plus the saved words of the message, and errors for 30 days. When a department stops using CallTime, we delete its
+        information when it asks us to, unless the law requires us to keep it.
       </p>
 
       <h2>Your choices and rights</h2>

@@ -23,6 +23,7 @@ const DEPARTMENT = [
   "work_history",
   "publish_requests",
   "deleted_schedules",
+  "position_checklists",
 ];
 
 /** Rows that belong to a department through the row they hang off (a show type, position, event, shift or poll). */
@@ -48,6 +49,7 @@ const THROUGH_PARENT = [
   "show_type_sport_positions",
   "shift_detail_templates",
   "season_templates",
+  "checklist_progress",
 ];
 
 /** The person's own, or the whole school's (one site per school). */
