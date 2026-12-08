@@ -84,13 +84,9 @@ export async function readPdf(bytes: Uint8Array, fileTitle: string): Promise<Par
   return structure(lines, fileTitle);
 }
 
-const unescapeXml = (s: string) =>
-  s
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&amp;/g, "&");
+const XML_ENTITIES: Record<string, string> = { lt: "<", gt: ">", quot: '"', apos: "'", amp: "&" };
+/** Turns XML's &amp; style escapes back into characters, once each (so "&amp;lt;" stays "&lt;"). */
+const unescapeXml = (s: string) => s.replace(/&(lt|gt|quot|apos|amp);/g, (_, name: string) => XML_ENTITIES[name]);
 
 export async function readDocx(bytes: Uint8Array, fileTitle: string): Promise<ParsedChecklist> {
   const zip = await JSZip.loadAsync(bytes, { checkCRC32: false });
@@ -100,11 +96,9 @@ export async function readDocx(bytes: Uint8Array, fileTitle: string): Promise<Pa
   const lines: Line[] = [];
   const paragraphs = xml.match(/<w:p[ >][\s\S]*?<\/w:p>/g) ?? [];
   paragraphs.forEach((p, n) => {
-    const text = fixText(
-      unescapeXml(
-        (p.match(/<w:t(?: [^>]*)?>[^<]*<\/w:t>|<w:tab\/>/g) ?? []).map((t) => (t === "<w:tab/>" ? " " : t.replace(/<[^>]+>/g, ""))).join(""),
-      ),
-    );
+    // The words are the text inside each <w:t> run; a <w:tab/> is a space.
+    const runs = [...p.matchAll(/<w:t(?: [^>]*)?>([^<]*)<\/w:t>|<w:tab\/>/g)].map((m) => (m[1] === undefined ? " " : unescapeXml(m[1])));
+    const text = fixText(runs.join(""));
     if (!text) return;
     const style = p.match(/<w:pStyle w:val="([^"]+)"/)?.[1] ?? "";
     const half = Number(p.match(/<w:sz w:val="(\d+)"/)?.[1]) || 22;
