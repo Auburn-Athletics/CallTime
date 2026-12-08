@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ["@electric-sql/pglite", "pdfjs-dist"],
+  serverExternalPackages: ["@electric-sql/pglite", "pdfjs-dist", "unzipper"],
   // Room for profile pictures and shared documents in form submissions.
   experimental: { serverActions: { bodySizeLimit: "11mb" } },
   // The CallTime website (public/calltime.html) at a clean address.
