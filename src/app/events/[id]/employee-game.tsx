@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { PageHeader, ShowTypeChip } from "@/components/ui";
 import { getEvent, getEventGroup, isPublishedGame, listShowTypes } from "@/lib/data";
 import { ShiftDetails } from "@/components/shift-details";
+import { ShowAtAGlance } from "@/components/show-at-a-glance";
+import { glanceForShifts } from "@/lib/production-books";
 import { gameShiftDetails, listShiftDetailTemplates, shiftDetailsFor } from "@/lib/shift-details";
 import type { Viewer } from "@/lib/permissions";
 import { formatDay, formatTime } from "@/lib/time";
@@ -29,6 +31,17 @@ export async function EmployeeGame({ viewer, eventId }: { viewer: Viewer; eventI
         own.get(mine[0].crew.id),
       )
     : null;
+  // Show at a Glance from the game's production book (Jake, 2026-12-09), for the position they're working.
+  const glances = await glanceForShifts(
+    mine.map((s) => ({
+      id: s.id,
+      eventId: s.crew.id,
+      positionId: s.positionId,
+      showTypeName: showTypes.find((t) => t.id === s.crew.showTypeId)?.name,
+    })),
+    viewer.id,
+  );
+  const glance = mine.map((s) => glances.get(s.id)).find(Boolean);
   return (
     <>
       <PageHeader
@@ -65,6 +78,7 @@ export async function EmployeeGame({ viewer, eventId }: { viewer: Viewer; eventI
             </h2>
             <div className="flex flex-wrap gap-2">
               {details && <ShiftDetails details={details} label={event.title} />}
+              {glance && <ShowAtAGlance data={glance} label={event.title} />}
               <a
                 href={`/events/${event.id}/calendar.ics`}
                 className="rounded-lg bg-white px-3 py-1.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"

@@ -37,6 +37,11 @@ export default function PrivacyPage() {
           Only you can see it, and it&rsquo;s deleted 90 days after the game.
         </li>
         <li>
+          <strong>Production books:</strong> if your department uses them, an administrator or scheduler uploads a game&rsquo;s production book. Only
+          the camera list, replay operators (names as typed in the book), the Away Team and the TD and Engineering sheets are kept, to show crew their
+          part of the game. The file itself isn&rsquo;t kept.
+        </li>
+        <li>
           <strong>Class schedules you import:</strong> if you use Import Classes on Availability, only the days and times of your weekly classes are
           saved, each marked just &ldquo;Class&rdquo;. Course names and anything else in the calendar file are not kept.
         </li>

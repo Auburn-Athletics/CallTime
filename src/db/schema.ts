@@ -1181,6 +1181,26 @@ export const checklistProgress = pgTable(
   (t) => [unique("checklist_progress_key").on(t.shiftId, t.personId, t.itemKey), index("checklist_progress_checked").on(t.checkedAt)],
 );
 
+// Production Books (Jake, 2026-12-09): what was read from a game's production book (.xlsx), one per game. `eventId` is the
+// game's first crew (events.groupId, else its own id). `data` is JSON (see src/lib/production-book.ts); the file isn't kept.
+export const productionBooks = pgTable(
+  "production_books",
+  {
+    id: serial("id").primaryKey(),
+    departmentId: departmentId(),
+    eventId: integer("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    awayTeam: text("away_team").notNull(),
+    sport: text("sport").notNull().default(""),
+    sourceName: text("source_name").notNull().default(""),
+    data: text("data").notNull(),
+    uploadedAt: timestamp("uploaded_at", { mode: "string" }).notNull().defaultNow(),
+    uploadedById: integer("uploaded_by_id").references(() => people.id, { onDelete: "set null" }),
+  },
+  (t) => [uniqueIndex("production_books_event").on(t.eventId)],
+);
+
 // Season Templates (Jake, 2026-11-20): what every game of a season has in common, so a season imports from a
 // file of dates, opponents and start times (or the sport's .ics calendar). Times are minutes.
 export const seasonTemplates = pgTable(

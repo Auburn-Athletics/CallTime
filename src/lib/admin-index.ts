@@ -214,6 +214,12 @@ const ENTRIES: SettingEntry[] = [
     href: "/admin?section=checklists",
     words: "checklist upload pdf word tick off pregame gameday position",
   },
+  {
+    title: "Production Books",
+    where: "Admin settings › Production Books",
+    href: "/admin?section=production-books",
+    words: "production book tech book xlsx show at a glance cameras replay td engineer",
+  },
   { title: "Achievements Tracker", where: "Admin settings › Achievements", href: "/admin?section=achievements", words: "badges earned" },
   { title: "Activity", where: "Admin settings › Activity", href: "/admin?section=activity", words: "log history audit who changed" },
   { title: "Your Data", where: "Admin settings › Your Data", href: "/admin?section=data", words: "export download backup clear staff" },

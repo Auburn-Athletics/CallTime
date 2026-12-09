@@ -34,6 +34,8 @@ import { atLeast, can, canManageGames, canSchedule, isAdmin, publishCheck, requi
 import { EmployeeGame } from "./employee-game";
 import { gameShiftDetails, listShiftDetailTemplates, shiftDetailsFor } from "@/lib/shift-details";
 import { GameShiftDetailsForm } from "./game-shift-details";
+import { ProductionBookUpload } from "./production-book-upload";
+import { bookKeyOf, booksForGames } from "@/lib/production-books";
 import { HelpTip } from "@/components/help-tip";
 import { payBasis, perHour, pickRate, rateLabel, ratesOf, type Rate } from "@/lib/pay";
 import { GamePay, type GamePayRow } from "./game-pay";
@@ -107,6 +109,9 @@ export default async function EventPage({
   const [detailTemplates, ownDetails] = isAdmin(viewer)
     ? await Promise.all([listShiftDetailTemplates(), gameShiftDetails(crews.map((c) => c.id))])
     : [[], new Map()];
+  // Production Book for This Game (Jake, 2026-12-09): administrators and the game's schedulers upload it when Production Books is on.
+  const bookOn = features().productionBooks && canGame;
+  const book = bookOn ? (await booksForGames([bookKeyOf(event)])).get(bookKeyOf(event)) : undefined;
   const special = mayPay ? await gamePayRates(crews.map((c) => c.id)) : new Map<number, Map<number, number>>();
   const payRows = (crew: EventWithShifts): GamePayRow[] => {
     const typeName = showTypes.find((t) => t.id === crew.showTypeId)?.name;
@@ -498,6 +503,39 @@ export default async function EventPage({
                 </div>
               );
             })}
+          </div>
+        </details>
+      )}
+
+      {bookOn && (
+        <details className="card mt-8" open={!!book}>
+          <summary className="cursor-pointer p-4 font-semibold">
+            Production Book for This Game
+            {book && (
+              <span className="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800 ring-1 ring-emerald-200 ring-inset">
+                Attached
+              </span>
+            )}
+          </summary>
+          <div className="space-y-3 px-4 pb-4">
+            <p className="text-sm text-slate-600">
+              Upload this game&apos;s production book. Camera ops, replay operators, TDs and engineers get a Show at a Glance button on their shift
+              with just what they need from it. The file itself isn&apos;t kept, only what was read.
+            </p>
+            <ProductionBookUpload
+              eventId={event.id}
+              saved={
+                book
+                  ? {
+                      awayTeam: book.awayTeam,
+                      sourceName: book.sourceName,
+                      uploaded: formatDay(book.uploadedAt),
+                      cameras: book.book.cameras.length,
+                      replay: book.book.replay.length,
+                    }
+                  : null
+              }
+            />
           </div>
         </details>
       )}
