@@ -10,7 +10,7 @@ import { activeCallRules, listShowTypes, showFormats, showLevels } from "@/lib/d
 import { formatsFor, pickedFormat, type ShowFormat } from "@/lib/show-formats";
 import { levelsOf, takenAway } from "@/lib/show-levels";
 import { crewCallTimes } from "@/lib/call-rules";
-import { planGames, type GameProblem } from "@/lib/game-import";
+import { gameNameWithSport, planGames, type GameProblem } from "@/lib/game-import";
 import { addedOnSelectGames } from "@/lib/positions";
 import { canManageGames, canSchedule, requireRole, type Viewer } from "@/lib/permissions";
 import { gameKey, isScheduleFile, isTrainingType, planSchedule, type ShiftDraft } from "@/lib/schedule-import";
@@ -184,9 +184,18 @@ export async function importGames(_prev: GameImportResult, form: FormData): Prom
       });
       return false;
     }
+    // Sport in the name (Jake, 2026-12-09): a game on a show type with sports is named "<Sport> vs <Game>", using the
+    // sport's own spelling. A game already on the schedule under the plain name still counts as the same game.
+    const plain = g.title;
+    const sportName = [g.showTypeId, g.showTypeId2]
+      .flatMap((t) => (t ? sportsOf(t) : []))
+      .find((x) => x.toLowerCase() === (g.sport ?? "").toLowerCase());
+    if (sportName) g.title = gameNameWithSport(g.title, sportName);
     const k = key(g.title, g.callTime);
     const onAirKey = g.startsAt > g.callTime ? key(g.title, `on air ${g.startsAt}`) : null;
-    const onSchedule = already.has(k) || (!!onAirKey && already.has(onAirKey));
+    const plainOnAir = g.startsAt > g.callTime ? key(plain, `on air ${g.startsAt}`) : null;
+    const onSchedule =
+      already.has(k) || (!!onAirKey && already.has(onAirKey)) || already.has(key(plain, g.callTime)) || (!!plainOnAir && already.has(plainOnAir));
     if (onSchedule || seen.has(k)) {
       skipped.push({ line: g.line, name: g.title, message: onSchedule ? "Already on the schedule." : "Listed twice in the file." });
       return false;

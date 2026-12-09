@@ -68,6 +68,25 @@ export function parseLevel(v: Cell | undefined): number | null | undefined {
 /** "Usual", "Usual crew", "Full" or blank mean the show type's usual crew, not a Show Format. */
 const USUAL_FORMAT = new Set(["usual", "usualcrew", "full", "fullcrew", "none", "standard"]);
 
+const plainName = (s: string) => s.toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, " ").trim();
+
+/**
+ * A game's name with its sport in front (Jake, 2026-12-09): "Alabama St" for Women's Basketball becomes
+ * "Women's Basketball vs Alabama St". A name that already starts with the sport is left alone, one that starts
+ * "at" or "vs" keeps its word ("at Alabama St" becomes "Women's Basketball at Alabama St"), and a blank sport
+ * changes nothing. The template has no Home/Away column, so everything else reads "vs".
+ */
+export function gameNameWithSport(title: string, sport: string | null | undefined) {
+  const sp = sport?.trim();
+  const name = title.trim();
+  if (!sp) return name;
+  const lower = plainName(name);
+  const lead = plainName(sp);
+  if (lower === lead || lower.startsWith(`${lead} `)) return name;
+  if (/^(vs\.?|v\.?|versus|at|@)(\s|$)/i.test(name)) return `${sp} ${name}`.slice(0, 200);
+  return `${sp} vs ${name}`.slice(0, 200);
+}
+
 export type GameDraft = {
   line: number;
   title: string;

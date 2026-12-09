@@ -11,6 +11,11 @@ export const CHANGES: Change[] = [
   {
     date: "2026-12-09",
     for: "scheduler",
+    text: "Import Games names videoboard games with the sport: a game listed as Alabama St on the Women's Basketball sport now comes in as Women's Basketball vs Alabama St. A name that already starts with the sport, or a blank Sport, is left alone, and a game already on the schedule under the plain name still counts as a duplicate.",
+  },
+  {
+    date: "2026-12-09",
+    for: "scheduler",
     text: "Upload Production Book on the Dashboard: with Production Books turned on, the Dashboard lists your upcoming home games that don't have a production book yet, with an Add Book button for each. You see the games for the shows you schedule.",
   },
   {
