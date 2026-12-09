@@ -15,6 +15,8 @@ import { CrewList } from "@/components/crew-list";
 import { MatchupPreview } from "@/components/matchup-preview";
 import { ShiftDetails } from "@/components/shift-details";
 import { PositionChecklist } from "@/components/position-checklist";
+import { ShowAtAGlance } from "@/components/show-at-a-glance";
+import { glanceForShifts } from "@/lib/production-books";
 import { checklistsForShifts } from "@/lib/checklists";
 import { ShiftMore } from "@/components/shift-more";
 import { gameShiftDetails, listShiftDetailTemplates, shiftDetailsFor } from "@/lib/shift-details";
@@ -58,6 +60,9 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
     checklists.get(s.id) ? (
       <PositionChecklist shiftId={s.id} data={checklists.get(s.id)!} label={`${s.title} · ${s.positionName}`} token={token} />
     ) : null;
+  // Show at a Glance (Jake, 2026-12-09): like checklists, only for the person signed in as themselves.
+  const glances = signedInHere ? await glanceForShifts(shifts, person.id) : new Map();
+  const glanceOf = (s: (typeof shifts)[number]) => (glances.get(s.id) ? <ShowAtAGlance data={glances.get(s.id)!} label={s.title} /> : null);
   const now = nowLocal();
   // A shift only moves to Past Shifts once it's been clocked out of and approved (Dec 7 list, Jake). Until then it waits
   // under its own heading. Full-time staff and departments with the Time Clock off don't clock in, so ended is enough.
@@ -145,6 +150,7 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
                       {/* One tap, not inside More (review, 2026-11-26). */}
                       {detailsOf(s) && <ShiftDetails details={detailsOf(s)!} label={s.title} />}
                       {checklistOf(s)}
+                      {glanceOf(s)}
                       <ShiftMore>
                         <CrewList shiftId={s.id} token={token} label={s.title} />
                         {features().matchup && sportOf(s) && <MatchupPreview shiftId={s.id} token={token} label={s.title} />}
@@ -158,6 +164,7 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
                   {features().matchup && sportOf(s) && <MatchupPreview shiftId={s.id} token={token} label={s.title} />}
                   {detailsOf(s) && <ShiftDetails details={detailsOf(s)!} label={s.title} />}
                   {checklistOf(s)}
+                  {glanceOf(s)}
                 </div>
               )}
             </li>

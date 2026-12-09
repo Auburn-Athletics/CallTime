@@ -12,6 +12,7 @@ export const SECTIONS = [
   { id: "integration", label: "Integration" },
   { id: "shift-details", label: "Shift Details" },
   { id: "checklists", label: "Position Checklists" },
+  { id: "production-books", label: "Production Books" },
   { id: "achievements", label: "Achievements" },
   { id: "activity", label: "Activity" },
   { id: "data", label: "Your Data" },

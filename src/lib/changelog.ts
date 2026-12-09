@@ -9,6 +9,21 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-12-09",
+    for: "admin",
+    text: "Production Books: Admin settings has a new Production Books section (off until you turn it on). Then, on a game, use Production Book for This Game to upload that game's production book (.xlsx). The book's Away Team is checked against the game's opponent, and a different one asks before it's attached. Only what crew need is kept, not the file. Set which positions are camera, replay, TD or engineer in the same section.",
+  },
+  {
+    date: "2026-12-09",
+    for: "scheduler",
+    text: "Production Book for This Game: on a game you schedule, upload its production book (.xlsx) so camera ops, replay operators, TDs and engineers get Show at a Glance on their shift. Needs an administrator to have turned on Production Books.",
+  },
+  {
+    date: "2026-12-09",
+    for: "employee",
+    text: "Show at a Glance: when a game has a production book, your shift has a Show at a Glance button next to Shift Details. Camera ops and engineers see the crew cameras, replay operators see their own machine, output and looks, and TDs and engineers see what changed since the last home game.",
+  },
+  {
     date: "2026-12-08",
     for: "admin",
     text: "Position Checklists: Admin settings has a new Position Checklists section (off until you turn it on). Upload each position's checklist as a PDF or Word file, check what was read, and approve it. Replace one any time by uploading the new file for the same position. A1 can have one for linear and one for digital shows. Ticks and notes belong to each person for each game and are deleted 90 days after.",
