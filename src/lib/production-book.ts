@@ -414,10 +414,11 @@ export type GlanceData = { title: string; subtitle: string; sections: GlanceSect
 const isBoardCamera = (c: BookCamera) => /video ?board/i.test(c.location);
 
 export function cameraSection(book: BookData, videoboard: boolean): GlanceSection {
-  // Videoboard crews: the cameras the book calls Video Board (in the PCRB table when it has one); everyone else: the PCRA table.
+  // Videoboard crews (the PCRB table when the book has one): the cameras the book calls Video Board, plus any RF or TCOM-I-2 camera.
+  // Everyone else: the PCRA table without the Video Board cameras.
   const twoRooms = book.cameras.some((c) => c.room === "B");
   const list = videoboard
-    ? book.cameras.filter((c) => isBoardCamera(c) && (!twoRooms || c.room === "B"))
+    ? book.cameras.filter((c) => (!twoRooms || c.room === "B") && (isBoardCamera(c) || /^rf\b/i.test(c.ccu) || /^tcom-i-2$/i.test(c.ccu)))
     : book.cameras.filter((c) => !isBoardCamera(c) && c.room !== "B");
   const cards = list.map<GlanceCard>((c) => ({
     title: c.name || c.location || c.ccu,

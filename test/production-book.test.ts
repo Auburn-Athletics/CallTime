@@ -42,6 +42,7 @@ async function workbook(opts: { away?: string; tdSource?: string } = {}) {
     ["Camera 1", "Location 1", "CCU 5", "Game", "New Main Left", "", "Sony 3500-5", "", "", "", "", ""],
     ["Camera 3", "Location 37", "RF 1", "Video Board Wireless 1", "Freq 5930", "", "", "", "", "", "", ""],
     ["Camera 2", "Location 32", "CCU 4", "Video Board Tight", "New Main Right", "", "", "", "", "", "", ""],
+    ["Camera 10", "Location 18", "TCOM-I-2", "Jackalope", "Freq 5950", "", "", "", "", "", "", ""],
   ].forEach((r, n) => r.forEach((v, i) => (cam.getCell(21 + n, 4 + i).value = v)));
   const replay = wb.addWorksheet("Replay");
   replay.getCell("F61").value = "Operator Assignments";
@@ -75,7 +76,7 @@ describe("reading a production book", () => {
     expect(book.awayTeam).toBe("Eastern Kentucky");
     expect(book.sport).toBe("Mens Basketball");
     // CCUs, RFs and TCOM-I-2 only (not the beauty camera or TCOM-I-1).
-    expect(book.cameras.map((c) => c.ccu)).toEqual(["CCU 5", "CCU 1", "TCOM-I-2", "CCU 5", "RF 1", "CCU 4"]);
+    expect(book.cameras.map((c) => c.ccu)).toEqual(["CCU 5", "CCU 1", "TCOM-I-2", "CCU 5", "RF 1", "CCU 4", "TCOM-I-2"]);
     expect(book.cameras[0]).toMatchObject({
       name: "Camera 1",
       location: "Game",
@@ -113,7 +114,7 @@ describe("what each position sees", () => {
     // Empty columns are left out.
     expect(linear.sections[0].cards![1].fields.map((f) => f[0])).toEqual(["CCU", "Location", "Venue Fiber", "Body", "Config", "Lens"]);
     const board = buildGlance({ kind: "camera", book: b, prev: null, videoboard: true, personName: "A B", opponent: "" })!;
-    expect(board.sections[0].cards!.map((c) => c.fields[1][1])).toEqual(["Video Board Wireless 1", "Video Board Tight"]);
+    expect(board.sections[0].cards!.map((c) => c.fields[1][1])).toEqual(["Video Board Wireless 1", "Video Board Tight", "Jackalope"]);
   });
 
   it("gives a replay operator only their own machines", async () => {
