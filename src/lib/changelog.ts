@@ -11,6 +11,11 @@ export const CHANGES: Change[] = [
   {
     date: "2026-12-09",
     for: "admin",
+    text: "Admin settings: Shift Details now holds Position Checklists and Production Books too, each behind its own button like Notifications. The settings and switches are the same; they just moved.",
+  },
+  {
+    date: "2026-12-09",
+    for: "admin",
     text: "Production Books: Admin settings has a new Production Books section (off until you turn it on). Then, on a game, use Production Book for This Game to upload that game's production book (.xlsx). The book's Away Team is checked against the game's opponent, and a different one asks before it's attached. Only what crew need is kept, not the file. Set which positions are camera, replay, TD or engineer in the same section.",
   },
   {
