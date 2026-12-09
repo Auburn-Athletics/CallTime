@@ -144,7 +144,7 @@ export async function setupChecklist(): Promise<SetupStep[]> {
       id: "details",
       title: "Set Shift Details",
       detail: "Where to start, passes and dress code for each show type.",
-      href: "/admin?section=shift-details",
+      href: "/admin?section=shift-details&group=templates",
       done: detailCount > 0,
       optional: true,
     },

@@ -36,6 +36,27 @@ export const ADMIN_GROUPS: Record<string, AdminGroup[]> = {
       cards: ["scheduler-publishing", "scheduler-alerts", "staff-access", "roles", "permissions"],
     },
   ],
+  // Shift Details, Position Checklists and Production Books are what crew see on a shift, so they sit together (Jake, 2026-12-09).
+  "shift-details": [
+    {
+      id: "templates",
+      label: "Shift Detail Templates",
+      about: "Where to start, whether a pass is needed, and the dress code, by show type and sport.",
+      cards: ["shift-details"],
+    },
+    {
+      id: "checklists",
+      label: "Position Checklists",
+      about: "Upload a checklist for each position that the person on the shift ticks off.",
+      cards: ["checklists"],
+    },
+    {
+      id: "production-books",
+      label: "Production Books",
+      about: "Production books for each game, Show at a Glance, and which positions see what.",
+      cards: ["production-books"],
+    },
+  ],
   notifications: [
     {
       id: "email",
