@@ -113,7 +113,14 @@ export function EmployeeTypeRow({ id, name, worksLike, count, own }: { id: numbe
           {saving ? "Saving…" : "Save"}
         </button>
         {count === 0 && (
-          <button formAction={remove} className="btn-secondary text-red-700" disabled={deleting}>
+          <button
+            formAction={remove}
+            className="btn-secondary text-red-700"
+            disabled={deleting}
+            onClick={(e) => {
+              if (!confirm(`Delete the ${name} employee type? This can't be undone.`)) e.preventDefault();
+            }}
+          >
             {deleting ? "Deleting…" : "Delete"}
           </button>
         )}
