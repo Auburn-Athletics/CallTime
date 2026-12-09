@@ -33,11 +33,15 @@ import "./globals.css";
 // Every page reads live schedule data.
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: { default: "CallTime", template: "%s · CallTime" },
-  description: "Scheduling for sports production crews",
-  appleWebApp: { capable: true, title: "CallTime", statusBarStyle: "default" },
-};
+// The browser tab and the home-screen name use the department's name when Admin settings › Customization has one.
+export async function generateMetadata(): Promise<Metadata> {
+  const name = (await getBranding()).departmentName ?? "CallTime";
+  return {
+    title: { default: name, template: `%s · ${name}` },
+    description: "Scheduling for sports production crews",
+    appleWebApp: { capable: true, title: name, statusBarStyle: "default" },
+  };
+}
 
 // The phone status bar takes the department's color from Admin settings: the
 // secondary color when the top bar has one, since the two sit side by side.

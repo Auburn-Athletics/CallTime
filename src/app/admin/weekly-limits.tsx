@@ -47,6 +47,7 @@ export function WeeklyLimitsForm({ limits }: { limits: WeeklyLimits }) {
           </label>
         ))}
       </div>
+      <p className="text-xs text-slate-500">Hours from 1 to 168 a week, in quarter hours. Leave a box blank for no limit.</p>
       <div className="flex flex-wrap items-center gap-3">
         <button className="btn-primary" disabled={pending}>
           {pending ? "Saving…" : "Save limits"}

@@ -21,7 +21,18 @@ const ENTRIES: SettingEntry[] = [
     href: A(null, "dashboard"),
     words: "panels hide starting layout home page widgets",
   },
-  { title: "Department Name", where: "Admin settings › Customization", href: A(null, "department-name"), words: "school name title sender" },
+  {
+    title: "Department Name",
+    where: "Admin settings › Customization",
+    href: A(null, "department-name"),
+    words: "school name title sender browser tab",
+  },
+  {
+    title: "Contact and Help",
+    where: "Admin settings › Customization",
+    href: A(null, "support-contact"),
+    words: "support email phone policy privacy terms accessibility questions help links status",
+  },
   { title: "Header Color", where: "Admin settings › Customization", href: A(null, "header-color"), words: "colour sidebar theme brand tabs bar" },
   { title: "Secondary Color", where: "Admin settings › Customization", href: A(null, "secondary-color"), words: "colour top bar theme brand" },
   { title: "Logo", where: "Admin settings › Customization", href: A(null, "logo"), words: "image brand picture svg png" },
@@ -252,6 +263,12 @@ const ENTRIES: SettingEntry[] = [
     where: "Admin settings › Your Data",
     href: "/admin?section=data#keep",
     words: "retention delete checklist ticks undo days records",
+  },
+  {
+    title: "Built-In Limits",
+    where: "Admin settings › Your Data",
+    href: "/admin?section=data#limits",
+    words: "upload size file limit mb image logo import repeat open shifts sign-in code tries fixed",
   },
   { title: "Your Data", where: "Admin settings › Your Data", href: "/admin?section=data", words: "export download backup clear staff" },
   // Elsewhere

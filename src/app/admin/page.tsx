@@ -332,6 +332,25 @@ async function DataSection({ meId }: { meId: number }) {
           ),
         ]}
       />
+      <h3 id="limits" className="mt-8 scroll-mt-4 font-semibold">
+        Built-In Limits
+      </h3>
+      <p className="mb-2 text-sm text-slate-500">
+        These are fixed in CallTime so everyone knows what to expect. They are listed here, not changeable.
+      </p>
+      <ul className="mb-2 list-disc space-y-1 pl-5 text-sm text-slate-700">
+        <li>
+          Uploads: a logo up to 2 MB, a background image up to 5 MB, profile photos up to 4 MB, certification proof up to 5 MB, documents and
+          checklists up to 10 MB.
+        </li>
+        <li>Excel and CSV imports: up to 2 MB, or 10 MB for Work History.</li>
+        <li>A game can repeat up to 60 times, a position can offer up to 100 open shifts, and one bulk edit changes up to 500 shifts.</li>
+        <li>Check Schedule looks 180 days ahead.</li>
+        <li>
+          Emailed sign-in codes: 5 tries per code, 5 codes per 15 minutes, and 20 wrong codes in a day before codes pause until the next day and
+          administrators are told.
+        </li>
+      </ul>
       <h3 id="clear-staff" className="mt-8 font-semibold">
         Clear Staff
       </h3>

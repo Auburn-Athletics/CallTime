@@ -5,11 +5,12 @@ import { saveBackgroundLook } from "./branding-actions";
 import { TabNamesForm } from "./rule-choices";
 import { WIDGETS } from "@/lib/dashboard-prefs";
 import { clearDashboardStart, saveDashboardPanel } from "./actions";
-import { BackgroundForm, ColorForm, DepartmentNameForm, LogoForm } from "./branding";
+import { BackgroundForm, ColorForm, DepartmentNameForm, LogoForm, SupportContactForm } from "./branding";
+import { supportContact } from "@/lib/contact";
 import { Toggle } from "./toggle";
 
 export async function Customization({ me }: { me: { firstName: string; lastName: string } }) {
-  const [branding, dashboard, tabs] = await Promise.all([getBranding(), dashboardDepartment(), tabNames()]);
+  const [branding, dashboard, tabs, contact] = await Promise.all([getBranding(), dashboardDepartment(), tabNames(), supportContact()]);
   return (
     <>
       <section id="tab-names" className="card mb-6 scroll-mt-4 p-5">
@@ -63,9 +64,18 @@ export async function Customization({ me }: { me: { firstName: string; lastName:
         <h2 className="text-lg font-semibold">Department Name</h2>
         <p className="mb-4 text-sm text-slate-500">
           Shown under the logo in the sidebar and on the sign-in page, in place of &ldquo;CallTime&rdquo; when there&apos;s no logo, and as the sender
-          of alerts that don&apos;t come from a person.
+          of alerts that don&apos;t come from a person. It also names the browser tab and the home-screen icon.
         </p>
         <DepartmentNameForm current={branding.departmentName} />
+      </section>
+
+      <section id="support-contact" className="card mb-6 scroll-mt-4 p-5">
+        <h2 className="text-lg font-semibold">Contact and Help</h2>
+        <p className="mb-4 text-sm text-slate-500">
+          Who people write to with questions. It shows at the bottom of the Privacy Policy, Cookies, Terms and Accessibility pages and on the Status
+          page, and your help links show on the Help page. Leave it all blank to use CallTime&apos;s own contact.
+        </p>
+        <SupportContactForm name={contact.name} email={contact.email} phone={contact.phone} links={contact.links} saved={contact.saved} />
       </section>
 
       <section id="header-color" className="card mb-6 scroll-mt-4 p-5">

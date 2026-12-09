@@ -235,7 +235,10 @@ export async function addPosition(_prev: { error?: string; ok?: string } | null,
   });
   revalidatePath("/", "layout");
   const what = added.length === 1 ? added[0].name : `${added.length} positions`;
-  return { ok: `${what} added${picked.length ? ` to ${picked.length} ${picked.length === 1 ? "show type" : "show types"}` : ""}.` };
+  const noPay = rows.every((r) => !rateKinds().some((k) => String(form.getAll(rateField(k))[r.i] ?? "").trim()));
+  return {
+    ok: `${what} added${picked.length ? ` to ${picked.length} ${picked.length === 1 ? "show type" : "show types"}` : ""}.${noPay ? " It has no pay rates yet: press Edit on it to set them." : ""}`,
+  };
 }
 
 /**

@@ -1,11 +1,13 @@
 import { LegalPage } from "@/components/legal";
+import { supportContact } from "@/lib/contact";
 import { OPERATOR } from "@/lib/legal";
 
 export const metadata = { title: "Terms of Use" };
 
-export default function TermsPage() {
+export default async function TermsPage() {
+  const contact = await supportContact();
   return (
-    <LegalPage title="Terms of Use">
+    <LegalPage title="Terms of Use" contact={contact}>
       <p>
         These terms apply to anyone who uses CallTime, its sign-in and sign-up pages, or the CallTime website. CallTime is made and run by{" "}
         {OPERATOR.name} (&ldquo;we&rdquo;). By using CallTime you agree to these terms and to our <a href="/privacy">Privacy Policy</a>. If a

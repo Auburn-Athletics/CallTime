@@ -7,6 +7,7 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/permissions";
 import { normalizeHex } from "@/lib/colors";
 import { setSettings } from "@/lib/settings";
+import { CONTACT_KEY, isEmail, MAX_HELP_LINKS, parseLinks } from "@/lib/contact";
 
 type Result = { error?: string; ok?: string } | null;
 
@@ -108,4 +109,36 @@ export async function removeBackground(): Promise<void> {
   await setSettings({ bg: null, bgType: null, bgVersion: null });
   await audit("settings.background", "Removed the background image.");
   revalidatePath("/", "layout");
+}
+
+/** Admin settings › Customization › Contact and Help: who questions go to, and the department's own help links. */
+export async function saveSupportContact(_prev: Result, form: FormData): Promise<Result> {
+  await requireRole("admin");
+  const clean = (k: string, max: number) =>
+    String(form.get(k) ?? "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, max);
+  const name = clean("name", 80);
+  const email = clean("email", 120);
+  const phone = clean("phone", 60);
+  if (email && !isEmail(email)) return { error: "Enter a full email address, like help@auburn.edu." };
+  const parsed = parseLinks(String(form.get("links") ?? ""));
+  if ("badLine" in parsed)
+    return {
+      error: `Line ${parsed.badLine} of the links isn't right. Use one per line like: Crew Handbook | https://example.edu/handbook (https only, up to ${MAX_HELP_LINKS}).`,
+    };
+  if (!name && !email && !phone && !parsed.links.length) {
+    await setSettings({ [CONTACT_KEY]: null });
+    await audit("settings.contact", "Cleared the support contact and help links.");
+    revalidatePath("/", "layout");
+    return { ok: "Cleared. The policy pages use CallTime's own contact again." };
+  }
+  await setSettings({ [CONTACT_KEY]: JSON.stringify({ name, email, phone, links: parsed.links }) });
+  await audit(
+    "settings.contact",
+    `Saved the support contact${parsed.links.length ? ` and ${parsed.links.length} help link${parsed.links.length === 1 ? "" : "s"}` : ""}.`,
+  );
+  revalidatePath("/", "layout");
+  return { ok: "Saved. The policy pages, the Status page and Help show it." };
 }

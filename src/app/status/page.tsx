@@ -1,4 +1,4 @@
-import { OPERATOR } from "@/lib/legal";
+import { supportContact } from "@/lib/contact";
 import { systemStatus } from "@/lib/status";
 import { formatDay, formatTime } from "@/lib/time";
 
@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 /** Is CallTime working right now? Open to anyone, so crews can check from any phone (Jake, 2026-10-21). */
 export default async function StatusPage() {
-  const s = await systemStatus();
+  const [s, contact] = await Promise.all([systemStatus(), supportContact()]);
   const rows: { name: string; ok: boolean; detail: string }[] = [
     { name: "Website", ok: true, detail: "Pages are loading." },
     {
@@ -48,8 +48,8 @@ export default async function StatusPage() {
       <p className="mt-4 text-sm text-slate-500">
         No connection at the venue? Open CallTime anyway: your next two weeks of shifts are saved on your phone and show without service. Problem not
         listed here? Email{" "}
-        <a href={`mailto:${OPERATOR.email}`} className="text-brand underline underline-offset-2">
-          {OPERATOR.email}
+        <a href={`mailto:${contact.email}`} className="text-brand underline underline-offset-2">
+          {contact.email}
         </a>
         .
       </p>
