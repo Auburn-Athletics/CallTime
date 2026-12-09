@@ -9,6 +9,26 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-12-09",
+    for: "admin",
+    text: "Admin settings: Shift Details now holds Position Checklists and Production Books too, each behind its own button like Notifications. The settings and switches are the same; they just moved.",
+  },
+  {
+    date: "2026-12-09",
+    for: "admin",
+    text: "Production Books: Admin settings has a new Production Books section (off until you turn it on). Then, on a game, use Production Book for This Game to upload that game's production book (.xlsx). The book's Away Team is checked against the game's opponent, and a different one asks before it's attached. Only what crew need is kept, not the file. Set which positions are camera, replay, TD or engineer in the same section.",
+  },
+  {
+    date: "2026-12-09",
+    for: "scheduler",
+    text: "Production Book for This Game: on a game you schedule, upload its production book (.xlsx) so camera ops, replay operators, TDs and engineers get Show at a Glance on their shift. Needs an administrator to have turned on Production Books.",
+  },
+  {
+    date: "2026-12-09",
+    for: "employee",
+    text: "Show at a Glance: when a game has a production book, your shift has a Show at a Glance button next to Shift Details. Camera ops and engineers see the crew cameras, replay operators see their own machine, output and looks, and TDs and engineers see what changed since the last home game.",
+  },
+  {
     date: "2026-12-08",
     for: "admin",
     text: "More of CallTime is in Admin settings: Tardy Warnings (how many tardies warn, when Summer and Fall start), Running Late (when the button shows and the longest delay), New Game Starting Times, Overtime (the weekly hours line), What Changed This Week (day and time), Quiet Hours Starting Times, How Long Things Are Kept (Checklist ticks and undoing a delete), Built-In Limits, and Contact and Help (who the policy pages send questions to, plus your own help links). Your Department Name now names the browser tab too. Picking a country keeps your time zone's name when it can and tells you when it changes it.",

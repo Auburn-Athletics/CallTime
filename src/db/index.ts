@@ -209,6 +209,7 @@ async function refreshTimePrefs(db: Db) {
         boardPhones: v[FEATURE_KEYS.boardPhones] !== "off",
         // Unlike the others this one is off until someone turns it on.
         checklists: v[FEATURE_KEYS.checklists] === "on",
+        productionBooks: v[FEATURE_KEYS.productionBooks] === "on",
       });
       setRules(parseRules(v));
       prefsState.timePrefsAt = Date.now();

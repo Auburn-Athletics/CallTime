@@ -247,14 +247,20 @@ const ENTRIES: SettingEntry[] = [
   {
     title: "Shift Details Templates",
     where: "Admin settings › Shift Details",
-    href: "/admin?section=shift-details",
+    href: "/admin?section=shift-details&group=templates#shift-details",
     words: "where to start pass dress code",
   },
   {
     title: "Position Checklists",
-    where: "Admin settings › Position Checklists",
-    href: "/admin?section=checklists",
+    where: "Admin settings › Shift Details",
+    href: "/admin?section=shift-details&group=checklists#checklists",
     words: "checklist upload pdf word tick off pregame gameday position",
+  },
+  {
+    title: "Production Books",
+    where: "Admin settings › Shift Details",
+    href: "/admin?section=shift-details&group=production-books#production-books",
+    words: "production book tech book xlsx show at a glance cameras replay td engineer",
   },
   { title: "Achievements Tracker", where: "Admin settings › Achievements", href: "/admin?section=achievements", words: "badges earned" },
   { title: "Activity", where: "Admin settings › Activity", href: "/admin?section=activity", words: "log history audit who changed" },

@@ -11,7 +11,6 @@ export const SECTIONS = [
   { id: "sign-in", label: "Sign-In" },
   { id: "integration", label: "Integration" },
   { id: "shift-details", label: "Shift Details" },
-  { id: "checklists", label: "Position Checklists" },
   { id: "achievements", label: "Achievements" },
   { id: "activity", label: "Activity" },
   { id: "data", label: "Your Data" },

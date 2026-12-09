@@ -17,6 +17,8 @@ import { CrewList } from "@/components/crew-list";
 import { MatchupPreview } from "@/components/matchup-preview";
 import { ShiftDetails } from "@/components/shift-details";
 import { PositionChecklist } from "@/components/position-checklist";
+import { ShowAtAGlance } from "@/components/show-at-a-glance";
+import { glanceForShifts } from "@/lib/production-books";
 import { checklistsForShifts } from "@/lib/checklists";
 import { ShiftMore } from "@/components/shift-more";
 import { gameShiftDetails, listShiftDetailTemplates, shiftDetailsFor } from "@/lib/shift-details";
@@ -762,6 +764,9 @@ async function EmployeeHome({
   const checklists = preview ? new Map() : await checklistsForShifts(shifts, me.id);
   const checklistOf = (s: (typeof shifts)[number]) =>
     checklists.get(s.id) ? <PositionChecklist shiftId={s.id} data={checklists.get(s.id)!} label={`${s.title} · ${s.positionName}`} /> : null;
+  // Show at a Glance from the game's production book (Jake, 2026-12-09), when an administrator has turned Production Books on.
+  const glances = preview ? new Map() : await glanceForShifts(shifts, me.id);
+  const glanceOf = (s: (typeof shifts)[number]) => (glances.get(s.id) ? <ShowAtAGlance data={glances.get(s.id)!} label={s.title} /> : null);
   const now = nowLocal();
   // Their next shift that isn't over, as a credential at the top (Jake, 2026-11-02).
   const next = all.find((s) => s.endsAt > now);
@@ -856,6 +861,7 @@ async function EmployeeHome({
                       {/* One tap, not inside More (review, 2026-11-26). */}
                       {detailsOf(s) && <ShiftDetails details={detailsOf(s)!} label={s.title} />}
                       {checklistOf(s)}
+                      {glanceOf(s)}
                       <ShiftMore>
                         <CrewList shiftId={s.id} label={s.title} />
                         {features().matchup && sportOf(s) && <MatchupPreview shiftId={s.id} label={s.title} />}
@@ -869,6 +875,7 @@ async function EmployeeHome({
                   {features().matchup && sportOf(s) && <MatchupPreview shiftId={s.id} label={s.title} />}
                   {detailsOf(s) && <ShiftDetails details={detailsOf(s)!} label={s.title} />}
                   {checklistOf(s)}
+                  {glanceOf(s)}
                 </div>
               )}
             </li>
