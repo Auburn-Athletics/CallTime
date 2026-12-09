@@ -10,6 +10,16 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 export const CHANGES: Change[] = [
   {
     date: "2026-12-09",
+    for: "scheduler",
+    text: "Upload Production Book on the Dashboard: with Production Books turned on, the Dashboard lists your upcoming home games that don't have a production book yet, with an Add Book button for each. You see the games for the shows you schedule.",
+  },
+  {
+    date: "2026-12-09",
+    for: "admin",
+    text: "Upload Production Book on the Dashboard: administrators get the same list of upcoming home games without a production book, so a book can be added without opening the game.",
+  },
+  {
+    date: "2026-12-09",
     for: "admin",
     text: "Production Books: Admin settings has a new Production Books section (off until you turn it on). Then, on a game, use Production Book for This Game to upload that game's production book (.xlsx). The book's Away Team is checked against the game's opponent, and a different one asks before it's attached. Only what crew need is kept, not the file. Set which positions are camera, replay, TD or engineer in the same section.",
   },
