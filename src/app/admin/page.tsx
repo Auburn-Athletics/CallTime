@@ -56,11 +56,18 @@ export default async function AdminSettingsPage({
   const me = await requirePage("admin");
   const { section: asked, group, a, sort } = await searchParams;
   // Activity is its own tab again (Jake, 2026-11-20); links to the Records tab it was folded into on 2026-11-14 open it.
-  const alias: Record<string, string> = { slack: "integration", records: "activity" };
+  const alias: Record<string, string> = {
+    slack: "integration",
+    records: "activity",
+    checklists: "shift-details",
+    "production-books": "shift-details",
+  };
   const wanted = asked ? (alias[asked] ?? asked) : undefined;
   // With no tab picked, open on Setup until the needed steps are done, then on Customization.
   const fallback: Section = wanted ? "customization" : await setupDefault();
   const section: Section = SECTIONS.find((s) => s.id === wanted)?.id ?? fallback;
+  // Position Checklists and Production Books moved inside Shift Details (Jake, 2026-12-09); old links open their button.
+  const groupAsked = group ?? (asked === "checklists" || asked === "production-books" ? asked : undefined);
   return (
     <>
       <PageHeader title="Admin settings" subtitle="Your department's look, scheduling rules, time and language, notifications, and integrations." />
@@ -76,13 +83,23 @@ export default async function AdminSettingsPage({
       {section === "notifications" && <NotificationsSection group={pickGroup("notifications", group)} />}
       {section === "sign-in" && <SignInSection />}
       {section === "integration" && <IntegrationSection />}
-      {section === "shift-details" && <ShiftDetailsSection />}
-      {section === "checklists" && <ChecklistsSection />}
-      {section === "production-books" && <ProductionBooksSection />}
+      {section === "shift-details" && <ShiftDetailsGroups group={pickGroup("shift-details", groupAsked)} />}
       {section === "achievements" && <AchievementTracker only={a} sort={sort} />}
       {section === "activity" && <ActivitySection />}
       {section === "data" && <DataSection meId={me.id} />}
       {section === "setup" && <SetupSection />}
+    </>
+  );
+}
+
+/** Shift Details, Position Checklists and Production Books, each behind its own button like Notifications. */
+function ShiftDetailsGroups({ group }: { group: AdminGroup | null }) {
+  return (
+    <>
+      <GroupNav section="shift-details" group={group} />
+      {group?.id === "templates" && <ShiftDetailsSection />}
+      {group?.id === "checklists" && <ChecklistsSection />}
+      {group?.id === "production-books" && <ProductionBooksSection />}
     </>
   );
 }
