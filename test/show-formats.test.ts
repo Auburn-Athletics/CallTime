@@ -206,10 +206,10 @@ describe("PCR-C games", () => {
       ["Import Level", `${d.show.name} doesn't use Show Levels. Leave Show Level blank.`],
     ]);
     const { getEvent } = await import("@/lib/data");
-    const [pcr] = await d.db.select().from(d.s.events).where(eq(d.s.events.title, "Import PCR-C"));
+    const [pcr] = await d.db.select().from(d.s.events).where(eq(d.s.events.title, "Baseball vs Import PCR-C"));
     expect(pcr.showFormat).toBe("PCR-C");
     expect(crewOf((await getEvent(pcr.id))!)).toEqual(pcrc);
-    const [usual] = await d.db.select().from(d.s.events).where(eq(d.s.events.title, "Import Usual"));
+    const [usual] = await d.db.select().from(d.s.events).where(eq(d.s.events.title, "Baseball vs Import Usual"));
     expect(usual.showFormat).toBeNull();
     expect(crewOf((await getEvent(usual.id))!).Camera).toBe(4);
   });
