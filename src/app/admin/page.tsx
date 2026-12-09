@@ -16,13 +16,22 @@ import { MatchupSchoolForm } from "./matchup-school";
 import { saveCoverageOutlook, saveWeather } from "./actions";
 import { coverageOutlookOn } from "@/lib/coverage-outlook";
 import { EmailSenderForm, FeedbackCopyForm, ReminderTimesForm, WeekAheadTimeForm } from "./rule-forms";
-import { CODE_MINUTE_CHOICES, LOCK_ATTEMPT_CHOICES, LOCK_MINUTE_CHOICES, PASSWORD_MIN_CHOICES, rules, SESSION_DAY_CHOICES } from "@/lib/rules";
+import {
+  CHECKLIST_KEEP_CHOICES,
+  UNDO_HOUR_CHOICES,
+  CODE_MINUTE_CHOICES,
+  LOCK_ATTEMPT_CHOICES,
+  LOCK_MINUTE_CHOICES,
+  PASSWORD_MIN_CHOICES,
+  rules,
+  SESSION_DAY_CHOICES,
+} from "@/lib/rules";
 import { RuleChoices } from "./rule-choices";
 import { SettingsSearch } from "./settings-search";
 import { setupChecklist, setupProgress } from "@/lib/setup-checklist";
 import { CheckIcon } from "@/components/ui";
 import { groupOf, pickGroup, type AdminGroup } from "@/lib/admin-groups";
-import { count, field, HOURS, opts } from "./choices";
+import { count, field, HOURS, opts, WEEKDAY_CHOICES } from "./choices";
 import { Customization } from "./customization-section";
 import { Scheduling } from "./scheduling-section";
 import { GroupNav, SECTIONS, type Section } from "./group-nav";
@@ -120,6 +129,15 @@ async function NotificationsSection({ group }: { group: AdminGroup | null }) {
           </div>
         </section>
       )}
+      {show("changes-email") && (
+        <section id="changes-email" className="card mb-6 scroll-mt-4 p-5">
+          <h2 className="text-lg font-semibold">What Changed This Week</h2>
+          <p className="mb-4 text-sm text-slate-500">
+            The weekly email about what changed in CallTime goes out on this day, from this time, in your department&apos;s time zone.
+          </p>
+          <RuleChoices fields={[field("changesDay", "Day", WEEKDAY_CHOICES), field("changesHour", "From", HOURS)]} />
+        </section>
+      )}
       {show("coverage-outlook") && (
         <section id="coverage-outlook" className="card mb-6 scroll-mt-4 p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -142,6 +160,16 @@ async function NotificationsSection({ group }: { group: AdminGroup | null }) {
             When employees are reminded before a shift. Each person can still turn either reminder off for themselves in their profile.
           </p>
           <ReminderTimesForm first={rules().reminderFirst} second={rules().reminderSecond} />
+        </section>
+      )}
+      {show("quiet-hours") && (
+        <section id="quiet-hours" className="card mb-6 scroll-mt-4 p-5">
+          <h2 className="text-lg font-semibold">Quiet Hours Starting Times</h2>
+          <p className="mb-4 text-sm text-slate-500">
+            What Quiet Hours start as when someone turns them on in their Profile. Shift reminders and alerts about a shift happening now still push
+            during quiet hours. Each person can change their own times.
+          </p>
+          <RuleChoices fields={[field("quietFrom", "From", HOURS), field("quietTo", "To", HOURS)]} />
         </section>
       )}
       {show("birthdays") && (
@@ -283,6 +311,27 @@ async function DataSection({ meId }: { meId: number }) {
       <a href="/admin/export-all" className="btn-primary inline-block">
         Export All Data
       </a>
+      <h3 id="keep" className="mt-8 scroll-mt-4 font-semibold">
+        How Long Things Are Kept
+      </h3>
+      <p className="mb-3 text-sm text-slate-500">
+        Position Checklist ticks are deleted this many days after they&apos;re made, and a Delete Schedule can be undone for this many hours. The
+        Activity Log has its own setting under Activity.
+      </p>
+      <RuleChoices
+        fields={[
+          field(
+            "checklistKeepDays",
+            "Keep Checklist ticks",
+            opts(CHECKLIST_KEEP_CHOICES, (n) => `${n} days`),
+          ),
+          field(
+            "undoHours",
+            "Undo a delete for",
+            opts(UNDO_HOUR_CHOICES, (n) => `${n} ${n === 1 ? "hour" : "hours"}`),
+          ),
+        ]}
+      />
       <h3 id="clear-staff" className="mt-8 font-semibold">
         Clear Staff
       </h3>

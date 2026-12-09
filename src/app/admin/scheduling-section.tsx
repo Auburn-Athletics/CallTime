@@ -24,6 +24,12 @@ import { saveAutoClockOutMiles, saveBackupClockOut, saveFeature } from "./action
 import { ClockInWindowForm, GameDayContactForm, LateRulesForm } from "./rule-forms";
 import {
   CERT_WARN_CHOICES,
+  duration,
+  LATE_OPENS_AFTER_CHOICES,
+  LATE_OPENS_BEFORE_CHOICES,
+  OVERTIME_CHOICES,
+  RUN_LATE_MAX_CHOICES,
+  TARDY_WARN_CHOICES,
   CLOCK_OUT_GRACE_CHOICES,
   COME_LATE_CHOICES,
   LEAVE_MAX_CHOICES,
@@ -40,7 +46,7 @@ import { UnitForm } from "./unit-form";
 import { PayPeriodStartForm } from "@/app/payroll/pay-period/start-form";
 import { DEFAULT_PERIOD_START } from "@/lib/pay-period";
 import { groupOf, type AdminGroup } from "@/lib/admin-groups";
-import { APPROVAL, count, field, MILES_LABEL, MONTHS, opts } from "./choices";
+import { APPROVAL, count, field, GAME_TIMES, MILES_LABEL, MONTHS, opts } from "./choices";
 import { LimitOffDatesForm, WeeklyLimitsForm } from "./weekly-limits";
 import { AvailabilityDueForm } from "./availability-due";
 import { weekSpan } from "@/lib/time";
@@ -197,6 +203,67 @@ export async function Scheduling({ meId, group }: { meId: number; group: AdminGr
       )}
 
       {show("call-times") && <CallTimesCard />}
+
+      {show("game-defaults") && (
+        <section id="game-defaults" className="card mb-6 scroll-mt-4 p-5">
+          <h2 className="text-lg font-semibold">New Game Starting Times</h2>
+          <p className="mb-4 text-sm text-slate-500">
+            The times the New Game form starts with when there is no earlier game of that sport or show type to copy.
+          </p>
+          <RuleChoices
+            fields={[field("gameStart", "Starts", GAME_TIMES), field("gameOnAir", "On air", GAME_TIMES), field("gameEnd", "Ends", GAME_TIMES)]}
+          />
+        </section>
+      )}
+
+      {show("tardy-warnings") && (
+        <section id="tardy-warnings" className="card mb-6 scroll-mt-4 p-5">
+          <h2 className="text-lg font-semibold">Tardy Warnings</h2>
+          <p className="mb-4 text-sm text-slate-500">
+            A tardy is a clock-in in the Late Clock-Ins range. The employee and the administrators are warned at this many tardies in a semester, and
+            again at every multiple of it. Spring runs from January; Summer and Fall start in the months below.
+          </p>
+          <RuleChoices
+            fields={[
+              field(
+                "tardyWarnAt",
+                "Warn at",
+                opts(TARDY_WARN_CHOICES, (n) => `${n} tardies`),
+              ),
+              field("termSummer", "Summer starts in", MONTHS),
+              field("termFall", "Fall starts in", MONTHS),
+            ]}
+          />
+        </section>
+      )}
+
+      {show("running-late") && (
+        <section id="running-late" className="card mb-6 scroll-mt-4 p-5">
+          <h2 className="text-lg font-semibold">Running Late</h2>
+          <p className="mb-4 text-sm text-slate-500">
+            When the Running Late button shows on an employee&apos;s next shift, and the longest delay they can report.
+          </p>
+          <RuleChoices
+            fields={[
+              field(
+                "lateOpensBefore",
+                "Opens before the shift",
+                opts(LATE_OPENS_BEFORE_CHOICES, (n) => duration(n)),
+              ),
+              field(
+                "lateOpensAfter",
+                "Stays open after it starts",
+                opts(LATE_OPENS_AFTER_CHOICES, (n) => duration(n)),
+              ),
+              field(
+                "runLateMax",
+                "Longest delay to report",
+                opts(RUN_LATE_MAX_CHOICES, (n) => duration(n)),
+              ),
+            ]}
+          />
+        </section>
+      )}
 
       {show("game-day-contact") && (
         <section id="game-day-contact" className="card mb-6 scroll-mt-4 p-5">
@@ -479,6 +546,25 @@ export async function Scheduling({ meId, group }: { meId: number; group: AdminGr
             Pay Period, 2026-11-14.)
           </p>
           <PayPeriodStartForm start={await payPeriodStart(DEFAULT_PERIOD_START)} length={rules().periodLength} />
+        </section>
+      )}
+
+      {show("overtime") && (
+        <section id="overtime" className="card mb-6 scroll-mt-4 p-5">
+          <h2 className="text-lg font-semibold">Overtime</h2>
+          <p className="mb-4 text-sm text-slate-500">
+            Hours in one week before overtime shows in the Pay Period download and the Fix Before Payroll list. CallTime doesn&apos;t change
+            anyone&apos;s pay for it.
+          </p>
+          <RuleChoices
+            fields={[
+              field(
+                "overtimeAfter",
+                "Overtime after",
+                opts(OVERTIME_CHOICES, (n) => `${n} hours`),
+              ),
+            ]}
+          />
         </section>
       )}
 

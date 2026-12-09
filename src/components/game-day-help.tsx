@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { reportRunningLate } from "@/app/actions";
-import { RUNNING_LATE_CHOICES } from "@/lib/clock";
+import { runningLateChoices } from "@/lib/clock";
 import { addMinutes, formatTime } from "@/lib/time";
 
 type Shift = { id: number; title: string | null; startsAt: string; runningLateMinutes: number | null; runningLateAt: string | null };
@@ -49,7 +49,7 @@ export function GameDayHelp({
           {token && <input type="hidden" name="token" value={token} />}
           <p className="mb-2 text-slate-600">How late will you be for {shift.title ?? "your shift"}?</p>
           <div className="flex flex-wrap gap-2">
-            {RUNNING_LATE_CHOICES.map((m) => (
+            {runningLateChoices().map((m) => (
               <button key={m} name="minutes" value={m} disabled={pending} className="btn-secondary min-w-16">
                 {m < 60 ? `${m} min` : "1 hour"}
               </button>

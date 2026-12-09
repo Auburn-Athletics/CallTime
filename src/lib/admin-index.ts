@@ -33,6 +33,25 @@ const ENTRIES: SettingEntry[] = [
     href: A("scheduling", "clock-in"),
     words: "time clock punch hourly flat rate clock-in window",
   },
+  {
+    title: "Tardy Warnings",
+    where: "Admin settings › Scheduling",
+    href: A("scheduling", "tardy-warnings"),
+    words: "late tardies semester warning count spring summer fall term",
+  },
+  {
+    title: "Running Late",
+    where: "Admin settings › Scheduling",
+    href: A("scheduling", "running-late"),
+    words: "late button delay minutes window employee shift",
+  },
+  {
+    title: "New Game Starting Times",
+    where: "Admin settings › Scheduling",
+    href: A("scheduling", "game-defaults"),
+    words: "default game times start on air end new game form",
+  },
+  { title: "Overtime", where: "Admin settings › Scheduling", href: A("scheduling", "overtime"), words: "40 hours week over payroll download" },
   { title: "Late Clock-Ins", where: "Admin settings › Scheduling", href: A("scheduling", "late"), words: "tardy late minutes report" },
   {
     title: "Auto Clock-Out",
@@ -143,6 +162,18 @@ const ENTRIES: SettingEntry[] = [
     words: "time zone date format 24 hour country week starts",
   },
   // Notifications
+  {
+    title: "What Changed This Week",
+    where: "Admin settings › Notifications",
+    href: A("notifications", "changes-email"),
+    words: "wednesday email changes release notes day time",
+  },
+  {
+    title: "Quiet Hours Starting Times",
+    where: "Admin settings › Notifications",
+    href: A("notifications", "quiet-hours"),
+    words: "overnight push night default 11 pm 7 am",
+  },
   { title: "The Week Ahead", where: "Admin settings › Notifications", href: A("notifications", "week-ahead"), words: "monday email summary weekly" },
   {
     title: "Coverage Outlook",
@@ -216,6 +247,12 @@ const ENTRIES: SettingEntry[] = [
   },
   { title: "Achievements Tracker", where: "Admin settings › Achievements", href: "/admin?section=achievements", words: "badges earned" },
   { title: "Activity", where: "Admin settings › Activity", href: "/admin?section=activity", words: "log history audit who changed" },
+  {
+    title: "How Long Things Are Kept",
+    where: "Admin settings › Your Data",
+    href: "/admin?section=data#keep",
+    words: "retention delete checklist ticks undo days records",
+  },
   { title: "Your Data", where: "Admin settings › Your Data", href: "/admin?section=data", words: "export download backup clear staff" },
   // Elsewhere
   {

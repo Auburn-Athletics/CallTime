@@ -63,7 +63,8 @@ export const adjustUnits = (units: number) => Math.ceil(Math.round(units * 100) 
  * It's shown on Pay Period and in its downloads for payroll to see. Pay amounts aren't changed: whether and how
  * overtime is paid is an HR policy call, not something CallTime decides.
  */
-export const OVERTIME_AFTER = 40;
+/** Hours in a week before overtime shows (40 unless Admin settings › Scheduling › Pay Period says otherwise). */
+export const overtimeAfter = () => rules().overtimeAfter;
 export function hoursOver40(punches: (Parameters<typeof workedHours>[0] & { personId: number })[], now: string) {
   const byWeek = new Map<string, { personId: number; week: string; hours: number }>();
   for (const p of punches) {
@@ -73,5 +74,5 @@ export function hoursOver40(punches: (Parameters<typeof workedHours>[0] & { pers
     row.hours += workedHours(p, p.clockOut ?? now);
     byWeek.set(key, row);
   }
-  return [...byWeek.values()].filter((w) => w.hours > OVERTIME_AFTER + 1e-9).map((w) => ({ ...w, over: w.hours - OVERTIME_AFTER }));
+  return [...byWeek.values()].filter((w) => w.hours > overtimeAfter() + 1e-9).map((w) => ({ ...w, over: w.hours - overtimeAfter() }));
 }

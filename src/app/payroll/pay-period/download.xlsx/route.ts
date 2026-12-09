@@ -1,4 +1,5 @@
 import ExcelJS from "exceljs";
+import { overtimeAfter } from "@/lib/pay-period";
 import { viewer, can } from "@/lib/permissions";
 import { rules } from "@/lib/rules";
 import { periodFromUrl } from "../period-from-url";
@@ -40,7 +41,7 @@ export async function GET(req: Request) {
   sheet.columns = [
     ...sheet.columns,
     { header: "Pay codes", key: "payCodes", width: 40 },
-    { header: "Hours over 40", key: "over40", width: 13, style: { numFmt: "0.00" } },
+    { header: `Hours over ${overtimeAfter()}`, key: "over40", width: 13, style: { numFmt: "0.00" } },
   ];
   const col = (key: string) => sheet.getColumn(key).letter;
   // Rounds units up to the next quarter, as adjustUnits does.

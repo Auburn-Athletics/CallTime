@@ -54,7 +54,7 @@ export async function GET(req: Request) {
     scheduleLinks: rotateExpiredScheduleLinks,
     // Activity entries older than the administrator's keep-for setting (Dec 4 2026).
     activityLog: purgeOldAudit,
-    // Checklist ticks older than 90 days (Position Checklists, Dec 8 2026).
+    // Checklist ticks older than the keep-for setting, 90 days unless changed (Position Checklists, Dec 8 2026).
     checklistProgress: purgeOldChecklistProgress,
   };
   const results: Record<string, number | string> = {};

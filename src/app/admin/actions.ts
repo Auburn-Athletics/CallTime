@@ -631,6 +631,22 @@ const CHOICE_RULES: Partial<Record<keyof Rules, string>> = {
   lockMinutes: "Wait after wrong passwords",
   codeMinutes: "Emailed code length",
   passwordMin: "Shortest password",
+  tardyWarnAt: "Tardy warning count",
+  termSummer: "Summer term start month",
+  termFall: "Fall term start month",
+  overtimeAfter: "Overtime after",
+  lateOpensBefore: "Running Late opens before",
+  lateOpensAfter: "Running Late stays open after",
+  runLateMax: "Longest Running Late",
+  checklistKeepDays: "Keep Checklist ticks",
+  undoHours: "Undo a delete for",
+  changesDay: "What Changed This Week day",
+  changesHour: "What Changed This Week hour",
+  quietFrom: "Quiet Hours start",
+  quietTo: "Quiet Hours end",
+  gameStart: "New Game start",
+  gameOnAir: "New Game on air",
+  gameEnd: "New Game end",
 };
 
 /** Admin settings: saves any of the dropdown rules above that the form sends; each value must be one of its choices. */
@@ -649,6 +665,9 @@ export async function saveRuleChoices(_prev: Result, form: FormData): Promise<Re
   const next = parseRules({ ...currentRuleValues(), ...values });
   if (!(next.gradSpring < next.gradSummer && next.gradSummer < next.gradFall))
     return { error: "Spring has to come before Summer, and Summer before Fall." };
+  if (!(next.termSummer > 1 && next.termSummer < next.termFall)) return { error: "Summer has to start after January and before Fall starts." };
+  if (!(next.gameStart <= next.gameOnAir && next.gameOnAir <= next.gameEnd))
+    return { error: "A game starts before it goes on air, and goes on air before it ends." };
   await setSettings(values);
   forgetTimePrefs();
   await audit("settings.rules", `${said.join(" · ")}.`);

@@ -1,4 +1,5 @@
 import "server-only";
+import { rules } from "@/lib/rules";
 import { and, asc, eq, gt, lte, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { appSettings, feedback } from "@/db/schema";
@@ -15,8 +16,7 @@ import { addDays, formatShortDay, formatTime, nowLocal } from "@/lib/time";
  * it somewhere else.
  */
 // Sent to CHANGES_EMAIL, else FEEDBACK_EMAIL, else ADMIN_EMAIL (src/lib/inbox.ts).
-const SEND_DAY = 3; // Wednesday
-const SEND_HOUR = 8;
+// Wednesday at 8 AM unless Admin settings › Notifications › Email says otherwise.
 /** When the last one went out (claimed before sending), and the last change day it covered. */
 const SENT_KEY = "changesEmailSent";
 const THROUGH_KEY = "changesEmailThrough";
@@ -90,7 +90,7 @@ ${
 export async function sendChangesEmail(now = nowLocal()) {
   if (isDemo()) return 0;
   const day = now.slice(0, 10);
-  if (new Date(`${day}T00:00:00Z`).getUTCDay() !== SEND_DAY || Number(now.slice(11, 13)) < SEND_HOUR) return 0;
+  if (new Date(`${day}T00:00:00Z`).getUTCDay() !== rules().changesDay || Number(now.slice(11, 13)) < rules().changesHour) return 0;
   const db = await getDb();
   const saved = await db
     .select()
