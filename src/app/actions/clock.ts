@@ -12,7 +12,7 @@ import { clockState, openPunch } from "@/lib/data";
 import { audit } from "@/lib/audit";
 import { notify, notifyAdmins } from "@/lib/notify";
 import { addMinutes, formatDay, formatTime, nowLocal, nowWithOffset } from "@/lib/time";
-import { endBreakAt, LATE_OPEN_AFTER, LATE_OPENS_BEFORE, RUNNING_LATE_CHOICES } from "@/lib/clock";
+import { endBreakAt, lateOpenAfter, lateOpensBefore, runningLateChoices } from "@/lib/clock";
 import { nearestPlace } from "@/lib/geo";
 import { autoClockOut } from "@/lib/settings";
 
@@ -215,7 +215,7 @@ export async function reportRunningLate(_prev: ClockResult, form: FormData): Pro
   if (!person) return { error: "Sign in again, then try again." };
   const shiftId = id.safeParse(form.get("shiftId")).data;
   const minutes = Number(form.get("minutes"));
-  if (!shiftId || !(RUNNING_LATE_CHOICES as readonly number[]).includes(minutes)) return { error: "Pick how late you'll be." };
+  if (!shiftId || !runningLateChoices().includes(minutes)) return { error: "Pick how late you'll be." };
   const db = await getDb();
   const [shift] = await db
     .select({
@@ -231,7 +231,7 @@ export async function reportRunningLate(_prev: ClockResult, form: FormData): Pro
     .where(eq(shifts.id, shiftId));
   if (!shift || shift.personId !== person.id || !shift.publishedAt) return { error: "That isn't one of your shifts." };
   const now = nowLocal();
-  if (now < addMinutes(shift.startsAt, -LATE_OPENS_BEFORE) || now > addMinutes(shift.startsAt, LATE_OPEN_AFTER))
+  if (now < addMinutes(shift.startsAt, -lateOpensBefore()) || now > addMinutes(shift.startsAt, lateOpenAfter()))
     return { error: "Running Late opens 3 hours before your shift." };
   if (shift.attendance) return { error: "An administrator has already marked this shift." };
   const [punched] = await db

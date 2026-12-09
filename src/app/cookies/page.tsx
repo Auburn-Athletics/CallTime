@@ -1,12 +1,14 @@
 import { LegalPage } from "@/components/legal";
+import { supportContact } from "@/lib/contact";
 
 export const metadata = { title: "Cookies" };
 
 // CallTime only stores what it needs to work, so it needs no cookie banner. If an analytics,
 // advertising or other non-essential cookie or tracker is ever added, it needs a consent prompt first.
-export default function CookiesPage() {
+export default async function CookiesPage() {
+  const contact = await supportContact();
   return (
-    <LegalPage title="Cookies">
+    <LegalPage title="Cookies" contact={contact}>
       <p>
         CallTime uses a few cookies and a small amount of storage in your browser, all needed for it to work. It uses no advertising, analytics or
         tracking cookies, and nothing from other companies that follows you around the web. Because everything below is needed to run CallTime,

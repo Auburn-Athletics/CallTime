@@ -51,7 +51,9 @@ export function endBreakAt(p: WithBreaks, at: string) {
 }
 
 /** Running Late (Jake, 2026-11-17): the choices, in minutes. */
-export const RUNNING_LATE_CHOICES = [5, 10, 15, 30, 45, 60] as const;
-/** Running Late opens this many minutes before a shift starts, and stays open this many after it starts. */
-export const LATE_OPENS_BEFORE = 180;
-export const LATE_OPEN_AFTER = 60;
+const RUNNING_LATE_ALL = [5, 10, 15, 30, 45, 60, 90] as const;
+/** The Running Late choices up to the longest Admin settings allows (an hour unless changed). */
+export const runningLateChoices = (): number[] => RUNNING_LATE_ALL.filter((m) => m <= rules().runLateMax);
+/** Running Late opens this many minutes before a shift starts, and stays open this many after it starts (Admin settings › Scheduling › Late Clock-Ins). */
+export const lateOpensBefore = () => rules().lateOpensBefore;
+export const lateOpenAfter = () => rules().lateOpensAfter;

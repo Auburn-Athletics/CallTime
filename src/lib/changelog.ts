@@ -41,6 +41,11 @@ export const CHANGES: Change[] = [
   {
     date: "2026-12-08",
     for: "admin",
+    text: "More of CallTime is in Admin settings: Tardy Warnings (how many tardies warn, when Summer and Fall start), Running Late (when the button shows and the longest delay), New Game Starting Times, Overtime (the weekly hours line), What Changed This Week (day and time), Quiet Hours Starting Times, How Long Things Are Kept (Checklist ticks and undoing a delete), Built-In Limits, and Contact and Help (who the policy pages send questions to, plus your own help links). Your Department Name now names the browser tab too. Picking a country keeps your time zone's name when it can and tells you when it changes it.",
+  },
+  {
+    date: "2026-12-08",
+    for: "admin",
     text: "Position Checklists: Admin settings has a new Position Checklists section (off until you turn it on). Upload each position's checklist as a PDF or Word file, check what was read, and approve it. Replace one any time by uploading the new file for the same position. A1 can have one for linear and one for digital shows. Ticks and notes belong to each person for each game and are deleted 90 days after.",
   },
   {

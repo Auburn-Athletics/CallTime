@@ -57,6 +57,31 @@ export type Rules = {
   lockMinutes: number;
   codeMinutes: number;
   passwordMin: number;
+  // Dec 8 review (Jake, 2026-12-08): numbers that used to be fixed in the code.
+  /** A warning goes out at every multiple of this many tardies in a semester. */
+  tardyWarnAt: number;
+  /** The month Summer and Fall terms start for tardies (Spring runs from January). */
+  termSummer: number;
+  termFall: number;
+  /** Hours in a week before overtime shows on payroll. */
+  overtimeAfter: number;
+  /** Running Late opens this many minutes before a shift starts, stays open this many after, and offers up to runLateMax minutes. */
+  lateOpensBefore: number;
+  lateOpensAfter: number;
+  runLateMax: number;
+  /** Days Position Checklist ticks are kept, and hours a Delete Schedule can be undone. */
+  checklistKeepDays: number;
+  undoHours: number;
+  /** The What Changed This Week email: weekday (0 = Sunday) and hour. */
+  changesDay: number;
+  changesHour: number;
+  /** Quiet Hours starting point on each person's Profile (hour of the day). */
+  quietFrom: number;
+  quietTo: number;
+  /** The New Game form's starting times, as minutes after midnight. */
+  gameStart: number;
+  gameOnAir: number;
+  gameEnd: number;
 };
 
 export type Approval = "admin" | "auto";
@@ -93,6 +118,22 @@ export const DEFAULT_RULES: Rules = {
   lockMinutes: 15,
   codeMinutes: 10,
   passwordMin: 12,
+  tardyWarnAt: 3,
+  termSummer: 6,
+  termFall: 8,
+  overtimeAfter: 40,
+  lateOpensBefore: 180,
+  lateOpensAfter: 60,
+  runLateMax: 60,
+  checklistKeepDays: 90,
+  undoHours: 24,
+  changesDay: 3,
+  changesHour: 8,
+  quietFrom: 23,
+  quietTo: 7,
+  gameStart: 17 * 60,
+  gameOnAir: 18 * 60,
+  gameEnd: 21 * 60,
 };
 
 /** The app_settings key for each. */
@@ -128,6 +169,22 @@ export const RULE_KEYS: Record<keyof Rules, string> = {
   lockMinutes: "lockMinutes",
   codeMinutes: "codeMinutes",
   passwordMin: "passwordMin",
+  tardyWarnAt: "tardyWarnAt",
+  termSummer: "termSummerMonth",
+  termFall: "termFallMonth",
+  overtimeAfter: "overtimeAfterHours",
+  lateOpensBefore: "lateOpensBefore",
+  lateOpensAfter: "lateOpensAfter",
+  runLateMax: "runLateMax",
+  checklistKeepDays: "checklistKeepDays",
+  undoHours: "undoHours",
+  changesDay: "changesDay",
+  changesHour: "changesHour",
+  quietFrom: "quietFromHour",
+  quietTo: "quietToHour",
+  gameStart: "gameStartMinutes",
+  gameOnAir: "gameOnAirMinutes",
+  gameEnd: "gameEndMinutes",
 };
 
 export const PERIOD_LENGTHS: { id: PeriodLength; label: string }[] = [
@@ -155,6 +212,15 @@ export const LOCK_MINUTE_CHOICES = [5, 10, 15, 30, 60] as const;
 export const CODE_MINUTE_CHOICES = [5, 10, 15, 30] as const;
 // 12 at least (security review, 2026-11-18); a saved 8 or 10 reads as the default.
 export const PASSWORD_MIN_CHOICES = [12, 14, 16] as const;
+export const TARDY_WARN_CHOICES = [2, 3, 4, 5, 6, 10] as const;
+export const OVERTIME_CHOICES = [35, 37.5, 40, 44, 48] as const;
+export const LATE_OPENS_BEFORE_CHOICES = [60, 120, 180, 240, 360] as const;
+export const LATE_OPENS_AFTER_CHOICES = [30, 60, 90, 120] as const;
+export const RUN_LATE_MAX_CHOICES = [15, 30, 45, 60, 90] as const;
+export const CHECKLIST_KEEP_CHOICES = [30, 60, 90, 180, 365] as const;
+export const UNDO_HOUR_CHOICES = [1, 6, 12, 24, 48, 72] as const;
+/** Every half hour of the day, as minutes after midnight, for the New Game form's starting times. */
+export const GAME_TIME_CHOICES = Array.from({ length: 48 }, (_, i) => i * 30);
 
 /** "60 minutes", "2 hours", "24 hours". */
 export function duration(minutes: number) {
@@ -208,6 +274,22 @@ export function parseRules(v: Record<string, string | undefined>): Rules {
     lockMinutes: num(v[RULE_KEYS.lockMinutes], among(LOCK_MINUTE_CHOICES)) ?? d.lockMinutes,
     codeMinutes: num(v[RULE_KEYS.codeMinutes], among(CODE_MINUTE_CHOICES)) ?? d.codeMinutes,
     passwordMin: num(v[RULE_KEYS.passwordMin], among(PASSWORD_MIN_CHOICES)) ?? d.passwordMin,
+    tardyWarnAt: num(v[RULE_KEYS.tardyWarnAt], among(TARDY_WARN_CHOICES)) ?? d.tardyWarnAt,
+    termSummer: num(v[RULE_KEYS.termSummer], month) ?? d.termSummer,
+    termFall: num(v[RULE_KEYS.termFall], month) ?? d.termFall,
+    overtimeAfter: num(v[RULE_KEYS.overtimeAfter], among(OVERTIME_CHOICES)) ?? d.overtimeAfter,
+    lateOpensBefore: num(v[RULE_KEYS.lateOpensBefore], among(LATE_OPENS_BEFORE_CHOICES)) ?? d.lateOpensBefore,
+    lateOpensAfter: num(v[RULE_KEYS.lateOpensAfter], among(LATE_OPENS_AFTER_CHOICES)) ?? d.lateOpensAfter,
+    runLateMax: num(v[RULE_KEYS.runLateMax], among(RUN_LATE_MAX_CHOICES)) ?? d.runLateMax,
+    checklistKeepDays: num(v[RULE_KEYS.checklistKeepDays], among(CHECKLIST_KEEP_CHOICES)) ?? d.checklistKeepDays,
+    undoHours: num(v[RULE_KEYS.undoHours], among(UNDO_HOUR_CHOICES)) ?? d.undoHours,
+    changesDay: num(v[RULE_KEYS.changesDay], (n) => Number.isInteger(n) && n >= 0 && n <= 6) ?? d.changesDay,
+    changesHour: num(v[RULE_KEYS.changesHour], (n) => Number.isInteger(n) && n >= 0 && n <= 23) ?? d.changesHour,
+    quietFrom: num(v[RULE_KEYS.quietFrom], (n) => Number.isInteger(n) && n >= 0 && n <= 23) ?? d.quietFrom,
+    quietTo: num(v[RULE_KEYS.quietTo], (n) => Number.isInteger(n) && n >= 0 && n <= 23) ?? d.quietTo,
+    gameStart: num(v[RULE_KEYS.gameStart], among(GAME_TIME_CHOICES)) ?? d.gameStart,
+    gameOnAir: num(v[RULE_KEYS.gameOnAir], among(GAME_TIME_CHOICES)) ?? d.gameOnAir,
+    gameEnd: num(v[RULE_KEYS.gameEnd], among(GAME_TIME_CHOICES)) ?? d.gameEnd,
   };
 }
 

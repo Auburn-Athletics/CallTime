@@ -30,7 +30,12 @@ export function GroupNav({ section, group }: { section: string; group: AdminGrou
         <Link href={`/admin?section=${section}`} className="text-sm text-brand hover:underline">
           ‹ Back to {label}
         </Link>
-        <h2 className="mt-1 text-xl font-semibold">{group.label}</h2>
+        {/* A group with one card repeats that card's heading, so its name is plain text there (a screen reader hears it once). */}
+        {group.cards.length === 1 ? (
+          <p className="mt-1 text-xl font-semibold">{group.label}</p>
+        ) : (
+          <h2 className="mt-1 text-xl font-semibold">{group.label}</h2>
+        )}
       </div>
     );
   return (

@@ -8,14 +8,15 @@ export const ADMIN_GROUPS: Record<string, AdminGroup[]> = {
     {
       id: "clock",
       label: "Clock-In/Clock Out",
-      about: "Employees Clock In, late clock-ins, Auto Clock-Out, forgotten clock-outs, the Game Day Contact, and the Crew Picker.",
-      cards: ["clock-in", "game-day-contact", "crew-picker"],
+      about:
+        "Employees Clock In, late clock-ins, Auto Clock-Out, forgotten clock-outs, Tardy Warnings, Running Late, the Game Day Contact, and the Crew Picker.",
+      cards: ["clock-in", "tardy-warnings", "running-late", "game-day-contact", "crew-picker"],
     },
     {
       id: "call-times",
       label: "Call Times",
-      about: "Call Time Rules: each position's call time from the game time, by show type, sport and position.",
-      cards: ["call-times"],
+      about: "Call Time Rules (each position's call time from the game time) and the New Game starting times.",
+      cards: ["call-times", "game-defaults"],
     },
     {
       id: "releases",
@@ -61,14 +62,14 @@ export const ADMIN_GROUPS: Record<string, AdminGroup[]> = {
     {
       id: "email",
       label: "Email Notifications",
-      about: "The Week Ahead, Coverage Outlook, Email Sender, and Feedback and Feature Requests.",
-      cards: ["week-ahead", "coverage-outlook", "email-sender", "feedback-copy"],
+      about: "The Week Ahead, What Changed This Week, Coverage Outlook, Email Sender, and Feedback and Feature Requests.",
+      cards: ["week-ahead", "changes-email", "coverage-outlook", "email-sender", "feedback-copy"],
     },
     {
       id: "push",
       label: "Push Notifications",
-      about: "Shift Reminders and Birthdays.",
-      cards: ["reminders", "birthdays"],
+      about: "Shift Reminders, Quiet Hours starting times, and Birthdays.",
+      cards: ["reminders", "quiet-hours", "birthdays"],
     },
     // Behind their own buttons too, so the section's main page stays short (Jake, 2026-11-03).
     {

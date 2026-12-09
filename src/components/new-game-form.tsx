@@ -1,6 +1,7 @@
 "use client";
 
 import { toast } from "@/components/toaster";
+import { rules } from "@/lib/rules";
 
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
@@ -102,7 +103,7 @@ export function NewGameForm({
   // every game; the second crew's follow them until changed.
   const lastGame = lastGameFor(hints, showTypeId, sportName);
   const [typedTimes, setTimes] = useState<Times | null>(null);
-  const times: Times = typedTimes ?? (lastGame ? { start: lastGame.start, onAir: lastGame.onAir, end: lastGame.end } : DEFAULT_TIMES);
+  const times: Times = typedTimes ?? (lastGame ? { start: lastGame.start, onAir: lastGame.onAir, end: lastGame.end } : defaultTimes());
   const [times2, setTimes2] = useState<Partial<Times>>({});
   const [gameDay, setGameDay] = useState(day);
   // The game's name starts as the sport (or the show type) until the scheduler types one.
@@ -460,7 +461,8 @@ export function NewGameForm({
 type Times = { start: string; onAir: string; end: string };
 
 /** Before there's an earlier game of that sport or show type to start from. */
-const DEFAULT_TIMES: Times = { start: "17:00", onAir: "18:00", end: "21:00" };
+const hm = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+const defaultTimes = (): Times => ({ start: hm(rules().gameStart), onAir: hm(rules().gameOnAir), end: hm(rules().gameEnd) });
 
 /** Earlier values offered as the scheduler types (a datalist), so the same venue is spelled the same way. */
 function Suggestions({ id, values }: { id: string; values?: string[] }) {

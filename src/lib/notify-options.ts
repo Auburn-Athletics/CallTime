@@ -35,7 +35,7 @@ export const EVENTS: { id: NotifyEvent; label: string; adminOnly?: boolean }[] =
   { id: "birthday", label: "It's my birthday (a happy birthday greeting)" },
   { id: "birthday_wish", label: "A coworker wishes me a happy birthday" },
   // Jake, 2026-11-13.
-  { id: "tardy", label: "I've been late 3 times this semester" },
+  { id: "tardy", label: "I've been late too many times this semester" },
   // Jake, 2026-11-18.
   { id: "availability_due", label: "My availability is due soon and I haven't put it in" },
   // Administrators only (Jake, 2026-10-21).
@@ -44,7 +44,7 @@ export const EVENTS: { id: NotifyEvent; label: string; adminOnly?: boolean }[] =
   { id: "leave_asked", label: "Someone requests leave", adminOnly: true },
   { id: "poll_results", label: "A poll closes (the results)", adminOnly: true },
   { id: "cert_expiring_admin", label: "Someone's certification is about to expire", adminOnly: true },
-  { id: "tardy_admin", label: "Someone has been late 3 times this semester", adminOnly: true },
+  { id: "tardy_admin", label: "Someone has been late too many times this semester", adminOnly: true },
   // Jake, 2026-11-17.
   { id: "running_late", label: "Someone says they're running late on game day", adminOnly: true },
 ];

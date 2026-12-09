@@ -1,4 +1,5 @@
 import { viewer, can } from "@/lib/permissions";
+import { overtimeAfter } from "@/lib/pay-period";
 import { csvResponse } from "../../csv";
 import { periodFromUrl } from "../period-from-url";
 import { codesText, otherLabel } from "../totals";
@@ -28,7 +29,7 @@ export async function GET(req: Request) {
         "Adjusted Unit",
         ...ownTypes.flatMap((t) => [`${t} hours`, `${t} pay`, `${t} Unit`, `${t} Adjusted Unit`]),
         // For payroll to see; pay isn't changed (security review, 2026-11-18).
-        "Hours over 40",
+        `Hours over ${overtimeAfter()}`,
       ],
       ...rows.map((r) => [
         r.employeeId,

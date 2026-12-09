@@ -14,10 +14,19 @@ export function TimeLanguageForm({ prefs }: { prefs: TimePrefs }) {
   const [timeFormat, setTimeFormat] = useState(prefs.timeFormat);
   const region = regionOf(country) ?? REGIONS[0];
   // A new country lists its time zones and suggests its usual formats.
+  const [zoneNote, setZoneNote] = useState("");
   const pickCountry = (code: string) => {
     const r = regionOf(code)!;
     setCountry(code);
-    if (!r.zones.some(([id]) => id === zone)) setZone(r.zones[0][0]);
+    setZoneNote("");
+    if (!r.zones.some(([id]) => id === zone)) {
+      // Keep the same named zone (Central stays Central) when the new country has one; otherwise the first, and say so.
+      const oldName = region.zones.find(([id]) => id === zone)?.[1];
+      const same = r.zones.find(([, label]) => label === oldName);
+      const next = same ?? r.zones[0];
+      setZone(next[0]);
+      setZoneNote(`The time zone changed to ${next[1]}. Check it is right before you save.`);
+    }
     setDateFormat(r.dateFormat);
     setTimeFormat(r.timeFormat);
   };
@@ -36,13 +45,29 @@ export function TimeLanguageForm({ prefs }: { prefs: TimePrefs }) {
         </label>
         <label className="block text-sm">
           <span className="label">Time zone</span>
-          <select name="timeZone" value={zone} onChange={(e) => setZone(e.target.value)} className="input">
+          <select
+            name="timeZone"
+            value={zone}
+            onChange={(e) => {
+              setZone(e.target.value);
+              setZoneNote("");
+            }}
+            className="input"
+          >
             {region.zones.map(([id, label]) => (
               <option key={id} value={id}>
                 {label} ({id.split("/").pop()!.replace(/_/g, " ")})
               </option>
             ))}
           </select>
+          {zoneNote && (
+            <span className="mt-1 block text-xs font-medium text-amber-700" role="status">
+              {zoneNote}
+            </span>
+          )}
+          {zone !== prefs.timeZone && !zoneNote && (
+            <span className="mt-1 block text-xs text-amber-700">Changing the time zone changes what time every shift and reminder reads.</span>
+          )}
         </label>
         <label className="block text-sm">
           <span className="label">Date format</span>

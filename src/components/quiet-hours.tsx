@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { saveQuietHours } from "@/app/notification-actions";
-import { QUIET_DEFAULT } from "@/lib/quiet-hours";
+import { quietDefault } from "@/lib/quiet-hours";
 import { formatTime } from "@/lib/time";
 
 /** Profile › Notifications › Quiet Hours (Jake, 2026-11-17). */
@@ -23,11 +23,11 @@ export function QuietHoursForm({ from, to }: { from: string | null; to: string |
         <div className="mt-3 flex flex-wrap items-end gap-3">
           <label>
             <span className="label">From</span>
-            <input type="time" name="from" defaultValue={from ?? QUIET_DEFAULT.from} required className="input" />
+            <input type="time" name="from" defaultValue={from ?? quietDefault().from} required className="input" />
           </label>
           <label>
             <span className="label">To</span>
-            <input type="time" name="to" defaultValue={to ?? QUIET_DEFAULT.to} required className="input" />
+            <input type="time" name="to" defaultValue={to ?? quietDefault().to} required className="input" />
           </label>
         </div>
       )}

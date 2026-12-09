@@ -3,7 +3,16 @@
 import { useActionState, useState } from "react";
 import { Brand } from "@/components/nav";
 import { normalizeHex, textOn } from "@/lib/colors";
-import { removeBackground, removeLogo, saveBackground, saveDepartmentName, saveLogo, saveNavColor, saveTopColor } from "./branding-actions";
+import {
+  removeBackground,
+  removeLogo,
+  saveBackground,
+  saveDepartmentName,
+  saveLogo,
+  saveNavColor,
+  saveSupportContact,
+  saveTopColor,
+} from "./branding-actions";
 
 function Message({ state }: { state: { error?: string; ok?: string } | null }) {
   if (state?.error)
@@ -216,5 +225,56 @@ export function BackgroundForm({ url }: { url: string | null }) {
       )}
       <Message state={state} />
     </div>
+  );
+}
+
+/** Admin settings › Customization › Contact and Help. */
+export function SupportContactForm({
+  name,
+  email,
+  phone,
+  links,
+  saved,
+}: {
+  name: string;
+  email: string;
+  phone: string;
+  links: { label: string; url: string }[];
+  saved: boolean;
+}) {
+  const [state, action, saving] = useActionState(saveSupportContact, null);
+  return (
+    <form action={action} className="space-y-3">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block text-sm">
+          <span className="label">Contact name or office</span>
+          <input name="name" defaultValue={saved ? name : ""} maxLength={80} className="input w-full" placeholder="Athletics Media Support" />
+        </label>
+        <label className="block text-sm">
+          <span className="label">Contact email</span>
+          <input name="email" type="email" defaultValue={saved ? email : ""} maxLength={120} className="input w-full" placeholder="help@auburn.edu" />
+        </label>
+        <label className="block text-sm sm:col-span-2">
+          <span className="label">Phone or office hours (optional)</span>
+          <input name="phone" defaultValue={phone} maxLength={60} className="input w-full" placeholder="334-555-0100, weekdays 8 to 5" />
+        </label>
+        <label className="block text-sm sm:col-span-2">
+          <span className="label">Help links (one per line, up to 6)</span>
+          <textarea
+            name="links"
+            rows={4}
+            defaultValue={links.map((l) => `${l.label} | ${l.url}`).join("\n")}
+            className="input w-full font-mono text-xs"
+            placeholder="Crew Handbook | https://example.edu/handbook"
+          />
+        </label>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <button className="btn-primary" disabled={saving}>
+          {saving ? "Saving…" : "Save Contact"}
+        </button>
+        <Message state={state} />
+      </div>
+    </form>
   );
 }

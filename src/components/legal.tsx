@@ -13,14 +13,23 @@ export const LEGAL_LINKS = [
 ];
 
 /** A policy page: its title, when it last changed, and the text. */
-export function LegalPage({ title, children }: { title: string; children: React.ReactNode }) {
+export function LegalPage({
+  title,
+  children,
+  contact = OPERATOR,
+}: {
+  title: string;
+  children: React.ReactNode;
+  contact?: { name: string; email: string; phone?: string };
+}) {
   return (
     <article className="card mx-auto mt-4 max-w-3xl p-6 text-[15px] leading-relaxed text-slate-800 md:p-10 [&_a]:font-medium [&_a]:text-brand [&_a]:underline [&_a]:underline-offset-2 [&_h2]:mt-8 [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:text-slate-900 [&_li]:mt-1.5 [&_p]:mt-3 [&_table]:mt-3 [&_td]:border-t [&_td]:border-slate-200 [&_td]:py-2 [&_td]:pr-4 [&_td]:align-top [&_th]:pr-4 [&_th]:pb-1 [&_th]:text-left [&_ul]:mt-3 [&_ul]:list-disc [&_ul]:pl-6">
       <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{title}</h1>
       <p className="!mt-1 text-sm text-slate-500">Last updated {POLICIES_UPDATED}</p>
       {children}
       <p className="!mt-10 border-t border-slate-200 pt-4 text-sm text-slate-600">
-        Questions? Email {OPERATOR.name} at <a href={`mailto:${OPERATOR.email}`}>{OPERATOR.email}</a>.
+        Questions? Email {contact.name} at <a href={`mailto:${contact.email}`}>{contact.email}</a>
+        {contact.phone ? ` or call ${contact.phone}` : ""}.
       </p>
     </article>
   );

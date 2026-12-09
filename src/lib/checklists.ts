@@ -1,4 +1,5 @@
 import { and, eq, inArray, lt, sql } from "drizzle-orm";
+import { rules } from "@/lib/rules";
 import { getDb } from "@/db";
 import { checklistProgress, positionChecklists } from "@/db/schema";
 import { inDepartment } from "@/lib/department";
@@ -96,13 +97,12 @@ export async function checklistsForShifts(
 /** The keys of every item on a checklist (a tick for anything else is refused). */
 export const validKeys = (sections: ChecklistSection[]) => new Set(checkableItems(sections).map((i) => i.key));
 
-/** Ticks and notes are kept for 90 days after they're made (the nightly job); returns how many went. */
-export const CHECKLIST_KEEP_DAYS = 90;
+/** Ticks and notes are kept for 90 days (or what Admin settings › Your Data says) after they're made (the nightly job); returns how many went. */
 export async function purgeOldChecklistProgress(): Promise<number> {
   const db = await getDb();
   const gone = await db
     .delete(checklistProgress)
-    .where(lt(checklistProgress.checkedAt, sql`now() - make_interval(days => ${CHECKLIST_KEEP_DAYS})`))
+    .where(lt(checklistProgress.checkedAt, sql`now() - make_interval(days => ${rules().checklistKeepDays})`))
     .returning({ id: checklistProgress.id });
   return gone.length;
 }

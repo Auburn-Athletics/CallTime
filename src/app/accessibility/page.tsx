@@ -1,11 +1,12 @@
 import { LegalPage } from "@/components/legal";
-import { OPERATOR } from "@/lib/legal";
+import { supportContact } from "@/lib/contact";
 
 export const metadata = { title: "Accessibility" };
 
-export default function AccessibilityPage() {
+export default async function AccessibilityPage() {
+  const contact = await supportContact();
   return (
-    <LegalPage title="Accessibility">
+    <LegalPage title="Accessibility" contact={contact}>
       <p>
         We want everyone on a crew to be able to use CallTime, including people who use a screen reader, a keyboard instead of a mouse, zoom, or their
         phone&rsquo;s accessibility settings. Our goal is to meet the Web Content Accessibility Guidelines (WCAG) 2.1, level AA.
@@ -28,17 +29,15 @@ export default function AccessibilityPage() {
         <li>Text and buttons are colored to meet WCAG contrast levels, and colors a department picks are adjusted automatically when needed.</li>
         <li>Form fields have labels, buttons say what they do, and pictures have text descriptions.</li>
         <li>
-          CallTime works with a keyboard, has a &ldquo;Skip to main content&rdquo; link, shows a visible outline on whatever has focus, and pop-up boxes
-          keep focus inside them, close with the Escape key and return focus where it was.
+          CallTime works with a keyboard, has a &ldquo;Skip to main content&rdquo; link, shows a visible outline on whatever has focus, and pop-up
+          boxes keep focus inside them, close with the Escape key and return focus where it was.
         </li>
         <li>Pages work at phone size and when zoomed in.</li>
       </ul>
 
       <h2>Known limits</h2>
       <ul>
-        <li>
-          Dense grids, like the schedule and the availability calendar, can be slow to move through with a keyboard and screen reader.
-        </li>
+        <li>Dense grids, like the schedule and the availability calendar, can be slow to move through with a keyboard and screen reader.</li>
         <li>Only the main screens are scanned automatically. Less-used screens (some reports and administrator settings) may still have problems.</li>
         <li>Sortable table headings reorder the rows on the page; the new order isn&rsquo;t announced beyond the heading&rsquo;s sort state.</li>
         <li>
@@ -51,7 +50,7 @@ export default function AccessibilityPage() {
 
       <h2>Tell us about a problem</h2>
       <p>
-        If something in CallTime is hard to use, email {OPERATOR.name} at <a href={`mailto:${OPERATOR.email}`}>{OPERATOR.email}</a> with the page and
+        If something in CallTime is hard to use, email {contact.name} at <a href={`mailto:${contact.email}`}>{contact.email}</a> with the page and
         what happened, or use Leave Feedback in your account menu. We aim to reply within 5 working days and, while we fix it, help you get what you
         need another way (for example, a scheduler can enter your availability or clock times for you). Auburn University students and employees can
         also contact the university&rsquo;s Office of Accessibility.

@@ -1,13 +1,15 @@
 import { LegalPage } from "@/components/legal";
+import { supportContact } from "@/lib/contact";
 import { OPERATOR } from "@/lib/legal";
 
 export const metadata = { title: "Privacy Policy" };
 
 // Written 2026-10-19 from what the code actually collects and where it goes. When a feature starts
 // collecting something new or sending it somewhere new, update this page and POLICIES_UPDATED.
-export default function PrivacyPage() {
+export default async function PrivacyPage() {
+  const contact = await supportContact();
   return (
-    <LegalPage title="Privacy Policy">
+    <LegalPage title="Privacy Policy" contact={contact}>
       <p>
         CallTime is crew scheduling software for sports production departments. It is made and run by {OPERATOR.name} (&ldquo;we&rdquo;). This policy
         explains what CallTime collects, why, who it is shared with, and the choices you have. It covers the CallTime app, its sign-in and sign-up

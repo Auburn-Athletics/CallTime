@@ -8,7 +8,7 @@ import { workedHours } from "@/lib/clock";
 import { personLimit, weeklyLimits } from "@/lib/settings";
 import { rules } from "@/lib/rules";
 import { addDays, dayKey, formatTime, hoursBetween, isRepeatedTime, nowLocal, today, weekStart } from "@/lib/time";
-import { hoursOver40, OVERTIME_AFTER } from "@/lib/pay-period";
+import { hoursOver40, overtimeAfter } from "@/lib/pay-period";
 import { clocksIn } from "@/lib/employee-types";
 import { listPeople } from "./catalog";
 import { punchesBetween } from "./punches";
@@ -180,7 +180,7 @@ export async function payrollChecks(from: string, end: string): Promise<PayrollC
       personId: w.personId,
       name: p ? nameOf(p) : "Someone",
       day: w.week,
-      detail: `Week of this day: ${+w.hours.toFixed(2)} hrs worked, ${+w.over.toFixed(2)} over ${OVERTIME_AFTER}`,
+      detail: `Week of this day: ${+w.hours.toFixed(2)} hrs worked, ${+w.over.toFixed(2)} over ${overtimeAfter()}`,
     };
   });
 
@@ -247,8 +247,8 @@ export async function payrollChecks(from: string, end: string): Promise<PayrollC
     },
     {
       id: "overtime",
-      title: `Over ${OVERTIME_AFTER} Hours in a Week`,
-      fix: `Hours over ${OVERTIME_AFTER} are in the download's "Hours over 40" column. CallTime doesn't change the pay: check with HR how they're paid.`,
+      title: `Over ${overtimeAfter()} Hours in a Week`,
+      fix: `Hours over ${overtimeAfter()} are in the download's "Hours over ${overtimeAfter()}" column. CallTime doesn't change the pay: check with HR how they're paid.`,
       href: manage.replace("status=unapproved", "status=all"),
       linkLabel: "Review Time Sheets",
       items: overtime.sort(byDay),

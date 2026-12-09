@@ -63,9 +63,9 @@ import { CloseToLimitsPanel, IdlePanel } from "@/components/staff-watch";
 import { HoursThisWeek } from "@/components/hours-this-week";
 import { GameDayHelp } from "@/components/game-day-help";
 import { semesterWrap, wrapTerm } from "@/lib/semester-wrap";
-import { LATE_OPEN_AFTER, LATE_OPENS_BEFORE } from "@/lib/clock";
+import { lateOpenAfter, lateOpensBefore } from "@/lib/clock";
 import { tardiesInTerm } from "@/lib/data/attendance";
-import { TARDY_WARN_AT } from "@/lib/tardies";
+import { tardyWarnAt } from "@/lib/tardies";
 import { rules, tooLateToRelease } from "@/lib/rules";
 import { addDays, addMinutes, formatDay, formatShortDay, formatTime, nowLocal, today, weekStart } from "@/lib/time";
 import { isAdmin, previewViewer, requirePage, type Viewer } from "@/lib/permissions";
@@ -126,7 +126,7 @@ async function Dashboard({ viewer, bmonth, preview = false }: { viewer: Viewer; 
         </Link>
       )}
       {/* At 3 tardies in a semester the employee sees this until the semester ends (Jake, 2026-11-13). */}
-      {late && late.tardies.length >= TARDY_WARN_AT && (
+      {late && late.tardies.length >= tardyWarnAt() && (
         <div role="status" className="card mb-4 border-l-4 border-l-amber-400 p-4 text-sm">
           <p className="font-semibold">
             You&apos;ve been late {late.tardies.length} times in {late.term.label}
@@ -775,7 +775,7 @@ async function EmployeeHome({
   // Game-day help (Jake, 2026-11-17): from 3 hours before their shift until they clock in for it.
   const helpFor = features().clockIn ? all.find((s) => s.id === clock.shift?.id && !clock.open) : next;
   const help =
-    helpFor && now >= addMinutes(helpFor.startsAt, -LATE_OPENS_BEFORE) && now <= addMinutes(helpFor.startsAt, LATE_OPEN_AFTER) ? helpFor : null;
+    helpFor && now >= addMinutes(helpFor.startsAt, -lateOpensBefore()) && now <= addMinutes(helpFor.startsAt, lateOpenAfter()) ? helpFor : null;
   const { departmentName, logoUrl } = await getBranding();
   const panel = (id: string, title: string, body: React.ReactNode) =>
     body !== null && (

@@ -4,7 +4,7 @@
 export const TABS = [
   { key: "/", label: "Dashboard" },
   { key: "/schedule", label: "Schedule" },
-  { key: "/my", label: "My schedule" },
+  { key: "/my", label: "My Schedule" },
   { key: "/time-clock", label: "Time Clock" },
   { key: "/leave", label: "Leave" },
   { key: "/availability", label: "Availability" },

@@ -1,6 +1,7 @@
 "use server";
 
 import { and, asc, eq, gt, gte, inArray, isNull, lt, max } from "drizzle-orm";
+import { rules } from "@/lib/rules";
 import { departmentForNew, inDepartment, requireHere } from "@/lib/department";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -129,8 +130,8 @@ export async function deleteGames(input: { eventIds: number[]; what: string }): 
   return { count: eventIds.length, undoId: backup.id };
 }
 
-/** How long a delete can be taken back. */
-const UNDO_HOURS = 24;
+/** How long a delete can be taken back: 24 hours unless Admin settings › Your Data says otherwise. */
+const undoHours = () => rules().undoHours;
 
 /**
  * Takes back a Delete Schedule (Dec 1 list, Jake): the games come back with their shifts, pay rates and shift details,
@@ -146,7 +147,7 @@ export async function undoDeleteGames(undoId: number): Promise<{ ok?: string; er
     .where(and(eq(deletedSchedules.id, backupId), await inDepartment(deletedSchedules.departmentId)));
   if (!backup) return { error: "That delete can't be undone anymore." };
   if (backup.restoredAt) return { error: "That delete was already undone." };
-  if (backup.createdAt < addMinutesLocal(nowLocal(), -UNDO_HOURS * 60)) return { error: `Deletes can only be undone within ${UNDO_HOURS} hours.` };
+  if (backup.createdAt < addMinutesLocal(nowLocal(), -undoHours() * 60)) return { error: `Deletes can only be undone within ${undoHours()} hours.` };
   const { events: gameRows, shifts: shiftRows, payRates, details } = backup.payload;
   let restored = 0;
   const failed = await db

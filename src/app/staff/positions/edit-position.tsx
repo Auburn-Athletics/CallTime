@@ -35,10 +35,14 @@ export function EditPosition({
   someGames?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
+  const [justSaved, setJustSaved] = useState(false);
   const [single, setSingle] = useState(hourlyOnly);
   const [state, action, pending] = useActionState(async (prev: { error?: string; ok?: string } | null, form: FormData) => {
     const result = await editPosition(prev, form);
-    if (result.ok) setEditing(false);
+    if (result.ok) {
+      setEditing(false);
+      setJustSaved(true);
+    }
     return result;
   }, null);
 
@@ -48,12 +52,20 @@ export function EditPosition({
         <span className="font-medium">{name}</span>
         <button
           type="button"
-          onClick={() => setEditing(true)}
+          onClick={() => {
+            setJustSaved(false);
+            setEditing(true);
+          }}
           className="text-xs text-slate-500 hover:text-brand hover:underline"
           aria-label={`Edit ${name}`}
         >
           Edit
         </button>
+        {justSaved && (
+          <span className="text-xs text-emerald-700" role="status">
+            Saved.
+          </span>
+        )}
       </div>
     );
   return (
