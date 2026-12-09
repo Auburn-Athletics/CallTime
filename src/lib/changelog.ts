@@ -10,6 +10,16 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 export const CHANGES: Change[] = [
   {
     date: "2026-12-09",
+    for: "scheduler",
+    text: "Upload Production Book on the Dashboard: with Production Books turned on, the Dashboard lists your upcoming home games that don't have a production book yet, with an Add Book button for each. You see the games for the shows you schedule.",
+  },
+  {
+    date: "2026-12-09",
+    for: "admin",
+    text: "Upload Production Book on the Dashboard: administrators get the same list of upcoming home games without a production book, so a book can be added without opening the game.",
+  },
+  {
+    date: "2026-12-09",
     for: "admin",
     text: "Admin settings: Shift Details now holds Position Checklists and Production Books too, each behind its own button like Notifications. The settings and switches are the same; they just moved.",
   },

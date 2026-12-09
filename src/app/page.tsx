@@ -18,6 +18,7 @@ import { MatchupPreview } from "@/components/matchup-preview";
 import { ShiftDetails } from "@/components/shift-details";
 import { PositionChecklist } from "@/components/position-checklist";
 import { ShowAtAGlance } from "@/components/show-at-a-glance";
+import { ProductionBookCard } from "@/app/production-book-card";
 import { glanceForShifts } from "@/lib/production-books";
 import { checklistsForShifts } from "@/lib/checklists";
 import { ShiftMore } from "@/components/shift-more";
@@ -276,6 +277,7 @@ async function Dashboard({ viewer, bmonth, preview = false }: { viewer: Viewer; 
       <MyTrainings viewer={viewer} day={day} />
       <OpenShifts offers={offers} />
       {pollsPanel}
+      <ProductionBookCard viewer={viewer} day={day} />
 
       {visible.length === 0 && <Empty>Every panel is hidden. Use Customize at the top to turn some back on.</Empty>}
       <div className="space-y-8">
