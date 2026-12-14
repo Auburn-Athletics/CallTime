@@ -61,7 +61,7 @@ export function DialogButton({
         ref={dialog}
         aria-label={title}
         onClick={(e) => e.target === dialog.current && close()}
-        className="m-auto w-[min(34rem,calc(100vw-1.5rem))] rounded-xl p-0 shadow-xl backdrop:bg-slate-900/40"
+        className="m-auto w-[min(34rem,calc(100vw-1.5rem))] rounded-xl p-0 shadow-xl backdrop:bg-black/50"
       >
         <div className="flex max-h-[90vh] flex-col" key={round}>
           <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">

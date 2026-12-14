@@ -29,7 +29,7 @@ export function AddPosition({ showTypes }: { showTypes: { id: number; name: stri
         ref={dialog}
         aria-label="Add position"
         onClick={(e) => e.target === dialog.current && dialog.current?.close()}
-        className="m-auto w-[min(34rem,calc(100vw-1.5rem))] rounded-xl p-0 shadow-xl backdrop:bg-slate-900/40"
+        className="m-auto w-[min(34rem,calc(100vw-1.5rem))] rounded-xl p-0 shadow-xl backdrop:bg-black/50"
       >
         <AddPositionForm key={round} showTypes={showTypes} close={() => dialog.current?.close()} />
       </dialog>

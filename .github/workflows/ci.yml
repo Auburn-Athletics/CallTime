@@ -49,6 +49,8 @@ jobs:
           for i in $(seq 60); do curl -sf -o /dev/null http://localhost:3000/sign-in && exit 0; sleep 2; done
           cat next.log; exit 1
       - run: npm run test:screens
+      # The same walk in dark mode (it swaps the whole color scale, so light-only runs missed unreadable buttons and links).
+      - run: E2E_SCHEME=dark npm run test:screens
       - if: failure()
         uses: actions/upload-artifact@v4
         with:

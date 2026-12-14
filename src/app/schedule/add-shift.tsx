@@ -246,7 +246,7 @@ export function Modal({ title, close, wide, children }: { title: string; close: 
         closer.current();
       }}
       onClick={(e) => e.target === e.currentTarget && close()}
-      className={`m-auto max-h-[92vh] rounded-xl bg-white p-0 shadow-xl backdrop:bg-slate-900/40 ${wide ? "w-[min(48rem,calc(100vw-1.5rem))]" : "w-[min(26rem,calc(100vw-1.5rem))]"}`}
+      className={`m-auto max-h-[92vh] rounded-xl bg-white p-0 shadow-xl backdrop:bg-black/50 ${wide ? "w-[min(48rem,calc(100vw-1.5rem))]" : "w-[min(26rem,calc(100vw-1.5rem))]"}`}
     >
       <div className="flex max-h-[92vh] flex-col">
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">

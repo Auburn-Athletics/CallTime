@@ -270,7 +270,7 @@ export function CrewPicker({
         ref={dialog}
         onClose={onClose}
         aria-label={`Select ${positionName}`}
-        className="m-auto w-[min(32rem,calc(100vw-1.5rem))] rounded-xl p-0 shadow-xl backdrop:bg-slate-900/40"
+        className="m-auto w-[min(32rem,calc(100vw-1.5rem))] rounded-xl p-0 shadow-xl backdrop:bg-black/50"
         onClick={(e) => e.target === dialog.current && dialog.current?.close()}
       >
         <form key={round} action={action} onSubmit={() => setSentRound(round)} className="flex max-h-[85vh] flex-col">

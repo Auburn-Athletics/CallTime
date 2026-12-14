@@ -47,6 +47,8 @@ export async function saveAvailability(_prev: { error?: string; ok?: string } | 
   const untilDay = repeat.length && form.get("ends") === "on" ? String(form.get("untilDay") ?? "") : null;
   if (untilDay !== null && !DAY.test(untilDay)) return { error: "Pick the date it ends." };
   if (untilDay && untilDay < startDay) return { error: "The end date can't be before the start date." };
+  // A one-time time off on a day that's already gone can't affect any schedule (walkthrough, Dec 14); repeating times may start in the past.
+  if (!id.safeParse(form.get("slotId")).data && !repeat.length && startDay < today()) return { error: "That day has already passed." };
   const notes =
     String(form.get("notes") ?? "")
       .trim()

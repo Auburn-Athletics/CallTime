@@ -109,14 +109,16 @@ export function GlobalSearch({ light }: { light?: boolean }) {
           <path d="M20 20l-3.5-3.5" />
         </svg>
         <span className="sr-only lg:not-sr-only">Search</span>
-        <kbd className="hidden rounded border border-current/30 px-1 text-xs lg:inline" aria-hidden>Ctrl K</kbd>
+        <kbd className="hidden rounded border border-current/30 px-1 text-xs lg:inline" aria-hidden>
+          Ctrl K
+        </kbd>
       </button>
       {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- clicking the backdrop is a mouse shortcut; Escape closes the dialog */}
       <dialog
         ref={dialog}
         onClose={onClose}
         aria-label="Search"
-        className="mx-auto mt-[10vh] w-[min(36rem,calc(100vw-2rem))] overflow-hidden rounded-xl bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-900/40"
+        className="mx-auto mt-[10vh] w-[min(36rem,calc(100vw-2rem))] overflow-hidden rounded-xl bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-black/50"
         onClick={(e) => e.target === dialog.current && close()}
       >
         {open && (

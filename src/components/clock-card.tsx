@@ -152,7 +152,7 @@ function OnTheClock({ open, token }: { open: NonNullable<ClockState["open"]>; to
         ref={dialog}
         aria-label="Confirm clock out"
         onClick={(e) => e.target === dialog.current && dialog.current?.close()}
-        className="m-auto w-[min(24rem,calc(100vw-1.5rem))] rounded-xl p-0 shadow-xl backdrop:bg-slate-900/40"
+        className="m-auto w-[min(24rem,calc(100vw-1.5rem))] rounded-xl p-0 shadow-xl backdrop:bg-black/50"
       >
         <form action={action} onSubmit={() => setTimeout(() => dialog.current?.close())} className="p-5 text-center">
           {token && <input type="hidden" name="token" value={token} />}

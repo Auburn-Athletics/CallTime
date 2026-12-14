@@ -19,6 +19,7 @@ import { CopyButton } from "@/components/copy-button";
 import { deleteMessage, TrashIcon } from "@/components/delete-person";
 import { allStaffNotes, staffNotesFor } from "@/lib/data/staff-notes";
 import { StaffNoteBox } from "./staff-note";
+import { ScrollCue } from "@/components/scroll-cue";
 
 export const metadata = { title: "Staff" };
 
@@ -241,109 +242,111 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                       : "No one here."}
               </Empty>
             ) : (
-              <div className="card overflow-hidden md:overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="hidden bg-slate-50 text-left text-xs font-medium text-slate-500 md:table-header-group">
-                    <tr>
-                      <th className="px-4 py-2">Name</th>
-                      <th className="hidden px-4 py-2 min-[1600px]:table-cell">Phone</th>
-                      {contact && <th className="px-4 py-2">Email</th>}
-                      <th className="px-4 py-2">Status</th>
-                      <th className="px-4 py-2">Expected graduation</th>
-                      {contact && <th className="px-4 py-2">Notes</th>}
-                      {admin && list === "inactive" && (
-                        <th className="px-4 py-2">
-                          <span className="sr-only">Delete</span>
-                        </th>
-                      )}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {onPage.map((p) => (
-                      <tr key={p.id} className="relative grid grid-cols-2 gap-x-3 gap-y-1 px-4 py-3 hover:bg-slate-50 md:table-row md:p-0">
-                        <td className="col-span-2 md:px-4 md:py-2.5">
-                          <div className="flex items-center gap-3">
-                            {admin ? (
-                              <SelectAvatar id={p.id} name={`${p.firstName} ${p.lastName}`} size={32}>
+              <div className="card overflow-hidden">
+                <ScrollCue>
+                  <table className="w-full text-sm">
+                    <thead className="hidden bg-slate-50 text-left text-xs font-medium text-slate-500 md:table-header-group">
+                      <tr>
+                        <th className="px-4 py-2">Name</th>
+                        <th className="hidden px-4 py-2 min-[1600px]:table-cell">Phone</th>
+                        {contact && <th className="px-4 py-2">Email</th>}
+                        <th className="px-4 py-2">Status</th>
+                        <th className="px-4 py-2">Expected graduation</th>
+                        {contact && <th className="px-4 py-2">Notes</th>}
+                        {admin && list === "inactive" && (
+                          <th className="px-4 py-2">
+                            <span className="sr-only">Delete</span>
+                          </th>
+                        )}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {onPage.map((p) => (
+                        <tr key={p.id} className="relative grid grid-cols-2 gap-x-3 gap-y-1 px-4 py-3 hover:bg-slate-50 md:table-row md:p-0">
+                          <td className="col-span-2 md:px-4 md:py-2.5">
+                            <div className="flex items-center gap-3">
+                              {admin ? (
+                                <SelectAvatar id={p.id} name={`${p.firstName} ${p.lastName}`} size={32}>
+                                  <Avatar person={p} size={32} />
+                                </SelectAvatar>
+                              ) : (
                                 <Avatar person={p} size={32} />
-                              </SelectAvatar>
-                            ) : (
-                              <Avatar person={p} size={32} />
-                            )}
-                            <Link
-                              href={`/staff/${p.id}`}
-                              className="flex items-center gap-3 font-medium text-brand after:absolute after:inset-0 hover:underline"
-                            >
-                              <span className="md:whitespace-nowrap">
-                                {p.lastName}, {p.firstName}
-                              </span>
-                              {!p.active && <span className="text-xs font-normal text-slate-500">Inactive</span>}
-                              {!p.approved && <span className="text-xs font-normal text-amber-700">Needs approval</span>}
-                            </Link>
-                          </div>
-                        </td>
-                        {/* Phone waits for a wide screen so names stay on one line on a laptop (walkthrough, 2026-11-13); 1600px since the Notes column (2026-11-20). */}
-                        <td className="text-slate-600 md:px-4 md:py-2.5 md:whitespace-nowrap md:max-[1599px]:hidden">
-                          {p.phone ? (
-                            <a href={`tel:${p.phone.replace(/[^\d+]/g, "")}`} className="relative z-10 hover:underline">
-                              {p.phone}
-                            </a>
-                          ) : (
-                            "—"
-                          )}
-                        </td>
-                        {contact && (
-                          <td className="min-w-0 truncate text-slate-600 md:px-4 md:py-2.5">
-                            {p.email ? (
-                              <a href={`mailto:${p.email}`} title={p.email} className="relative z-10 hover:underline">
-                                {p.email}
+                              )}
+                              <Link
+                                href={`/staff/${p.id}`}
+                                className="flex items-center gap-3 font-medium text-brand after:absolute after:inset-0 hover:underline"
+                              >
+                                <span className="md:whitespace-nowrap">
+                                  {p.lastName}, {p.firstName}
+                                </span>
+                                {!p.active && <span className="text-xs font-normal text-slate-500">Inactive</span>}
+                                {!p.approved && <span className="text-xs font-normal text-amber-700">Needs approval</span>}
+                              </Link>
+                            </div>
+                          </td>
+                          {/* Phone waits for a wide screen so names stay on one line on a laptop (walkthrough, 2026-11-13); 1600px since the Notes column (2026-11-20). */}
+                          <td className="text-slate-600 md:px-4 md:py-2.5 md:whitespace-nowrap md:max-[1599px]:hidden">
+                            {p.phone ? (
+                              <a href={`tel:${p.phone.replace(/[^\d+]/g, "")}`} className="relative z-10 hover:underline">
+                                {p.phone}
                               </a>
                             ) : (
                               "—"
                             )}
                           </td>
-                        )}
-                        <td className="md:px-4 md:py-2.5">
-                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
-                            {typeLabel(p.type, p.employeeTypeId)}
-                          </span>
-                        </td>
-                        <td className="text-slate-600 md:px-4 md:py-2.5">
-                          <span className="text-xs text-slate-500 md:hidden">Graduates </span>
-                          {graduationLabel(p.graduationDate) || "—"}
-                        </td>
-                        {contact && (
-                          <td className="col-span-2 md:w-64 md:min-w-52 md:px-4 md:py-2">
-                            <StaffNoteBox
-                              personId={p.id}
-                              name={`${p.firstName} ${p.lastName}`}
-                              body={notes.get(p.id)?.body ?? ""}
-                              rows={list === "notes" && !show ? 4 : 1}
-                            />
-                            {list === "notes" && !show && notes.get(p.id)?.updatedByName && (
-                              <p className="mt-1 text-xs text-slate-500">Last saved by {notes.get(p.id)!.updatedByName}</p>
-                            )}
+                          {contact && (
+                            <td className="min-w-0 truncate text-slate-600 md:max-w-48 md:px-4 md:py-2.5">
+                              {p.email ? (
+                                <a href={`mailto:${p.email}`} title={p.email} className="relative z-10 hover:underline">
+                                  {p.email}
+                                </a>
+                              ) : (
+                                "—"
+                              )}
+                            </td>
+                          )}
+                          <td className="md:px-4 md:py-2.5">
+                            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-slate-700">
+                              {typeLabel(p.type, p.employeeTypeId)}
+                            </span>
                           </td>
-                        )}
-                        {admin && !p.active && list === "inactive" && (
-                          <td className="absolute top-2 right-2 md:static md:px-4 md:py-2.5 md:text-right">
-                            <form action={deletePerson} className="relative z-10">
-                              <input type="hidden" name="id" value={p.id} />
-                              <ConfirmButton
-                                message={deleteMessage(p.firstName, p.lastName)}
-                                title={`Delete ${p.firstName} ${p.lastName} permanently`}
-                                aria-label={`Delete ${p.firstName} ${p.lastName} permanently`}
-                                className="rounded-lg p-2 text-slate-500 hover:bg-red-50 hover:text-red-700"
-                              >
-                                <TrashIcon />
-                              </ConfirmButton>
-                            </form>
+                          <td className="text-slate-600 md:px-4 md:py-2.5 md:whitespace-nowrap">
+                            <span className="text-xs text-slate-500 md:hidden">Graduates </span>
+                            {graduationLabel(p.graduationDate) || "—"}
                           </td>
-                        )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                          {contact && (
+                            <td className="col-span-2 md:w-52 md:min-w-44 md:px-4 md:py-2">
+                              <StaffNoteBox
+                                personId={p.id}
+                                name={`${p.firstName} ${p.lastName}`}
+                                body={notes.get(p.id)?.body ?? ""}
+                                rows={list === "notes" && !show ? 4 : 1}
+                              />
+                              {list === "notes" && !show && notes.get(p.id)?.updatedByName && (
+                                <p className="mt-1 text-xs text-slate-500">Last saved by {notes.get(p.id)!.updatedByName}</p>
+                              )}
+                            </td>
+                          )}
+                          {admin && !p.active && list === "inactive" && (
+                            <td className="absolute top-2 right-2 md:static md:px-4 md:py-2.5 md:text-right">
+                              <form action={deletePerson} className="relative z-10">
+                                <input type="hidden" name="id" value={p.id} />
+                                <ConfirmButton
+                                  message={deleteMessage(p.firstName, p.lastName)}
+                                  title={`Delete ${p.firstName} ${p.lastName} permanently`}
+                                  aria-label={`Delete ${p.firstName} ${p.lastName} permanently`}
+                                  className="rounded-lg p-2 text-slate-500 hover:bg-red-50 hover:text-red-700"
+                                >
+                                  <TrashIcon />
+                                </ConfirmButton>
+                              </form>
+                            </td>
+                          )}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </ScrollCue>
               </div>
             )}
 

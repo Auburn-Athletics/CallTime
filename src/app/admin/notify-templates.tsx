@@ -116,7 +116,7 @@ function TemplateDialog({ event, saved, onClose }: { event: NotifyEvent; saved: 
       aria-label={`Edit ${label}`}
       onClose={onClose}
       onClick={(e) => e.target === dialog.current && dialog.current?.close()}
-      className="m-auto w-[min(64rem,calc(100vw-1.5rem))] rounded-xl p-0 shadow-xl backdrop:bg-slate-900/40"
+      className="m-auto w-[min(64rem,calc(100vw-1.5rem))] rounded-xl p-0 shadow-xl backdrop:bg-black/50"
     >
       <div className="flex max-h-[92vh] flex-col">
         <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">

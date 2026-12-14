@@ -302,7 +302,7 @@ export function Badges({ rows, removable = false }: { rows: Earned[]; removable?
               <ConfirmButton
                 message={`Take ${r.name} back?`}
                 className="rounded-md px-1.5 py-0.5 text-xs font-medium text-red-700 hover:bg-red-50"
-                aria-label={`Take ${r.name} back`}
+                aria-label={`Remove ${r.name}`}
               >
                 Remove
               </ConfirmButton>

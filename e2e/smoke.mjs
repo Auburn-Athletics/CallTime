@@ -3,6 +3,7 @@
 //
 //   DEMO_MODE=1 SESSION_SECRET=... npm start          (any empty database; the demo fills it)
 //   E2E_URL=http://localhost:3000 node e2e/smoke.mjs
+//   E2E_SCHEME=dark E2E_URL=http://localhost:3000 node e2e/smoke.mjs     (the same walk with the browser in dark mode)
 //
 // CHROMIUM_PATH points at a browser already on the machine; otherwise Playwright's own is used.
 // Screenshots of every failure go to e2e-results/.
@@ -15,6 +16,9 @@ import { writeFileSync } from "node:fs";
 import { mkdirSync } from "node:fs";
 
 const BASE = process.env.E2E_URL ?? "http://localhost:3000";
+// Run once in light and once in dark: dark mode swaps the whole color scale, and a light-only run let unreadable
+// buttons, dialog dimmers and policy-page links through (Dec 14 walkthrough).
+const SCHEME = process.env.E2E_SCHEME === "dark" ? "dark" : "light";
 const OUT = "e2e-results";
 mkdirSync(OUT, { recursive: true });
 
@@ -23,7 +27,7 @@ const failures = [];
 let passed = 0;
 
 async function test(name, viewport, fn) {
-  const context = await browser.newContext({ viewport });
+  const context = await browser.newContext({ viewport, colorScheme: SCHEME });
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -35,7 +39,7 @@ async function test(name, viewport, fn) {
   } catch (e) {
     failures.push(name);
     console.log(`  ✗ ${name}\n      ${String(e.message ?? e).split("\n")[0]}`);
-    await page.screenshot({ path: `${OUT}/${name.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.png`, fullPage: true }).catch(() => {});
+    await page.screenshot({ path: `${OUT}/${SCHEME}-${name.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.png`, fullPage: true }).catch(() => {});
   }
   await context.close();
 }
@@ -54,9 +58,13 @@ async function accessible(page, label) {
   // cards (the tab tips) appear just after the page settles and start their own pop-in then.
   const settled = () =>
     page
-      .waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getTiming().iterations === Infinity), null, {
-        timeout: 5_000,
-      })
+      .waitForFunction(
+        () => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getTiming().iterations === Infinity),
+        null,
+        {
+          timeout: 5_000,
+        },
+      )
       .catch(() => {});
   await settled();
   await page.waitForTimeout(300);
@@ -64,9 +72,14 @@ async function accessible(page, label) {
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   const bad = violations.filter((v) => v.impact === "serious" || v.impact === "critical");
   if (!violations.length) return;
-  writeFileSync(`${OUT}/axe-${label.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.json`, JSON.stringify(violations, null, 2));
+  writeFileSync(`${OUT}/axe-${SCHEME}-${label.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.json`, JSON.stringify(violations, null, 2));
   for (const v of violations)
-    console.log(`      axe ${v.impact} on ${label}: ${v.id} (${v.nodes.length}) ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(" | ")}`);
+    console.log(
+      `      axe ${v.impact} on ${label}: ${v.id} (${v.nodes.length}) ${v.nodes
+        .slice(0, 3)
+        .map((n) => n.target.join(" "))
+        .join(" | ")}`,
+    );
   if (bad.length) throw new Error(`${label}: ${bad.length} serious accessibility problem(s): ${bad.map((v) => v.id).join(", ")}`);
 }
 
@@ -82,7 +95,7 @@ async function opens(page, path, heading) {
 const desktop = { width: 1280, height: 900 };
 const phone = { width: 390, height: 844 };
 
-console.log(`Screen tests against ${BASE}`);
+console.log(`Screen tests against ${BASE} (${SCHEME} mode)`);
 
 await test("administrator opens every tab", desktop, async (page) => {
   await signIn(page, "Administrator");
@@ -140,6 +153,24 @@ await test("employee home on a phone", phone, async (page) => {
 await test("scheduler opens the schedule on a phone", phone, async (page) => {
   await signIn(page, "Full-Time Staff");
   await opens(page, "/schedule", /schedule/i);
+});
+
+await test("policy pages are readable", desktop, async (page) => {
+  for (const [path, heading] of [
+    ["/privacy", /privacy/i],
+    ["/terms", /terms/i],
+    ["/cookies", /cookies/i],
+    ["/accessibility", /accessibility/i],
+  ])
+    await opens(page, path, heading);
+});
+
+await test("add game box on the schedule", desktop, async (page) => {
+  await signIn(page, "Administrator");
+  await opens(page, "/schedule", /schedule/i);
+  await page.getByRole("button", { name: /^\+ Add Game$/ }).click();
+  await page.getByRole("dialog", { name: /new game/i }).waitFor();
+  await accessible(page, "new game box");
 });
 
 await browser.close();

@@ -28,7 +28,7 @@ export function ImportStaff() {
         ref={dialog}
         aria-label="Import staff"
         onClick={(e) => e.target === dialog.current && dialog.current?.close()}
-        className="m-auto w-[min(40rem,calc(100vw-1.5rem))] rounded-xl p-0 shadow-xl backdrop:bg-slate-900/40"
+        className="m-auto w-[min(40rem,calc(100vw-1.5rem))] rounded-xl p-0 shadow-xl backdrop:bg-black/50"
       >
         <ImportForm key={round} close={() => dialog.current?.close()} />
       </dialog>

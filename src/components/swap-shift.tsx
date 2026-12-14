@@ -73,7 +73,7 @@ function SwapShiftButton({ shiftId, label, token }: { shiftId: number; label: st
         ref={dialog}
         aria-label="Swap Shift"
         onClick={(e) => e.target === dialog.current && dialog.current?.close()}
-        className="m-auto max-h-[min(46rem,calc(100dvh-2rem))] w-[min(34rem,calc(100vw-1.5rem))] rounded-xl p-0 text-slate-900 shadow-xl backdrop:bg-slate-900/40"
+        className="m-auto max-h-[min(46rem,calc(100dvh-2rem))] w-[min(34rem,calc(100vw-1.5rem))] rounded-xl p-0 text-slate-900 shadow-xl backdrop:bg-black/50"
       >
         <form
           action={(form) => {
@@ -106,34 +106,36 @@ function SwapShiftButton({ shiftId, label, token }: { shiftId: number; label: st
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
-              <ul className="mt-2 max-h-72 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200" role="radiogroup">
-                {shown.map((c) => (
-                  <li key={c.shiftId}>
-                    <label
-                      className={`flex cursor-pointer items-center gap-3 px-3 py-2 hover:bg-slate-50 ${picked === c.shiftId ? "bg-sky-50" : ""}`}
-                    >
-                      <input
-                        type="radio"
-                        name="withShiftId"
-                        value={c.shiftId}
-                        checked={picked === c.shiftId}
-                        onChange={() => setPicked(c.shiftId)}
-                        className="size-4 accent-sky-700"
-                      />
-                      <Avatar person={c.person} size={32} />
-                      <span className="min-w-0 flex-1">
-                        <span className="block font-medium">
-                          {c.person.firstName} {c.person.lastName}
+              <div className="mt-2 max-h-72 overflow-y-auto rounded-lg border border-slate-200" role="radiogroup" aria-label="Shifts to swap with">
+                <ul className="divide-y divide-slate-100">
+                  {shown.map((c) => (
+                    <li key={c.shiftId}>
+                      <label
+                        className={`flex cursor-pointer items-center gap-3 px-3 py-2 hover:bg-slate-50 ${picked === c.shiftId ? "bg-sky-50" : ""}`}
+                      >
+                        <input
+                          type="radio"
+                          name="withShiftId"
+                          value={c.shiftId}
+                          checked={picked === c.shiftId}
+                          onChange={() => setPicked(c.shiftId)}
+                          className="size-4 accent-sky-700"
+                        />
+                        <Avatar person={c.person} size={32} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block font-medium">
+                            {c.person.firstName} {c.person.lastName}
+                          </span>
+                          <span className="block text-slate-600">
+                            {formatShortDay(c.startsAt)} · {c.title} · {c.positionName} · {formatTime(c.startsAt)} – {formatTime(c.endsAt)}
+                          </span>
                         </span>
-                        <span className="block text-slate-600">
-                          {formatShortDay(c.startsAt)} · {c.title} · {c.positionName} · {formatTime(c.startsAt)} – {formatTime(c.endsAt)}
-                        </span>
-                      </span>
-                    </label>
-                  </li>
-                ))}
-                {!shown.length && <li className="px-3 py-3 text-slate-500">No shifts match &ldquo;{query}&rdquo;.</li>}
-              </ul>
+                      </label>
+                    </li>
+                  ))}
+                  {!shown.length && <li className="px-3 py-3 text-slate-500">No shifts match &ldquo;{query}&rdquo;.</li>}
+                </ul>
+              </div>
               <label className="mt-3 block">
                 <span className="label">Note (optional)</span>
                 <input name="note" maxLength={500} className="input" placeholder="Like: I have a class that night" />

@@ -257,7 +257,7 @@ function Dialog({
       aria-label={title}
       onClose={onClose}
       onClick={(e) => e.target === dialogRef.current && dialogRef.current?.close()}
-      className="m-auto w-[min(52rem,calc(100vw-1.5rem))] rounded-xl p-0 shadow-xl backdrop:bg-slate-900/40"
+      className="m-auto w-[min(52rem,calc(100vw-1.5rem))] rounded-xl p-0 shadow-xl backdrop:bg-black/50"
     >
       <div className="flex max-h-[90vh] flex-col">
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
@@ -696,7 +696,13 @@ function PublishDialog({
   const router = useRouter();
   const [from, setFrom] = useState(initialFrom);
   const [last, setLast] = useState(initialTo);
-  const [preview, setPreview] = useState<{ shifts: number; people: number; limited: boolean; items: PublishItem[] } | null>(null);
+  const [preview, setPreview] = useState<{
+    shifts: number;
+    people: number;
+    limited: boolean;
+    items: PublishItem[];
+    names: Record<number, string>;
+  } | null>(null);
   const [result, setResult] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   // Games and positions left out of this publish (Nov 30 list, Jake): the list under the dates lets them be unchecked.
@@ -757,6 +763,24 @@ function PublishDialog({
   // How many different people the notification reaches, and how many open spots would go out to qualified people.
   const notifyPeople = new Set(chosen.flatMap((i) => i.personIds)).size;
   const notifyOpen = chosen.reduce((n, i) => n + i.openSpots, 0);
+  // Who Gets Notified (Dec 14 walkthrough, idea 7): one row per person with what they would hear about, from the games still checked.
+  const recipients = (() => {
+    const byId = new Map<number, { added: number; changed: number; open: boolean }>();
+    for (const i of chosen) {
+      for (const n of i.notices) {
+        const r = byId.get(n.personId) ?? { added: 0, changed: 0, open: false };
+        r.added += n.added;
+        r.changed += n.changed;
+        byId.set(n.personId, r);
+      }
+      for (const id of i.openIds) {
+        const r = byId.get(id) ?? { added: 0, changed: 0, open: false };
+        r.open = true;
+        byId.set(id, r);
+      }
+    }
+    return [...byId].map(([id, r]) => ({ id, name: preview?.names[id] ?? "Someone", ...r })).sort((a, b) => a.name.localeCompare(b.name));
+  })();
   const toggle = (key: string) =>
     setSkipped((prev) => {
       const next = new Set(prev);
@@ -913,6 +937,27 @@ function PublishDialog({
               <input type="checkbox" checked={quiet} onChange={(e) => setQuiet(e.target.checked)} />
               Don&rsquo;t Notify Anyone
             </label>
+            {!quiet && recipients.length > 0 && (
+              <details className="rounded-lg border border-amber-300 bg-white">
+                <summary className="cursor-pointer px-3 py-2 font-semibold">Who Gets Notified ({recipients.length})</summary>
+                <ul className="max-h-48 divide-y divide-slate-100 overflow-y-auto border-t border-amber-200 text-slate-900">
+                  {recipients.map((r) => (
+                    <li key={r.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-1.5">
+                      <span className="font-medium">{r.name}</span>
+                      <span className="flex flex-wrap gap-1 text-xs">
+                        {r.added > 0 && <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-medium text-emerald-900">Added {r.added}</span>}
+                        {r.changed > 0 && <span className="rounded-full bg-sky-100 px-2 py-0.5 font-medium text-sky-900">Changed {r.changed}</span>}
+                        {r.open && <span className="rounded-full bg-slate-100 px-2 py-0.5 font-medium text-slate-800">Open Spots</span>}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="border-t border-amber-200 px-3 py-2 text-xs text-slate-700">
+                  Added is a shift they have not been told about. Changed is a shift they already had that moved or was edited. Open Spots means they
+                  are qualified and free for a spot nobody has taken yet. Publishing does not send anything about a person being taken off a shift.
+                </p>
+              </details>
+            )}
           </div>
         )}
       </div>

@@ -339,7 +339,10 @@ export function NewGameForm({
                   className="input"
                 />
                 {!titleTyped && suggestedTitle && (
-                  <span className="mt-1 block text-xs text-slate-600">Filled in from the show type or sport. Add the opponent if you like.</span>
+                  <span className="mt-1 block text-xs text-amber-800">
+                    Filled in from the show type or sport, so it saves as just &ldquo;{suggestedTitle}&rdquo;. Add the opponent so crew can tell games
+                    apart.
+                  </span>
                 )}
               </label>
             </>

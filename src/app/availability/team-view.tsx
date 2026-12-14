@@ -56,7 +56,7 @@ export function TeamAvailability({
               aria-current={here ? "page" : undefined}
               className={`shrink-0 rounded-lg px-2.5 py-1 text-xs ring-1 ring-inset ${
                 here
-                  ? "bg-slate-900 font-semibold text-white ring-slate-900"
+                  ? "bg-brand font-semibold text-white ring-brand"
                   : w.games
                     ? "bg-sky-50 font-medium text-sky-900 ring-sky-200 hover:bg-sky-100"
                     : "text-slate-600 ring-slate-200 hover:bg-slate-50"

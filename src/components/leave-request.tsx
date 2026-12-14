@@ -270,7 +270,7 @@ export function RequestLeave({
         ref={dialog}
         aria-label="Request Leave"
         onClick={(e) => e.target === dialog.current && dialog.current?.close()}
-        className="m-auto w-[min(30rem,calc(100vw-1.5rem))] rounded-xl p-0 shadow-xl backdrop:bg-slate-900/40"
+        className="m-auto w-[min(30rem,calc(100vw-1.5rem))] rounded-xl p-0 shadow-xl backdrop:bg-black/50"
       >
         <LeaveForm key={round} people={people} person={person} token={token} today={today} close={() => dialog.current?.close()} />
       </dialog>
