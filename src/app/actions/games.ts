@@ -238,6 +238,8 @@ export async function createEvent(form: FormData) {
   // New games go in this department (the show type's, when it has one: migration 0056).
   const departmentId = await departmentForNew();
   // All games, crews and shifts are saved together, or none are.
+  // The call time the first crew's first game saved with, for the Activity log (it said the typed time even when a rule moved it).
+  let firstCall: string | null = null;
   const ids = await db.transaction(async (tx) => {
     const ids: number[] = [];
     for (const offset of days) {
@@ -255,6 +257,7 @@ export async function createEvent(form: FormData) {
           : null;
         // With the rules, the crew's call time is the earliest position's.
         const times = calls ? { ...typed, callTime: calls.callTime } : typed;
+        if (firstCall == null) firstCall = times.callTime;
         const [{ id: eventId }]: { id: number }[] = await tx
           .insert(events)
           .values({
@@ -288,7 +291,7 @@ export async function createEvent(form: FormData) {
   });
   await audit(
     "game.created",
-    `Added ${game.title}, ${formatDay(game.callTime)} ${formatTime(game.callTime)}${crews.length > 1 ? " (two crews)" : ""}${
+    `Added ${game.title}, ${formatDay(firstCall ?? game.callTime)} ${formatTime(firstCall ?? game.callTime)}${crews.length > 1 ? " (two crews)" : ""}${
       days.length > 1 ? `, repeating ${days.length} times through ${formatDay(shift(game.callTime, days[days.length - 1]))}` : ""
     }.`,
     { eventId: ids[0] },

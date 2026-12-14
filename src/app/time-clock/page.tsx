@@ -13,6 +13,8 @@ import { requirePagePower } from "@/lib/permissions";
 import { forgotClockOut } from "@/lib/clock";
 import { PersonSelect } from "@/components/person-select";
 import { AttendanceActions } from "@/components/attendance";
+import { clocksIn } from "@/lib/employee-types";
+import { clockContext, clockStatus, shouldBeClockedIn } from "@/lib/clock-status";
 
 export const metadata = { title: "Time Clock" };
 
@@ -31,17 +33,24 @@ export default async function TimeClockPage({ searchParams }: { searchParams: Pr
 
   const [punches, games, people] = await Promise.all([punchesFor(day), listEvents(day, addDays(day, 1)), listPeople()]);
   const onClock = punches.filter((p) => !p.clockOut);
-  const punchedShiftIds = new Set(punches.map((p) => p.shiftId).filter(Boolean));
   const onClockIds = new Set(onClock.map((p) => p.personId));
+  // The same clock-in data and status rules as the Game Day Board (src/lib/clock-status.ts).
+  const ctx = clockContext(punches, new Set(people.filter((p) => !clocksIn(p.type)).map((p) => p.id)));
   // On the clock with no shift: their shift that day shows under them, not as "should be clocked in" with no button (Nov 27 list).
   const noShiftOn = new Map(onClock.filter((p) => !p.shiftId).map((p) => [p.personId, p]));
-  // Crew whose shift has started (or, on other days, any shift that day) with no clock-in for it.
-  const missingAll = games
+  const scheduled = games
     .flatMap((g) => g.shifts.map((s) => ({ ...s, title: g.title })))
-    .filter((s) => s.personId && s.status !== "declined" && !punchedShiftIds.has(s.id) && (!isToday || s.startsAt <= now))
+    .filter((s) => s.personId && s.status !== "declined" && !ctx.punchOf.has(s.id))
+    .map((s) => ({ ...s, state: clockStatus(s, ctx, now) }))
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
-  const missing = missingAll.filter((s) => !noShiftOn.has(s.personId!));
-  const elsewhere = new Map(missingAll.filter((s) => noShiftOn.has(s.personId!)).map((s) => [s.personId!, s]));
+  // Today: crew whose shift has started with no clock-in, plus those marked No-show or Excused (so the mark can be undone).
+  // Other days: every shift with no clock-in. Full-time staff don't clock in, so they're never listed (Nov 30 list).
+  const missing = scheduled.filter((s) =>
+    isToday ? shouldBeClockedIn(s.state, s, now) || s.state === "no_show" || s.state === "excused" : s.state !== "salaried" && s.state !== "in",
+  );
+  // The count the Game Day Board's Missing tile shows.
+  const shouldBeIn = scheduled.filter((s) => shouldBeClockedIn(s.state, s, now)).length;
+  const elsewhere = new Map(scheduled.filter((s) => noShiftOn.has(s.personId!) && (!isToday || s.startsAt <= now)).map((s) => [s.personId!, s]));
   const late = punches.filter((p) => lateBy(p) > 0).length;
   const total = punches.reduce((sum, p) => sum + workedMinutes(p, now), 0);
 
@@ -146,7 +155,9 @@ export default async function TimeClockPage({ searchParams }: { searchParams: Pr
 
         <div className="min-w-0 space-y-6 lg:col-span-2">
           <section className="card">
-            <h2 className="border-b border-slate-100 p-4 font-semibold">{isToday ? "Should be clocked in" : "Scheduled, no clock-in"}</h2>
+            <h2 className="border-b border-slate-100 p-4 font-semibold">
+              {isToday ? `Should be clocked in (${shouldBeIn})` : "Scheduled, no clock-in"}
+            </h2>
             {missing.length ? (
               <ul className="divide-y divide-slate-100">
                 {missing.map((s) => (

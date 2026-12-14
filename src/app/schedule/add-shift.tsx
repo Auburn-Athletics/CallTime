@@ -96,7 +96,8 @@ export function AddShift({
           type="button"
           onClick={begin}
           // On wider screens the + floats in the cell's corner instead of taking a line of its own (review, Jake 2026-11-26).
-          className="w-full rounded-md border border-dashed border-slate-300 py-0.5 text-xs font-medium text-slate-500 hover:border-brand hover:text-brand max-sm:py-2.5 max-sm:text-sm sm:absolute sm:right-1 sm:bottom-1 sm:w-6 sm:bg-white sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100"
+          // Dec 13 list, Jake: it was 24 by 22 pixels. Now 32 by 32 with a mouse and 44 by 44 on touch screens (WCAG 2.2 AA asks 24 at least).
+          className="min-h-11 w-full rounded-md border border-dashed border-slate-300 text-sm font-medium text-slate-500 hover:border-brand hover:text-brand sm:absolute sm:right-1 sm:bottom-1 sm:h-8 sm:min-h-8 sm:w-8 sm:bg-white sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100 pointer-coarse:h-11 pointer-coarse:min-h-11 pointer-coarse:w-11 pointer-coarse:opacity-100"
           aria-label={`Add a ${positions.find((p) => p.id === positionId)?.name ?? ""} shift`}
         >
           +

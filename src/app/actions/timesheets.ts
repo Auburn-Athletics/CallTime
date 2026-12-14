@@ -347,7 +347,8 @@ export async function markAttendance(form: FormData) {
     .from(shifts)
     .innerJoin(events, eq(events.id, shifts.eventId))
     .where(eq(shifts.id, shiftId));
-  if (!shift?.personId || shift.startsAt > nowLocal()) return;
+  if (!shift?.personId) return { error: "That shift has no one on it." };
+  if (shift.startsAt > nowLocal()) return { error: "That shift hasn't started yet, so it can't be marked." };
   const now = nowLocal();
   await db
     .update(shifts)
@@ -368,4 +369,8 @@ export async function markAttendance(form: FormData) {
   revalidatePath("/time-clock", "layout");
   revalidatePath("/game-day");
   revalidatePath(`/staff/${shift.personId}`);
+  // Said back to the person who pressed the button (Dec 13 list, Jake: No-show and Excused gave no confirmation).
+  return {
+    ok: kind === "clear" ? `Cleared the mark for ${who}.` : `Marked ${who} ${ATTENDANCE_LABEL[kind]} for ${shift.title}.`,
+  };
 }

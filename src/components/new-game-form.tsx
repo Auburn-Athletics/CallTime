@@ -117,11 +117,31 @@ export function NewGameForm({
   const [useRules, setUseRules] = useState(true);
   const [useRules2, setUseRules2] = useState(true);
   const [startTyped, setStartTyped] = useState(false);
-  const plan = useRules ? rulePlan(rules, showType, sportName || undefined, formatCrew ?? sport?.positions, gameDay, times.onAir, away) : null;
+  // The positions checked in step 2 (the same ones the server applies the rules to), so the call times shown here
+  // are the ones that save. Null until the position boxes report in.
+  const [checked, setChecked] = useState<CheckedPosition[] | null>(null);
+  const [checked2, setChecked2] = useState<CheckedPosition[] | null>(null);
+  const plan = useRules
+    ? rulePlan(
+        rules,
+        showType,
+        sportName || undefined,
+        checked ?? usualPositions(formatCrew ?? sport?.positions ?? showType?.positions, away),
+        gameDay,
+        times.onAir,
+      )
+    : null;
   const shownTimes = plan && !startTyped ? { ...times, start: plan.earliest } : times;
   const crew2Times = { ...shownTimes, ...times2 };
   const plan2 = useRules2
-    ? rulePlan(rules, showType2, (sport2 ?? sport)?.name, formatCrew2 ?? sport2?.positions, gameDay, crew2Times.onAir, away2)
+    ? rulePlan(
+        rules,
+        showType2,
+        (sport2 ?? sport)?.name,
+        checked2 ?? usualPositions(formatCrew2 ?? sport2?.positions ?? showType2?.positions, away2),
+        gameDay,
+        crew2Times.onAir,
+      )
     : null;
   const shownTimes2 = plan2 && !("start" in times2) ? { ...crew2Times, start: plan2.earliest } : crew2Times;
   const ruled = (n: 1 | 2) => !training && rules.length > 0 && !!(n === 1 ? showType : showType2);
@@ -360,6 +380,7 @@ export function NewGameForm({
                 away={away}
                 allPositions={allPositions}
                 crew={showType2 ? 1 : undefined}
+                onChecked={setChecked}
               />
             )}
             {showType2 &&
@@ -375,6 +396,7 @@ export function NewGameForm({
                   away={away2}
                   allPositions={allPositions}
                   crew={2}
+                  onChecked={setChecked2}
                 />
               ))}
           </div>
@@ -400,7 +422,16 @@ export function NewGameForm({
             }}
             startEnd={training}
           />
-          {ruled(1) && <RulePlan suffix="" on={useRules} setOn={setUseRules} plan={plan} onAir={shownTimes.onAir} />}
+          {ruled(1) && (
+            <RulePlan
+              suffix=""
+              on={useRules}
+              setOn={setUseRules}
+              plan={plan}
+              onAir={shownTimes.onAir}
+              callTime={finalCall(plan, shownTimes.start, useRules)}
+            />
+          )}
           {showType2 && (
             <>
               <TimeRow
@@ -410,7 +441,16 @@ export function NewGameForm({
                 onChange={(t) => setTimes2({ ...times2, ...t })}
                 reset={Object.keys(times2).length ? () => setTimes2({}) : undefined}
               />
-              {ruled(2) && <RulePlan suffix="2" on={useRules2} setOn={setUseRules2} plan={plan2} onAir={shownTimes2.onAir} />}
+              {ruled(2) && (
+                <RulePlan
+                  suffix="2"
+                  on={useRules2}
+                  setOn={setUseRules2}
+                  plan={plan2}
+                  onAir={shownTimes2.onAir}
+                  callTime={finalCall(plan2, shownTimes2.start, useRules2)}
+                />
+              )}
             </>
           )}
         </div>
@@ -486,18 +526,15 @@ function rulePlan(
   rules: CallRule[],
   showType: ShowTypeWithPositions | undefined,
   sportName: string | undefined,
-  sportPositions: ShowTypeWithPositions["positions"] | undefined,
+  positions: CheckedPosition[],
   day: string,
   onAir: string,
-  away: Set<number>,
 ): Plan | null {
   if (!rules.length || !showType || isStaffShiftType(showType) || !/^\d{2}:\d{2}$/.test(onAir) || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
   const game = { showTypeId: showType.id, sport: sportName ?? null, startsAt: `${day} ${onAir}:00` };
   const byTime = new Map<string, string[]>();
   const others: string[] = [];
-  for (const p of (sportPositions ?? showType.positions).filter(
-    (p) => !addedOnSelectGames({ name: p.positionName, someGames: p.someGames }) && !away.has(p.positionId),
-  )) {
+  for (const p of positions) {
     const rule = ruleFor(rules, game, p.positionId);
     if (!rule) others.push(p.positionName);
     else {
@@ -510,6 +547,24 @@ function rulePlan(
   return { earliest: groups[0].time.slice(11, 16), groups, others };
 }
 
+/**
+ * The crew call time that saves, worked out as the server does: with a matching rule it is the earliest position's
+ * call (positions no rule covers start at the typed call time); with none, the typed call time as typed.
+ */
+function finalCall(plan: Plan | null, typed: string, on: boolean) {
+  if (!on || !plan) return typed;
+  return plan.others.length && typed < plan.earliest ? typed : plan.earliest;
+}
+
+type CheckedPosition = { positionId: number; positionName: string };
+
+/** The positions a crew starts with checked: its usual ones, less those the level takes away and those added only on select games. */
+function usualPositions(list: ShowTypeWithPositions["positions"] | undefined, away: Set<number>): CheckedPosition[] {
+  return (list ?? [])
+    .filter((p) => !addedOnSelectGames({ name: p.positionName, someGames: p.someGames }) && !away.has(p.positionId))
+    .map((p) => ({ positionId: p.positionId, positionName: p.positionName }));
+}
+
 /** Under a crew's times: the calls the Call Time Rules give, and a box to type everyone's call by hand instead. */
 function RulePlan({
   suffix,
@@ -517,16 +572,20 @@ function RulePlan({
   setOn,
   plan,
   onAir,
+  callTime,
 }: {
   suffix: string;
   on: boolean;
   setOn: (on: boolean) => void;
   plan: Plan | null;
   onAir: string;
+  /** The crew's call time as it will save. */
+  callTime: string;
 }) {
   return (
     <div className="rounded-lg bg-slate-50 px-3 py-2 text-sm">
-      <input type="hidden" name={`callRules${suffix}`} value={on ? "1" : "0"} />
+      {/* On only when a rule matches this crew: with no match the typed call time saves as typed. */}
+      <input type="hidden" name={`callRules${suffix}`} value={on && plan ? "1" : "0"} />
       <label className="flex cursor-pointer items-center gap-2 font-medium">
         <input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} className="h-4 w-4 accent-brand" />
         Use Call Time Rules
@@ -551,6 +610,11 @@ function RulePlan({
           </p>
         ))}
       {!on && <p className="mt-1 text-slate-500">Everyone starts at the call time above.</p>}
+      {/\d{2}:\d{2}/.test(callTime) && (
+        <p className="mt-1 font-medium text-slate-800" data-testid={`final-call-time${suffix}`}>
+          This crew saves with a call time of {formatTime(`2000-01-01 ${callTime}:00`)}.
+        </p>
+      )}
     </div>
   );
 }
@@ -824,6 +888,7 @@ function PositionPicker({
   away,
   allPositions,
   crew,
+  onChecked,
 }: {
   showType: ShowTypeWithPositions;
   sport?: ShowTypeWithPositions["sports"][number];
@@ -834,6 +899,8 @@ function PositionPicker({
   away?: Set<number>;
   allPositions: Position[];
   crew?: 1 | 2;
+  /** Tells the form which positions are checked, so the call times it shows are the ones that save. */
+  onChecked?: (positions: CheckedPosition[]) => void;
 }) {
   const defaults = format?.positions ?? sport?.positions ?? showType.positions;
   const suffix = crew === 2 ? "2" : "";
@@ -854,6 +921,11 @@ function PositionPicker({
   const listed = [...defaults.map((p) => ({ id: p.positionId, name: p.positionName, count: p.count })), ...extra.map((p) => ({ ...p, count: 1 }))];
   const others = allPositions.filter((p) => !listed.some((l) => l.id === p.id));
   const allOff = listed.length > 0 && listed.every((p) => off.has(p.id));
+  useEffect(() => {
+    onChecked?.(listed.filter((p) => !off.has(p.id)).map((p) => ({ positionId: p.id, positionName: p.name })));
+    // listed changes identity every render; its contents follow off and extra.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [off, extra]);
 
   return (
     <div>

@@ -9,6 +9,26 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-12-13",
+    for: "scheduler",
+    text: "New Game: the call time you type is the call time that saves. A call time is changed only when a Call Time Rule matches the positions you checked, and the step now says \"This crew saves with a call time of\" before you save. The Activity log shows the time that saved.",
+  },
+  {
+    date: "2026-12-13",
+    for: "scheduler",
+    text: "Game Day Board and Time Clock now count from the same clock-ins: On the Clock is everyone clocked in (full-time staff and anyone clocked in without a shift too), and Missing matches the Time Clock's Should be clocked in count. A full-time person who is clocked in shows as In.",
+  },
+  {
+    date: "2026-12-13",
+    for: "scheduler",
+    text: "The Publish button's number is now the count Publish opens on, everything unpublished from today on that you may publish, not just the dates on screen.",
+  },
+  {
+    date: "2026-12-13",
+    for: "scheduler",
+    text: "Approve, Decline, No-show, Excused and Undo buttons say what they are doing (Approving…, Marking…) and wait until it is done, and No-show and Excused now confirm with a message. The + on the schedule is bigger and easier to press.",
+  },
+  {
     date: "2026-12-09",
     for: "scheduler",
     text: "Import Games names videoboard games with the sport: a game listed as Alabama St on the Women's Basketball sport now comes in as Women's Basketball vs Alabama St. A name that already starts with the sport, or a blank Sport, is left alone, and a game already on the schedule under the plain name still counts as a duplicate.",

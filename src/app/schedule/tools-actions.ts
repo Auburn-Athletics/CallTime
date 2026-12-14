@@ -382,6 +382,17 @@ export async function unpublishedRange(): Promise<{ from: string; to: string } |
   return row?.last ? { from, to: row.last.slice(0, 10) } : null;
 }
 
+/**
+ * How many shifts the Publish dialog opens on: everything unpublished from today on that this person may publish.
+ * The Publish button's badge shows this, so the badge and the dialog agree (Dec 13 list, Jake: the badge said 5,
+ * the week on screen, while the dialog published 41).
+ */
+export async function unpublishedAheadCount(): Promise<number> {
+  const v = await requireRole("scheduler");
+  const range = await unpublishedRange();
+  return range ? (await unpublished(range.from, addDays(range.to, 1), v)).length : 0;
+}
+
 /** Check Schedule's first look in one round trip (Nov 30 list, Jake: it was two): the unpublished range and its check. */
 export async function checkUnpublished() {
   const range = await unpublishedRange();
