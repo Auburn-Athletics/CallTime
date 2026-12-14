@@ -34,6 +34,7 @@ import { nowLocal } from "@/lib/time";
 import { calendarFeedPath, calendarToken } from "@/lib/calendar-feed";
 import { CalendarFeedCard } from "@/components/calendar-feed";
 import { ProfileTabs } from "@/components/profile-tabs";
+import { seesEarned } from "@/lib/earned";
 
 export const metadata = { title: "My profile" };
 
@@ -82,6 +83,11 @@ export default async function ProfilePage({
           <Link href="/my" className="rounded-lg bg-white/15 px-3 py-2 text-sm font-medium hover:bg-white/25">
             My Schedule
           </Link>
+          {seesEarned(me) && (
+            <Link href="/earned" className="rounded-lg bg-white/15 px-3 py-2 text-sm font-medium hover:bg-white/25">
+              What I&rsquo;ve Earned
+            </Link>
+          )}
         </div>
       </header>
 

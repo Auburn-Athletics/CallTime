@@ -50,6 +50,8 @@ export type Rules = {
   pickupApproval: Approval;
   swapApproval: Approval;
   leaveApproval: Approval;
+  /** What I've Earned (Jake, 2026-12-14): a pay period opens when every time sheet in the department is confirmed ("all") or just the student's own ("own"). */
+  earningsCheck: "all" | "own";
   /** Sign-in rules (Admin settings › Sign-In): days a sign-in lasts (for administrators too), wrong passwords before the account waits, how long it waits, how long an emailed code works, and the shortest password. */
   sessionDays: number;
   adminSessionDays: number;
@@ -112,6 +114,7 @@ export const DEFAULT_RULES: Rules = {
   pickupApproval: "admin",
   swapApproval: "admin",
   leaveApproval: "admin",
+  earningsCheck: "all",
   sessionDays: 30,
   adminSessionDays: 30,
   lockAttempts: 5,
@@ -163,6 +166,7 @@ export const RULE_KEYS: Record<keyof Rules, string> = {
   pickupApproval: "pickupApproval",
   swapApproval: "swapApproval",
   leaveApproval: "leaveApproval",
+  earningsCheck: "earningsCheck",
   sessionDays: "sessionDays",
   adminSessionDays: "adminSessionDays",
   lockAttempts: "lockAttempts",
@@ -268,6 +272,7 @@ export function parseRules(v: Record<string, string | undefined>): Rules {
     pickupApproval: v[RULE_KEYS.pickupApproval] === "auto" ? "auto" : "admin",
     swapApproval: v[RULE_KEYS.swapApproval] === "auto" ? "auto" : "admin",
     leaveApproval: v[RULE_KEYS.leaveApproval] === "auto" ? "auto" : "admin",
+    earningsCheck: v[RULE_KEYS.earningsCheck] === "own" ? "own" : "all",
     sessionDays: num(v[RULE_KEYS.sessionDays], among(SESSION_DAY_CHOICES)) ?? d.sessionDays,
     adminSessionDays: num(v[RULE_KEYS.adminSessionDays], among(SESSION_DAY_CHOICES)) ?? d.adminSessionDays,
     lockAttempts: num(v[RULE_KEYS.lockAttempts], among(LOCK_ATTEMPT_CHOICES)) ?? d.lockAttempts,
