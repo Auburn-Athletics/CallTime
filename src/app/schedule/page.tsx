@@ -288,7 +288,10 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
             <details key={`views-${view}-${span}`} className="relative sm:hidden">
               <summary className="btn-secondary cursor-pointer list-none gap-1.5">
                 <span className="sr-only">Change the view: </span>
-                {crewOn ? `${VIEW_LABELS[view]} · ${span ? span[0].toUpperCase() + span.slice(1) : "Week"}` : VIEW_LABELS[view]}{" "}
+                {/* Phones show the day-by-day list for Positions and Employees too, so the button says so (walkthrough, Dec 14). */}
+                {crewOn
+                  ? `${view === "list" ? VIEW_LABELS[view] : "List"} · ${span ? span[0].toUpperCase() + span.slice(1) : "Week"}`
+                  : VIEW_LABELS[view]}{" "}
                 <span aria-hidden>▾</span>
               </summary>
               <div className="absolute left-0 z-30 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">

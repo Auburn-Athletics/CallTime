@@ -228,7 +228,9 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
             <div className="grid grid-cols-3 border-t border-slate-100 text-center">
               <div className="p-3">
                 <p className="font-semibold">{timeSince(person.joinedOn, day)}</p>
-                <p className="text-xs text-slate-500">Since {formatDay(`${person.joinedOn} 00:00:00`)}</p>
+                <p className="text-xs text-slate-500">
+                  Since {formatDay(`${person.joinedOn} 00:00:00`)}, {person.joinedOn.slice(0, 4)}
+                </p>
               </div>
               <div className="border-x border-slate-100 p-3">
                 <p className="font-semibold time">{formatHours(worked.hours)}</p>

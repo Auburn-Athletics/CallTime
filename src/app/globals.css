@@ -459,6 +459,43 @@ html[data-theme="dark"] :is(.text-white, .hover\:text-white:hover) {
 html[data-theme="dark"] .text-white\/80 {
   color: rgb(255 255 255 / 0.8);
 }
+/* The other see-through whites are real white too (the dark theme turns "white" into the card color). */
+html[data-theme="dark"] :is(.text-white\/70, .text-white\/75, .text-white\/85, .text-white\/90) {
+  color: rgb(255 255 255 / 0.8);
+}
+/*
+ * Buttons in the department color keep white text in dark mode. They get their text color from the "white"
+ * variable, which the dark theme turns into the card color, so without this they read dark navy on blue-gray
+ * (2.4:1, Dec 14 walkthrough).
+ */
+html[data-theme="dark"] :is(.btn-primary, .bg-brand) {
+  color: #fff;
+}
+/* The Choose File button on a photo or file box, in the department color. */
+html[data-theme="dark"] input[type="file"]::file-selector-button {
+  color: #fff;
+  background-color: color-mix(in srgb, var(--color-brand) 78%, #fff);
+}
+/* Links inside the policy pages (Privacy, Terms, Cookies, Accessibility) are lightened like other brand-colored text. */
+html[data-theme="dark"] .legal-article a:not([class*="btn"]) {
+  color: color-mix(in srgb, var(--color-brand) 35%, #fff);
+}
+/* The Game Day Board is a dark panel in both themes, so its status colors stay the light shades the dark theme would otherwise swap out. */
+html[data-theme="dark"] #game-day-board {
+  border: 1px solid #23314a;
+}
+html[data-theme="dark"] #game-day-board .text-amber-200 {
+  color: #fde68a;
+}
+html[data-theme="dark"] #game-day-board .text-amber-300 {
+  color: #fcd34d;
+}
+html[data-theme="dark"] #game-day-board .text-emerald-300 {
+  color: #6ee7b7;
+}
+html[data-theme="dark"] #game-day-board .text-red-300 {
+  color: #fca5a5;
+}
 html[data-theme="dark"] :is(.ring-white, .ring-white\/20) {
   --tw-ring-color: rgb(255 255 255 / 0.2);
 }
@@ -1091,4 +1128,36 @@ html[data-motion="reduce"] body:has(form[aria-busy="true"])::before {
   animation: none;
   background: var(--color-accent);
   opacity: 0.6;
+}
+
+/* Soft edge shadows on a ScrollCue box where more of the table is hidden. They sit over the table and ignore taps. */
+.scroll-cue::before,
+.scroll-cue::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 20;
+  width: 1.5rem;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.scroll-cue::before {
+  left: 0;
+  background: linear-gradient(to right, rgb(15 23 42 / 0.2), transparent);
+}
+.scroll-cue::after {
+  right: 0;
+  background: linear-gradient(to left, rgb(15 23 42 / 0.2), transparent);
+}
+.scroll-cue[data-more-left]::before,
+.scroll-cue[data-more-right]::after {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .scroll-cue::before,
+  .scroll-cue::after {
+    transition: none;
+  }
 }

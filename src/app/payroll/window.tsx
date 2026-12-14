@@ -101,8 +101,9 @@ export function PayrollHeader({ path, from, to, actions }: { path: string; from?
 
 export function Tile({ label, value }: { label: string; value: string | number }) {
   return (
-    <div className="card px-4 py-3">
-      <p className="text-xs font-medium text-slate-500">
+    <div className="card min-w-0 px-4 py-3">
+      {/* The label wraps inside its tile ("Special events Adjusted Unit" ran out of it); the tip's own no-wrap is for table headers. */}
+      <p className="text-xs font-medium text-slate-500 [&>span]:whitespace-normal">
         <HelpTip term={label}>{label}</HelpTip>
       </p>
       <p className="font-display text-3xl font-bold tabular-nums">

@@ -33,6 +33,7 @@ import { departmentForNew } from "@/lib/department";
 import { hoursMinutesText } from "@/lib/duration";
 import { comparePeriods } from "@/lib/pay-compare";
 import { PeriodChanges } from "./period-changes";
+import { ScrollCue } from "@/components/scroll-cue";
 
 export const metadata = { title: "Payroll · Pay Period" };
 
@@ -169,7 +170,7 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
       ) : (
         <div className="space-y-6">
           <FoldOnPhone className="card overflow-hidden" summary={`By Employee (${rows.length})`}>
-            <div className="overflow-x-auto">
+            <ScrollCue>
               <table className="w-full min-w-[64rem] text-sm">
                 <thead className="bg-slate-50 text-left text-xs text-slate-500">
                   <tr>
@@ -181,13 +182,13 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
                     <th className="px-2 py-2 text-right font-medium">Football</th>
                     <th className="px-2 py-2 text-right font-medium">{other.many}</th>
                     <th className="px-2 py-2 text-right font-medium">Total</th>
-                    <th className="px-2 py-2 text-right font-medium whitespace-nowrap">vs. Last Period</th>
                     <th className="px-2 py-2 text-right font-medium whitespace-nowrap">
                       <HelpTip term="Units" />
                     </th>
                     <th className="px-2 py-2 text-right font-medium whitespace-nowrap">
                       <HelpTip term="Adjusted Unit" />
                     </th>
+                    <th className="px-2 py-2 text-right font-medium whitespace-nowrap">vs. Last Period</th>
                     {ownTypes.map((t) => (
                       <Fragment key={t}>
                         <th className="px-2 py-2 text-right font-medium whitespace-nowrap">
@@ -244,11 +245,11 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
                         </span>
                       </td>
                       <td className="px-2 py-2 text-right time">{money(r.totalCents)}</td>
+                      <td className="px-2 py-2 text-right time">{n2(r.units)}</td>
+                      <td className="px-2 py-2 text-right font-semibold time">{n2(r.adjustedUnits)}</td>
                       <td className="px-2 py-2 text-right whitespace-nowrap time">
                         <ChangeCell change={changeOf.get(r.personId)} />
                       </td>
-                      <td className="px-2 py-2 text-right time">{n2(r.units)}</td>
-                      <td className="px-2 py-2 text-right font-semibold time">{n2(r.adjustedUnits)}</td>
                       {ownTypes.map((t) => (
                         <Fragment key={t}>
                           <td className="px-2 py-2 text-right time">{ownCell(r.own[t])}</td>
@@ -266,11 +267,11 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
                     <td className="px-2 py-2 text-right time">{money(totals.football)}</td>
                     <td className="px-2 py-2 text-right time">{money(totals.timesheets)}</td>
                     <td className="px-2 py-2 text-right time">{money(totals.total)}</td>
+                    <td className="px-2 py-2 text-right time">{n2(totals.units)}</td>
+                    <td className="px-2 py-2 text-right time">{n2(totals.adjustedUnits)}</td>
                     <td className="px-2 py-2 text-right whitespace-nowrap time">
                       <ChangeCell change={{ diffCents: totals.total - last.totals.total, flag: null }} />
                     </td>
-                    <td className="px-2 py-2 text-right time">{n2(totals.units)}</td>
-                    <td className="px-2 py-2 text-right time">{n2(totals.adjustedUnits)}</td>
                     {ownTypes.map((t) => (
                       <Fragment key={t}>
                         <td className="px-2 py-2 text-right time">{ownCell(totals.own[t])}</td>
@@ -280,7 +281,7 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
                   </tr>
                 </tfoot>
               </table>
-            </div>
+            </ScrollCue>
           </FoldOnPhone>
 
           <details className="card group overflow-hidden">
@@ -290,7 +291,7 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
                 ›
               </span>
             </summary>
-            <div className="overflow-x-auto border-t border-slate-100">
+            <ScrollCue className="border-t border-slate-100">
               <table className="w-full min-w-[48rem] text-sm">
                 <thead className="bg-slate-50 text-left text-xs text-slate-500">
                   <tr>
@@ -319,7 +320,7 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
                   ))}
                 </tbody>
               </table>
-            </div>
+            </ScrollCue>
           </details>
         </div>
       )}

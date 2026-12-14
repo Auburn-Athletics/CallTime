@@ -9,6 +9,26 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-12-14",
+    for: "admin",
+    text: "Publish now shows Who Gets Notified before you press the button. Open it under the amber note to see each person with how many shifts are Added (new to them) or Changed (already theirs, edited), and who hears about open spots. The list follows the games you leave checked and hides when Don't Notify Anyone is on. Names only, no contact details.",
+  },
+  {
+    date: "2026-12-14",
+    for: "all",
+    text: "Dark mode is easier to read: buttons keep white text, pop-up boxes dim the page instead of lightening it, links on the Privacy, Terms, Cookies and Accessibility pages show up, and the Game Day Board and team availability chips have clear contrast.",
+  },
+  {
+    date: "2026-12-14",
+    for: "all",
+    text: "Layout fixes: wide tables on Pay Period and Staff show a soft edge when there is more to scroll to, the call sheet fits on a phone, the schedule's phone view menu names crew views as List, and long labels on the Payroll tiles wrap.",
+  },
+  {
+    date: "2026-12-14",
+    for: "employee",
+    text: "Availability no longer offers a + on days that have already passed, and a one-time entry for a past day is turned away with a message.",
+  },
+  {
     date: "2026-12-13",
     for: "scheduler",
     text: "New Game: the call time you type is the call time that saves. A call time is changed only when a Call Time Rule matches the positions you checked, and the step now says \"This crew saves with a call time of\" before you save. The Activity log shows the time that saved.",

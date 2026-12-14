@@ -34,8 +34,13 @@ async function get<T>(url: string, revalidate: number): Promise<T> {
   return res.json();
 }
 
+// After a failed lookup the Dashboard stops asking for a few minutes, so each page load doesn't wait on a dead service and log a stack trace.
+const RETRY_AFTER_FAILURE_MS = 5 * 60_000;
+let retryAt = 0;
+
 /** The forecast for the department's place, or null when the Weather Service can't be reached. Kept 30 minutes. */
 export async function loadForecast(): Promise<Forecast | null> {
+  if (Date.now() < retryAt) return null;
   try {
     // The Weather Service takes at most four decimal places.
     const { lat, lng } = await weatherPlace();
@@ -49,7 +54,9 @@ export async function loadForecast(): Promise<Forecast | null> {
     ]);
     return { days: byDay(daily.properties.periods), hours: hourly.properties.periods };
   } catch (e) {
-    console.error("Weather:", e);
+    retryAt = Date.now() + RETRY_AFTER_FAILURE_MS;
+    const why = e instanceof Error ? ((e.cause as { code?: string } | undefined)?.code ?? e.message) : String(e);
+    console.error(`Weather: forecast unavailable (${why}); trying again in 5 minutes.`);
     return null;
   }
 }

@@ -124,7 +124,7 @@ export default async function GameDayBoardPage({ searchParams }: { searchParams:
                     ) : toCall > 0 ? (
                       <span className="text-[#cbd5e1]">Call in {hoursMinutesText(toCall)}</span>
                     ) : (
-                      <Tally tone="wait" className="!text-amber-200">
+                      <Tally tone="wait" className="!text-[#fde68a]">
                         Crew Call
                       </Tally>
                     )}
@@ -203,13 +203,13 @@ function StatusText({
   switch (status) {
     case "running-late":
       return (
-        <Tally tone="wait" className="!text-amber-200">
+        <Tally tone="wait" className="!text-[#fde68a]">
           Running late · ETA {formatTime(eta!)}
         </Tally>
       );
     case "in":
       return (
-        <Tally tone={late ? "wait" : "ready"} className={late ? "!text-amber-200" : "!text-emerald-200"}>
+        <Tally tone={late ? "wait" : "ready"} className={late ? "!text-[#fde68a]" : "!text-[#a7f3d0]"}>
           In {formatTime(punchIn!)}
           {late ? ` · ${late}m late` : ""}
         </Tally>
@@ -222,13 +222,13 @@ function StatusText({
       );
     case "late-missing":
       return (
-        <Tally tone="live" className="!text-red-200">
+        <Tally tone="live" className="!text-[#fecaca]">
           Missing since {formatTime(startsAt)}
         </Tally>
       );
     case "due":
       return (
-        <Tally tone="wait" className="!text-amber-200">
+        <Tally tone="wait" className="!text-[#fde68a]">
           Due {formatTime(startsAt)}
         </Tally>
       );

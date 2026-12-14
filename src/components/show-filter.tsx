@@ -167,12 +167,13 @@ export function ShowFilter({ types }: { types: ShowTypeOption[] }) {
                         setExpanded(next);
                       }}
                       aria-expanded={isOpen}
-                      aria-label={`${t.name} positions`}
                     >
                       {t.name}
                       <span className="text-xs text-slate-500">
-                        {set ? `${set.size}/${t.positions.length}` : ""} {isOpen ? "▴" : "▾"}
+                        {set ? `${set.size}/${t.positions.length}` : ""} <span aria-hidden="true">{isOpen ? "▴" : "▾"}</span>
                       </span>
+                      {/* After the visible words, so the button's name still begins with what's on it (WCAG 2.5.3, walkthrough Dec 14). */}
+                      <span className="sr-only"> positions</span>
                     </button>
                   </div>
                   {isOpen && (

@@ -419,6 +419,10 @@ export type PublishItem = {
   personIds: number[];
   /** Open spots in this item that qualified people would be told about. */
   openSpots: number;
+  /** Per person on this item: how many of their shifts are new to them (Added) and how many changed after an earlier publish (Changed). */
+  notices: { personId: number; added: number; changed: number }[];
+  /** Qualified people who would hear about this item's open spots. */
+  openIds: number[];
 };
 
 export async function publishPreview(input: { from: string; to: string }) {
@@ -426,7 +430,8 @@ export async function publishPreview(input: { from: string; to: string }) {
   const from = day.parse(input.from);
   const to = day.parse(input.to);
   const rows = await unpublished(from, to, v);
-  const byKey = new Map<string, PublishItem & { who: Set<number> }>();
+  const byKey = new Map<string, PublishItem & { who: Set<number>; tally: Map<number, { added: number; changed: number }> }>();
+  const names: Record<number, string> = {};
   for (const r of rows) {
     const key = `${r.eventId}-${r.positionId}`;
     const item = byKey.get(key) ?? {
@@ -439,21 +444,49 @@ export async function publishPreview(input: { from: string; to: string }) {
       people: 0,
       personIds: [],
       openSpots: 0,
+      notices: [],
+      openIds: [],
       who: new Set<number>(),
+      tally: new Map<number, { added: number; changed: number }>(),
     };
     item.shiftIds.push(r.id);
-    if (r.personId) item.who.add(r.personId);
-    else if (r.pickup) item.openSpots++;
+    if (r.personId) {
+      item.who.add(r.personId);
+      // Names only (never pay or contact details) so the preview can say who hears what.
+      names[r.personId] = r.personName ?? "Someone";
+      const t = item.tally.get(r.personId) ?? { added: 0, changed: 0 };
+      if (r.everPublished) t.changed++;
+      else t.added++;
+      item.tally.set(r.personId, t);
+    } else if (r.pickup) item.openSpots++;
     byKey.set(key, item);
   }
+  // Open spots go to qualified people: the same lookup Publish itself uses, per game and position.
+  for (const item of byKey.values()) {
+    if (!item.openSpots) continue;
+    const [eventId, positionId] = item.key.split("-").map(Number);
+    const offers = await openShiftOffers([{ eventId, positionId }]);
+    item.openIds = [...offers.keys()];
+  }
+  const openNames = [...new Set([...byKey.values()].flatMap((i) => i.openIds))].filter((id) => !(id in names));
+  if (openNames.length) {
+    const db = await getDb();
+    for (const p of await db.select({ id: people.id, name: people.name }).from(people).where(inArray(people.id, openNames))) names[p.id] = p.name;
+  }
   const items = [...byKey.values()]
-    .map(({ who, ...i }) => ({ ...i, people: who.size, personIds: [...who] }))
+    .map(({ who, tally, ...i }) => ({
+      ...i,
+      people: who.size,
+      personIds: [...who],
+      notices: [...tally].map(([personId, t]) => ({ personId, ...t })),
+    }))
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
   return {
     shifts: rows.length,
     people: new Set(rows.map((r) => r.personId).filter(Boolean)).size,
     limited: !isAdmin(v),
     items,
+    names,
   };
 }
 
@@ -620,6 +653,7 @@ async function unpublishedAll(from: string, to: string) {
       eventId: shifts.eventId,
       pickup: shifts.pickup,
       everPublished: shifts.everPublished,
+      personName: people.name,
       email: people.email,
       scheduleToken: people.scheduleToken,
     })

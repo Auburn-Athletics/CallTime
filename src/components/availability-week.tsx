@@ -76,14 +76,17 @@ export function AvailabilityWeek({
                     {d === today && <span className="ml-1.5 text-[11px] font-medium tracking-wide uppercase">Today</span>}
                   </span>
                 </p>
-                <button
-                  type="button"
-                  onClick={() => open(d)}
-                  className="min-h-7 min-w-7 rounded-md px-1.5 text-lg leading-none text-slate-500 hover:bg-slate-100 hover:text-brand"
-                  aria-label={`Add unavailable time on ${dayLabel(d, { weekday: "long", month: "long", day: "numeric" })}`}
-                >
-                  +
-                </button>
+                {/* Days that have passed can't be added to; times already on them stay where they are. */}
+                {d >= today && (
+                  <button
+                    type="button"
+                    onClick={() => open(d)}
+                    className="min-h-7 min-w-7 rounded-md px-1.5 text-lg leading-none text-slate-500 hover:bg-slate-100 hover:text-brand"
+                    aria-label={`Add unavailable time on ${dayLabel(d, { weekday: "long", month: "long", day: "numeric" })}`}
+                  >
+                    +
+                  </button>
+                )}
               </div>
               <div className="flex flex-1 flex-col gap-1.5 p-2">
                 {list.map((e) =>
@@ -156,7 +159,7 @@ export function AvailabilityWeek({
         ref={dialog}
         aria-label="Unavailable time"
         onClick={(e) => e.target === dialog.current && dialog.current?.close()}
-        className="m-auto w-[min(32rem,calc(100vw-1.5rem))] rounded-xl p-0 shadow-xl backdrop:bg-slate-900/40"
+        className="m-auto w-[min(32rem,calc(100vw-1.5rem))] rounded-xl p-0 shadow-xl backdrop:bg-black/50"
       >
         {editing && (
           <SlotForm key={editing.round} day={editing.day} slot={editing.slot} person={person} token={token} close={() => dialog.current?.close()} />

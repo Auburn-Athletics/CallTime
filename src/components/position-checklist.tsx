@@ -76,7 +76,7 @@ export function PositionChecklist({ shiftId, data, label, token }: { shiftId: nu
         ref={dialog}
         aria-label={`Checklist: ${data.title}`}
         onClick={(e) => e.target === dialog.current && dialog.current?.close()}
-        className="m-auto max-h-[min(44rem,calc(100dvh-2rem))] w-[min(34rem,calc(100vw-1.5rem))] rounded-xl p-0 text-slate-900 shadow-xl backdrop:bg-slate-900/40"
+        className="m-auto max-h-[min(44rem,calc(100dvh-2rem))] w-[min(34rem,calc(100vw-1.5rem))] rounded-xl p-0 text-slate-900 shadow-xl backdrop:bg-black/50"
       >
         <div className="p-5 text-sm">
           <div className="flex items-start justify-between gap-3">
