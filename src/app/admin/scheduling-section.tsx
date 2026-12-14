@@ -317,10 +317,37 @@ export async function Scheduling({ meId, group }: { meId: number; group: AdminGr
               : "Off: students see no pay anywhere. Turn it on when you're ready for students to see what they earned."}
           </FeatureHeader>
           {on.earnings && (
-            <p className="mt-3 text-xs text-slate-500">
-              Gross pay before taxes, from approved time sheets and published games at each student&rsquo;s rate. Only students see it, and only their
-              own. Closing a pay period is what releases it; reopening one hides it again. Pay amounts are never written to the activity log.
-            </p>
+            <div className="mt-4 space-y-4">
+              <RuleChoices
+                fields={[
+                  field("earningsCheck", "A pay period opens when", [
+                    { value: "all", label: "Every Time Sheet Is Confirmed" },
+                    { value: "own", label: "That Student's Time Sheets Are Confirmed" },
+                  ]),
+                ]}
+              />
+              <div className="flex flex-wrap items-start justify-between gap-3 border-t border-slate-100 pt-4">
+                <div className="min-w-0 flex-1">
+                  <h3 className="font-semibold">Show on the Dashboard</h3>
+                  <p className="text-sm text-slate-500">
+                    {on.earningsDashboard
+                      ? "Students also get a What I've Earned link on their Dashboard."
+                      : "Off: students find it only from the button on their profile."}
+                  </p>
+                </div>
+                <Toggle
+                  on={on.earningsDashboard}
+                  label="What I've Earned on the Dashboard"
+                  action={saveFeature}
+                  fields={{ feature: "earningsDashboard" }}
+                />
+              </div>
+              <p className="text-xs text-slate-500">
+                Gross pay before taxes, from approved time sheets and published games at each student&rsquo;s rate. It is an estimate and not the
+                official pay stub. Only students see it, and only their own. Closing a pay period is what releases it; reopening one hides it again.
+                Pay amounts are never written to the activity log.
+              </p>
+            </div>
           )}
         </section>
       )}

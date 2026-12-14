@@ -33,6 +33,8 @@ export type Features = {
   productionBooks: boolean;
   /** What I've Earned (Jake, 2026-12-13): students see their own approved pay once a pay period is closed and confirmed. Off until turned on. */
   earnings: boolean;
+  /** Also a What I've Earned link on students' Dashboard (Jake, 2026-12-14). Off until turned on; the profile button always shows. */
+  earningsDashboard: boolean;
 };
 export const DEFAULT_FEATURES: Features = {
   clockIn: true,
@@ -52,6 +54,7 @@ export const DEFAULT_FEATURES: Features = {
   checklists: false,
   productionBooks: false,
   earnings: false,
+  earningsDashboard: false,
 };
 
 /** The app_settings key for each; the value is "off" when turned off and missing when on. */
@@ -73,6 +76,7 @@ export const FEATURE_KEYS: Record<keyof Features, string> = {
   checklists: "checklistsOn",
   productionBooks: "productionBooksOn",
   earnings: "earningsOn",
+  earningsDashboard: "earningsDashboardOn",
 };
 
 const holder = globalThis as unknown as { __FEATURES?: Features };

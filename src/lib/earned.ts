@@ -45,7 +45,9 @@ export async function earnedFor(
   const unconfirmed = new Set<string>();
   if (features().clockIn && closed.length) {
     const oldest = closed[closed.length - 1].from;
-    for (const p of await punchesBetween(oldest, addDays(closed[0].to, 1), { includeOpen: true })) {
+    // "all": any unconfirmed time sheet in the department holds a period back; "own": only this student's does (Admin settings).
+    const own = rules().earningsCheck === "own";
+    for (const p of await punchesBetween(oldest, addDays(closed[0].to, 1), { includeOpen: true, personId: own ? personId : undefined })) {
       if (!p.clockOut || !p.approvedAt) unconfirmed.add(p.clockIn.slice(0, 10));
     }
   }

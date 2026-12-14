@@ -211,6 +211,7 @@ async function refreshTimePrefs(db: Db) {
         checklists: v[FEATURE_KEYS.checklists] === "on",
         productionBooks: v[FEATURE_KEYS.productionBooks] === "on",
         earnings: v[FEATURE_KEYS.earnings] === "on",
+        earningsDashboard: v[FEATURE_KEYS.earningsDashboard] === "on",
       });
       setRules(parseRules(v));
       prefsState.timePrefsAt = Date.now();

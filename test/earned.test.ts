@@ -84,4 +84,23 @@ describe("What I've Earned", () => {
     await setClosed(null);
     expect((await earned.earnedFor(d.ann.id, "custom", { from: period.from, to: period.to })).periods).toEqual([]);
   });
+
+  it("can check only the student's own time sheets instead, when an administrator picks that", async () => {
+    const rules = await import("@/lib/rules");
+    const ask = { from: period.from, to: period.to };
+    await setClosed(period.to);
+    await punch(d.cal.id, period.from, { approved: false });
+    expect(rules.rules().earningsCheck).toBe("all");
+    expect((await earned.earnedFor(d.ann.id, "custom", ask)).periods).toEqual([]);
+    rules.setRules(rules.parseRules({ [rules.RULE_KEYS.earningsCheck]: "own" }));
+    expect((await earned.earnedFor(d.ann.id, "custom", ask)).totalCents).toBe(3750);
+    // Cal's own unconfirmed sheet still holds Cal's pay back.
+    expect((await earned.earnedFor(d.cal.id, "custom", ask)).periods).toEqual([]);
+    rules.setRules(rules.parseRules({}));
+    await setClosed(null);
+  });
+
+  it("keeps the Dashboard link off until an administrator turns it on", () => {
+    expect(features.DEFAULT_FEATURES.earningsDashboard).toBe(false);
+  });
 });

@@ -32,7 +32,11 @@ export default async function EarnedPage({
 
   return (
     <>
-      <PageHeader title="What I've Earned" plain subtitle="Your approved pay, after each pay period is closed and every time sheet is confirmed." />
+      <PageHeader title="What I've Earned" plain subtitle="Your approved pay, after each pay period is closed and its time sheets are confirmed." />
+      <p role="note" className="mb-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <strong>This is not your official pay stub.</strong> It is an estimate of your gross pay (before taxes and deductions) from your approved time
+        sheets and published games at your pay rates. Your paycheck and pay stub are the official record, and they can differ.
+      </p>
       <SegmentTabs
         label="How to look at your pay"
         items={EARNED_VIEWS.map((v) => ({ href: `/earned?view=${v.id}`, label: v.label, on: v.id === view }))}
@@ -157,8 +161,7 @@ export default async function EarnedPage({
             ))
           )}
           <p className="mb-8 text-xs text-slate-500">
-            This is an estimate from your approved time sheets and published games at your pay rates. Your paycheck and pay stub are the official
-            record. Questions? Ask your administrator.
+            Not your official pay stub: your paycheck and pay stub are the official record. Questions? Ask your administrator.
           </p>
         </>
       )}

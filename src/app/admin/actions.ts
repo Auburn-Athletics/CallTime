@@ -347,6 +347,7 @@ const FEATURE_NAMES: Record<keyof Features, string> = {
   checklists: "Position Checklists",
   productionBooks: "Production Books",
   earnings: "What I've Earned",
+  earningsDashboard: "What I've Earned on the Dashboard",
 };
 
 /** Admin settings: turning a part of the app on or off (src/lib/features.ts). */
@@ -356,7 +357,7 @@ export async function saveFeature(form: FormData) {
   if (!(key in FEATURE_KEYS)) return;
   const on = form.get("on") === "1";
   // Position Checklists, Production Books and What I've Earned start off, so their settings say "on" when on; the others only say "off".
-  const startsOff = key === "checklists" || key === "productionBooks" || key === "earnings";
+  const startsOff = key === "checklists" || key === "productionBooks" || key === "earnings" || key === "earningsDashboard";
   await setSettings({ [FEATURE_KEYS[key]]: startsOff ? (on ? "on" : null) : on ? null : "off" });
   forgetTimePrefs();
   await audit("settings.feature", `Turned ${FEATURE_NAMES[key]} ${on ? "on" : "off"}.`);
@@ -628,6 +629,7 @@ const CHOICE_RULES: Partial<Record<keyof Rules, string>> = {
   pickupApproval: "Pickup approval",
   swapApproval: "Swap approval",
   leaveApproval: "Leave approval",
+  earningsCheck: "What I've Earned opens when",
   sessionDays: "Sign-in length",
   adminSessionDays: "Administrator sign-in length",
   lockAttempts: "Wrong passwords before waiting",

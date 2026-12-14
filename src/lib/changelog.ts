@@ -11,12 +11,12 @@ export const CHANGES: Change[] = [
   {
     date: "2026-12-13",
     for: "employee",
-    text: "What I've Earned: students can see their own approved pay once their department turns it on. Pay for a pay period shows only after it has ended, an administrator has closed it, and every time sheet in it is confirmed. Look at a pay period, a month, the year to date, or pick your own dates. Find it from the button at the top of your profile.",
+    text: "What I've Earned: students can see their own approved pay once their department turns it on. Pay for a pay period shows only after it has ended, an administrator has closed it, and every time sheet in it is confirmed. Look at a pay period, a month, the year to date, or pick your own dates. It is an estimate of gross pay and not your official pay stub. Find it from the button at the top of your profile.",
   },
   {
     date: "2026-12-13",
     for: "admin",
-    text: "What I've Earned is a new switch in Admin settings › Scheduling, off until you turn it on. Once on, students see their own pay for pay periods you've closed on Payroll › Pay Period, but only when every time sheet in that period is confirmed. Reopening a pay period hides it again. Pay amounts are never written to the activity log.",
+    text: "What I've Earned is a new switch in Admin settings › Scheduling, off until you turn it on. Once on, students see their own pay for pay periods you've closed on Payroll › Pay Period, but only when every time sheet in that period is confirmed. Reopening a pay period hides it again. You can switch between needing every time sheet confirmed (the default) and only that student's own, and add a link on students' Dashboards. Pay amounts are never written to the activity log.",
   },
   {
     date: "2026-12-09",
