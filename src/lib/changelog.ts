@@ -10,6 +10,26 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 export const CHANGES: Change[] = [
   {
     date: "2026-12-13",
+    for: "scheduler",
+    text: "New Game: the call time you type is the call time that saves. A call time is changed only when a Call Time Rule matches the positions you checked, and the step now says \"This crew saves with a call time of\" before you save. The Activity log shows the time that saved.",
+  },
+  {
+    date: "2026-12-13",
+    for: "scheduler",
+    text: "Game Day Board and Time Clock now count from the same clock-ins: On the Clock is everyone clocked in (full-time staff and anyone clocked in without a shift too), and Missing matches the Time Clock's Should be clocked in count. A full-time person who is clocked in shows as In.",
+  },
+  {
+    date: "2026-12-13",
+    for: "scheduler",
+    text: "The Publish button's number is now the count Publish opens on, everything unpublished from today on that you may publish, not just the dates on screen.",
+  },
+  {
+    date: "2026-12-13",
+    for: "scheduler",
+    text: "Approve, Decline, No-show, Excused and Undo buttons say what they are doing (Approving…, Marking…) and wait until it is done, and No-show and Excused now confirm with a message. The + on the schedule is bigger and easier to press.",
+  },
+  {
+    date: "2026-12-13",
     for: "employee",
     text: "What I've Earned: students can see their own approved pay once their department turns it on. Pay for a pay period shows only after it has ended, an administrator has closed it, and every time sheet in it is confirmed. Look at a pay period, a month, the year to date, or pick your own dates. It is an estimate of gross pay and not your official pay stub. Find it from the button at the top of your profile.",
   },

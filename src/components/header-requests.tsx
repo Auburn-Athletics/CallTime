@@ -265,24 +265,28 @@ function PickupButtons({
   approve,
   decline,
   pending,
+  approving,
+  declining,
 }: {
   id: number;
   approve: (f: FormData) => void;
   decline: (f: FormData) => void;
   pending: boolean;
+  approving: boolean;
+  declining: boolean;
 }) {
   return (
     <div className="flex shrink-0 gap-2">
       <form action={decline}>
         <input type="hidden" name="id" value={id} />
-        <button className="btn-secondary btn-sm" disabled={pending}>
-          Decline
+        <button className="btn-secondary btn-sm" disabled={pending} aria-busy={declining}>
+          {declining ? "Declining…" : "Decline"}
         </button>
       </form>
       <form action={approve}>
         <input type="hidden" name="id" value={id} />
-        <button className="btn-primary btn-sm" disabled={pending}>
-          Approve
+        <button className="btn-primary btn-sm" disabled={pending} aria-busy={approving}>
+          {approving ? "Approving…" : "Approve"}
         </button>
       </form>
     </div>
@@ -309,11 +313,13 @@ function usePickupActions(done: () => void) {
     approve: (f: FormData) => (setLast("approve"), approve(f)),
     decline: (f: FormData) => (setLast("decline"), decline(f)),
     pending: approving || declining,
+    approving,
+    declining,
   };
 }
 
 function Releases({ releases, done }: { releases: AdminRequests["releases"]; done: () => void }) {
-  const { state, approve, decline, pending } = usePickupActions(done);
+  const { state, approve, decline, pending, approving, declining } = usePickupActions(done);
   return (
     <>
       <Message state={state} />
@@ -354,7 +360,7 @@ function Releases({ releases, done }: { releases: AdminRequests["releases"]; don
                           </p>
                         </div>
                       </div>
-                      <PickupButtons id={q.id} approve={approve} decline={decline} pending={pending} />
+                      <PickupButtons id={q.id} approve={approve} decline={decline} pending={pending} approving={approving} declining={declining} />
                     </li>
                   ))}
                 </ul>
@@ -370,7 +376,7 @@ function Releases({ releases, done }: { releases: AdminRequests["releases"]; don
 }
 
 function OpenRequests({ requests, done }: { requests: AdminRequests["open"]; done: () => void }) {
-  const { state, approve, decline, pending } = usePickupActions(done);
+  const { state, approve, decline, pending, approving, declining } = usePickupActions(done);
   return (
     <>
       <Message state={state} />
@@ -396,7 +402,7 @@ function OpenRequests({ requests, done }: { requests: AdminRequests["open"]; don
                   </p>
                 </div>
               </div>
-              <PickupButtons id={q.id} approve={approve} decline={decline} pending={pending} />
+              <PickupButtons id={q.id} approve={approve} decline={decline} pending={pending} approving={approving} declining={declining} />
             </li>
           ))}
         </ul>
@@ -449,8 +455,8 @@ function Swaps({ swaps, done }: { swaps: AdminRequests["swaps"]; done: () => voi
                 <div className="flex gap-2">
                   <form action={(f) => (setLast("decline"), decline(f))}>
                     <input type="hidden" name="id" value={s.id} />
-                    <button className="btn-secondary btn-sm" disabled={approving || declining}>
-                      Decline
+                    <button className="btn-secondary btn-sm" disabled={approving || declining} aria-busy={declining}>
+                      {declining ? "Declining…" : "Decline"}
                     </button>
                   </form>
                   <form action={(f) => (setLast("approve"), approve(f))}>
@@ -458,9 +464,10 @@ function Swaps({ swaps, done }: { swaps: AdminRequests["swaps"]; done: () => voi
                     <button
                       className="btn-primary btn-sm"
                       disabled={approving || declining || !!s.problem}
+                      aria-busy={approving}
                       title={s.problem ? `Can't approve: ${s.problem}. Decline it, or ask them to pick another trade.` : undefined}
                     >
-                      Approve
+                      {approving ? "Approving…" : "Approve"}
                     </button>
                   </form>
                 </div>
@@ -475,6 +482,8 @@ function Swaps({ swaps, done }: { swaps: AdminRequests["swaps"]; done: () => voi
 
 function LeaveRequests({ leave, done }: { leave: AdminRequests["leave"]; done: () => void }) {
   const router = useRouter();
+  // Which button is working (Dec 13 list, Jake: Approve gave no sign it was working): it says so and every button waits.
+  const [busy, setBusy] = useState<"approve" | "decline" | null>(null);
   // Approve and Decline close the pop-up, refresh the lists and confirm (Nov 27 list, Jake).
   const finish = (text: string) => {
     toast(text);
@@ -500,22 +509,36 @@ function LeaveRequests({ leave, done }: { leave: AdminRequests["leave"]; done: (
             <div className="flex shrink-0 gap-2">
               <form
                 action={async (f) => {
-                  await denyLeave(f);
-                  finish(`Declined ${name(l.person)}'s leave.`);
+                  setBusy("decline");
+                  try {
+                    await denyLeave(f);
+                    finish(`Declined ${name(l.person)}'s leave.`);
+                  } finally {
+                    setBusy(null);
+                  }
                 }}
               >
                 <input type="hidden" name="id" value={l.id} />
-                <button className="btn-secondary btn-sm">Decline</button>
+                <button className="btn-secondary btn-sm" disabled={!!busy} aria-busy={busy === "decline"}>
+                  {busy === "decline" ? "Declining…" : "Decline"}
+                </button>
               </form>
               <form
                 action={async (f) => {
-                  await approveLeave(f);
-                  celebrate("check");
-                  finish(`Approved ${name(l.person)}'s leave.`);
+                  setBusy("approve");
+                  try {
+                    await approveLeave(f);
+                    celebrate("check");
+                    finish(`Approved ${name(l.person)}'s leave.`);
+                  } finally {
+                    setBusy(null);
+                  }
                 }}
               >
                 <input type="hidden" name="id" value={l.id} />
-                <button className="btn-primary btn-sm">Approve</button>
+                <button className="btn-primary btn-sm" disabled={!!busy} aria-busy={busy === "approve"}>
+                  {busy === "approve" ? "Approving…" : "Approve"}
+                </button>
               </form>
             </div>
           </div>

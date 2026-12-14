@@ -4,6 +4,7 @@ import { SportIcon } from "@/components/sport-icon";
 import { MiniCalendar } from "@/components/mini-calendar";
 import { PersonSearch } from "@/components/person-search";
 import { ScheduleTools } from "@/components/schedule-tools";
+import { unpublishedAheadCount } from "./tools-actions";
 import { ShowFilter } from "@/components/show-filter";
 import { allows, parseFilter, type ScheduleFilter } from "@/lib/schedule-filter";
 import { byShowType, EmployeeView, ListView, PositionView, ShowTypeHeading } from "./crew-views";
@@ -26,7 +27,7 @@ import { addDays, dateLocale, dayKey, formatDay, formatShortDay, formatTime, toD
 import { Suspense } from "react";
 import { PhoneDefaultView } from "./phone-view";
 import { isClockInType, isStaffShiftType } from "@/lib/positions";
-import { can, canManageGames, canSchedule, isAdmin, publishCheck, requirePage, staffShiftCheck } from "@/lib/permissions";
+import { can, canManageGames, canSchedule, isAdmin, requirePage, staffShiftCheck } from "@/lib/permissions";
 
 export const metadata = { title: "Schedule" };
 
@@ -114,7 +115,6 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   const canPick = (showTypeId: number | null, positionId: number) => canSchedule(viewer, showTypeId, positionId);
   // A scheduler only sees Publish when something in view is theirs to publish, and it says what (walkthrough,
   // 2026-11-13): before, every scheduler saw Publish and most of it was an administrator's job.
-  const mayPublish = await publishCheck(viewer);
   const limitedPublisher = !isAdmin(viewer) && !viewer.powers.has("publish");
   const search = await searchParams;
   // Positions is the default view (Jake, 2026-10-13).
@@ -211,7 +211,8 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   // Bulk Edit (Jake, 2026-11-26): the Positions and Employees views can check shifts and change them together.
   // Full-Time Staff's Edit works on Training and Clock-In shifts only (Dec 1 list, Jake); null = no limit.
   const mayEdit = await staffShiftCheck(viewer);
-  const unpublishedMine = allEvents.reduce((n, e) => n + e.shifts.filter((s) => !s.publishedAt && mayPublish(e.showTypeId, s.positionId)).length, 0);
+  // The Publish badge counts what the Publish dialog opens on (everything unpublished from today on), not just the dates in view.
+  const unpublishedAhead = await unpublishedAheadCount();
   const editableShiftIds = isAdmin(viewer) ? null : allEvents.filter((e) => mayEdit(e.showTypeId)).flatMap((e) => e.shifts.map((s) => s.id));
   const bulkPositions = crew ? crew[0].filter((p) => showTypes.some((t) => canPick(t.id, p.id))) : [];
   return (
@@ -263,12 +264,12 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
               from={from}
               to={to}
               showTypes={showTypes.map(({ id, name, color }) => ({ id, name, color }))}
-              unpublished={unpublishedMine}
+              unpublished={unpublishedAhead}
               canDelete={isAdmin(viewer)}
               canCopyImport={isAdmin(viewer)}
               // Schedulers open it when they have something unpublished that they may publish (Dec 7 list, Jake:
               // the Ready to Publish request is gone; full-time staff publish trainings and Office Hours themselves).
-              canPublish={!limitedPublisher || unpublishedMine > 0}
+              canPublish={!limitedPublisher || unpublishedAhead > 0}
               exportQuery={new URLSearchParams(
                 Object.entries({ from, to, f: search.f, person: focus ? String(focus.id) : undefined }).filter((e): e is [string, string] => !!e[1]),
               ).toString()}

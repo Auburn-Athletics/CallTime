@@ -119,7 +119,7 @@ await test("administrator takes a break and clocks back in", desktop, async (pag
 await test("schedule opens the crew picker and the publish box", desktop, async (page) => {
   await signIn(page, "Administrator");
   await opens(page, "/schedule", /schedule/i);
-  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  await page.getByRole("button", { name: /^Publish( \d+)?$/ }).click();
   await page.getByRole("dialog", { name: /publish schedule/i }).waitFor();
   await accessible(page, "publish box");
   await page.keyboard.press("Escape");

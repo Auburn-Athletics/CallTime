@@ -1,10 +1,12 @@
 import { features } from "@/lib/features";
 import { clocksIn } from "@/lib/employee-types";
+import { clockContext, clockStatus, shouldBeClockedIn, type ClockStatus } from "@/lib/clock-status";
 import { hoursMinutesText } from "@/lib/duration";
 import Link from "next/link";
 import { clockForPerson } from "@/app/actions";
 import { PunchForm } from "../punch-form";
-import { AttendanceActions, ATTENDANCE_TEXT } from "@/components/attendance";
+import { AttendanceActions } from "@/components/attendance";
+import { ATTENDANCE_TEXT } from "@/lib/attendance-text";
 import { LiveRefresh } from "@/components/live-refresh";
 import { Empty, Tally } from "@/components/ui";
 import { listEvents, listPeople, listShowTypes, punchesFor, minutesLate } from "@/lib/data";
@@ -14,7 +16,7 @@ import { FullScreenButton } from "./full-screen";
 
 export const metadata = { title: "Game Day Board" };
 
-type Status = "salaried" | "in" | "out" | "late-missing" | "due" | "running-late" | "no_show" | "excused" | "open";
+type Status = ClockStatus;
 
 /**
  * The Game Day Board (Jake, 2026-11-13): today's games on one live screen for the control room. Each crew
@@ -35,7 +37,8 @@ export default async function GameDayBoardPage({ searchParams }: { searchParams:
   // Full-time staff see phone numbers unless an administrator turned that off (Full-Time Staff Access, Dec 7).
   const phoneOf = new Map(manage || features().boardPhones ? people.map((p) => [p.id, p.phone]) : []);
   const typeName = new Map(types.map((t) => [t.id, t.name]));
-  const punchOf = new Map(punches.filter((p) => p.shiftId).map((p) => [p.shiftId!, p]));
+  // The same clock-in data and status rules as the Time Clock page (src/lib/clock-status.ts).
+  const ctx = clockContext(punches, fullTime);
   // Games still to come or under way, unless "Show finished games" is on.
   const shown = games.filter((g) => all || g.endsAt > now);
 
@@ -44,22 +47,8 @@ export default async function GameDayBoardPage({ searchParams }: { searchParams:
     crew: g.shifts
       .filter((s) => s.status !== "declined")
       .map((s) => {
-        const punch = punchOf.get(s.id);
-        const status: Status = !s.personId
-          ? "open"
-          : fullTime.has(s.personId)
-            ? "salaried"
-            : s.attendance
-              ? s.attendance
-              : punch
-                ? punch.clockOut
-                  ? "out"
-                  : "in"
-                : s.runningLateMinutes && s.runningLateAt
-                  ? "running-late"
-                  : s.startsAt <= now
-                    ? "late-missing"
-                    : "due";
+        const punch = ctx.punchOf.get(s.id);
+        const status = clockStatus(s, ctx, now);
         // When they said they'd get there (Running Late, Jake 2026-11-17).
         const eta =
           s.runningLateMinutes && s.runningLateAt
@@ -68,8 +57,16 @@ export default async function GameDayBoardPage({ searchParams }: { searchParams:
         return { shift: s, punch, status, eta, late: punch ? minutesLate(punch.shiftStart, punch.clockIn) : 0 };
       }),
   }));
-  const crew = rows.flatMap((r) => r.crew).filter((c) => c.status !== "open" && c.status !== "salaried");
+  // The tiles count all of today's games (finished ones too), as the Time Clock does, not just the ones listed below.
+  const crew = games
+    .flatMap((g) => g.shifts.filter((s) => s.status !== "declined").map((s) => ({ shift: s, status: clockStatus(s, ctx, now) })))
+    .filter((c) => c.status !== "open" && c.status !== "salaried");
   const count = (...s: Status[]) => crew.filter((c) => s.includes(c.status)).length;
+  // On the Clock is everyone with an open clock-in today, as on the Time Clock (full-time staff and anyone clocked in with no shift included).
+  const onClock = punches.filter((p) => !p.clockOut).length;
+  // Missing is the Time Clock's "Should be clocked in" list: started, no clock-in, running late included.
+  const missing = crew.filter((c) => shouldBeClockedIn(c.status, c.shift, now)).length;
+  const stillDue = crew.filter((c) => (c.status === "due" || c.status === "running-late") && !shouldBeClockedIn(c.status, c.shift, now)).length;
 
   return (
     <div id="game-day-board" className="overflow-auto rounded-2xl bg-[#0b1220] p-4 text-[#f1f5f9] sm:p-6">
@@ -93,9 +90,9 @@ export default async function GameDayBoardPage({ searchParams }: { searchParams:
       </div>
 
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <BoardTile label="On the Clock" value={count("in")} tone="text-emerald-300" />
-        <BoardTile label="Missing" value={count("late-missing")} tone={count("late-missing") ? "text-red-300" : "text-white"} />
-        <BoardTile label="Still Due" value={count("due", "running-late")} tone="text-amber-300" />
+        <BoardTile label="On the Clock" value={onClock} tone="text-emerald-300" />
+        <BoardTile label="Missing" value={missing} tone={missing ? "text-red-300" : "text-white"} />
+        <BoardTile label="Still Due" value={stillDue} tone="text-amber-300" />
         <BoardTile label="No-Shows" value={count("no_show")} tone={count("no_show") ? "text-red-300" : "text-white"} />
       </div>
 

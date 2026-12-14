@@ -1019,7 +1019,7 @@ export function ScheduleTools({
           {unpublished > 0 && (
             <span
               className="ml-1.5 rounded-full bg-accent px-1.5 text-xs font-semibold text-white"
-              title={`${unpublished} unpublished shifts in view`}
+              title={`${unpublished} unpublished ${unpublished === 1 ? "shift" : "shifts"}, the ones the Publish window opens on`}
             >
               {unpublished}
             </span>
