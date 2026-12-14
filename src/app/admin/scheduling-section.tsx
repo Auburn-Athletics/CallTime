@@ -309,6 +309,22 @@ export async function Scheduling({ meId, group }: { meId: number; group: AdminGr
         </section>
       )}
 
+      {show("earnings") && (
+        <section id="earnings" className="card mb-6 scroll-mt-4 p-5">
+          <FeatureHeader feature="earnings" on={on.earnings} title="What I've Earned">
+            {on.earnings
+              ? "Students see their own approved pay on What I've Earned, but only for a pay period that has ended, been closed on Payroll › Pay Period, and has every time sheet confirmed. They pick a pay period, a month, the year to date, or their own dates."
+              : "Off: students see no pay anywhere. Turn it on when you're ready for students to see what they earned."}
+          </FeatureHeader>
+          {on.earnings && (
+            <p className="mt-3 text-xs text-slate-500">
+              Gross pay before taxes, from approved time sheets and published games at each student&rsquo;s rate. Only students see it, and only their
+              own. Closing a pay period is what releases it; reopening one hides it again. Pay amounts are never written to the activity log.
+            </p>
+          )}
+        </section>
+      )}
+
       {show("swaps") && (
         <section id="swaps" className="card mb-6 scroll-mt-4 p-5">
           <FeatureHeader feature="swaps" on={on.swaps} title="Shift Swaps">

@@ -346,6 +346,7 @@ const FEATURE_NAMES: Record<keyof Features, string> = {
   boardPhones: "Phone Numbers on the Game Day Board",
   checklists: "Position Checklists",
   productionBooks: "Production Books",
+  earnings: "What I've Earned",
 };
 
 /** Admin settings: turning a part of the app on or off (src/lib/features.ts). */
@@ -354,8 +355,8 @@ export async function saveFeature(form: FormData) {
   const key = String(form.get("feature")) as keyof Features;
   if (!(key in FEATURE_KEYS)) return;
   const on = form.get("on") === "1";
-  // Position Checklists and Production Books start off, so their settings say "on" when on; the others only say "off".
-  const startsOff = key === "checklists" || key === "productionBooks";
+  // Position Checklists, Production Books and What I've Earned start off, so their settings say "on" when on; the others only say "off".
+  const startsOff = key === "checklists" || key === "productionBooks" || key === "earnings";
   await setSettings({ [FEATURE_KEYS[key]]: startsOff ? (on ? "on" : null) : on ? null : "off" });
   forgetTimePrefs();
   await audit("settings.feature", `Turned ${FEATURE_NAMES[key]} ${on ? "on" : "off"}.`);

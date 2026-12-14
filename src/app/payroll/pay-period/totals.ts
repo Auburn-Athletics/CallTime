@@ -98,11 +98,11 @@ export type OwnUnits = { hours: number; pay: number; units: number; adjustedUnit
  * Show Types, Jake 2026-10-19: Auburn's WEP-AV) are added up separately, each
  * with its own units and adjusted units.
  */
-export async function periodTotals(from: string, end: string) {
+export async function periodTotals(from: string, end: string, only?: { personId?: number }) {
   const clockIn = features().clockIn;
   const [scheduled, punches, rateOf, staff, types] = await Promise.all([
-    scheduledHours(from, end),
-    clockIn ? punchesBetween(from, end, { finishedOnly: true, approved: true }) : [],
+    scheduledHours(from, end, only?.personId),
+    clockIn ? punchesBetween(from, end, { finishedOnly: true, approved: true, personId: only?.personId }) : [],
     payRateLookup(),
     listPeople({ includeInactive: true }),
     listShowTypes(),
@@ -217,7 +217,7 @@ export async function periodTotals(from: string, end: string) {
   // the pay period it ends in and counts all of its days, even ones in the period before, so a week split across two
   // periods is counted once, whole. Informational: whether overtime is paid, and how, is HR's policy, so pay amounts
   // above aren't changed.
-  const weekPunches = clockIn ? await punchesBetween(weekStart(from), end, { finishedOnly: true, approved: true }) : [];
+  const weekPunches = clockIn ? await punchesBetween(weekStart(from), end, { finishedOnly: true, approved: true, personId: only?.personId }) : [];
   for (const w of hoursOver40(weekPunches, "")) {
     if (addDays(w.week, 6) >= end) continue; // ends in the next period: counted there
     const t = people.get(w.personId);

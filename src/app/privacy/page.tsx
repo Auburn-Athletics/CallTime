@@ -28,7 +28,8 @@ export default async function PrivacyPage() {
         <li>
           <strong>Your profile:</strong> name, email, phone number, employee type, and a profile picture so crews can recognize each other. Students
           also give a Banner ID (for payroll) and an expected graduation term. A birthday is optional, and only its month and day are asked for and
-          kept, never the year. Only administrators and people your department gives the Payroll role see your Banner ID and pay.
+          kept, never the year. Only administrators and people your department gives the Payroll role see your Banner ID and everyone&rsquo;s pay. If
+          your department turns on What I&rsquo;ve Earned, you (and only you) can see your own approved pay there.
         </li>
         <li>
           <strong>Work information your department adds:</strong> the positions and show types you&rsquo;re approved for, pay rates, weekly hour
@@ -112,9 +113,10 @@ export default async function PrivacyPage() {
       <ul>
         <li>
           <strong>Inside your department:</strong> administrators and full-time staff see what they need to staff games. Your Banner ID and pay are
-          seen only by administrators and people with the Payroll role. Coworkers on your shifts see your name, photo, position and shift times on
-          crew lists and the schedule. To help with questions, an administrator can see a read-only copy of your Dashboard as it looks to you (See
-          What They See); they can&rsquo;t do anything as you, and each look is logged.
+          seen only by administrators and people with the Payroll role, and by you: if your department turns on What I&rsquo;ve Earned, students see
+          their own pay there once a pay period is closed and its time sheets are confirmed. Coworkers on your shifts see your name, photo, position
+          and shift times on crew lists and the schedule. To help with questions, an administrator can see a read-only copy of your Dashboard as it
+          looks to you (See What They See); they can&rsquo;t do anything as you, and each look is logged.
         </li>
         <li>
           <strong>Birthdays, only if you turn on Show My Birthday on your Profile:</strong> it is off unless you turn it on. When it&rsquo;s on,
