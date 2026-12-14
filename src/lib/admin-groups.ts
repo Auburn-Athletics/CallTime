@@ -31,6 +31,12 @@ export const ADMIN_GROUPS: Record<string, AdminGroup[]> = {
       cards: ["availability-tab", "availability-due", "leave-tab"],
     },
     {
+      id: "earnings",
+      label: "What I've Earned",
+      about: "Whether students can see their own approved pay once a pay period is closed and confirmed.",
+      cards: ["earnings"],
+    },
+    {
       id: "permissions",
       label: "Permissions",
       about: "Full-Time Staff Publishing, Alerts and Access, Roles, and who has which role.",

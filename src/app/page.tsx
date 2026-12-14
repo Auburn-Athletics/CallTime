@@ -21,6 +21,7 @@ import { ShowAtAGlance } from "@/components/show-at-a-glance";
 import { ProductionBookCard } from "@/app/production-book-card";
 import { glanceForShifts } from "@/lib/production-books";
 import { checklistsForShifts } from "@/lib/checklists";
+import { seesEarned } from "@/lib/earned";
 import { ShiftMore } from "@/components/shift-more";
 import { gameShiftDetails, listShiftDetailTemplates, shiftDetailsFor } from "@/lib/shift-details";
 import { sportOf } from "@/lib/matchup-sports";
@@ -815,6 +816,16 @@ async function EmployeeHome({
           </span>
           <span>Add the times you can&rsquo;t work, or skip it if you can work any time.</span>
           <span className="font-semibold underline underline-offset-2">Open Availability ›</span>
+        </Link>
+      )}
+      {features().earningsDashboard && seesEarned(me) && (
+        <Link
+          href="/earned"
+          className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm hover:bg-slate-50"
+        >
+          <span className="font-semibold">What I&rsquo;ve Earned</span>
+          <span className="text-slate-600">Your approved pay for closed pay periods. Not your official pay stub.</span>
+          <span className="font-semibold underline underline-offset-2">Open ›</span>
         </Link>
       )}
       <SwapRequests items={swaps} />

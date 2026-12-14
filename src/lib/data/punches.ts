@@ -242,7 +242,7 @@ export type ScheduledRow = {
  * Every shift with someone in it that starts in [fromDay, toDay), across all
  * show types and positions. Declined shifts aren't counted.
  */
-export async function scheduledHours(fromDay: string, toDay: string): Promise<ScheduledRow[]> {
+export async function scheduledHours(fromDay: string, toDay: string, personId?: number): Promise<ScheduledRow[]> {
   const db = await getDb();
   const rows = await db
     .select({
@@ -275,6 +275,7 @@ export async function scheduledHours(fromDay: string, toDay: string): Promise<Sc
         lt(shifts.startsAt, `${toDay} 00:00:00`),
         // A no-show or excused shift wasn't worked, so it isn't paid or counted (Jake, 2026-11-13).
         isNull(shifts.attendance),
+        personId ? eq(shifts.personId, personId) : undefined,
         await inDepartment(events.departmentId),
       ),
     )

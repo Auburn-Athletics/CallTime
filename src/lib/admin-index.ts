@@ -88,6 +88,12 @@ const ENTRIES: SettingEntry[] = [
     href: A("scheduling", "pickups"),
     words: "release pick up open shifts approval automatic hours before call time cutoff window",
   },
+  {
+    title: "What I've Earned",
+    where: "Admin settings › Scheduling",
+    href: A("scheduling", "earnings"),
+    words: "student pay earnings paycheck payroll see own pay closed pay period timesheets confirmed per employee dashboard link",
+  },
   { title: "Shift Swaps", where: "Admin settings › Scheduling", href: A("scheduling", "swaps"), words: "trade swap coworker approval days ahead" },
   { title: "Crew Picker", where: "Admin settings › Scheduling", href: A("scheduling", "crew-picker"), words: "come late near limit warning" },
   {
