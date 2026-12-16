@@ -5,6 +5,8 @@ assignments, staff approvals, and hours for payroll. Built as a responsive web
 app that installs to an iPhone or Android home screen; App Store and Google
 Play builds come later from the same code.
 
+_Repository home: Auburn-Athletics/CallTime._
+
 ## Run it locally
 
 ```bash
