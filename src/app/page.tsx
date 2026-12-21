@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { deleteDocument, updateDashboard, uploadDocument } from "@/app/actions";
 import { ClockCard } from "@/components/clock-card";
+import { ForgotClockOut } from "@/components/forgot-clock-out";
 import { ConfirmButton } from "@/components/confirm-button";
 import { OpenShifts, ReleasedShiftBoard } from "@/components/open-shifts";
 import { Polls } from "@/components/polls";
@@ -52,6 +53,7 @@ import {
   listPositions,
   listShowTypes,
   markShiftsSeen,
+  myRecentPunches,
   openShiftsFor,
   type OpenShiftOffer,
   openShiftsSoon,
@@ -781,6 +783,7 @@ async function EmployeeHome({
   const glances = preview ? new Map() : await glanceForShifts(shifts, me.id);
   const glanceOf = (s: (typeof shifts)[number]) => (glances.get(s.id) ? <ShowAtAGlance data={glances.get(s.id)!} label={s.title} /> : null);
   const now = nowLocal();
+  const recentPunches = features().clockIn && !preview ? await myRecentPunches(me.id, day) : [];
   // Their next shift that isn't over, as a credential at the top (Jake, 2026-11-02).
   const next = all.find((s) => s.endsAt > now);
   // Game-day help (Jake, 2026-11-17): from 3 hours before their shift until they clock in for it.
@@ -811,6 +814,8 @@ async function EmployeeHome({
           <div className={clock.open || clock.shift?.canClockIn ? "-order-1 md:order-none" : ""}>
             {/* Running Late sits in the clock card, beside Clock In (Jake, 2026-11-26). */}
             <ClockCard state={clock} extra={runningLate || undefined} />
+            {/* Forgot to Clock Out: a request for an administrator to set the time they left (walkthrough build, Dec 21). */}
+            {!preview && <ForgotClockOut punches={recentPunches} now={now} />}
           </div>
         )}
       </div>

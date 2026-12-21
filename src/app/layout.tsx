@@ -3,7 +3,7 @@ import { accessAttrs, hasSavedAccess, parseAccess } from "@/lib/accessibility";
 import type { Metadata, Viewport } from "next";
 import { AccountMenu } from "@/components/account-menu";
 import { Nav } from "@/components/nav";
-import { adminRequests, clockOutsWaiting, hasUpcomingShifts, listPeople, openPunch, unreadNotifications } from "@/lib/data";
+import { adminRequests, clockOutsWaiting, hasUpcomingShifts, listPeople, openCorrectionCount, openPunch, unreadNotifications } from "@/lib/data";
 import { LegalFooter } from "@/components/legal";
 import { SortableTables } from "@/components/sortable-tables";
 import { OfflineSaver } from "@/components/offline-saver";
@@ -72,12 +72,13 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const timeClock = can(me, "timeClock");
   const shiftAsks = can(me, "requests");
   const leaveAsks = can(me, "leave") && features().leave;
-  const [waitingPunches, all, pendingProfiles, unread] = await Promise.all([
+  const [waitingPunches, all, pendingProfiles, unread, clockOutAsks] = await Promise.all([
     timeClock && clockIn ? clockOutsWaiting() : [],
     shiftAsks || leaveAsks ? adminRequests(nowLocal()) : null,
     admin ? listPeople({ pendingOnly: true }).then((p) => p.length) : 0,
     // The Notifications inbox's count, beside the account menu (Nov 27 list, Jake).
     me ? unreadNotifications(me.id) : 0,
+    timeClock && clockIn ? openCorrectionCount() : 0,
   ]);
   // Schedulers and administrators who work shifts too get My Schedule, with Release and Swap (Jake, 2026-11-26).
   const myShifts = !!me && me.role !== "employee" && (await hasUpcomingShifts(me.id, nowLocal().slice(0, 10)));
@@ -90,6 +91,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const timeSheetsHref = `/time-clock/manage?status=unapproved&from=${oldest}`;
   const requestLinks = [
     ...(waiting ? [{ label: "Time Sheets to Approve", count: waiting, href: timeSheetsHref }] : []),
+    ...(clockOutAsks ? [{ label: "Clock-Out Requests", count: clockOutAsks, href: "/time-clock/requests" }] : []),
     ...(pendingProfiles ? [{ label: "New Profiles", count: pendingProfiles, href: "/staff?list=pending" }] : []),
   ];
   // Anyone but an administrator sees only the releases, pickups and swaps in the show types and positions they schedule.

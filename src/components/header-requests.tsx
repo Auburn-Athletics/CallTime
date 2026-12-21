@@ -188,6 +188,7 @@ function HeaderButton({
 /** Each kind's short name beside the Requests count. */
 const SHORT: Record<string, string> = {
   "Time Sheets to Approve": "time sheets",
+  "Clock-Out Requests": "clock-out requests",
   "New Profiles": "new profiles",
   "Shift Releases": "releases",
   "Open Shift Requests": "pickups",
