@@ -36,7 +36,12 @@ export async function requestClockOutFix(_prev: Result, form: FormData): Promise
   const when = DATETIME.safeParse(String(form.get("clockOut") ?? ""));
   if (!punchId.success) return { error: "Pick the clock-in you forgot to end." };
   if (!when.success) return { error: "Enter the time you actually left, as a date and time." };
-  const note = z.string().trim().max(500).safeParse(String(form.get("note") ?? "")).data || null;
+  const note =
+    z
+      .string()
+      .trim()
+      .max(500)
+      .safeParse(String(form.get("note") ?? "")).data || null;
   const clockOut = fromInputValue(when.data);
   const db = await getDb();
   const [punch] = await db
@@ -79,9 +84,13 @@ export async function approveCorrection(form: FormData): Promise<Result> {
   const through = await lockedThrough(punch.departmentId);
   if (isLocked(punch.clockIn, through) || isLocked(c.clockOutAt, through)) return { error: lockedMessage(through!) };
   const result = await withPunchLock(punch.personId, async (tx) => {
-    if (await overlappingPunch(tx, { personId: punch.personId, clockIn: punch.clockIn, clockOut: c.clockOutAt, exceptId: punch.id })) return "overlap";
+    if (await overlappingPunch(tx, { personId: punch.personId, clockIn: punch.clockIn, clockOut: c.clockOutAt, exceptId: punch.id }))
+      return "overlap";
     // The offset recorded for a live clock-out is dropped: this time was typed, so it reads the first pass of a repeated hour.
-    await tx.update(timePunches).set({ clockOut: c.clockOutAt, clockOutOffset: null, breakStartedAt: null, approvedAt: null }).where(eq(timePunches.id, punch.id));
+    await tx
+      .update(timePunches)
+      .set({ clockOut: c.clockOutAt, clockOutOffset: null, breakStartedAt: null, approvedAt: null })
+      .where(eq(timePunches.id, punch.id));
     await tx.update(timeCorrections).set({ status: "approved", decidedById: me.id, decidedAt: nowLocal() }).where(eq(timeCorrections.id, c.id));
     return "ok";
   });

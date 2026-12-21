@@ -10,7 +10,7 @@ import {
   savedCrewList,
   shiftWholeGame,
   suggestCrew,
-  useSavedCrew,
+  applySavedCrew,
   type SavedCrewRow,
   type Suggestion,
 } from "@/app/actions";
@@ -53,7 +53,11 @@ export function SuggestCrew({ eventId, label }: { eventId: number; label?: strin
       <button type="button" className="btn-secondary" onClick={open}>
         Suggest Crew{label ? ` (${label})` : ""}
       </button>
-      <dialog ref={dialog} aria-labelledby={`suggest-${eventId}`} className="w-[min(36rem,calc(100vw-2rem))] rounded-2xl p-0 backdrop:bg-black/50">
+      <dialog
+        ref={dialog}
+        aria-labelledby={`suggest-${eventId}`}
+        className="w-[min(36rem,calc(100vw-2rem))] m-auto rounded-xl p-0 text-slate-900 shadow-xl backdrop:bg-black/50"
+      >
         <div className="p-5">
           <h2 id={`suggest-${eventId}`} className="text-lg font-semibold">
             Suggested Crew
@@ -152,7 +156,7 @@ export function SavedCrews({ eventId, label }: { eventId: number; label?: string
                     className="flex min-w-0 flex-1 items-baseline justify-between gap-3 rounded-md px-2 py-2 text-left hover:bg-slate-50"
                     onClick={() =>
                       start(async () => {
-                        const r = await useSavedCrew(eventId, c.id);
+                        const r = await applySavedCrew(eventId, c.id);
                         setOpen(false);
                         router.refresh();
                         say(r);
@@ -227,7 +231,11 @@ export function ChangeGameTimes({ eventId, startsAt }: { eventId: number; starts
       <button type="button" className="btn-secondary" onClick={() => dialog.current?.showModal()}>
         Change Game Time
       </button>
-      <dialog ref={dialog} aria-labelledby={`times-${eventId}`} className="w-[min(30rem,calc(100vw-2rem))] rounded-2xl p-0 backdrop:bg-black/50">
+      <dialog
+        ref={dialog}
+        aria-labelledby={`times-${eventId}`}
+        className="w-[min(30rem,calc(100vw-2rem))] m-auto rounded-xl p-0 text-slate-900 shadow-xl backdrop:bg-black/50"
+      >
         <form
           className="p-5"
           onSubmit={(e) => {

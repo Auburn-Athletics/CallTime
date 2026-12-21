@@ -31,7 +31,11 @@ export function DownloadButtons({ qs, warnings }: { qs: string; warnings: Downlo
           Download CSV
         </a>
       </div>
-      <dialog ref={dialog} aria-labelledby="download-warning" className="w-[min(32rem,calc(100vw-2rem))] rounded-2xl p-0 backdrop:bg-black/50">
+      <dialog
+        ref={dialog}
+        aria-labelledby="download-warning"
+        className="w-[min(32rem,calc(100vw-2rem))] m-auto rounded-xl p-0 text-slate-900 shadow-xl backdrop:bg-black/50"
+      >
         <div className="p-5">
           <h2 id="download-warning" className="text-lg font-semibold">
             Not Ready for Payroll
@@ -49,7 +53,7 @@ export function DownloadButtons({ qs, warnings }: { qs: string; warnings: Downlo
           </ul>
           <p className="text-sm text-slate-600">You can still download it. Fixing these first means no corrected file later.</p>
           <div className="mt-4 flex flex-wrap justify-end gap-2">
-            <button type="button" className="btn-primary" autoFocus onClick={() => dialog.current?.close()}>
+            <button type="button" className="btn-primary" onClick={() => dialog.current?.close()}>
               Go Fix Them
             </button>
             <a href={href} onClick={() => dialog.current?.close()} className="btn-secondary">

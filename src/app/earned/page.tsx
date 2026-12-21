@@ -44,41 +44,41 @@ export default async function EarnedPage({
 
       {/* Nothing closed yet: no empty Pay Period list to pick from (walkthrough, Dec 21); the note below says why. */}
       {!(view === "period" && readyChoices.length === 0) && (
-      <form method="get" action="/earned" className="card mb-6 flex flex-wrap items-end gap-3 p-4">
-        <input type="hidden" name="view" value={view} />
-        {view === "period" && (
-          <label className="text-sm">
-            <span className="mb-1 block font-medium">Pay Period</span>
-            <select name="start" className="input w-auto" defaultValue={earned.range?.from ?? ""}>
-              {readyChoices.map((c) => (
-                <option key={c.from} value={c.from}>
-                  {span(c.from, c.to)}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        {view === "month" && (
-          <label className="text-sm">
-            <span className="mb-1 block font-medium">Month</span>
-            <input type="month" name="month" className="input w-auto" max={now.slice(0, 7)} defaultValue={ask.month ?? now.slice(0, 7)} />
-          </label>
-        )}
-        {view === "custom" && (
-          <>
+        <form method="get" action="/earned" className="card mb-6 flex flex-wrap items-end gap-3 p-4">
+          <input type="hidden" name="view" value={view} />
+          {view === "period" && (
             <label className="text-sm">
-              <span className="mb-1 block font-medium">From</span>
-              <input type="date" name="from" className="input w-auto" max={now} defaultValue={ask.from ?? ""} required />
+              <span className="mb-1 block font-medium">Pay Period</span>
+              <select name="start" className="input w-auto" defaultValue={earned.range?.from ?? ""}>
+                {readyChoices.map((c) => (
+                  <option key={c.from} value={c.from}>
+                    {span(c.from, c.to)}
+                  </option>
+                ))}
+              </select>
             </label>
+          )}
+          {view === "month" && (
             <label className="text-sm">
-              <span className="mb-1 block font-medium">To</span>
-              <input type="date" name="to" className="input w-auto" max={now} defaultValue={ask.to ?? ""} required />
+              <span className="mb-1 block font-medium">Month</span>
+              <input type="month" name="month" className="input w-auto" max={now.slice(0, 7)} defaultValue={ask.month ?? now.slice(0, 7)} />
             </label>
-          </>
-        )}
-        {view === "ytd" && <p className="text-sm text-slate-600">January 1 through today.</p>}
-        {view !== "ytd" && <button className="btn-primary btn-sm">Show</button>}
-      </form>
+          )}
+          {view === "custom" && (
+            <>
+              <label className="text-sm">
+                <span className="mb-1 block font-medium">From</span>
+                <input type="date" name="from" className="input w-auto" max={now} defaultValue={ask.from ?? ""} required />
+              </label>
+              <label className="text-sm">
+                <span className="mb-1 block font-medium">To</span>
+                <input type="date" name="to" className="input w-auto" max={now} defaultValue={ask.to ?? ""} required />
+              </label>
+            </>
+          )}
+          {view === "ytd" && <p className="text-sm text-slate-600">January 1 through today.</p>}
+          {view !== "ytd" && <button className="btn-primary btn-sm">Show</button>}
+        </form>
       )}
 
       {view === "custom" && !earned.range ? (

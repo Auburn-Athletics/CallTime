@@ -16,8 +16,8 @@ export default async function ClockOutRequestsPage() {
   return (
     <>
       <p className="mb-4 text-sm text-slate-600">
-        Employees who forgot to clock out ask for the time they left. Approving sets the clock-out on their time sheet. Then approve the time sheet
-        as usual.
+        Employees who forgot to clock out ask for the time they left. Approving sets the clock-out on their time sheet. Then approve the time sheet as
+        usual.
       </p>
       {list.length === 0 ? (
         <Empty>No clock-out requests waiting.</Empty>

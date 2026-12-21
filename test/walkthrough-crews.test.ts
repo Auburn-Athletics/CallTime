@@ -28,7 +28,7 @@ describe("Saved Crews", () => {
     const first = await game("Soccer vs. A", "2027-04-01");
     await d.db.update(d.s.shifts).set({ personId: d.ann.id, status: "confirmed" }).where(eq(d.s.shifts.id, first.spots[0].id));
     await d.db.update(d.s.shifts).set({ personId: d.ben.id, status: "confirmed" }).where(eq(d.s.shifts.id, first.spots[1].id));
-    const { saveCrewAs, savedCrewList, useSavedCrew, deleteSavedCrew } = await import("@/app/actions/crews");
+    const { saveCrewAs, savedCrewList, applySavedCrew, deleteSavedCrew } = await import("@/app/actions/crews");
     await signInAs(d.admin.id);
     expect((await saveCrewAs(first.event.id, "  ")).error).toBeTruthy();
     expect((await saveCrewAs(first.event.id, "Spring Soccer")).ok).toMatch(/Saved/);
@@ -37,7 +37,7 @@ describe("Saved Crews", () => {
     const list = await savedCrewList(next.event.id);
     expect(list).toHaveLength(1);
     expect(list[0]).toMatchObject({ name: "Spring Soccer", people: 2 });
-    const r = await useSavedCrew(next.event.id, list[0].id);
+    const r = await applySavedCrew(next.event.id, list[0].id);
     expect(r.ok).toMatch(/Added 1 person/);
     const rows = await d.db.select().from(d.s.shifts).where(eq(d.s.shifts.eventId, next.event.id));
     expect(rows.map((s) => s.personId).filter(Boolean)).toEqual([d.ann.id]);

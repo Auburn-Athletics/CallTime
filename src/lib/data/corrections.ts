@@ -19,7 +19,9 @@ export async function myRecentPunches(personId: number, day: string): Promise<My
       clockIn: timePunches.clockIn,
       clockOut: timePunches.clockOut,
       title: events.title,
-      requested: sql<string | null>`(select c.clock_out_at from time_corrections c where c.punch_id = ${timePunches.id} and c.status = 'open' limit 1)`,
+      requested: sql<
+        string | null
+      >`(select c.clock_out_at from time_corrections c where c.punch_id = ${timePunches.id} and c.status = 'open' limit 1)`,
     })
     .from(timePunches)
     .leftJoin(shifts, eq(shifts.id, timePunches.shiftId))

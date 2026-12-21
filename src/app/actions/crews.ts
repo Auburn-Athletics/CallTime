@@ -136,7 +136,7 @@ export async function saveCrewAs(eventId: number, name: string): Promise<Result>
 }
 
 /** Fills this game's empty spots from a saved crew. Same rules as Use Crew From. */
-export async function useSavedCrew(eventId: number, crewId: number): Promise<Result> {
+export async function applySavedCrew(eventId: number, crewId: number): Promise<Result> {
   const v = await requireRole("scheduler");
   await requireHere(events, eventId);
   await requireHere(savedCrews, crewId);

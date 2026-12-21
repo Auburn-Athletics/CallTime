@@ -23,7 +23,10 @@ describe("Forgot to Clock Out", () => {
     const { requestClockOutFix, approveCorrection } = await import("@/app/actions");
     const p = await punch(d.ann.id, ago(1, "16:00:00"), null);
     await signInAs(d.ann.id);
-    const asked = await requestClockOutFix(null, form({ punchId: p.id, clockOut: `${ago(1, "20:30:00").replace(" ", "T").slice(0, 16)}`, note: "Phone died" }));
+    const asked = await requestClockOutFix(
+      null,
+      form({ punchId: p.id, clockOut: `${ago(1, "20:30:00").replace(" ", "T").slice(0, 16)}`, note: "Phone died" }),
+    );
     expect(asked?.ok).toBeTruthy();
     const [still] = await d.db.select().from(d.s.timePunches);
     expect(still.clockOut).toBeNull();
@@ -46,10 +49,16 @@ describe("Forgot to Clock Out", () => {
     const { requestClockOutFix } = await import("@/app/actions");
     const p = await punch(d.ben.id, ago(2, "16:00:00"), ago(2, "18:00:00"));
     await signInAs(d.ann.id);
-    expect((await requestClockOutFix(null, form({ punchId: p.id, clockOut: ago(2, "19:00:00").replace(" ", "T").slice(0, 16) })))?.error).toMatch(/isn't yours/);
+    expect((await requestClockOutFix(null, form({ punchId: p.id, clockOut: ago(2, "19:00:00").replace(" ", "T").slice(0, 16) })))?.error).toMatch(
+      /isn't yours/,
+    );
     await signInAs(d.ben.id);
-    expect((await requestClockOutFix(null, form({ punchId: p.id, clockOut: ago(2, "15:00:00").replace(" ", "T").slice(0, 16) })))?.error).toMatch(/after you clocked in/);
-    expect((await requestClockOutFix(null, form({ punchId: p.id, clockOut: ago(-3, "19:00:00").replace(" ", "T").slice(0, 16) })))?.error).toMatch(/hasn't happened/);
+    expect((await requestClockOutFix(null, form({ punchId: p.id, clockOut: ago(2, "15:00:00").replace(" ", "T").slice(0, 16) })))?.error).toMatch(
+      /after you clocked in/,
+    );
+    expect((await requestClockOutFix(null, form({ punchId: p.id, clockOut: ago(-3, "19:00:00").replace(" ", "T").slice(0, 16) })))?.error).toMatch(
+      /hasn't happened/,
+    );
   });
 
   it("an administrator can decline", async () => {

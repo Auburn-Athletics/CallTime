@@ -22,16 +22,25 @@ export function ForgotClockOut({ punches, now }: { punches: MyPunch[]; now: stri
   if (!punches.length) return null;
   return (
     <>
-      <button type="button" className="mt-3 text-sm font-medium text-brand underline-offset-2 hover:underline" onClick={() => dialog.current?.showModal()}>
+      <button
+        type="button"
+        className="mt-3 text-sm font-medium text-brand underline-offset-2 hover:underline"
+        onClick={() => dialog.current?.showModal()}
+      >
         Forgot to Clock Out?
       </button>
-      <dialog ref={dialog} aria-labelledby="forgot-out" className="w-[min(30rem,calc(100vw-2rem))] rounded-2xl p-0 backdrop:bg-black/50">
+      <dialog
+        ref={dialog}
+        aria-labelledby="forgot-out"
+        className="w-[min(30rem,calc(100vw-2rem))] m-auto rounded-xl p-0 text-slate-900 shadow-xl backdrop:bg-black/50"
+      >
         <form action={send} className="p-5">
           <h2 id="forgot-out" className="text-lg font-semibold">
             Forgot to Clock Out
           </h2>
           <p className="mt-1 text-sm text-slate-600">
-            Pick the clock-in and the time you actually left. An administrator checks it and fixes your time sheet. Nothing changes until they approve.
+            Pick the clock-in and the time you actually left. An administrator checks it and fixes your time sheet. Nothing changes until they
+            approve.
           </p>
           <label className="mt-4 block text-sm">
             <span className="mb-1 block font-medium">Which clock-in</span>
