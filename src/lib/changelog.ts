@@ -12,6 +12,10 @@ export const CHANGES: Change[] = [
     date: "2026-12-20",
     for: "scheduler",
     text: "The Game Day Board has a Find Replacement button on open spots and on anyone Due, Missing, Running Late or marked No-show. It lists only the people who are free for the whole shift (no unavailable day, availability, leave or overlapping shift), have hours left under their weekly limit, and are approved for that position and show type with current required certifications. Administrators and Full-Time Staff can see it, for every position on the board, with phone numbers where the board shows them. Only Administrators get an Assign button, which checks the person is still free, qualified and under their hours before putting them on the shift and tells them and the person replaced.",
+  },
+  {
+    date: "2026-12-20",
+    for: "scheduler",
     text: "The numbers in Publish now agree. Check Schedule's \"ready to publish\" count comes from the same shifts Publish uses (it used to skip games already started and shifts you may not publish), and \"This will notify\" counts everyone who hears anything, people with shifts plus people told about open spots, counted once each, which is the number in Who Gets Notified. After you publish, the message uses that same number.",
   },
   {
