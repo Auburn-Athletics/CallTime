@@ -11,6 +11,71 @@ export const CHANGES: Change[] = [
   {
     date: "2026-12-21",
     for: "admin",
+    text: "Pay Period downloads now warn you instead of a plain pop-up: if Fix Before Payroll still has open items, a box lists each one with its count and offers Go Fix Them or Download Anyway. Close Pay Period shows the same list and says Close Anyway. Nothing is blocked. The Pay Period tiles no longer count up while loading, so the cards and the table always show the same totals, and Employee ID moved under each name so the vs. Last Period column is no longer cut off.",
+  },
+  {
+    date: "2026-12-21",
+    for: "admin",
+    text: "Time sheet counts say what they count: Fix Before Payroll names the pay period and the Time Clock banner says it counts every date (with the oldest), which is why the numbers can differ.",
+  },
+  {
+    date: "2026-12-21",
+    for: "admin",
+    text: "New Reports tab Season Over Season: hours and shifts for the last four seasons (August to July), by sport and by person, with the change from last season.",
+  },
+  {
+    date: "2026-12-21",
+    for: "admin",
+    text: "View As on the Dashboard: pick any Employee or Full-Time Staff member and see their Dashboard read-only, with no trip through the Staff list. Visits are logged.",
+  },
+  {
+    date: "2026-12-21",
+    for: "admin",
+    text: "Time Clock \u203a Clock-Out Requests: employees who forgot to clock out ask for a clock-out time. Approving sets the time but leaves the time sheet to be approved as usual. Requests also show in the Requests menu.",
+  },
+  {
+    date: "2026-12-21",
+    for: "scheduler",
+    text: "Suggest Crew on a game's page picks one free, qualified person for each empty spot you schedule (most times in that position on this kind of show, then fewest hours that week). Untick anyone you don't want, then Add. Nothing is published.",
+  },
+  {
+    date: "2026-12-21",
+    for: "scheduler",
+    text: "Saved Crews: name the crew on a game, then fill another game of the same sport with it from Saved Crews. People who are busy, not qualified, or over their weekly hour limit are skipped.",
+  },
+  {
+    date: "2026-12-21",
+    for: "scheduler",
+    text: "Change Game Time moves a whole game (all crews, call times and every shift) by one new start time, keeping each person's time before the game. Anyone who would go over their weekly hour limit stops the change, and moved shifts need publishing again.",
+  },
+  {
+    date: "2026-12-21",
+    for: "scheduler",
+    text: "Staff \u203a Crew Attendance shows who on your crews was late, a no-show or excused this semester. No pay is shown.",
+  },
+  {
+    date: "2026-12-21",
+    for: "scheduler",
+    text: "The week grid gives busy days more room than empty ones, and Position view has a short key for the clock, person and card icons.",
+  },
+  {
+    date: "2026-12-21",
+    for: "employee",
+    text: "Forgot to Clock Out: on your Dashboard, pick the clock-in and the time you left and add a note. An administrator approves it. Clock In shows as a plain notice (instead of a dimmed button) until it opens.",
+  },
+  {
+    date: "2026-12-21",
+    for: "employee",
+    text: "Your own late count shows on your Dashboard before the warning, such as Late 2 of 3 times this semester.",
+  },
+  {
+    date: "2026-12-21",
+    for: "employee",
+    text: "What I've Earned no longer shows an empty dropdown when no pay period is ready, and the Fall Wrap banner is easy to read in dark mode.",
+  },
+  {
+    date: "2026-12-21",
+    for: "admin",
     text: "Saving a new game is faster. Add Game now looks things up and saves in far fewer steps, so a weekly training that repeats for weeks saves about as quickly as a single game.",
   },
   {

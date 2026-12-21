@@ -84,7 +84,28 @@ function DayHeader({ day, ids }: { day: string; ids?: number[] }) {
 const cell = (days: string[]) => (days.length === 1 ? "grid content-start gap-1 sm:grid-cols-[repeat(auto-fill,minmax(12rem,1fr))]" : "space-y-1");
 
 /** A sticky grid with a label column and one column per day; scrolls sideways on phones. */
-function WeekGrid({ days, corner, picked, children }: { days: string[]; corner: string; picked?: Placed[]; children: React.ReactNode }) {
+function WeekGrid({
+  days,
+  corner,
+  picked,
+  loads,
+  legend,
+  children,
+}: {
+  days: string[];
+  corner: string;
+  picked?: Placed[];
+  /** Shifts on each day, so busy days get wider columns and empty ones narrower (walkthrough, Dec 21). */
+  loads?: number[];
+  /** A line under the corner label saying what the small icons under each row mean. */
+  legend?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  // Wide screens only: days with nothing on them take half a column, the busiest take twice as much. Phones scroll sideways as before.
+  const dayCols =
+    loads && loads.length === days.length && days.length > 1
+      ? loads.map((n) => `minmax(0,${n === 0 ? 0.5 : +(1 + Math.min(n, 12) / 12).toFixed(2)}fr)`).join(" ")
+      : "repeat(7,minmax(0,1fr))";
   return (
     <div className="card overflow-x-auto print:overflow-visible">
       {/* A week: a narrow name column on phones so a day or two fits beside it. One day gets the full width. */}
@@ -92,10 +113,14 @@ function WeekGrid({ days, corner, picked, children }: { days: string[]; corner: 
         className={
           days.length === 1
             ? "grid grid-cols-[8rem_1fr] sm:grid-cols-[11rem_1fr]"
-            : "grid min-w-max grid-cols-[8rem_repeat(7,7.5rem)] sm:grid-cols-[11rem_repeat(7,minmax(8rem,1fr))] lg:min-w-0 lg:grid-cols-[9rem_repeat(7,minmax(0,1fr))] print:min-w-0 print:grid-cols-[9rem_repeat(7,minmax(0,1fr))]"
+            : "grid min-w-max grid-cols-[8rem_repeat(7,7.5rem)] sm:grid-cols-[11rem_repeat(7,minmax(8rem,1fr))] lg:min-w-0 lg:grid-cols-[9rem_var(--day-cols)] print:min-w-0 print:grid-cols-[9rem_repeat(7,minmax(0,1fr))]"
         }
+        style={{ "--day-cols": dayCols } as React.CSSProperties}
       >
-        <div className="sticky left-0 z-10 border-r border-b border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-500">{corner}</div>
+        <div className="sticky left-0 z-10 border-r border-b border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-500">
+          {corner}
+          {legend}
+        </div>
         {days.map((d) => (
           <DayHeader key={d} day={d} ids={picked?.filter((p) => dayKey(p.shift.startsAt) === d).map((p) => p.shift.id)} />
         ))}
@@ -211,7 +236,17 @@ export function PositionView({
   });
   return (
     <>
-      <WeekGrid days={days} corner="Position" picked={placed.filter((p) => canPick(p.event.showTypeId, p.shift.positionId))}>
+      <WeekGrid
+        days={days}
+        corner="Position"
+        picked={placed.filter((p) => canPick(p.event.showTypeId, p.shift.positionId))}
+        loads={days.map((d) => placed.filter((p) => dayKey(p.shift.startsAt) === d).length)}
+        legend={
+          <span className="mt-1 block text-[11px] leading-snug font-normal">
+            Under each position: clock is hours, person is people{showPay ? ", card is budget" : ""}.
+          </span>
+        }
+      >
         {byShowType(placed, (p) => p.event.showTypeId ?? null, typeById).map(({ showTypeId, type, items: inGroup }) => {
           const totals = sum(inGroup);
           return (
@@ -429,7 +464,12 @@ export function EmployeeView({
   const working = new Set(placed.map((p) => p.shift.personId));
   const idle = people.filter((p) => !working.has(p.id));
   return (
-    <WeekGrid days={days} corner="Employee" picked={placed.filter((p) => canPick(p.event.showTypeId, p.shift.positionId))}>
+    <WeekGrid
+      days={days}
+      corner="Employee"
+      picked={placed.filter((p) => canPick(p.event.showTypeId, p.shift.positionId))}
+      loads={days.map((d) => placed.filter((p) => dayKey(p.shift.startsAt) === d).length)}
+    >
       {byShowType(placed, (p) => p.event.showTypeId ?? null, typeById).map(({ showTypeId, type, items }) => {
         const open = items.filter((p) => !p.shift.personId);
         const crew = people.filter((person) => items.some((p) => p.shift.personId === person.id));

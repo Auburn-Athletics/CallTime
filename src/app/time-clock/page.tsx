@@ -8,7 +8,7 @@ import { Avatar, Empty } from "@/components/ui";
 import { clockOutsWaiting, listEvents, listPeople, punchesFor } from "@/lib/data";
 import { hoursMinutesText } from "@/lib/duration";
 import { lateBy, punchLabel, PunchTable } from "./punch-table";
-import { addDays, formatDay, formatTime, nowLocal, today } from "@/lib/time";
+import { addDays, formatDay, formatShortDay, formatTime, nowLocal, today } from "@/lib/time";
 import { requirePagePower } from "@/lib/permissions";
 import { forgotClockOut } from "@/lib/clock";
 import { PersonSelect } from "@/components/person-select";
@@ -66,6 +66,7 @@ export default async function TimeClockPage({ searchParams }: { searchParams: Pr
         >
           <span className="tally tally-wait">
             {waiting.length} {waiting.length === 1 ? "time sheet is" : "time sheets are"} waiting for approval
+            <span className="font-normal"> (all dates, oldest {formatShortDay(`${oldest} 00:00:00`)})</span>
           </span>
           <span>Review ›</span>
         </Link>

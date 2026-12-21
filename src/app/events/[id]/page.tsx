@@ -1,5 +1,6 @@
 import { features } from "@/lib/features";
 import Link from "next/link";
+import { Fragment } from "react";
 import { notFound } from "next/navigation";
 import { addShift, removeShift, updateShiftTimes } from "@/app/actions";
 import { ActivityList } from "@/components/activity-list";
@@ -40,6 +41,7 @@ import { HelpTip } from "@/components/help-tip";
 import { payBasis, perHour, pickRate, rateLabel, ratesOf, type Rate } from "@/lib/pay";
 import { GamePay, type GamePayRow } from "./game-pay";
 import { UseCrewFrom } from "@/components/use-crew-from";
+import { ChangeGameTimes, SavedCrews, SuggestCrew } from "@/components/crew-helpers";
 import { ShowLevelPicker } from "@/components/show-level-picker";
 import { levelsOf } from "@/lib/show-levels";
 
@@ -381,17 +383,22 @@ export default async function EventPage({
             <Link href={`/events/${event.id}/call-sheet`} className="btn-secondary">
               Call Sheet
             </Link>
-            {/* Use Crew From (Jake, 2026-11-17): on games still to come that have an empty spot this person schedules. */}
+            {/* Use Crew From (Jake, 2026-11-17), Suggest Crew and Saved Crews (Dec 21 list): on games still to come, for crews this person schedules. */}
             {event.endsAt > now &&
-              crews
-                .filter((crew) => crew.shifts.some((s) => !s.personId && !s.pickup && canSchedule(viewer, crew.showTypeId, s.positionId)))
-                .map((crew) => (
-                  <UseCrewFrom
-                    key={crew.id}
-                    eventId={crew.id}
-                    label={crews.length > 1 ? showTypes.find((t) => t.id === crew.showTypeId)?.name : undefined}
-                  />
-                ))}
+              crews.map((crew) => {
+                const label = crews.length > 1 ? showTypes.find((t) => t.id === crew.showTypeId)?.name : undefined;
+                const mine = crew.shifts.filter((s) => canSchedule(viewer, crew.showTypeId, s.positionId));
+                const hasEmpty = mine.some((s) => !s.personId && !s.pickup);
+                if (!mine.length) return null;
+                return (
+                  <Fragment key={crew.id}>
+                    {hasEmpty && <SuggestCrew eventId={crew.id} label={label} />}
+                    <SavedCrews eventId={crew.id} label={label} />
+                    {hasEmpty && <UseCrewFrom eventId={crew.id} label={label} />}
+                  </Fragment>
+                );
+              })}
+            {canGame && event.endsAt > now && <ChangeGameTimes eventId={event.id} startsAt={toInputValue(event.startsAt)} />}
             {canGame && (
               <Link href={`/events/${event.id}/edit`} className="btn-secondary">
                 Edit Game

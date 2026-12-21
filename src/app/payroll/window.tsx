@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { CountUpText } from "@/components/count-up";
 import { SegmentTabs } from "@/components/ui";
 import { HelpTip } from "@/components/help-tip";
 import { features } from "@/lib/features";
@@ -107,7 +106,8 @@ export function Tile({ label, value }: { label: string; value: string | number }
         <HelpTip term={label}>{label}</HelpTip>
       </p>
       <p className="font-display text-3xl font-bold tabular-nums">
-        <CountUpText text={value} />
+        {/* Money doesn't count up: a figure caught mid-count looked like a wrong total next to the table's (walkthrough, Dec 21). */}
+        {value}
       </p>
     </div>
   );

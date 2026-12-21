@@ -17,6 +17,7 @@ export function PayPeriodLock({
   canChange,
   lastChange,
   canUndo,
+  openItems = [],
 }: {
   from: string;
   to: string;
@@ -27,6 +28,8 @@ export function PayPeriodLock({
   lastChange?: { by: string | null; at: string; closed: boolean } | null;
   /** There is a last close or reopen to take back (Dec 2 list, Jake). */
   canUndo?: boolean;
+  /** What Fix Before Payroll still lists for this period. Closing warns about it but isn't blocked (Dec 21 list, Jake). */
+  openItems?: { label: string; count: number }[];
 }) {
   const [state, action, pending] = useActionState(setPayPeriodLock, null);
   // Close and Reopen ask first (Nov 27 list, Jake): one stray click used to lock or unlock clock times.
@@ -64,12 +67,25 @@ export function PayPeriodLock({
               ? "Reopen this pay period? Its clock times (and any closed after it) can be changed again."
               : "Close this pay period? Its clock times can't be added, changed, approved or deleted until it's reopened."}
           </p>
+          {!closed && openItems.length > 0 && (
+            <div className="mt-2">
+              <p className="font-medium">Still open in this pay period:</p>
+              <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                {openItems.map((w) => (
+                  <li key={w.label}>
+                    {w.count} {w.label}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1">Closing now locks these as they are. Fix them first, or close anyway.</p>
+            </div>
+          )}
           <div className="mt-2 flex gap-2">
             <button type="button" className="btn-secondary btn-sm" onClick={() => setAsking(false)} disabled={pending}>
               Cancel
             </button>
             <button className={closed ? "btn-secondary btn-sm" : "btn-primary btn-sm"} disabled={pending}>
-              {closed ? (pending ? "Reopening…" : "Yes, Reopen") : pending ? "Closing…" : "Yes, Close It"}
+              {closed ? (pending ? "Reopening…" : "Yes, Reopen") : pending ? "Closing…" : openItems.length ? "Close Anyway" : "Yes, Close It"}
             </button>
           </div>
         </div>

@@ -231,9 +231,14 @@ function ClockInStep({ state, token }: { state: ClockState; token?: string }) {
 
       {shift && !shift.canClockIn && !picking && (
         <>
-          <button type="button" className="btn-primary btn-lg w-full" disabled>
+          {/* A waiting notice, not a greyed-out button: it looked like a field you couldn't fill in (walkthrough, Dec 21). */}
+          <div
+            role="status"
+            className="flex min-h-14 items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-center text-base font-semibold text-slate-700"
+          >
+            <span aria-hidden>⏱</span>
             <OpensIn now={state.now} opensAt={shift.opensAt} />
-          </button>
+          </div>
           <p className="mt-2 text-center text-sm text-slate-500">
             {shift.earlyMinutes === null
               ? `Clock in opens on ${formatDay(shift.startsAt)}, the day of your shift.`

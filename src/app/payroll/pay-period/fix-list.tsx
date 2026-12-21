@@ -20,12 +20,15 @@ export function FixBeforePayroll({
   missingIds,
   unpriced,
   canApprove = false,
+  periodLabel,
 }: {
   checks: PayrollCheck[];
   missingIds: number;
   unpriced: number;
   /** May approve time sheets (Time Clock), so the ones that match the schedule can be approved right here. */
   canApprove?: boolean;
+  /** "Dec 6 – Dec 19": the counts here are for this pay period only, unlike the Requests button's (walkthrough, Dec 21). */
+  periodLabel?: string;
 }) {
   const found = checks.filter((c) => c.items.length);
   const total = problemCount(checks, missingIds, unpriced);
@@ -41,7 +44,10 @@ export function FixBeforePayroll({
         <h2 id="fix-before-payroll" className="font-semibold">
           Fix Before Payroll <span className="ml-1 rounded-full bg-amber-100 px-2 py-0.5 text-sm text-amber-900 time">{total}</span>
         </h2>
-        <p className="text-sm text-slate-500">Things in this pay period that could make the hours sent to payroll wrong.</p>
+        <p className="text-sm text-slate-500">
+          Things in this pay period{periodLabel ? ` (${periodLabel})` : ""} that could make the hours sent to payroll wrong. The Requests button and
+          Time Clock count waiting time sheets from every date, so their numbers can be higher.
+        </p>
       </div>
       <ul className="divide-y divide-slate-100">
         {found.map((c) => (

@@ -16,6 +16,7 @@ import { defaultDueMonth, LateAvailability } from "./late-availability";
 import { ReleasedShifts } from "./released-shifts";
 import { LateClockIns } from "./late-clock-ins";
 import { Attendance } from "./attendance";
+import { SeasonCompare } from "./season-compare";
 import { LinkSelect } from "@/components/link-select";
 import { CheckAllEvents, CoverageDownload } from "./coverage-download";
 import { ScheduledVsActual } from "./scheduled-vs-actual";
@@ -35,6 +36,7 @@ const REPORTS = [
   { id: "lateclock", label: "Late Clock-Ins" },
   { id: "attendance", label: "Attendance" },
   { id: "actual", label: "Scheduled vs. Actual" },
+  { id: "seasons", label: "Season Over Season" },
 ] as const;
 type Report = (typeof REPORTS)[number]["id"];
 
@@ -255,7 +257,7 @@ export default async function ReportsPage({
         </div>
       )}
 
-      {!spanned && report !== "late" && report !== "releases" && (
+      {!spanned && report !== "late" && report !== "releases" && report !== "seasons" && (
         <form className="mb-6 flex flex-wrap items-end gap-2">
           <input type="hidden" name="report" value={report} />
           {report === "coverage" && <input type="hidden" name="span" value="timeline" />}
@@ -515,6 +517,7 @@ export default async function ReportsPage({
 
       {report === "lateclock" && <LateClockIns from={from} end={end} />}
       {report === "attendance" && <Attendance from={from} end={end} />}
+      {report === "seasons" && <SeasonCompare />}
 
       {report === "actual" && <ScheduledVsActual from={from} end={end} />}
 

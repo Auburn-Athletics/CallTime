@@ -65,6 +65,12 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
   const toSend = periodBefore(current, anchor);
   const missingIds = rows.filter(missingKronosId).length;
   const problems = problemCount(checks, missingIds, totals.unpriced);
+  // The same list warns before downloading and before closing the period (Dec 21 list, Jake: warn, don't block).
+  const openItems = [
+    ...checks.filter((c) => c.items.length).map((c) => ({ label: c.title, count: c.items.length })),
+    ...(missingIds ? [{ label: "Missing Kronos ID", count: missingIds }] : []),
+    ...(totals.unpriced ? [{ label: "No Rate Set", count: totals.unpriced }] : []),
+  ];
   const lengthLabel = PERIOD_LENGTHS.find((p) => p.id === rules().periodLength)!.label.toLowerCase();
   const qs = `start=${from}`;
   const other = otherLabel();
@@ -112,13 +118,19 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
         </p>
       </div>
 
-      <FixBeforePayroll checks={checks} missingIds={missingIds} unpriced={totals.unpriced} canApprove={can(me, "timeClock")} />
+      <FixBeforePayroll
+        checks={checks}
+        missingIds={missingIds}
+        unpriced={totals.unpriced}
+        canApprove={can(me, "timeClock")}
+        periodLabel={windowLabel(from, to)}
+      />
 
       <div className="card mb-6 flex flex-wrap items-center gap-3 p-4">
         <p className="flex-1 text-sm text-slate-600">
-          {problems ? "Download once the list above is clear." : "Everything checks out. Download the file for Kronos."}
+          {problems ? "Fix the list above first. If you download now, you'll get a warning." : "Everything checks out. Download the file for Kronos."}
         </p>
-        <DownloadButtons qs={qs} problems={problems} />
+        <DownloadButtons qs={qs} warnings={openItems} />
       </div>
 
       <PeriodChanges changes={changes} lastLabel={windowLabel(before.from, before.to)} />
@@ -132,6 +144,7 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
           canChange={isAdmin(me)}
           lastChange={lockChange}
           canUndo={!!undoable}
+          openItems={openItems}
         />
       )}
 
@@ -176,7 +189,6 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
                   <tr>
                     {/* The Employee column stays put while the numbers scroll sideways (walkthrough, Dec 7). */}
                     <th className="sticky left-0 z-10 bg-slate-50 px-4 py-2 font-medium">Employee</th>
-                    <th className="px-2 py-2 font-medium">ID</th>
                     <th className="px-2 py-2 font-medium">Pay codes</th>
                     <th className="px-2 py-2 text-right font-medium">Linear</th>
                     <th className="px-2 py-2 text-right font-medium">Football</th>
@@ -209,14 +221,15 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
                           {r.lastName}, {r.firstName}
                         </Link>
                         <span className="block text-xs font-normal text-slate-500">{r.type ? typeLabel(r.type, r.employeeTypeId) : ""}</span>
+                        {/* The ID sits under the name so the table fits without hiding its last column (walkthrough, Dec 21). */}
+                        <span className="block text-xs font-normal text-slate-500 time">
+                          ID {kronosId(r) ?? (missingKronosId(r) ? <span className="text-amber-700">Missing</span> : "—")}
+                        </span>
                         {r.unpriced > 0 && (
                           <span className="block text-xs font-normal text-amber-700">
                             {r.unpriced} {r.unpriced === 1 ? "line has" : "lines have"} no rate
                           </span>
                         )}
-                      </td>
-                      <td className="px-2 py-2 text-slate-600 time">
-                        {kronosId(r) ?? (missingKronosId(r) ? <span className="text-amber-700">Missing</span> : "—")}
                       </td>
                       <td className="px-2 py-2 text-xs whitespace-nowrap text-slate-600">
                         {Object.entries(r.codes).map(([code, units]) => (
@@ -262,7 +275,7 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
                 <tfoot className="border-t border-slate-200 bg-slate-50 font-semibold">
                   <tr>
                     <td className="sticky left-0 z-10 bg-slate-50 px-4 py-2">Total</td>
-                    <td className="px-2 py-2" colSpan={2} />
+                    <td className="px-2 py-2" />
                     <td className="px-2 py-2 text-right time">{money(totals.linear)}</td>
                     <td className="px-2 py-2 text-right time">{money(totals.football)}</td>
                     <td className="px-2 py-2 text-right time">{money(totals.timesheets)}</td>

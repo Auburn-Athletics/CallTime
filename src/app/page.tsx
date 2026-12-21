@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { deleteDocument, updateDashboard, uploadDocument } from "@/app/actions";
 import { ClockCard } from "@/components/clock-card";
+import { ForgotClockOut } from "@/components/forgot-clock-out";
 import { ConfirmButton } from "@/components/confirm-button";
 import { OpenShifts, ReleasedShiftBoard } from "@/components/open-shifts";
 import { Polls } from "@/components/polls";
@@ -52,6 +53,7 @@ import {
   listPositions,
   listShowTypes,
   markShiftsSeen,
+  myRecentPunches,
   openShiftsFor,
   type OpenShiftOffer,
   openShiftsSoon,
@@ -71,6 +73,7 @@ import { rules, tooLateToRelease } from "@/lib/rules";
 import { addDays, addMinutes, formatDay, formatShortDay, formatTime, nowLocal, today, weekStart } from "@/lib/time";
 import { isAdmin, previewViewer, requirePage, type Viewer } from "@/lib/permissions";
 import { SeeWhatTheySee } from "@/components/see-what-they-see";
+import { ViewAs } from "@/components/view-as";
 import { audit } from "@/lib/audit";
 
 /** The birthday banner shows coworkers by first name and last initial (privacy page, Birthdays). */
@@ -86,7 +89,13 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   // See What They See (Jake, 2026-11-26): an administrator's read-only look at someone's Dashboard. Nothing on it
   // can be clicked, and anything the page does still runs as the administrator, never as the person.
   const target = as ? await previewViewer(Number(as)) : null;
-  if (!target) return <Dashboard viewer={me} bmonth={bmonth} />;
+  if (!target)
+    return (
+      <>
+        {isAdmin(me) && <ViewAs meId={me.id} />}
+        <Dashboard viewer={me} bmonth={bmonth} />
+      </>
+    );
   await audit("staff.see_what_they_see", `Saw ${target.name}'s Dashboard as they see it (read-only).`, { personId: target.id });
   return (
     <SeeWhatTheySee person={target}>
@@ -125,6 +134,16 @@ async function Dashboard({ viewer, bmonth, preview = false }: { viewer: Viewer; 
           </span>
           <span className="btn-primary shrink-0">Make a Password</span>
         </Link>
+      )}
+      {/* Their own count before the warning, so a warning is never a surprise (walkthrough, Dec 21; Jake: build every employee feature). */}
+      {late && late.tardies.length > 0 && late.tardies.length < tardyWarnAt() && (
+        <p role="status" className="card mb-4 border-l-4 border-l-slate-300 p-3 text-sm text-slate-600">
+          <span className="font-semibold text-slate-800">
+            Late {late.tardies.length} of {tardyWarnAt()} times in {late.term.label}.
+          </span>{" "}
+          At {tardyWarnAt()} you and your supervisors get a warning. Last time: {formatShortDay(late.tardies.at(-1)!.clockIn)},{" "}
+          {late.tardies.at(-1)!.minutes} min after call time.
+        </p>
       )}
       {/* At 3 tardies in a semester the employee sees this until the semester ends (Jake, 2026-11-13). */}
       {late && late.tardies.length >= tardyWarnAt() && (
@@ -771,6 +790,7 @@ async function EmployeeHome({
   const glances = preview ? new Map() : await glanceForShifts(shifts, me.id);
   const glanceOf = (s: (typeof shifts)[number]) => (glances.get(s.id) ? <ShowAtAGlance data={glances.get(s.id)!} label={s.title} /> : null);
   const now = nowLocal();
+  const recentPunches = features().clockIn && !preview ? await myRecentPunches(me.id, day) : [];
   // Their next shift that isn't over, as a credential at the top (Jake, 2026-11-02).
   const next = all.find((s) => s.endsAt > now);
   // Game-day help (Jake, 2026-11-17): from 3 hours before their shift until they clock in for it.
@@ -801,6 +821,8 @@ async function EmployeeHome({
           <div className={clock.open || clock.shift?.canClockIn ? "-order-1 md:order-none" : ""}>
             {/* Running Late sits in the clock card, beside Clock In (Jake, 2026-11-26). */}
             <ClockCard state={clock} extra={runningLate || undefined} />
+            {/* Forgot to Clock Out: a request for an administrator to set the time they left (walkthrough build, Dec 21). */}
+            {!preview && <ForgotClockOut punches={recentPunches} now={now} />}
           </div>
         )}
       </div>
@@ -901,11 +923,13 @@ async function EmployeeHome({
       {wrap && wrap.games > 0 && (
         <Link
           href={`/wrap?term=${wrap.term.from}`}
-          className="card mt-8 flex items-center justify-between gap-3 bg-gradient-to-r from-slate-900 to-brand px-4 py-3 text-white hover:opacity-95"
+          // Fixed colors, not the theme's: dark mode flips slate/white/brand, which left this line faint on the gradient (walkthrough, Dec 21).
+          style={{ background: "linear-gradient(to right, #0f172a, #1d3461)", color: "#ffffff" }}
+          className="card mt-8 flex items-center justify-between gap-3 px-4 py-3 hover:opacity-95"
         >
           <span>
             <span className="block font-display text-xl font-bold tracking-wide uppercase">Your {wrap.term.label} Wrap</span>
-            <span className="text-sm text-white/85">
+            <span className="text-sm" style={{ color: "#e2e8f0" }}>
               {wrap.games} {wrap.games === 1 ? "game" : "games"} · {wrap.hours} hours. See your semester and share it.
             </span>
           </span>

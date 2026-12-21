@@ -9,6 +9,8 @@ const TABS = [
   { href: "/time-clock/board", label: "Game Day Board" },
   { href: "/time-clock/add", label: "Add Clock Time" },
   { href: "/time-clock/manage", label: "Manage Time Sheets" },
+  // Employees who forgot to clock out ask for the time they left (walkthrough build, Dec 21).
+  { href: "/time-clock/requests", label: "Clock-Out Requests" },
 ];
 
 export function TimeClockTabs() {
