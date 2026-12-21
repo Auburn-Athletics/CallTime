@@ -14,6 +14,16 @@ export const CHANGES: Change[] = [
     text: "Saving a new game is faster. Add Game now looks things up and saves in far fewer steps, so a weekly training that repeats for weeks saves about as quickly as a single game.",
   },
   {
+    date: "2026-12-20",
+    for: "scheduler",
+    text: "The Game Day Board has a Find Replacement button on open spots and on anyone Due, Missing, Running Late or marked No-show. It lists only the people who are free for the whole shift (no unavailable day, availability, leave or overlapping shift), have hours left under their weekly limit, and are approved for that position and show type with current required certifications. Administrators and Full-Time Staff can see it, for every position on the board, with phone numbers where the board shows them. Only Administrators get an Assign button, which checks the person is still free, qualified and under their hours before putting them on the shift and tells them and the person replaced.",
+  },
+  {
+    date: "2026-12-20",
+    for: "scheduler",
+    text: "The numbers in Publish now agree. Check Schedule's \"ready to publish\" count comes from the same shifts Publish uses (it used to skip games already started and shifts you may not publish), and \"This will notify\" counts everyone who hears anything, people with shifts plus people told about open spots, counted once each, which is the number in Who Gets Notified. After you publish, the message uses that same number.",
+  },
+  {
     date: "2026-12-14",
     for: "admin",
     text: "Publish now shows Who Gets Notified before you press the button. Open it under the amber note to see each person with how many shifts are Added (new to them) or Changed (already theirs, edited), and who hears about open spots. The list follows the games you leave checked and hides when Don't Notify Anyone is on. Names only, no contact details.",
