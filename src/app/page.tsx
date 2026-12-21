@@ -126,6 +126,16 @@ async function Dashboard({ viewer, bmonth, preview = false }: { viewer: Viewer; 
           <span className="btn-primary shrink-0">Make a Password</span>
         </Link>
       )}
+      {/* Their own count before the warning, so a warning is never a surprise (walkthrough, Dec 21; Jake: build every employee feature). */}
+      {late && late.tardies.length > 0 && late.tardies.length < tardyWarnAt() && (
+        <p role="status" className="card mb-4 border-l-4 border-l-slate-300 p-3 text-sm text-slate-600">
+          <span className="font-semibold text-slate-800">
+            Late {late.tardies.length} of {tardyWarnAt()} times in {late.term.label}.
+          </span>{" "}
+          At {tardyWarnAt()} you and your supervisors get a warning. Last time: {formatShortDay(late.tardies.at(-1)!.clockIn)},{" "}
+          {late.tardies.at(-1)!.minutes} min after call time.
+        </p>
+      )}
       {/* At 3 tardies in a semester the employee sees this until the semester ends (Jake, 2026-11-13). */}
       {late && late.tardies.length >= tardyWarnAt() && (
         <div role="status" className="card mb-4 border-l-4 border-l-amber-400 p-4 text-sm">
@@ -901,11 +911,13 @@ async function EmployeeHome({
       {wrap && wrap.games > 0 && (
         <Link
           href={`/wrap?term=${wrap.term.from}`}
-          className="card mt-8 flex items-center justify-between gap-3 bg-gradient-to-r from-slate-900 to-brand px-4 py-3 text-white hover:opacity-95"
+          // Fixed colors, not the theme's: dark mode flips slate/white/brand, which left this line faint on the gradient (walkthrough, Dec 21).
+          style={{ background: "linear-gradient(to right, #0f172a, #1d3461)", color: "#ffffff" }}
+          className="card mt-8 flex items-center justify-between gap-3 px-4 py-3 hover:opacity-95"
         >
           <span>
             <span className="block font-display text-xl font-bold tracking-wide uppercase">Your {wrap.term.label} Wrap</span>
-            <span className="text-sm text-white/85">
+            <span className="text-sm" style={{ color: "#e2e8f0" }}>
               {wrap.games} {wrap.games === 1 ? "game" : "games"} · {wrap.hours} hours. See your semester and share it.
             </span>
           </span>

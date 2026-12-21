@@ -1342,3 +1342,59 @@ export type DeletedSchedulePayload = {
   payRates: (typeof eventPayRates.$inferSelect)[];
   details: (typeof eventShiftDetails.$inferSelect)[];
 };
+
+// Forgot to Clock Out (walkthrough build, 2026-12-21): an employee asks for the clock-out time they forgot, and an
+// administrator approves (it sets the punch's clock-out) or declines. One open request per clock-in.
+export const timeCorrections = pgTable(
+  "time_corrections",
+  {
+    id: serial("id").primaryKey(),
+    departmentId: departmentId(),
+    personId: integer("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    punchId: integer("punch_id").references(() => timePunches.id, { onDelete: "cascade" }),
+    /** The clock-out they say it should be, local time. */
+    clockOutAt: localTime("clock_out_at").notNull(),
+    note: text("note"),
+    /** "open", "approved" or "declined". */
+    status: text("status").notNull().default("open"),
+    createdAt: timestamp("created_at", { mode: "string" }).notNull().defaultNow(),
+    decidedById: integer("decided_by_id").references(() => people.id, { onDelete: "set null" }),
+    decidedAt: timestamp("decided_at", { mode: "string" }),
+  },
+  (t) => [
+    index("time_corrections_status").on(t.status, t.createdAt),
+    uniqueIndex("time_corrections_one_open")
+      .on(t.punchId)
+      .where(sql`${t.status} = 'open'`),
+  ],
+);
+
+// Saved Crews (walkthrough build, 2026-12-21): who works which position for a sport, kept to put on any later game.
+export const savedCrews = pgTable("saved_crews", {
+  id: serial("id").primaryKey(),
+  departmentId: departmentId(),
+  name: text("name").notNull(),
+  sport: text("sport").notNull().default(""),
+  showTypeId: integer("show_type_id").references(() => showTypes.id, { onDelete: "set null" }),
+  createdById: integer("created_by_id").references(() => people.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { mode: "string" }).notNull().defaultNow(),
+});
+
+export const savedCrewSlots = pgTable(
+  "saved_crew_slots",
+  {
+    id: serial("id").primaryKey(),
+    crewId: integer("crew_id")
+      .notNull()
+      .references(() => savedCrews.id, { onDelete: "cascade" }),
+    positionId: integer("position_id")
+      .notNull()
+      .references(() => positions.id, { onDelete: "cascade" }),
+    personId: integer("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+  },
+  (t) => [uniqueIndex("saved_crew_slots_unique").on(t.crewId, t.positionId, t.personId)],
+);

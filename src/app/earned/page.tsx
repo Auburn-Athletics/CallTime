@@ -42,6 +42,8 @@ export default async function EarnedPage({
         items={EARNED_VIEWS.map((v) => ({ href: `/earned?view=${v.id}`, label: v.label, on: v.id === view }))}
       />
 
+      {/* Nothing closed yet: no empty Pay Period list to pick from (walkthrough, Dec 21); the note below says why. */}
+      {!(view === "period" && readyChoices.length === 0) && (
       <form method="get" action="/earned" className="card mb-6 flex flex-wrap items-end gap-3 p-4">
         <input type="hidden" name="view" value={view} />
         {view === "period" && (
@@ -77,6 +79,7 @@ export default async function EarnedPage({
         {view === "ytd" && <p className="text-sm text-slate-600">January 1 through today.</p>}
         {view !== "ytd" && <button className="btn-primary btn-sm">Show</button>}
       </form>
+      )}
 
       {view === "custom" && !earned.range ? (
         <Empty>Pick a start and end date, up to two years apart.</Empty>

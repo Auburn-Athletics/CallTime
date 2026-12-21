@@ -25,6 +25,8 @@ const DEPARTMENT = [
   "deleted_schedules",
   "position_checklists",
   "production_books",
+  "time_corrections",
+  "saved_crews",
 ];
 
 /** Rows that belong to a department through the row they hang off (a show type, position, event, shift or poll). */
@@ -51,6 +53,7 @@ const THROUGH_PARENT = [
   "shift_detail_templates",
   "season_templates",
   "checklist_progress",
+  "saved_crew_slots",
 ];
 
 /** The person's own, or the whole school's (one site per school). */
