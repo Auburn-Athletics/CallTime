@@ -27,14 +27,14 @@ import { levelChange, levelsOf, pickedLevel, takenAway } from "@/lib/show-levels
 import { crewCallTimes, ruleCallTime } from "@/lib/call-rules";
 import { hintsFrom, type NewGameHints } from "@/lib/new-game-hints";
 import { audit } from "@/lib/audit";
-import { canSchedule, deleteCheck, isAdmin, publishCheck, requireRole, viewer } from "@/lib/permissions";
+import { canManageGames, canSchedule, deleteCheck, isAdmin, PermissionError, publishCheck, requireRole, viewer } from "@/lib/permissions";
 import { notify } from "@/lib/notify";
 import { checkSchedule } from "@/lib/schedule-check";
 import { personLimit, weeklyLimits } from "@/lib/settings";
 import { publishPosition } from "@/app/schedule/tools-actions";
 import { hoursBetween, addDays, dayKey, formatDay, formatHours, formatTime, fromInputValue, toDate } from "@/lib/time";
 
-import { optional, id, needGames, needSchedule, needShift, fields, positionName, NOT_RELEASED } from "./shared";
+import { optional, id, needGames, needSchedule, needShift, fields, positionName, NOT_RELEASED, OUT_OF_SCOPE } from "./shared";
 
 const eventInput = z
   .object({
@@ -151,6 +151,16 @@ const newGameInput = z
     };
   });
 
+/**
+ * Runs independent lookups and checks together instead of one after another. If more than one fails, the error
+ * is the first one in the order given, so the person sees the same message as when they ran in a row.
+ */
+async function inParallel<T extends unknown[]>(...tasks: { [K in keyof T]: Promise<T[K]> }): Promise<T> {
+  const settled = await Promise.allSettled(tasks);
+  for (const r of settled) if (r.status === "rejected") throw r.reason;
+  return settled.map((r) => (r as PromiseFulfilledResult<unknown>).value) as T;
+}
+
 /** At most this many games from one New Game with Repeat. */
 const MAX_REPEATS = 60;
 
@@ -179,48 +189,55 @@ function repeatDaysFrom(form: FormData, firstDay: string): number[] | { error: s
  */
 export async function createEvent(form: FormData) {
   const { game, showTypeId2, times2 } = newGameInput.parse(fields(form));
-  await requireHere(showTypes, game.showTypeId, showTypeId2);
-  await needGames(game.showTypeId);
-  if (showTypeId2) await needGames(showTypeId2);
-  // Schedulers add trainings and clock-in shifts only (Dec 1 list); an administrator adds games (Nov 30 list, Jake).
-  const adder = await requireRole("scheduler");
+  const crewPicks = [pickedPositions(form), ...(showTypeId2 ? [pickedPositions(form, "2")] : [])];
+  // Save speed (Dec 21 2026, Jake): the checks and lookups below don't depend on each other, so they run together
+  // (each one waited for the one before: about 25 database round trips in a row), and who's adding is looked up once.
+  const [adder, rules, levels, [formats, typesWithSports], departmentId, staffTypes] = await inParallel(
+    // Schedulers add trainings and clock-in shifts only (Dec 1 list); an administrator adds games (Nov 30 list, Jake).
+    requireRole("scheduler"),
+    // Call Time Rules (Jake, 2026-11-24): each position's call comes from the game time (on air), unless the
+    // scheduler unchecked Use Call Time Rules for that crew. Positions no rule covers use the typed call time.
+    activeCallRules(),
+    // Show Levels (Jake, 2026-11-26): a linear crew's level is saved on the game.
+    showLevels(),
+    // Show Formats (Jake, 2026-11-26): a crew made as a smaller format keeps the format's name.
+    Promise.all([showFormats(), listShowTypesWithPositions()]),
+    // New games go in this department (the show type's, when it has one: migration 0056).
+    departmentForNew(),
+    listShowTypes(),
+    // Nothing from another department (the show types and positions on the form).
+    requireHere(showTypes, game.showTypeId, showTypeId2),
+    requireHere(positions, ...crewPicks.flatMap((c) => c.map((p) => p.positionId))),
+  );
+  for (const t of [game.showTypeId, showTypeId2]) if (t && !canManageGames(adder, t)) throw new PermissionError(OUT_OF_SCOPE);
   if (!isAdmin(adder)) {
-    const allowed = new Set((await listShowTypes()).filter(isStaffShiftType).map((t) => t.id));
+    const allowed = new Set(staffTypes.filter(isStaffShiftType).map((t) => t.id));
     if (![game.showTypeId, showTypeId2].every((id) => !id || allowed.has(id)))
       throw new Error("As Full-Time Staff, you can add trainings and Office Hours - CLOCK IN shifts only.");
   }
   const db = await getDb();
-  // Call Time Rules (Jake, 2026-11-24): each position's call comes from the game time (on air), unless the
-  // scheduler unchecked Use Call Time Rules for that crew. Positions no rule covers use the typed call time.
-  const rules = await activeCallRules();
   const rulesOn = (suffix: string) => rules.length > 0 && form.get(`callRules${suffix}`) !== "0";
   const { hasOnAir, ...gameRow } = game;
   const crews = [
     {
       showTypeId: game.showTypeId,
-      picked: pickedPositions(form),
+      picked: crewPicks[0],
       times: { callTime: game.callTime, startsAt: game.startsAt, endsAt: game.endsAt },
       ruled: hasOnAir && rulesOn(""),
     },
   ];
   if (showTypeId2) {
     const { hasOnAir: hasOnAir2, ...t2 } = times2;
-    crews.push({ showTypeId: showTypeId2, picked: pickedPositions(form, "2"), times: t2, ruled: hasOnAir2 && rulesOn("2") });
+    crews.push({ showTypeId: showTypeId2, picked: crewPicks[1], times: t2, ruled: hasOnAir2 && rulesOn("2") });
   }
-  await requireHere(positions, ...crews.flatMap((c) => c.picked.map((p) => p.positionId)));
   // The sport picked for a show type with sports (Jake, 2026-10-29), saved on the game; a crew with none takes the other's.
   const sportOf = (key: string) =>
     String(form.get(key) ?? "")
       .trim()
       .slice(0, 40) || null;
   const sports = [sportOf("sport"), sportOf("sport2")];
-  // Show Levels (Jake, 2026-11-26): a linear crew's level is saved on the game. The positions it takes away come
-  // unchecked on the form, so the crew is whatever was checked.
-  const levels = await showLevels();
+  // Show Levels: the positions a level takes away come unchecked on the form, so the crew is whatever was checked.
   const levelOf = [pickedLevel(levels, crews[0].showTypeId, form.get("level")), pickedLevel(levels, crews[1]?.showTypeId, form.get("level2"))];
-  // Show Formats (Jake, 2026-11-26): a crew made as a smaller format (PCR-C on digital baseball and softball) keeps
-  // the format's name. The form checks just the format's positions, so the crew is whatever was checked.
-  const [formats, typesWithSports] = await Promise.all([showFormats(), listShowTypesWithPositions()]);
   const formatOf = crews.map((c, i) => {
     const hasSports = !!typesWithSports.find((t) => t.id === c.showTypeId)?.sports.length;
     const sport = sports[i] ?? sports[1 - i] ?? null;
@@ -235,58 +252,63 @@ export async function createEvent(form: FormData) {
     startsAt: shift(t.startsAt, n),
     endsAt: shift(t.endsAt, n),
   });
-  // New games go in this department (the show type's, when it has one: migration 0056).
-  const departmentId = await departmentForNew();
-  // All games, crews and shifts are saved together, or none are.
+  // Work out every game and its shifts first, in memory. Saving then takes one statement per kind however many
+  // days it repeats (a 60-day repeat used to be 120 statements in a row).
   // The call time the first crew's first game saved with, for the Activity log (it said the typed time even when a rule moved it).
   let firstCall: string | null = null;
+  const planned = days.flatMap((offset) =>
+    crews.map((crew, i) => {
+      const sport = sports[i] ?? sports[1 - i] ?? null;
+      const typed = moved(crew.times, offset);
+      const calls = crew.ruled
+        ? crewCallTimes(
+            rules,
+            { showTypeId: crew.showTypeId, sport, startsAt: typed.startsAt },
+            crew.picked.map((p) => p.positionId),
+            typed.callTime,
+          )
+        : null;
+      // With the rules, the crew's call time is the earliest position's.
+      const times = calls ? { ...typed, callTime: calls.callTime } : typed;
+      if (firstCall == null) firstCall = times.callTime;
+      const row = {
+        ...gameRow,
+        ...times,
+        showTypeId: crew.showTypeId,
+        departmentId,
+        showLevel: levelOf[i],
+        showFormat: formatOf[i],
+        ...(sport ? { sport } : {}),
+      };
+      const shiftRows = crew.picked.flatMap((p) =>
+        Array.from({ length: p.count }, () => ({
+          positionId: p.positionId,
+          startsAt: calls ? calls.startOf(p.positionId) : times.callTime,
+          endsAt: times.endsAt,
+        })),
+      );
+      return { row, shiftRows, crewIndex: i, offset };
+    }),
+  );
+  // All games, crews and shifts are saved together, or none are.
   const ids = await db.transaction(async (tx) => {
-    const ids: number[] = [];
-    for (const offset of days) {
-      let groupId: number | null = null;
-      for (const [i, crew] of crews.entries()) {
-        const sport = sports[i] ?? sports[1 - i] ?? null;
-        const typed = moved(crew.times, offset);
-        const calls = crew.ruled
-          ? crewCallTimes(
-              rules,
-              { showTypeId: crew.showTypeId, sport, startsAt: typed.startsAt },
-              crew.picked.map((p) => p.positionId),
-              typed.callTime,
-            )
-          : null;
-        // With the rules, the crew's call time is the earliest position's.
-        const times = calls ? { ...typed, callTime: calls.callTime } : typed;
-        if (firstCall == null) firstCall = times.callTime;
-        const [{ id: eventId }]: { id: number }[] = await tx
-          .insert(events)
-          .values({
-            ...gameRow,
-            ...times,
-            showTypeId: crew.showTypeId,
-            groupId,
-            departmentId,
-            showLevel: levelOf[i],
-            showFormat: formatOf[i],
-            ...(sport ? { sport } : {}),
-          })
-          .returning({ id: events.id });
-        if (crews.length > 1 && groupId == null) {
-          groupId = eventId;
-          await tx.update(events).set({ groupId }).where(eq(events.id, eventId));
-        }
-        ids.push(eventId);
-        const newShifts = crew.picked.flatMap((p) =>
-          Array.from({ length: p.count }, () => ({
-            eventId,
-            positionId: p.positionId,
-            startsAt: calls ? calls.startOf(p.positionId) : times.callTime,
-            endsAt: times.endsAt,
-          })),
-        );
-        if (newShifts.length) await tx.insert(shifts).values(newShifts);
-      }
+    const inserted: { id: number }[] = await tx
+      .insert(events)
+      .values(planned.map((p) => ({ ...p.row, groupId: null })))
+      .returning({ id: events.id });
+    // The statement returns ids in the order given; put them back in that order if it ever doesn't.
+    const ids = inserted.map((r) => r.id).sort((a, b) => a - b);
+    // Two crews on one game are linked by groupId, the first crew's game first.
+    if (crews.length > 1) {
+      const firsts = planned.flatMap((p, n) => (p.crewIndex === 0 ? [{ n, id: ids[n] }] : []));
+      for (const { n, id: first } of firsts)
+        await tx
+          .update(events)
+          .set({ groupId: first })
+          .where(inArray(events.id, ids.slice(n, n + crews.length)));
     }
+    const allShifts = planned.flatMap((p, n) => p.shiftRows.map((r) => ({ ...r, eventId: ids[n] })));
+    if (allShifts.length) await tx.insert(shifts).values(allShifts);
     return ids;
   });
   await audit(
@@ -295,6 +317,8 @@ export async function createEvent(form: FormData) {
       days.length > 1 ? `, repeating ${days.length} times through ${formatDay(shift(game.callTime, days[days.length - 1]))}` : ""
     }.`,
     { eventId: ids[0] },
+    // Who added it is already known; the log doesn't look them up again.
+    adder,
   );
   revalidatePath("/", "layout");
   // From the schedule's + (Jake, 2026-10-14) the scheduler stays on the schedule.

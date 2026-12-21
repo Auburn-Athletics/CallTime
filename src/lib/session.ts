@@ -1,6 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
-import { getPhoto } from "@/lib/data";
+import { getPhotoVersion } from "@/lib/data";
 import { getDb } from "@/db";
 import { people } from "@/db/schema";
 import { and, eq } from "drizzle-orm";
@@ -35,6 +35,5 @@ export async function sessionPerson() {
 export async function currentPerson() {
   const person = await sessionPerson();
   if (!person) return null;
-  const photo = await getPhoto(person.id);
-  return { ...person, photoVersion: photo?.updatedAt ?? null };
+  return { ...person, photoVersion: await getPhotoVersion(person.id) };
 }
