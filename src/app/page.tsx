@@ -73,6 +73,7 @@ import { rules, tooLateToRelease } from "@/lib/rules";
 import { addDays, addMinutes, formatDay, formatShortDay, formatTime, nowLocal, today, weekStart } from "@/lib/time";
 import { isAdmin, previewViewer, requirePage, type Viewer } from "@/lib/permissions";
 import { SeeWhatTheySee } from "@/components/see-what-they-see";
+import { ViewAs } from "@/components/view-as";
 import { audit } from "@/lib/audit";
 
 /** The birthday banner shows coworkers by first name and last initial (privacy page, Birthdays). */
@@ -88,7 +89,13 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   // See What They See (Jake, 2026-11-26): an administrator's read-only look at someone's Dashboard. Nothing on it
   // can be clicked, and anything the page does still runs as the administrator, never as the person.
   const target = as ? await previewViewer(Number(as)) : null;
-  if (!target) return <Dashboard viewer={me} bmonth={bmonth} />;
+  if (!target)
+    return (
+      <>
+        {isAdmin(me) && <ViewAs meId={me.id} />}
+        <Dashboard viewer={me} bmonth={bmonth} />
+      </>
+    );
   await audit("staff.see_what_they_see", `Saw ${target.name}'s Dashboard as they see it (read-only).`, { personId: target.id });
   return (
     <SeeWhatTheySee person={target}>

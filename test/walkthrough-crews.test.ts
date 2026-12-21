@@ -91,3 +91,27 @@ describe("Change Game Time", () => {
     expect(sh.publishedAt).toBeNull();
   });
 });
+
+describe("Season Over Season", () => {
+  it("adds up finished shifts by season, person and sport", async () => {
+    const { seasonComparison } = await import("@/lib/data");
+    const { nowLocal } = await import("@/lib/time");
+    const { seasonOf } = await import("@/lib/season-stats");
+    const cur = Number(seasonOf(nowLocal().slice(0, 10)).from.slice(0, 4));
+    const mk = async (title: string, year: number) => {
+      const g = await game(title, `${year}-10-05`, 1);
+      await d.db
+        .update(d.s.shifts)
+        .set({ personId: d.cal.id, status: "confirmed" })
+        .where((await import("drizzle-orm")).eq(d.s.shifts.id, g.spots[0].id));
+    };
+    await mk("Soccer vs. Old", cur - 1);
+    await mk("Soccer vs. Older", cur - 1);
+    const r = await seasonComparison(4);
+    expect(r.seasons).toHaveLength(4);
+    const cal = r.people.find((p) => p.key === String(d.cal.id))!;
+    expect(cal.shifts[2]).toBe(2);
+    expect(cal.hours[2]).toBe(6);
+    expect(r.sports.find((s) => s.name.toLowerCase().includes("soccer"))?.shifts[2]).toBeGreaterThanOrEqual(2);
+  });
+});

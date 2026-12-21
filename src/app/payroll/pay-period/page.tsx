@@ -65,6 +65,12 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
   const toSend = periodBefore(current, anchor);
   const missingIds = rows.filter(missingKronosId).length;
   const problems = problemCount(checks, missingIds, totals.unpriced);
+  // The same list warns before downloading and before closing the period (Dec 21 list, Jake: warn, don't block).
+  const openItems = [
+    ...checks.filter((c) => c.items.length).map((c) => ({ label: c.title, count: c.items.length })),
+    ...(missingIds ? [{ label: "Missing Kronos ID", count: missingIds }] : []),
+    ...(totals.unpriced ? [{ label: "No Rate Set", count: totals.unpriced }] : []),
+  ];
   const lengthLabel = PERIOD_LENGTHS.find((p) => p.id === rules().periodLength)!.label.toLowerCase();
   const qs = `start=${from}`;
   const other = otherLabel();
@@ -112,20 +118,19 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
         </p>
       </div>
 
-      <FixBeforePayroll checks={checks} missingIds={missingIds} unpriced={totals.unpriced} canApprove={can(me, "timeClock")} periodLabel={windowLabel(from, to)} />
+      <FixBeforePayroll
+        checks={checks}
+        missingIds={missingIds}
+        unpriced={totals.unpriced}
+        canApprove={can(me, "timeClock")}
+        periodLabel={windowLabel(from, to)}
+      />
 
       <div className="card mb-6 flex flex-wrap items-center gap-3 p-4">
         <p className="flex-1 text-sm text-slate-600">
           {problems ? "Fix the list above first. If you download now, you'll get a warning." : "Everything checks out. Download the file for Kronos."}
         </p>
-        <DownloadButtons
-          qs={qs}
-          warnings={[
-            ...checks.filter((c) => c.items.length).map((c) => ({ label: c.title, count: c.items.length })),
-            ...(missingIds ? [{ label: "Missing Kronos ID", count: missingIds }] : []),
-            ...(totals.unpriced ? [{ label: "No Rate Set", count: totals.unpriced }] : []),
-          ]}
-        />
+        <DownloadButtons qs={qs} warnings={openItems} />
       </div>
 
       <PeriodChanges changes={changes} lastLabel={windowLabel(before.from, before.to)} />
@@ -139,6 +144,7 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
           canChange={isAdmin(me)}
           lastChange={lockChange}
           canUndo={!!undoable}
+          openItems={openItems}
         />
       )}
 
