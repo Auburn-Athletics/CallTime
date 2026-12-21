@@ -7,7 +7,7 @@ import { customRoles, people, schedulerPositions, schedulerShowTypes, type Role 
 import { isPower, type CustomRole, type Power } from "@/lib/role-powers";
 import { currentPerson } from "@/lib/session";
 import { currentDepartmentId, membership } from "@/lib/department";
-import { getPerson, getPhoto, listShowTypes } from "@/lib/data";
+import { getPerson, getPhotoVersion, listShowTypes } from "@/lib/data";
 import { schedulerPublish } from "@/lib/settings";
 
 // Who may do what:
@@ -63,8 +63,7 @@ export async function previewViewer(personId: number): Promise<Viewer | null> {
   if (!found || !found.active || !found.approved || found.removedAt) return null;
   const db = await getDb();
   const [person] = await db.select().from(people).where(eq(people.id, personId));
-  const photo = await getPhoto(personId);
-  const them = await viewerOf({ ...person, photoVersion: photo?.updatedAt ?? null }, (await currentDepartmentId()) ?? 1);
+  const them = await viewerOf({ ...person, photoVersion: await getPhotoVersion(personId) }, (await currentDepartmentId()) ?? 1);
   return them.role === "admin" ? null : them;
 }
 
