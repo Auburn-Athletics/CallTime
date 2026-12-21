@@ -439,6 +439,64 @@ export async function findReplacements(shiftId: number): Promise<{ error?: strin
   };
 }
 
+/**
+ * Assign on the Replacement Finder: puts the chosen person on this shift in place of whoever had it (or the open spot).
+ * Administrators only, checked here. Eligibility is checked again right now with pickupCandidates, so a person who was
+ * free a minute ago but got scheduled, marked unavailable or hit their weekly hours isn't assigned. The person
+ * replaced, if any, and the new person are told, and it goes in the activity log.
+ */
+export async function assignReplacement(shiftId: number, personId: number): Promise<{ error?: string; ok?: string }> {
+  await requireRole("admin");
+  if (!Number.isInteger(shiftId) || shiftId <= 0 || !Number.isInteger(personId) || personId <= 0)
+    return { error: "Pick a shift and a person first." };
+  await requireHere(shifts, shiftId);
+  const db = await getDb();
+  const [row] = await db
+    .select({
+      id: shifts.id,
+      eventId: shifts.eventId,
+      positionId: shifts.positionId,
+      startsAt: shifts.startsAt,
+      endsAt: shifts.endsAt,
+      showTypeId: events.showTypeId,
+      title: events.title,
+      positionName: positions.name,
+      holderId: shifts.personId,
+      publishedAt: shifts.publishedAt,
+    })
+    .from(shifts)
+    .innerJoin(events, eq(events.id, shifts.eventId))
+    .innerJoin(positions, eq(positions.id, shifts.positionId))
+    .where(eq(shifts.id, shiftId));
+  if (!row) return { error: "That shift is gone." };
+  if (row.endsAt <= nowLocal()) return { error: "That shift is already over." };
+  const chosen = (await pickupCandidates(row)).find((c) => c.id === personId);
+  if (!chosen) return { error: "They can't take it anymore: they're no longer free then, qualified for it, or under their weekly hours." };
+  // Only if the shift still belongs to the same person (or is still open), so two assigns at once can't both win.
+  const [taken] = await db
+    .update(shifts)
+    .set({ personId, status: row.publishedAt ? "confirmed" : "offered", seenAt: null, releasedAt: null, releaseNote: null, releasedTo: null })
+    .where(and(eq(shifts.id, shiftId), row.holderId == null ? isNull(shifts.personId) : eq(shifts.personId, row.holderId)))
+    .returning({ id: shifts.id });
+  if (!taken) return { error: "That shift just changed. Look again." };
+  const line = shiftLine(row);
+  const name = `${chosen.firstName} ${chosen.lastName}`;
+  await Promise.all([
+    audit(
+      "shift.replaced",
+      `Assigned ${name} to ${line} from the Replacement Finder${row.holderId ? ` in place of ${await personName(row.holderId)}` : ""}.`,
+      {
+        eventId: row.eventId,
+        personId,
+      },
+    ),
+    notify(personId, "changed", { subject: "You were added to a shift", text: `You're on ${line}. It's on your schedule.` }),
+    row.holderId ? notify(row.holderId, "changed", { subject: "You were taken off a shift", text: `${line} was given to someone else.` }) : null,
+  ]);
+  revalidatePath("/", "layout");
+  return { ok: `${name} is on ${line}.` };
+}
+
 export type CrewMember = {
   id: number;
   firstName: string;

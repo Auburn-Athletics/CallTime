@@ -11,7 +11,7 @@ export const CHANGES: Change[] = [
   {
     date: "2026-12-20",
     for: "scheduler",
-    text: "The Game Day Board has a Find Replacement button on open spots and on anyone Due, Missing, Running Late or marked No-show. It lists only the people who are free for the whole shift (no unavailable day, availability, leave or overlapping shift), have hours left under their weekly limit, and are approved for that position and show type with current required certifications. Administrators and Full-Time Staff only.",
+    text: "The Game Day Board has a Find Replacement button on open spots and on anyone Due, Missing, Running Late or marked No-show. It lists only the people who are free for the whole shift (no unavailable day, availability, leave or overlapping shift), have hours left under their weekly limit, and are approved for that position and show type with current required certifications. Administrators and Full-Time Staff can see it, for every position on the board, with phone numbers where the board shows them. Only Administrators get an Assign button, which checks the person is still free, qualified and under their hours before putting them on the shift and tells them and the person replaced.",
   },
   {
     date: "2026-12-14",

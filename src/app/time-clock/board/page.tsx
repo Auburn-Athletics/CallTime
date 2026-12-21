@@ -10,7 +10,7 @@ import { ATTENDANCE_TEXT } from "@/lib/attendance-text";
 import { LiveRefresh } from "@/components/live-refresh";
 import { Empty, Tally } from "@/components/ui";
 import { listEvents, listPeople, listShowTypes, punchesFor, minutesLate } from "@/lib/data";
-import { can, requirePage } from "@/lib/permissions";
+import { can, isAdmin, requirePage } from "@/lib/permissions";
 import { addDays, addMinutes, formatTime, hoursBetween, nowLocal, today } from "@/lib/time";
 import { FullScreenButton } from "./full-screen";
 import { ReplacementFinder } from "@/components/replacement-finder";
@@ -153,7 +153,11 @@ export default async function GameDayBoardPage({ searchParams }: { searchParams:
                           </a>
                         )}
                         {game.endsAt > now && ["open", "late-missing", "due", "running-late", "no_show", "excused"].includes(status) && (
-                          <ReplacementFinder shiftId={shift.id} label={`${shift.positionName} · ${game.title} · ${formatTime(shift.startsAt)}`} />
+                          <ReplacementFinder
+                            canAssign={isAdmin(me)}
+                            shiftId={shift.id}
+                            label={`${shift.positionName} · ${game.title} · ${formatTime(shift.startsAt)}`}
+                          />
                         )}
                         {manage && (status === "late-missing" || (status === "running-late" && shift.startsAt <= now)) && (
                           <PunchForm action={clockForPerson} dark>

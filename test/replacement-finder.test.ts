@@ -63,6 +63,50 @@ describe("Replacement Finder", () => {
     expect((await findReplacements(shift.id)).people?.map((p) => p.id)).toEqual([d.cal.id]);
   });
 
+  it("lets only administrators assign, and checks eligibility again", async () => {
+    const { findReplacements, assignReplacement } = await import("@/app/actions");
+    const { db, s, eq } = { ...d, eq: (await import("drizzle-orm")).eq };
+    const day = "2031-03-11";
+    const [ev] = await db
+      .insert(s.events)
+      .values({
+        title: "Assign Game",
+        venue: "Arena",
+        startsAt: `${day} 18:00:00`,
+        endsAt: `${day} 21:00:00`,
+        callTime: `${day} 16:00:00`,
+        showTypeId: d.show.id,
+      })
+      .returning();
+    const [shift] = await db
+      .insert(s.shifts)
+      .values({
+        eventId: ev.id,
+        positionId: d.camera.id,
+        personId: d.ann.id,
+        startsAt: `${day} 16:00:00`,
+        endsAt: `${day} 21:00:00`,
+        status: "confirmed",
+        publishedAt: `${day} 08:00:00`,
+      })
+      .returning();
+    const holder = async () => (await db.select({ p: s.shifts.personId }).from(s.shifts).where(eq(s.shifts.id, shift.id)))[0].p;
+    // Full-Time Staff and employees can't assign.
+    await signInAs(d.sched.id);
+    await expect(assignReplacement(shift.id, d.cal.id)).rejects.toThrow();
+    await signInAs(d.ben.id);
+    await expect(assignReplacement(shift.id, d.cal.id)).rejects.toThrow();
+    expect(await holder()).toBe(d.ann.id);
+    // An administrator can, but not someone who stopped being free since the list was made.
+    await signInAs(d.admin.id);
+    expect((await findReplacements(shift.id)).people?.map((p) => p.id)).toContain(d.ben.id);
+    await db.insert(s.unavailability).values({ personId: d.ben.id, day });
+    expect((await assignReplacement(shift.id, d.ben.id)).error).toMatch(/can't take it anymore/);
+    expect(await holder()).toBe(d.ann.id);
+    expect((await assignReplacement(shift.id, d.cal.id)).ok).toMatch(/Cal Tester is on/);
+    expect(await holder()).toBe(d.cal.id);
+  });
+
   it("reuses pickupCandidates and never returns pay", () => {
     const src = readFileSync("src/app/actions/pickups.ts", "utf8");
     const body = src.slice(src.indexOf("export async function findReplacements"), src.indexOf("export type CrewMember"));

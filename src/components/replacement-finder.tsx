@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { findReplacements, type Replacement } from "@/app/actions";
+import { assignReplacement, findReplacements, type Replacement } from "@/app/actions";
 import { Avatar } from "@/components/ui";
 
 const hours = (n: number) => `${+n.toFixed(2)}`;
@@ -11,15 +11,18 @@ const hours = (n: number) => `${+n.toFixed(2)}`;
  * for the whole window, with weekly hours left, and approved for the position and show type. The list is built on the
  * server (findReplacements), which does its own permission check.
  */
-export function ReplacementFinder({ shiftId, label }: { shiftId: number; label: string }) {
+export function ReplacementFinder({ shiftId, label, canAssign }: { shiftId: number; label: string; canAssign: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [people, setPeople] = useState<Replacement[] | null>(null);
   const [error, setError] = useState<string>();
   const [loading, start] = useTransition();
+  const [assigning, startAssign] = useTransition();
+  const [result, setResult] = useState<{ error?: string; ok?: string }>();
 
   const open = () => {
     setPeople(null);
     setError(undefined);
+    setResult(undefined);
     dialog.current?.showModal();
     start(async () => {
       const found = await findReplacements(shiftId);
@@ -27,6 +30,13 @@ export function ReplacementFinder({ shiftId, label }: { shiftId: number; label: 
       setPeople(found.people ?? []);
     });
   };
+
+  const assign = (personId: number) =>
+    startAssign(async () => {
+      const done = await assignReplacement(shiftId, personId);
+      setResult(done);
+      if (done.ok) dialog.current?.close();
+    });
 
   return (
     <>
@@ -77,11 +87,21 @@ export function ReplacementFinder({ shiftId, label }: { shiftId: number; label: 
                       Call {p.phone}
                     </a>
                   )}
+                  {canAssign && (
+                    <button type="button" className="btn-primary min-h-9" disabled={assigning} onClick={() => assign(p.id)}>
+                      {assigning ? "Assigning…" : "Assign"}
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>
           ) : (
             <p className="mt-4 text-slate-600">Nobody is free, qualified and under their weekly hours for this shift.</p>
+          )}
+          {result?.error && (
+            <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-red-800" role="alert">
+              {result.error}
+            </p>
           )}
           <div className="mt-5 flex justify-end">
             <button type="button" className="btn-secondary" onClick={() => dialog.current?.close()}>
