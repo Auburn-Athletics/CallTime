@@ -9,6 +9,11 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-12-20",
+    for: "scheduler",
+    text: "The numbers in Publish now agree. Check Schedule's \"ready to publish\" count comes from the same shifts Publish uses (it used to skip games already started and shifts you may not publish), and \"This will notify\" counts everyone who hears anything, people with shifts plus people told about open spots, counted once each, which is the number in Who Gets Notified. After you publish, the message uses that same number.",
+  },
+  {
     date: "2026-12-14",
     for: "admin",
     text: "Publish now shows Who Gets Notified before you press the button. Open it under the amber note to see each person with how many shifts are Added (new to them) or Changed (already theirs, edited), and who hears about open spots. The list follows the games you leave checked and hides when Don't Notify Anyone is on. Names only, no contact details.",

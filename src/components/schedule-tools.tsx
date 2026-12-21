@@ -18,6 +18,7 @@ import {
   type PublishItem,
   type ToolGame,
 } from "@/app/schedule/tools-actions";
+import { publishTotals } from "@/lib/publish-totals";
 import { CHECK_KINDS, type CheckIssue } from "@/lib/check-kinds";
 import { showColor } from "@/lib/show-colors";
 import { MONTHS, monthWeeks } from "./mini-calendar";
@@ -759,10 +760,12 @@ function PublishDialog({
 
   const items = preview?.items ?? [];
   const chosen = items.filter((i) => !skipped.has(i.key));
-  const chosenShifts = chosen.reduce((n, i) => n + i.shiftIds.length, 0);
+  const chosenShifts = publishTotals(chosen).shifts;
   // How many different people the notification reaches, and how many open spots would go out to qualified people.
-  const notifyPeople = new Set(chosen.flatMap((i) => i.personIds)).size;
-  const notifyOpen = chosen.reduce((n, i) => n + i.openSpots, 0);
+  // Same counting as the publish action and Who Gets Notified (src/lib/publish-totals.ts), so the headline and the list agree.
+  const totals = publishTotals(chosen);
+  const notifyPeople = totals.notified;
+  const notifyOpen = totals.openSpots;
   // Who Gets Notified (Dec 14 walkthrough, idea 7): one row per person with what they would hear about, from the games still checked.
   const recipients = (() => {
     const byId = new Map<number, { added: number; changed: number; open: boolean }>();
@@ -796,8 +799,8 @@ function PublishDialog({
           ? "Nothing new to publish."
           : r.quiet
             ? `Published ${r.shifts} ${r.shifts === 1 ? "shift" : "shifts"} without notifying anyone.`
-            : `Published ${r.shifts} ${r.shifts === 1 ? "shift" : "shifts"} and notified ${r.people} ${r.people === 1 ? "person" : "people"}${
-                r.openNotified ? `, and told ${r.openNotified} qualified ${r.openNotified === 1 ? "person" : "people"} about open shifts` : ""
+            : `Published ${r.shifts} ${r.shifts === 1 ? "shift" : "shifts"} and notified ${r.notified} ${r.notified === 1 ? "person" : "people"}${
+                r.openNotified ? ` (${r.openNotified} of them about open shifts)` : ""
               }${r.emailed ? ` (${r.emailed} by email)` : ""}.`;
       setResult(text);
       router.refresh();
@@ -931,7 +934,7 @@ function PublishDialog({
               <strong>{quiet ? "No one will be notified." : `This will notify ${notifyPeople} ${notifyPeople === 1 ? "person" : "people"}.`}</strong>{" "}
               {quiet
                 ? "The shifts go live on My Schedule, but no email or push is sent."
-                : `Each gets an email and push about their shifts${notifyOpen ? `, and qualified people hear about ${notifyOpen} open ${notifyOpen === 1 ? "spot" : "spots"}` : ""}. Uncheck anything you aren’t ready to share.`}
+                : `Each gets an email and push${totals.people ? ` about their shifts (${totals.people} ${totals.people === 1 ? "person has" : "people have"} one)` : ""}${notifyOpen ? `${totals.people ? ", and" : ""} ${totals.openPeople} qualified ${totals.openPeople === 1 ? "person hears" : "people hear"} about ${notifyOpen} open ${notifyOpen === 1 ? "spot" : "spots"}` : ""}. Someone with a shift who is also qualified for an open spot is counted once. Uncheck anything you aren’t ready to share.`}
             </p>
             <label className="flex items-center gap-2">
               <input type="checkbox" checked={quiet} onChange={(e) => setQuiet(e.target.checked)} />
