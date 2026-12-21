@@ -9,9 +9,9 @@ import { loadMatchup, type MatchupResult } from "@/lib/matchup";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { events, people, personPhotos, positions, shifts, showTypes, pickupRequests, shiftReleases, availabilitySlots } from "@/db/schema";
-import { openShiftsFor, pickupCandidates, sentTo, releasedShifts, getEvent, getEventGroup, openPunch } from "@/lib/data";
+import { listPeople, openShiftsFor, pickupCandidates, sentTo, releasedShifts, getEvent, getEventGroup, openPunch } from "@/lib/data";
 import { audit } from "@/lib/audit";
-import { canSchedule, isAdmin, requirePower, type Viewer } from "@/lib/permissions";
+import { can, canSchedule, isAdmin, requirePower, requireRole, type Viewer } from "@/lib/permissions";
 import { mayActOnOwn } from "@/lib/payroll-rules";
 import { notify, notifyAdmins } from "@/lib/notify";
 import { notifySchedulers } from "@/lib/scheduler-alerts";
@@ -380,6 +380,61 @@ export async function releaseCandidates(shiftId: number, token?: string): Promis
   return {
     people: list
       .map(({ id, firstName, lastName, photoVersion }) => ({ id, firstName, lastName, photoVersion }))
+      .sort((a, b) => a.firstName.localeCompare(b.firstName) || a.lastName.localeCompare(b.lastName)),
+  };
+}
+
+export type Replacement = {
+  id: number;
+  firstName: string;
+  lastName: string;
+  photoVersion: string | null;
+  /** Hours already scheduled that week, and what's left under their weekly limit (null: no limit). Never pay. */
+  weekHours: number;
+  hoursLeft: number | null;
+  /** Only when the viewer may see phone numbers on the Game Day Board (same rule as the board's Call button). */
+  phone: string | null;
+};
+
+/**
+ * Replacement Finder on the Game Day Board: who could cover one shift right now. Administrators and Full-Time Staff
+ * only (checked here, not just hidden in the page). It reuses pickupCandidates, so the list is exactly the people who
+ * are free for the whole shift (no unavailable day, availability block, leave or overlapping shift), have the weekly
+ * hours left, and are approved for the position and show type with current required certifications.
+ */
+export async function findReplacements(shiftId: number): Promise<{ error?: string; people?: Replacement[] }> {
+  const me = await requireRole("scheduler");
+  if (!Number.isInteger(shiftId) || shiftId <= 0) return { error: "Pick a shift first." };
+  await requireHere(shifts, shiftId);
+  const db = await getDb();
+  const [row] = await db
+    .select({
+      id: shifts.id,
+      eventId: shifts.eventId,
+      positionId: shifts.positionId,
+      startsAt: shifts.startsAt,
+      endsAt: shifts.endsAt,
+      showTypeId: events.showTypeId,
+    })
+    .from(shifts)
+    .innerJoin(events, eq(events.id, shifts.eventId))
+    .where(eq(shifts.id, shiftId));
+  if (!row) return { error: "That shift is gone." };
+  if (row.endsAt <= nowLocal()) return { error: "That shift is already over." };
+  const list = await pickupCandidates(row);
+  const phones =
+    can(me, "timeClock") || features().boardPhones ? new Map((await listPeople()).map((p) => [p.id, p.phone])) : new Map<number, string | null>();
+  return {
+    people: list
+      .map((c) => ({
+        id: c.id,
+        firstName: c.firstName,
+        lastName: c.lastName,
+        photoVersion: c.photoVersion,
+        weekHours: c.weekHours,
+        hoursLeft: c.hoursLeft,
+        phone: phones.get(c.id) ?? null,
+      }))
       .sort((a, b) => a.firstName.localeCompare(b.firstName) || a.lastName.localeCompare(b.lastName)),
   };
 }

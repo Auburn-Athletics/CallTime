@@ -13,6 +13,7 @@ import { listEvents, listPeople, listShowTypes, punchesFor, minutesLate } from "
 import { can, requirePage } from "@/lib/permissions";
 import { addDays, addMinutes, formatTime, hoursBetween, nowLocal, today } from "@/lib/time";
 import { FullScreenButton } from "./full-screen";
+import { ReplacementFinder } from "@/components/replacement-finder";
 
 export const metadata = { title: "Game Day Board" };
 
@@ -150,6 +151,9 @@ export default async function GameDayBoardPage({ searchParams }: { searchParams:
                           >
                             Call {phone}
                           </a>
+                        )}
+                        {game.endsAt > now && ["open", "late-missing", "due", "running-late", "no_show", "excused"].includes(status) && (
+                          <ReplacementFinder shiftId={shift.id} label={`${shift.positionName} · ${game.title} · ${formatTime(shift.startsAt)}`} />
                         )}
                         {manage && (status === "late-missing" || (status === "running-late" && shift.startsAt <= now)) && (
                           <PunchForm action={clockForPerson} dark>

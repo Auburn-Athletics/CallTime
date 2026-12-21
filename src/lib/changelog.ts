@@ -9,6 +9,11 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-12-20",
+    for: "scheduler",
+    text: "The Game Day Board has a Find Replacement button on open spots and on anyone Due, Missing, Running Late or marked No-show. It lists only the people who are free for the whole shift (no unavailable day, availability, leave or overlapping shift), have hours left under their weekly limit, and are approved for that position and show type with current required certifications. Administrators and Full-Time Staff only.",
+  },
+  {
     date: "2026-12-14",
     for: "admin",
     text: "Publish now shows Who Gets Notified before you press the button. Open it under the amber note to see each person with how many shifts are Added (new to them) or Changed (already theirs, edited), and who hears about open spots. The list follows the games you leave checked and hides when Don't Notify Anyone is on. Names only, no contact details.",
