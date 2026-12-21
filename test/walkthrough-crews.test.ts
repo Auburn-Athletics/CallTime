@@ -115,3 +115,44 @@ describe("Season Over Season", () => {
     expect(r.sports.find((s) => s.name.toLowerCase().includes("soccer"))?.shifts[2]).toBeGreaterThanOrEqual(2);
   });
 });
+
+describe("Change Game Time with two crews", () => {
+  it("moves both crews of one game and every shift, keeping relative call times", async () => {
+    const { eq } = await import("drizzle-orm");
+    const day = "2027-07-10";
+    const [vb] = await d.db.insert(d.s.showTypes).values({ name: "Videoboard test", color: "blue" }).returning();
+    const a = await game("Soccer two crews", day, 1);
+    const [b] = await d.db
+      .insert(d.s.events)
+      .values({
+        title: "Soccer two crews (videoboard)",
+        showTypeId: vb.id,
+        callTime: `${day} 15:00:00`,
+        startsAt: `${day} 17:00:00`,
+        endsAt: `${day} 20:00:00`,
+        groupId: a.event.id,
+      })
+      .returning();
+    const [bs] = await d.db
+      .insert(d.s.shifts)
+      .values({ eventId: b.id, positionId: d.camera.id, startsAt: `${day} 15:00:00`, endsAt: `${day} 20:00:00` })
+      .returning();
+    await d.db
+      .update(d.s.shifts)
+      .set({ personId: d.ben.id, status: "confirmed", publishedAt: "2027-07-01 09:00:00" })
+      .where(eq(d.s.shifts.id, bs.id));
+    const { shiftWholeGame } = await import("@/app/actions/crews");
+    await signInAs(d.admin.id);
+    // Moving it from the first crew's page moves the second crew too.
+    expect((await shiftWholeGame(a.event.id, `${day}T18:00`)).ok).toMatch(/1 hr/);
+    const [ea] = await d.db.select().from(d.s.events).where(eq(d.s.events.id, a.event.id));
+    const [eb] = await d.db.select().from(d.s.events).where(eq(d.s.events.id, b.id));
+    expect(ea.startsAt).toBe(`${day} 18:00:00`);
+    expect(eb.startsAt).toBe(`${day} 18:00:00`);
+    expect(eb.callTime).toBe(`${day} 16:00:00`);
+    const [sb] = await d.db.select().from(d.s.shifts).where(eq(d.s.shifts.id, bs.id));
+    expect(sb.startsAt).toBe(`${day} 16:00:00`);
+    expect(sb.endsAt).toBe(`${day} 21:00:00`);
+    expect(sb.publishedAt).toBeNull();
+  });
+});
