@@ -128,15 +128,24 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
         sticky
         title="Staff"
         actions={
-          admin && (
+          (admin || features().clockIn) && (
             <>
-              <ImportStaff />
-              <Link href="/staff/import-history" className="btn-secondary">
-                Import Work History
-              </Link>
-              <Link href="/staff/new" className="btn-primary">
-                Add Person
-              </Link>
+              {features().clockIn && (
+                <Link href="/staff/crew-attendance" className="btn-secondary">
+                  Crew Attendance
+                </Link>
+              )}
+              {admin && <ImportStaff />}
+              {admin && (
+                <Link href="/staff/import-history" className="btn-secondary">
+                  Import Work History
+                </Link>
+              )}
+              {admin && (
+                <Link href="/staff/new" className="btn-primary">
+                  Add Person
+                </Link>
+              )}
             </>
           )
         }
