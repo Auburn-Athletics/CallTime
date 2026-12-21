@@ -9,6 +9,11 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-12-21",
+    for: "admin",
+    text: "Saving a new game is faster. Add Game now looks things up and saves in far fewer steps, so a weekly training that repeats for weeks saves about as quickly as a single game.",
+  },
+  {
     date: "2026-12-14",
     for: "admin",
     text: "Publish now shows Who Gets Notified before you press the button. Open it under the amber note to see each person with how many shifts are Added (new to them) or Changed (already theirs, edited), and who hears about open spots. The list follows the games you leave checked and hides when Don't Notify Anyone is on. Names only, no contact details.",

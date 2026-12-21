@@ -247,6 +247,16 @@ export async function getPhoto(personId: number) {
   return photo ?? null;
 }
 
+/**
+ * Just when someone's photo last changed (the "?v=" on their picture's link). Every signed-in request asks this, so
+ * it leaves the photo's bytes in the database (getPhoto reads them too).
+ */
+export async function getPhotoVersion(personId: number) {
+  const db = await getDb();
+  const [photo] = await db.select({ updatedAt: personPhotos.updatedAt }).from(personPhotos).where(eq(personPhotos.personId, personId));
+  return photo?.updatedAt ?? null;
+}
+
 /** Confirmed shifts and hours a person has worked since they joined, up to `beforeDay`. */
 export async function hoursWorked(personId: number, beforeDay: string) {
   const db = await getDb();
