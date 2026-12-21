@@ -13,6 +13,7 @@ import { notify } from "@/lib/notify";
 import type { TemplateShift } from "@/lib/notify-templates";
 import { canManageGames, deleteCheck, isAdmin, publishCheck, requireRole, type Viewer } from "@/lib/permissions";
 import { checkSchedule } from "@/lib/schedule-check";
+import { publishTotals } from "@/lib/publish-totals";
 import { addMinutes as addMinutesLocal, addDays, formatDay, formatShortDay, formatTime, nowLocal, toDate, today, weekStart } from "@/lib/time";
 
 // The schedule's Tools menu: delete a day, week or month of games, or copy
@@ -403,7 +404,12 @@ export async function checkUnpublished() {
 /** Check Schedule (Jake, 2026-10-20): what to fix in [from, to) before publishing. Schedulers see their own show types. */
 export async function scheduleCheck(input: { from: string; to: string }) {
   const v = await requireRole("scheduler");
-  return checkSchedule(day.parse(input.from), day.parse(input.to), isAdmin(v) ? undefined : v.showTypeIds);
+  const from = day.parse(input.from);
+  const to = day.parse(input.to);
+  const result = await checkSchedule(from, to, isAdmin(v) ? undefined : v.showTypeIds);
+  // "Ready to publish" comes from the same rows Publish itself uses, so Check Schedule can't say 12 while Publish says 15:
+  // checkSchedule leaves out games that already started and counts by game call time, Publish doesn't.
+  return { ...result, unpublished: (await unpublished(from, to, v)).length };
 }
 
 /** One game and position with unpublished shifts, a line in the Publish list (Nov 30 list, Jake). */
@@ -481,9 +487,11 @@ export async function publishPreview(input: { from: string; to: string }) {
       notices: [...tally].map(([personId, t]) => ({ personId, ...t })),
     }))
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  const totals = publishTotals(items);
   return {
     shifts: rows.length,
-    people: new Set(rows.map((r) => r.personId).filter(Boolean)).size,
+    people: totals.people,
+    totals,
     limited: !isAdmin(v),
     items,
     names,
@@ -514,7 +522,7 @@ export async function publishSchedule(input: { from: string; to: string; exclude
 export async function publishPosition(eventId: number, positionId: number, opts: { revalidate?: boolean; notify?: boolean } = {}) {
   const v = await requireRole("scheduler");
   const event = await getEvent(eventId);
-  if (!event) return { shifts: 0, people: 0, emailed: 0, openNotified: 0, quiet: false as boolean };
+  if (!event) return { shifts: 0, people: 0, notified: 0, emailed: 0, openNotified: 0, quiet: false as boolean };
   const first = dayKeyOf(event.shifts.reduce((m, s) => (s.startsAt < m ? s.startsAt : m), event.callTime));
   const rows = (await unpublished(first, addDays(first, 2), v)).filter((r) => r.eventId === eventId && r.positionId === positionId);
   return publishRows(rows, `You're on the schedule: ${event.title}`, v.name, opts);
@@ -529,7 +537,7 @@ async function publishRows(
   sender: string,
   opts: { revalidate?: boolean; notify?: boolean } = {},
 ) {
-  if (!rows.length) return { shifts: 0, people: 0, emailed: 0, openNotified: 0, quiet: false as boolean };
+  if (!rows.length) return { shifts: 0, people: 0, notified: 0, emailed: 0, openNotified: 0, quiet: false as boolean };
   const quiet = opts.notify === false;
   const db = await getDb();
   const now = nowLocal();
@@ -561,7 +569,7 @@ async function publishRows(
       { eventId: games.size === 1 ? rows[0].eventId : null },
     );
     if (opts.revalidate !== false) revalidatePath("/", "layout");
-    return { shifts: rows.length, people: byPerson.size, emailed: 0, openNotified: 0, quiet: true as boolean };
+    return { shifts: rows.length, people: byPerson.size, notified: 0, emailed: 0, openNotified: 0, quiet: true as boolean };
   }
   await inBatches([...byPerson], async ([personId, list]) => {
     const added = list.filter((r) => !r.everPublished);
@@ -595,12 +603,14 @@ async function publishRows(
     });
     if (sent.email) emailed++;
   });
-  const what = `${rows.length} ${rows.length === 1 ? "shift" : "shifts"} (${byPerson.size} ${byPerson.size === 1 ? "person" : "people"} told${offers.size ? `, ${offers.size} told about open shifts` : ""})`;
+  // Different people who heard anything: the number the dialog promised ("This will notify N people").
+  const notified = new Set([...byPerson.keys(), ...offers.keys()]).size;
+  const what = `${rows.length} ${rows.length === 1 ? "shift" : "shifts"} (${notified} ${notified === 1 ? "person" : "people"} told${offers.size ? `, ${offers.size} of them about open shifts` : ""})`;
   await audit("schedule.published", games.size === 1 ? `Published ${rows[0].title}: ${what}.` : `Published ${what} across ${games.size} games.`, {
     eventId: games.size === 1 ? rows[0].eventId : null,
   });
   if (opts.revalidate !== false) revalidatePath("/", "layout");
-  return { shifts: rows.length, people: byPerson.size, emailed, openNotified: offers.size, quiet: false as boolean };
+  return { shifts: rows.length, people: byPerson.size, notified, emailed, openNotified: offers.size, quiet: false as boolean };
 }
 
 /** Runs `work` on each item, a handful at a time. */
