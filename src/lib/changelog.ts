@@ -9,6 +9,21 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-12-23",
+    for: "employee",
+    text: "A fresher look on phones: a bigger tab bar with a pill behind the open tab, a taller Clock In button, and Clock In, Pick Up, Request Shift and Request Leave now in burnt orange. Fields are bigger and no longer make the page zoom on iPhone, and pop-ups slide up from the bottom. My Schedule has a week strip to jump to a day, My Availability shows a day with nothing on it as one line, and your profile photo has an Add Photo button.",
+  },
+  {
+    date: "2026-12-23",
+    for: "all",
+    text: "A softer look on computers: rounder cards, check boxes in the department color, clearer main buttons in dark mode, Today's column highlighted on the Schedule, and My Schedule has its own icon so it isn't mixed up with Schedule.",
+  },
+  {
+    date: "2026-12-23",
+    for: "admin",
+    text: "Admin settings has a side menu on wide screens instead of two rows of tabs, the Staff table fits a laptop screen without side-scrolling (Email is on each person's page), and Manage Time Sheets filters Approval with buttons instead of a drop-down.",
+  },
+  {
     date: "2026-12-21",
     for: "admin",
     text: "Pay Period downloads now warn you instead of a plain pop-up: if Fix Before Payroll still has open items, a box lists each one with its count and offers Go Fix Them or Download Anyway. Close Pay Period shows the same list and says Close Anyway. Nothing is blocked. The Pay Period tiles no longer count up while loading, so the cards and the table always show the same totals, and Employee ID moved under each name so the vs. Last Period column is no longer cut off.",
