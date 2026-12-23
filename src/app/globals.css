@@ -51,6 +51,10 @@ body {
 @utility btn-primary {
   @apply btn bg-brand text-white hover:bg-brand/90;
 }
+/* The one main action on a student screen (Clock In, Pick Up, Request Leave) is burnt orange, white text 5.4:1 (Jake, 2026-12-23). */
+@utility btn-cta {
+  @apply btn bg-accent text-white hover:bg-accent/90;
+}
 @utility btn-secondary {
   @apply btn border border-slate-300 bg-white text-slate-800 hover:bg-slate-100;
 }

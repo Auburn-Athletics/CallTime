@@ -62,7 +62,7 @@ export function ProfileFields({
             name="photo"
             required={joining}
             accept="image/jpeg,image/png,image/webp,image/gif"
-            className="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-brand-light file:px-3 file:py-2 file:text-sm file:font-medium file:text-brand"
+            className="peer sr-only"
             onChange={(e) => {
               const file = e.currentTarget.files?.[0];
               if (file && file.size > 4 * 1024 * 1024) {
@@ -74,6 +74,9 @@ export function ProfileFields({
               setPreview(file ? URL.createObjectURL(file) : (photoUrl ?? null));
             }}
           />
+          <span className="btn-secondary mt-1 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand">
+            {preview ? "Change Photo" : "Add Photo"}
+          </span>
           <span className="mt-1 block text-xs text-slate-500">JPEG, PNG, or WebP, up to 4 MB.</span>
         </label>
       </div>

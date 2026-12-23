@@ -248,7 +248,7 @@ function ClockInStep({ state, token }: { state: ClockState; token?: string }) {
       )}
 
       {shift?.canClockIn && !picking && (
-        <button type="button" className="btn-primary btn-lg min-h-14 w-full rounded-2xl text-lg" onClick={() => setPicking(true)}>
+        <button type="button" className="btn-cta btn-lg min-h-14 w-full rounded-2xl text-lg" onClick={() => setPicking(true)}>
           Clock In
         </button>
       )}

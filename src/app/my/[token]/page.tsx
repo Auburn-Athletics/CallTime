@@ -22,7 +22,7 @@ import { ShiftMore } from "@/components/shift-more";
 import { gameShiftDetails, listShiftDetailTemplates, shiftDetailsFor } from "@/lib/shift-details";
 import { sportOf } from "@/lib/matchup-sports";
 import { getPhoto, recentShiftsFor, listShowTypes, markShiftsSeen, notificationsFor, personByScheduleToken, upcomingShiftsFor } from "@/lib/data";
-import { formatDay, formatTime, nowLocal, today } from "@/lib/time";
+import { addDays, dayKey, formatDay, formatTime, nowLocal, today } from "@/lib/time";
 
 export const metadata = { title: "My Schedule", robots: { index: false } };
 
@@ -118,9 +118,34 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
       {shifts.length === 0 ? (
         <div className="card p-6 text-center text-slate-500">You have no upcoming shifts.</div>
       ) : (
+        <>
+        {/* A week strip to jump around: the next seven days, a dot under each day with a shift. */}
+        <nav aria-label="Next seven days" className="mb-4 grid grid-cols-7 gap-1 sm:max-w-md">
+          {Array.from({ length: 7 }, (_, i) => addDays(today(), i)).map((d) => {
+            const first = shifts.find((s) => dayKey(s.startsAt) === d);
+            const label = new Date(`${d}T00:00:00Z`).toLocaleDateString(undefined, { weekday: "short", timeZone: "UTC" });
+            const inner = (
+              <>
+                <span className="text-xs text-slate-500">{label}</span>
+                <span className="text-base font-semibold">{Number(d.slice(8))}</span>
+                <span className={`h-1.5 w-1.5 rounded-full ${first ? "bg-accent" : "bg-transparent"}`} aria-hidden />
+              </>
+            );
+            const cls = `flex flex-col items-center gap-0.5 rounded-xl py-1.5 ${d === today() ? "bg-brand-light" : ""}`;
+            return first ? (
+              <a key={d} href={`#shift-${first.id}`} className={`${cls} hover:bg-slate-100`} aria-label={`${label} ${Number(d.slice(8))}, has a shift`}>
+                {inner}
+              </a>
+            ) : (
+              <span key={d} className={cls}>
+                {inner}
+              </span>
+            );
+          })}
+        </nav>
         <ul className="space-y-3">
           {shifts.map((s) => (
-            <li key={s.id} className="card p-4">
+            <li key={s.id} id={`shift-${s.id}`} className="card scroll-mt-4 p-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <p className="text-sm font-semibold text-brand">{formatDay(s.startsAt)}</p>
@@ -170,6 +195,7 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
             </li>
           ))}
         </ul>
+        </>
       )}
       {waiting.length > 0 && (
         <section className="mt-8" aria-labelledby="waiting-title">
