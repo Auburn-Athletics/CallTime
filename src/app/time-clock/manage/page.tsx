@@ -49,16 +49,21 @@ export default async function ManageTimeSheetsPage({ searchParams }: { searchPar
           <span className="label">End date</span>
           <input type="date" name="to" defaultValue={to} className="input" required />
         </label>
-        <label className="text-sm">
-          <span className="label">Approval</span>
-          <select name="status" defaultValue={status} className="input">
+        <fieldset className="text-sm">
+          <legend className="label">Approval</legend>
+          {/* Chips instead of a drop-down: one tap, and the choices are all in sight. */}
+          <div className="flex flex-wrap gap-1.5">
             {Object.entries(STATUSES).map(([v, label]) => (
-              <option key={v} value={v}>
+              <label
+                key={v}
+                className="cursor-pointer rounded-full border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 has-[:checked]:border-brand has-[:checked]:bg-brand has-[:checked]:text-white has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand"
+              >
+                <input type="radio" name="status" value={v} defaultChecked={v === status} className="sr-only" />
                 {label}
-              </option>
+              </label>
             ))}
-          </select>
-        </label>
+          </div>
+        </fieldset>
         <label className="text-sm">
           <span className="label">Employee</span>
           <PersonSelect
