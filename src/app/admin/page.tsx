@@ -82,10 +82,27 @@ export default async function AdminSettingsPage({
       <PageHeader title="Admin settings" subtitle="Your department's look, scheduling rules, time and language, notifications, and integrations." />
       <SettingsSearch />
       {section !== "setup" && <SetupBanner />}
-      <SegmentTabs
-        label="Admin settings sections"
-        items={SECTIONS.map((s) => ({ href: `/admin?section=${s.id}`, label: s.label, on: s.id === section }))}
-      />
+      {/* Wide screens: a side menu (eleven buttons wrapped to two rows). Narrow screens keep the button strip. */}
+      <div className="lg:hidden">
+        <SegmentTabs
+          label="Admin settings sections"
+          items={SECTIONS.map((s) => ({ href: `/admin?section=${s.id}`, label: s.label, on: s.id === section }))}
+        />
+      </div>
+      <div className="lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:items-start lg:gap-8">
+      <nav aria-label="Admin settings sections" className="card sticky top-4 mb-6 hidden p-2 lg:block">
+        {SECTIONS.map((s) => (
+          <Link
+            key={s.id}
+            href={`/admin?section=${s.id}`}
+            aria-current={s.id === section ? "page" : undefined}
+            className={`block rounded-lg px-3 py-2 text-sm font-medium ${s.id === section ? "bg-accent text-white" : "text-slate-700 hover:bg-slate-100"}`}
+          >
+            {s.label}
+          </Link>
+        ))}
+      </nav>
+      <div className="min-w-0">
       {section === "customization" && <Customization me={me} />}
       {section === "scheduling" && <Scheduling meId={me.id} group={pickGroup("scheduling", group)} />}
       {section === "time" && <TimeSection />}
@@ -97,6 +114,8 @@ export default async function AdminSettingsPage({
       {section === "activity" && <ActivitySection />}
       {section === "data" && <DataSection meId={me.id} />}
       {section === "setup" && <SetupSection />}
+      </div>
+      </div>
     </>
   );
 }

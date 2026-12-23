@@ -16,6 +16,11 @@ export default async function NoAccessPage({ searchParams }: { searchParams: Pro
   const page = from && /^\/[\w\-/]*$/.test(from) ? from : null;
   return (
     <div className="card mx-auto mt-10 max-w-md p-6 text-center">
+      <span className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-brand-light text-brand" aria-hidden>
+        <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M6 11V8a6 6 0 1112 0v3M5 11h14v9H5z" />
+        </svg>
+      </span>
       <h1 className="text-2xl font-semibold tracking-tight">You don&rsquo;t have access to this page</h1>
       <p className="mt-2 text-sm text-slate-600">
         {page ? (

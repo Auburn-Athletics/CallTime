@@ -258,7 +258,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                       <tr>
                         <th className="px-4 py-2">Name</th>
                         <th className="hidden px-4 py-2 min-[1600px]:table-cell">Phone</th>
-                        {contact && <th className="px-4 py-2">Email</th>}
+                        {contact && <th className="px-4 py-2 max-[1399px]:hidden">Email</th>}
                         <th className="px-4 py-2">Status</th>
                         <th className="px-4 py-2">Expected graduation</th>
                         {contact && <th className="px-4 py-2">Notes</th>}
@@ -304,7 +304,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                             )}
                           </td>
                           {contact && (
-                            <td className="min-w-0 truncate text-slate-600 md:max-w-48 md:px-4 md:py-2.5">
+                            <td className="min-w-0 truncate text-slate-600 md:max-w-48 md:px-4 md:py-2.5 md:max-[1399px]:hidden">
                               {p.email ? (
                                 <a href={`mailto:${p.email}`} title={p.email} className="relative z-10 hover:underline">
                                   {p.email}
