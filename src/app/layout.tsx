@@ -17,6 +17,7 @@ import { BackgroundImage } from "@/components/background-image";
 import { readableOnWhite } from "@/lib/colors";
 import { getDb } from "@/db";
 import { DemoBanner } from "@/components/demo-banner";
+import { TwoStepNotice } from "@/components/two-step-notice";
 import { TabTips, TipsProvider } from "@/components/tab-tips";
 import { DeniedNote } from "@/components/denied-note";
 import { Suspense } from "react";
@@ -193,6 +194,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                   <Suspense>
                     <DeniedNote />
                   </Suspense>
+                  {me.twoStep && <TwoStepNotice state={me.twoStep.state} startsOn={me.twoStep.startsOn} />}
                   <TabTips />
                   {children}
                 </TipsProvider>

@@ -1,4 +1,5 @@
 import "server-only";
+import { parseAdminTwoStep, type AdminTwoStepRule } from "@/lib/admin-two-step";
 import { cleanTabNames, type TabNames } from "@/lib/tab-names";
 import { parsePrefs, WIDGETS, type DashboardPrefs, type WidgetId } from "@/lib/dashboard-prefs";
 import { eq, inArray } from "drizzle-orm";
@@ -493,4 +494,17 @@ export async function auditKeepDays(): Promise<number | null> {
     .where(inArray(appSettings.key, ["auditKeepDays"]));
   const n = Number(row?.value);
   return LOG_KEEP_CHOICES.some((c) => c.days === n) ? n : null;
+}
+
+const ADMIN_TWO_STEP_KEY = "adminTwoStep";
+
+/** Admin settings › Sign-In › Require 2-Step for Administrators (off unless an administrator turns it on and picks a start date). */
+export async function adminTwoStepRule(): Promise<AdminTwoStepRule> {
+  const db = await getDb();
+  const [row] = await db.select().from(appSettings).where(inArray(appSettings.key, [ADMIN_TWO_STEP_KEY]));
+  return parseAdminTwoStep(row?.value);
+}
+
+export async function setAdminTwoStepRule(rule: AdminTwoStepRule) {
+  await setSettings({ [ADMIN_TWO_STEP_KEY]: rule.on || rule.startsOn ? JSON.stringify(rule) : null });
 }

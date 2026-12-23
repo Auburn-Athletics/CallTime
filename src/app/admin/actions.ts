@@ -11,7 +11,7 @@ import { espnSchoolName } from "@/lib/matchup";
 import { FEATURE_KEYS, type Features } from "@/lib/features";
 import { geocode, parseCoords, type Place } from "@/lib/geo";
 import { DATE_FORMATS, isZone, TIME_FORMATS } from "@/lib/regions";
-import { formatTime, WEEKDAY_LONG } from "@/lib/time";
+import { formatDay, formatTime, today, WEEKDAY_LONG } from "@/lib/time";
 import {
   DEFAULT_MATCHUP_SCHOOL,
   DEFAULT_WEATHER_PLACE,
@@ -32,6 +32,7 @@ import {
   saveDashboardStart,
   saveTabNames,
   GAME_DAY_CONTACT_KEY,
+  setAdminTwoStepRule,
 } from "@/lib/settings";
 import { LOG_KEEP_CHOICES } from "@/lib/settings-choices";
 import { WIDGETS, type WidgetId } from "@/lib/dashboard-prefs";
@@ -232,6 +233,29 @@ export async function saveLimitOffDates(_prev: Result, form: FormData): Promise<
   );
   revalidatePath("/", "layout");
   return { ok: ranges.length ? "Saved. Limits aren't enforced on those dates." : "Saved. Limits are enforced on every date." };
+}
+
+/**
+ * Admin settings › Sign-In › Require 2-Step for Administrators (Dec 23 2026). Off by default. Turning it on needs a start
+ * date after today, so there is a grace period; before it, administrators see a reminder. Nobody is locked out: from the
+ * start date an administrator without 2-Step Sign-In or Face ID works as an employee until they turn one on.
+ */
+export async function saveAdminTwoStep(_prev: Result, form: FormData): Promise<Result> {
+  await requireRole("admin");
+  const on = form.get("on") === "on";
+  const startsOn = String(form.get("startsOn") ?? "").trim();
+  if (!on) {
+    await setAdminTwoStepRule({ on: false, startsOn: /^\d{4}-\d{2}-\d{2}$/.test(startsOn) ? startsOn : null });
+    await audit("settings.admin_two_step", "2-Step Sign-In is not required for administrators.");
+    revalidatePath("/", "layout");
+    return { ok: "Saved. 2-Step Sign-In is not required." };
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(startsOn) || Number.isNaN(Date.parse(`${startsOn}T00:00:00Z`))) return { error: "Pick the day it starts." };
+  if (startsOn <= today()) return { error: "Pick a start day after today, so administrators have time to set it up." };
+  await setAdminTwoStepRule({ on: true, startsOn });
+  await audit("settings.admin_two_step", `2-Step Sign-In (or Face ID) is required for administrators starting ${startsOn}.`);
+  revalidatePath("/", "layout");
+  return { ok: `Saved. Administrators must use 2-Step Sign-In or Face ID starting ${formatDay(startsOn)}. Until then they see a reminder.` };
 }
 
 /** Admin settings › Activity: how long the activity log keeps entries. The nightly job removes older ones. */

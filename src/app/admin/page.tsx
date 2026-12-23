@@ -6,11 +6,12 @@ import { errorCount } from "@/lib/errors";
 import { PageHeader, SegmentTabs } from "@/components/ui";
 import { listAudit } from "@/lib/audit";
 import { ActivityKeepForm } from "./activity-keep";
+import { AdminTwoStepForm } from "./admin-two-step";
 import { getDb } from "@/db";
 import { people } from "@/db/schema";
 import { and, isNull, ne, sql } from "drizzle-orm";
 import { requirePage } from "@/lib/permissions";
-import { DEFAULT_WEATHER_PLACE, weatherEnabled, weatherPlace, matchupSchool, emailSender, departmentName, auditKeepDays } from "@/lib/settings";
+import { adminTwoStepRule, DEFAULT_WEATHER_PLACE, weatherEnabled, weatherPlace, matchupSchool, emailSender, departmentName, auditKeepDays } from "@/lib/settings";
 import { WeatherPlaceForm } from "./weather-place";
 import { MatchupSchoolForm } from "./matchup-school";
 import { saveCoverageOutlook, saveWeather } from "./actions";
@@ -441,6 +442,7 @@ async function ActivitySection() {
  */
 async function SignInSection() {
   await getDb(); // fresh rules
+  const twoStepRule = await adminTwoStepRule();
   const days = (d: number) => count(d, "day");
   return (
     <>
@@ -498,14 +500,23 @@ async function SignInSection() {
           ]}
         />
       </section>
+      <section id="require-two-step" className="card mb-6 scroll-mt-4 p-5">
+        <h2 className="text-lg font-semibold">Require 2-Step for Administrators</h2>
+        <p className="text-sm text-slate-500">
+          Off to start. When you turn it on, pick a start day after today. Until then administrators see a reminder. From that day, an administrator who
+          signs in with only an emailed code works as an employee until they turn on 2-Step Sign-In or Face ID in Profile › Sign-In, so nobody is locked
+          out and it takes about a minute. If one loses their phone and backup codes, another administrator turns it off for them on their Staff page
+          under Admin actions.
+        </p>
+        <AdminTwoStepForm rule={twoStepRule} />
+      </section>
       <section id="face-id" className="card mb-6 scroll-mt-4 p-5">
         <h2 className="text-lg font-semibold">Face ID for Administrators</h2>
         <p className="text-sm text-slate-500">
-          CallTime doesn&apos;t make Face ID required. Face ID lives on one phone or computer, so an administrator who loses or replaces that device,
-          or signs in somewhere new on game day, would be locked out with no way back in. Instead, a password plus the emailed code keeps every
-          account reachable, and a shorter administrator sign-in time above limits what a lost device can do. For more protection, anyone can turn on
-          2-Step Sign-In in Profile › Sign-In: signing in then also asks for a code from an authenticator app on their phone, instead of the emailed
-          code. If someone loses their phone and their backup codes, turn it off for them on their Staff page under Admin actions.
+          Face ID alone isn&apos;t required. It lives on one phone or computer, so an administrator who loses or replaces that device, or signs in
+          somewhere new on game day, would be locked out with no way back in. 2-Step Sign-In asks for a code from an authenticator app instead and comes
+          with backup codes. Anyone can turn either on in Profile › Sign-In, and the setting above can require one of them for administrators. If someone
+          loses their phone and their backup codes, turn it off for them on their Staff page under Admin actions.
         </p>
       </section>
     </>
