@@ -207,7 +207,7 @@ export function SeenEye({ seenAt, className = "" }: { seenAt: string | null; cla
 
 /** Selected colors for a segment box: orange like the Schedule's crew views, or navy like its calendar views. */
 const SEGMENT_TONE = {
-  accent: { on: "bg-accent text-white", border: "border-orange-200" },
+  accent: { on: "bg-accent text-white", border: "border-slate-200" },
   brand: { on: "bg-brand text-white", border: "border-slate-300" },
 };
 
@@ -229,7 +229,7 @@ export function SegmentTabs({
   const t = SEGMENT_TONE[tone];
   return (
     <nav aria-label={label} className={className}>
-      <div className={`inline-flex max-w-full flex-wrap rounded-lg border bg-white p-0.5 ${t.border}`}>
+      <div className={`inline-flex max-w-full rounded-lg border bg-white p-0.5 max-sm:overflow-x-auto sm:flex-wrap ${t.border}`}>
         {items.map((i) => (
           <Link
             key={i.href}

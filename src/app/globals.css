@@ -81,8 +81,19 @@ body {
   @apply mb-1 block text-sm font-medium text-slate-700;
 }
 @utility card {
-  @apply rounded-xl border border-slate-200 bg-white shadow-sm;
+  @apply rounded-2xl border border-slate-200 bg-white shadow-sm;
 }
+
+/* Check boxes and radio buttons take the department color instead of the browser's default blue. */
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--color-brand);
+}
+html[data-theme="dark"] input[type="checkbox"],
+html[data-theme="dark"] input[type="radio"] {
+  accent-color: color-mix(in srgb, var(--color-brand) 50%, #4f7fe0);
+}
+
 
 /*
  * Required fields (Dec 1 list, Jake): a red asterisk after the label of any field the browser requires, so
@@ -514,10 +525,10 @@ html[data-theme="dark"] :is(.shadow-lg, .shadow-xl) {
 }
 /* Buttons in the department color are lightened a little so they stand out from dark cards. */
 html[data-theme="dark"] :is(.bg-brand, .btn-primary) {
-  background-color: color-mix(in srgb, var(--color-brand) 78%, #fff);
+  background-color: color-mix(in srgb, var(--color-brand) 50%, #4f7fe0);
 }
 html[data-theme="dark"] .btn-primary:hover {
-  background-color: color-mix(in srgb, var(--color-brand) 70%, #fff);
+  background-color: color-mix(in srgb, var(--color-brand) 42%, #4f7fe0);
 }
 html[data-theme="dark"] :is(.border-brand, .focus\:border-brand:focus) {
   border-color: color-mix(in srgb, var(--color-brand) 50%, #fff);

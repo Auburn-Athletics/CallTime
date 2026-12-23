@@ -72,7 +72,7 @@ function DayHeader({ day, ids }: { day: string; ids?: number[] }) {
   const d = toDate(day);
   const isToday = day === today();
   return (
-    <div className={`border-b border-slate-200 bg-slate-50 px-2 py-2 text-xs font-medium ${isToday ? "text-accent" : "text-slate-500"}`}>
+    <div className={`border-b border-slate-200 bg-slate-50 px-2 py-2 text-xs font-medium ${isToday ? "border-b-2 border-b-accent bg-orange-50 font-semibold text-accent" : "text-slate-500"}`}>
       {d.toLocaleDateString(dateLocale(), { weekday: "short", timeZone: "UTC" })} {formatNumericDate(day, false)}
       {/* Bulk Edit: Select All for the day's shifts the viewer schedules (Jake, 2026-11-26). */}
       {ids && <DaySelectAll ids={ids} day={formatNumericDate(day, false)} />}

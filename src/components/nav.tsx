@@ -63,10 +63,12 @@ const MORE_ICON = "M4 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M10.5 12a1.5 1.5 0 1
 
 const RANK: Record<Role, number> = { employee: 0, scheduler: 1, admin: 2 };
 
+// My Schedule has its own icon and color, so it can't be mistaken for the Schedule tab beside it (design review, 2026-12-23).
+const MY_SCHEDULE_ICON = "M4 6h16M4 6v14h16V6M8 3v6M16 3v6M4 11h16M9 16l2 2 4-4";
 // Employees get their own schedule, leave and availability, at plain addresses (Jake, 2026-11-26).
 const employeeItems = (): Item[] => [
   { ...ITEMS[0], min: "employee" },
-  { href: "/my", label: "My Schedule", short: "Schedule", icon: ITEMS[1].icon, color: ITEMS[1].color, min: "employee" },
+  { href: "/my", label: "My Schedule", short: "Schedule", icon: MY_SCHEDULE_ICON, color: "#06b6d4", min: "employee" },
   // Their own Leave tab (walkthrough, 2026-11-13): Help said "Open Leave" but students had none.
   { href: "/my/leave", label: "Leave", icon: ITEMS[3].icon, color: ITEMS[3].color, min: "employee" },
   { href: "/my/availability", label: "Availability", short: "Availability", icon: ITEMS[4].icon, color: ITEMS[4].color, min: "employee" },
