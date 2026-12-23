@@ -34,6 +34,7 @@ export function StaffNoteBox({
       <div className="flex items-start gap-2">
         <textarea
           name="body"
+          style={{ resize: "none" }}
           rows={rows}
           maxLength={MAX}
           value={text}
