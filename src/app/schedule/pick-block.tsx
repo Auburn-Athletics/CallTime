@@ -56,6 +56,7 @@ export function PickBlock({
           eligible={data.eligible}
           late={data.late}
           onShow={data.onShow}
+          leftOut={data.leftOut}
           assignedIds={data.assignedIds}
           seen={data.seen}
           openCount={data.openCount}

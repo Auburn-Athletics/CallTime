@@ -9,6 +9,21 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-12-23",
+    for: "all",
+    text: "Bigger buttons on phones: Swap Shift, Shift Details, Running Late, Forgot to Clock Out, Search, Notifications and the tip buttons are now at least 44 pixels tall, so they are easier to tap.",
+  },
+  {
+    date: "2026-12-23",
+    for: "scheduler",
+    text: "Select Crew now has a Not Available list under the others. It names qualified people who can't be picked and says Unavailable or Already booked.",
+  },
+  {
+    date: "2026-12-23",
+    for: "scheduler",
+    text: "Call times count back real minutes from the game when the clocks change overnight, so a call set before the 2 AM change is no longer an hour off.",
+  },
+  {
     date: "2026-12-21",
     for: "admin",
     text: "Pay Period downloads now warn you instead of a plain pop-up: if Fix Before Payroll still has open items, a box lists each one with its count and offers Go Fix Them or Download Anyway. Close Pay Period shows the same list and says Close Anyway. Nothing is blocked. The Pay Period tiles no longer count up while loading, so the cards and the table always show the same totals, and Employee ID moved under each name so the vs. Last Period column is no longer cut off.",

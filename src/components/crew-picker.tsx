@@ -6,7 +6,7 @@ import { toast } from "@/components/toaster";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { deletePositionShifts, saveCrew } from "@/app/actions";
-import type { Eligible, LateEligible, OnShowEligible } from "@/lib/data";
+import type { Eligible, LateEligible, LeftOut, OnShowEligible } from "@/lib/data";
 import { formatHours, formatTime } from "@/lib/time";
 import { Avatar, SeenEye } from "./ui";
 import { ShiftMenu } from "./shift-history";
@@ -33,6 +33,7 @@ export function CrewPicker({
   eligible,
   late = [],
   onShow = [],
+  leftOut = [],
   assignedIds,
   seen = {},
   openCount = 0,
@@ -53,6 +54,8 @@ export function CrewPicker({
   late?: LateEligible[];
   /** Working another position on this game; adding one moves them here (Jake, 2026-10-14). */
   onShow?: OnShowEligible[];
+  /** Qualified people who can't be picked, with a neutral reason ("Unavailable", "Already booked"). */
+  leftOut?: LeftOut[];
   assignedIds: number[];
   /** When each person on it opened the app and saw this shift; null or missing = not seen yet (Jake, 2026-11-13). */
   seen?: Record<number, string | null>;
@@ -339,6 +342,31 @@ export function CrewPicker({
               onShowList,
               false,
               onShow.length ? "No one matches that search." : `No one on another position on this game is qualified for ${positionName}.`,
+            )}
+            {leftOut.length > 0 && (
+              <details className="group border-b border-slate-100">
+                <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-2.5 text-sm font-semibold text-slate-600">
+                  Not Available ({leftOut.length})
+                  <svg
+                    viewBox="0 0 20 20"
+                    className="h-4 w-4 rotate-180 text-slate-500 transition-transform group-open:rotate-0"
+                    fill="currentColor"
+                    aria-hidden
+                  >
+                    <path d="M5 12l5-5 5 5z" />
+                  </svg>
+                </summary>
+                <ul className="pb-2">
+                  {leftOut.map((p) => (
+                    <li key={p.id} className="flex items-center justify-between gap-3 px-4 py-1.5 text-sm text-slate-600">
+                      <span>
+                        {p.lastName}, {p.firstName}
+                      </span>
+                      <span className="text-slate-500">{p.reason}</span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
             )}
           </div>
 

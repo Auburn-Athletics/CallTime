@@ -13,9 +13,11 @@ import {
   eligibleByPosition,
   lateByPosition,
   onShowByPosition,
+  leftOutByPosition,
   type Eligible,
   type LateEligible,
   type OnShowEligible,
+  type LeftOut,
   type EventWithShifts,
   getEvent,
   gamePayRates,
@@ -98,6 +100,7 @@ export default async function EventPage({
   const eligibleOf = await Promise.all(crews.map((crew) => eligibleByPosition(crew)));
   const lateOf = await Promise.all(crews.map((crew) => lateByPosition(crew)));
   const onShowOf = await Promise.all(crews.map((crew) => onShowByPosition(crew)));
+  const leftOutOf = await Promise.all(crews.map((crew) => leftOutByPosition(crew)));
   // Who changed this game: crews, publishing, releases and pickups.
   // Pay entries stay with people who may see pay: a scheduler reads this too (Campus IT advice, Dec 4 2026).
   const mayPayEntries = can(viewer, "payroll");
@@ -150,6 +153,7 @@ export default async function EventPage({
     eligible: Record<number, Eligible[]>,
     late: Record<number, LateEligible[]>,
     onShow: Record<number, OnShowEligible[]>,
+    leftOut: Record<number, LeftOut[]>,
   ) => {
     const c = coverage(crew);
     const can = (positionId: number) => canSchedule(viewer, crew.showTypeId, positionId);
@@ -256,6 +260,7 @@ export default async function EventPage({
                       eligible={eligible[g.positionId] ?? []}
                       late={late[g.positionId] ?? []}
                       onShow={onShow[g.positionId] ?? []}
+                      leftOut={leftOut[g.positionId] ?? []}
                       assignedIds={assignedIds}
                       seen={Object.fromEntries(g.shifts.filter((s) => s.personId).map((s) => [s.personId!, s.seenAt]))}
                       openCount={posted.length}
@@ -446,7 +451,7 @@ export default async function EventPage({
         </div>
       )}
 
-      {crews.map((crew, i) => crewBlock(crew, eligibleOf[i], lateOf[i], onShowOf[i]))}
+      {crews.map((crew, i) => crewBlock(crew, eligibleOf[i], lateOf[i], onShowOf[i], leftOutOf[i]))}
 
       {mayPay && crews.some((c) => c.shifts.length > 0) && (
         <details className="card mt-8" open={hasSpecial}>

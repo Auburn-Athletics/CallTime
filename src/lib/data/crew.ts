@@ -140,3 +140,47 @@ export async function onShowByPosition(event: EventWithShifts): Promise<Record<n
   }
   return result;
 }
+
+export type LeftOut = Pick<Eligible, "id" | "name" | "firstName" | "lastName"> & { reason: "Unavailable" | "Already booked" };
+
+/**
+ * For each position on an event, qualified people who can't be picked now, and a short reason (starting prompt,
+ * Dec 23): "Unavailable" or "Already booked". The wording is neutral on purpose: schedulers must not see why someone
+ * is away (leave requests are private, Jake 2026-11-27), so time off, leave and class blocks all read "Unavailable".
+ * People who can come late, or who are on another position on this game, already have their own lists and are left out here.
+ */
+export async function leftOutByPosition(event: EventWithShifts, people?: PersonWithPositions[]): Promise<Record<number, LeftOut[]>> {
+  const db = await getDb();
+  const roster = people ?? (await listPeople());
+  const off = await db
+    .select()
+    .from(unavailability)
+    .where(eq(unavailability.day, dayKey(event.callTime)));
+  const offIds = new Set(off.map((o) => o.personId));
+  const windowStart = event.shifts.reduce((m, s) => (s.startsAt < m ? s.startsAt : m), event.callTime);
+  const windowEnd = event.shifts.reduce((m, s) => (s.endsAt > m ? s.endsAt : m), event.endsAt);
+  for (const id of await blockedDuring(windowStart, windowEnd)) offIds.add(id);
+  const busy = await db
+    .select({ personId: shifts.personId })
+    .from(shifts)
+    .where(and(lt(shifts.startsAt, windowEnd), gt(shifts.endsAt, windowStart), inArray(shifts.status, ["offered", "confirmed"])));
+  const busyIds = new Set(busy.map((b) => b.personId));
+  const [late, onShow] = await Promise.all([lateByPosition(event), onShowByPosition(event)]);
+
+  const result: Record<number, LeftOut[]> = {};
+  for (const positionId of new Set(event.shifts.map((s) => s.positionId))) {
+    const taken = new Set([
+      ...event.shifts.filter((s) => s.positionId === positionId).map((s) => s.personId),
+      ...(late[positionId] ?? []).map((p) => p.id),
+      ...(onShow[positionId] ?? []).map((p) => p.id),
+    ]);
+    result[positionId] = roster
+      .filter((p) => !taken.has(p.id) && worksAt(p, positionId, event.showTypeId, dayKey(event.callTime)))
+      .flatMap((p): LeftOut[] => {
+        const reason = offIds.has(p.id) ? "Unavailable" : busyIds.has(p.id) ? "Already booked" : null;
+        return reason ? [{ id: p.id, name: p.name, firstName: p.firstName, lastName: p.lastName, reason }] : [];
+      })
+      .sort((a, b) => a.lastName.localeCompare(b.lastName) || a.firstName.localeCompare(b.firstName));
+  }
+  return result;
+}

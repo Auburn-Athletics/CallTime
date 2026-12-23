@@ -3,7 +3,7 @@
 // Admin settings › Scheduling › Call Times. They only set the starting call times: a scheduler can still change any
 // shift's times afterwards. Pure, so the New Game form can show the same call times the server will save.
 
-import { toDate, toLocal } from "@/lib/time";
+import { addMinutes } from "@/lib/time";
 
 export type CallRule = {
   /** Show types it covers; empty is every show type. */
@@ -63,8 +63,11 @@ export function ruleCallTime(rules: CallRule[], game: CallGame, positionId: numb
   return rule ? minutesBefore(game.startsAt, rule.minutes) : null;
 }
 
-/** A wall-clock time this many minutes earlier. */
-export const minutesBefore = (local: string, minutes: number) => toLocal(new Date(toDate(local).getTime() - minutes * 60_000));
+/**
+ * A wall-clock time this many real minutes earlier: when clocks spring forward or fall back in between, the call time
+ * is still that long before the game (an hour different on the clock), not that many hours of clock face.
+ */
+export const minutesBefore = (local: string, minutes: number) => addMinutes(local, -minutes);
 
 /**
  * Shift start for each position on a new crew, and the crew's call time (the earliest of them). Positions with no

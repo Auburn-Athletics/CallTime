@@ -634,7 +634,7 @@ const WIDGET_ICONS: Record<WidgetId, Parameters<typeof SectionTitle>[0]["icon"]>
 
 /** Customize dashboard's move up / move down buttons: bordered and in brand color so they're easy to spot and tap. */
 const MOVE_BUTTON =
-  "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-white text-brand shadow-sm hover:border-brand hover:bg-brand hover:text-white disabled:border-slate-200 disabled:bg-slate-50 disabled:text-slate-300 disabled:shadow-none";
+  "tap flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-white text-brand shadow-sm hover:border-brand hover:bg-brand hover:text-white disabled:border-slate-200 disabled:bg-slate-50 disabled:text-slate-300 disabled:shadow-none";
 
 async function OpenPositions(day: string) {
   const list = await openShiftsSoon(day, 21);
@@ -857,7 +857,7 @@ async function EmployeeHome({
       <HoursThisWeek scheduled={hours.scheduled} limit={hours.limit} day={day} />
       <div className="mt-8 mb-3 flex items-center justify-between">
         <SectionTitle icon="calendar">Upcoming Shifts</SectionTitle>
-        <Link href="/my" className="text-sm font-medium text-brand hover:underline">
+        <Link href="/my" className="tap text-sm font-medium text-brand hover:underline">
           My schedule ›
         </Link>
       </div>

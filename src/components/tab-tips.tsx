@@ -197,7 +197,7 @@ export function TabTips() {
             <button
               type="button"
               aria-expanded={open}
-              className="rounded-md px-2 py-1 text-xs font-medium text-slate-600 hover:bg-white/70 hover:text-slate-900"
+              className="tap rounded-md px-2 py-1 text-xs font-medium text-slate-600 hover:bg-white/70 hover:text-slate-900"
               onClick={() => setOpen((o) => !o)}
             >
               {open ? "Less" : "More Tips"}
@@ -205,12 +205,12 @@ export function TabTips() {
           )}
           <button
             type="button"
-            className="rounded-md px-2 py-1 text-xs font-medium text-slate-600 hover:bg-white/70 hover:text-slate-900"
+            className="tap rounded-md px-2 py-1 text-xs font-medium text-slate-600 hover:bg-white/70 hover:text-slate-900"
             onClick={dismissAll}
           >
             Hide All Tips
           </button>
-          <button type="button" className="btn-primary btn-sm" onClick={dismiss}>
+          <button type="button" className="btn-primary btn-sm tap" onClick={dismiss}>
             Got It
           </button>
         </div>

@@ -61,7 +61,7 @@ function SwapShiftButton({ shiftId, label, token }: { shiftId: number; label: st
     <>
       <button
         type="button"
-        className="rounded-lg bg-white px-3 py-1.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
+        className="tap rounded-lg bg-white px-3 py-1.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
         onClick={open}
         disabled={sending}
       >
@@ -217,14 +217,14 @@ function SwapItemRow({ item: s, token }: { item: SwapItem; token?: string }) {
             <form action={answer}>
               {hidden}
               <input type="hidden" name="answer" value="decline" />
-              <button className="btn-secondary btn-sm" disabled={answering}>
+              <button className="btn-secondary btn-sm tap" disabled={answering}>
                 Decline
               </button>
             </form>
             <form action={answer}>
               {hidden}
               <input type="hidden" name="answer" value="accept" />
-              <button className="btn-primary btn-sm" disabled={answering}>
+              <button className="btn-primary btn-sm tap" disabled={answering}>
                 Accept
               </button>
             </form>

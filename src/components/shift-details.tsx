@@ -30,7 +30,7 @@ export function ShiftDetails({ details, label }: { details: Details; label?: str
       <button
         type="button"
         onClick={() => dialog.current?.showModal()}
-        className="rounded-lg bg-white px-3 py-1.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
+        className="tap rounded-lg bg-white px-3 py-1.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
       >
         Shift Details
       </button>
