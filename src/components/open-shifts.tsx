@@ -152,12 +152,12 @@ function Offer({ offer, token, action, pending }: { offer: OpenShiftOffer; token
             <button type="button" className="btn-secondary" onClick={() => setAsking(false)} disabled={pending}>
               Cancel
             </button>
-            <button className="btn-primary" disabled={pending}>
+            <button className="btn-cta" disabled={pending}>
               {pending ? "Sending…" : "Request shift"}
             </button>
           </div>
         ) : (
-          <button type="button" className="btn-primary" onClick={() => setAsking(true)}>
+          <button type="button" className="btn-cta" onClick={() => setAsking(true)}>
             Pick Up
           </button>
         )}

@@ -863,8 +863,8 @@ async function EmployeeHome({
       </div>
       {shifts.length ? (
         <ul className="card divide-y divide-slate-100">
-          {shifts.map((s) => (
-            <li key={s.id} className="p-4 text-sm">
+          {shifts.map((s, i) => (
+            <li key={s.id} className={`p-4 text-sm ${i >= 2 ? "max-sm:hidden" : ""}`}>
               {/* Venue and show type, as on My Schedule (Jake, 2026-11-26). */}
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">

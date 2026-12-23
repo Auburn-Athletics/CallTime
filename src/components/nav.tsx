@@ -247,7 +247,7 @@ function PhoneBar({
   const moreOn = more.some((i) => active(i.href));
   const moreBadge = more.reduce((n, i) => n + (badges[i.href] ?? 0), 0);
   const moreItem: Item = { href: "#more", label: "More", icon: MORE_ICON, color: "#cbd5e1", min: "employee" };
-  const tab = "relative flex min-w-0 flex-1 flex-col items-center gap-0.5 pt-2 pb-1.5 text-[11px] leading-tight font-medium";
+  const tab = "tab-link relative flex min-w-0 flex-1 flex-col items-center gap-0.5 pt-1.5 pb-1.5 text-xs leading-tight font-medium";
 
   return (
     <>
@@ -257,7 +257,7 @@ function PhoneBar({
           <div
             id="more-tabs"
             style={colors}
-            className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 rounded-t-xl border-t border-black/10 p-2 shadow-lg md:hidden print:hidden"
+            className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 rounded-t-xl border-t border-black/10 p-2 shadow-lg md:hidden print:hidden"
           >
             {more.map((item) => {
               const on = active(item.href);
@@ -310,15 +310,13 @@ function PhoneBar({
 function TabFace({ item, on, badge }: { item: Item; on: boolean; badge?: number }) {
   return (
     <>
-      {/* The open tab's color bar, along the top. */}
-      {on && <span className="absolute inset-x-2 top-0 h-[3px] rounded-b-full" style={{ background: item.color }} aria-hidden />}
       <span className="relative">
-        <span className={on ? "" : "opacity-90"} style={{ color: item.color }}>
-          <Icon d={item.icon} />
+        <span className="tab-pill" style={{ color: item.color }}>
+          <Icon d={item.icon} className="h-6 w-6" />
         </span>
-        <Badge n={badge} quiet className="absolute -top-1.5 left-3" />
+        <Badge n={badge} quiet className="absolute -top-0.5 right-1" />
       </span>
-      <span className={`max-w-full truncate ${on ? "" : "opacity-75"}`}>
+      <span className={`max-w-full truncate ${on ? "font-semibold" : "opacity-80"}`}>
         {item.short ?? item.label}
         {/* Read after the tab's name: "Clock, 7 waiting" (walkthrough, 2026-11-13). */}
         {!!badge && <span className="sr-only">, {badge} waiting</span>}

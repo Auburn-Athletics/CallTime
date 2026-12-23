@@ -257,7 +257,7 @@ export function RequestLeave({
     <>
       <button
         type="button"
-        className="btn-primary"
+        className={`btn-cta ${person ? "max-sm:fixed max-sm:right-4 max-sm:bottom-[calc(5rem+env(safe-area-inset-bottom))] max-sm:z-20 max-sm:rounded-full max-sm:px-5 max-sm:py-3 max-sm:shadow-lg" : ""}`}
         onClick={() => {
           setRound((r) => r + 1);
           setTimeout(() => dialog.current?.showModal());
