@@ -67,7 +67,7 @@ export function AvailabilityWeek({
               key={d}
               className={`flex min-w-0 flex-col border-b border-slate-100 md:min-h-72 md:border-b-0 ${d === today ? "bg-brand-light/40" : ""}`}
             >
-              <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-2">
+              <div className={`flex items-center justify-between gap-2 px-3 py-2 ${list.length ? "border-b border-slate-100" : "md:border-b md:border-slate-100"}`}>
                 <p className="flex min-w-0 items-baseline gap-1.5 text-sm md:flex-col md:gap-0">
                   <span className="font-semibold">{dayLabel(d, { weekday: "short" })}</span>
                   {/* Today sits under the date on wide screens, so it can't run into the + (review, 2026-11-26). */}
@@ -76,19 +76,23 @@ export function AvailabilityWeek({
                     {d === today && <span className="ml-1.5 text-[11px] font-medium tracking-wide uppercase">Today</span>}
                   </span>
                 </p>
+                {/* On a phone a day with nothing on it is one line: a green "Available" pill beside the +. */}
+                {!list.length && (
+                  <span className="ml-auto rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800 md:hidden">Available</span>
+                )}
                 {/* Days that have passed can't be added to; times already on them stay where they are. */}
                 {d >= today && (
                   <button
                     type="button"
                     onClick={() => open(d)}
-                    className="min-h-7 min-w-7 rounded-md px-1.5 text-lg leading-none text-slate-500 hover:bg-slate-100 hover:text-brand"
+                    className="min-h-11 min-w-11 rounded-md px-1.5 text-xl leading-none text-slate-500 hover:bg-slate-100 hover:text-brand md:min-h-7 md:min-w-7 md:text-lg"
                     aria-label={`Add unavailable time on ${dayLabel(d, { weekday: "long", month: "long", day: "numeric" })}`}
                   >
                     +
                   </button>
                 )}
               </div>
-              <div className="flex flex-1 flex-col gap-1.5 p-2">
+              <div className={`flex flex-1 flex-col gap-1.5 p-2 ${list.length ? "" : "max-md:hidden"}`}>
                 {list.map((e) =>
                   e.kind === "slot" ? (
                     <button
