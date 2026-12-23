@@ -472,7 +472,7 @@ html[data-theme="dark"] :is(.text-white\/70, .text-white\/75, .text-white\/85, .
  * variable, which the dark theme turns into the card color, so without this they read dark navy on blue-gray
  * (2.4:1, Dec 14 walkthrough).
  */
-html[data-theme="dark"] :is(.btn-primary, .bg-brand) {
+html[data-theme="dark"] :is(.btn-primary, .btn-cta, .bg-brand) {
   color: #fff;
 }
 /* The Choose File button on a photo or file box, in the department color. */
