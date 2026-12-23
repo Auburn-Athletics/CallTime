@@ -108,7 +108,7 @@ export function ReleaseShift({
 
   return (
     <div className="mt-3">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="shift-actions flex flex-wrap items-center gap-2">
         <button
           type="button"
           className="rounded-lg bg-white px-3 py-1.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"

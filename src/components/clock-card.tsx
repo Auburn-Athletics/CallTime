@@ -175,7 +175,7 @@ function OnTheClock({ open, token }: { open: NonNullable<ClockState["open"]>; to
               className="input"
             />
           </label>
-          <button className="btn btn-lg w-full bg-red-600 text-white hover:bg-red-700" disabled={pending}>
+          <button className="btn btn-lg min-h-14 w-full rounded-2xl text-lg bg-red-600 text-white hover:bg-red-700" disabled={pending}>
             {pending ? "Clocking out…" : "Confirm Clock Out"}
           </button>
           <button type="button" className="btn-secondary mt-2 w-full" onClick={() => dialog.current?.close()}>
@@ -234,7 +234,7 @@ function ClockInStep({ state, token }: { state: ClockState; token?: string }) {
           {/* A waiting notice, not a greyed-out button: it looked like a field you couldn't fill in (walkthrough, Dec 21). */}
           <div
             role="status"
-            className="flex min-h-14 items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-center text-base font-semibold text-slate-700"
+            className="flex min-h-14 items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-slate-100 px-4 py-3 text-center text-lg font-semibold text-slate-700"
           >
             <span aria-hidden>⏱</span>
             <OpensIn now={state.now} opensAt={shift.opensAt} />
@@ -248,7 +248,7 @@ function ClockInStep({ state, token }: { state: ClockState; token?: string }) {
       )}
 
       {shift?.canClockIn && !picking && (
-        <button type="button" className="btn-primary btn-lg w-full" onClick={() => setPicking(true)}>
+        <button type="button" className="btn-primary btn-lg min-h-14 w-full rounded-2xl text-lg" onClick={() => setPicking(true)}>
           Clock In
         </button>
       )}

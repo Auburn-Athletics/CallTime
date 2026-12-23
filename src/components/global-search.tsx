@@ -118,7 +118,7 @@ export function GlobalSearch({ light }: { light?: boolean }) {
         ref={dialog}
         onClose={onClose}
         aria-label="Search"
-        className="mx-auto mt-[10vh] w-[min(36rem,calc(100vw-2rem))] overflow-hidden rounded-xl bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-black/50"
+        data-sheet="off" className="mx-auto mt-[10vh] w-[min(36rem,calc(100vw-2rem))] overflow-hidden rounded-xl bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-black/50"
         onClick={(e) => e.target === dialog.current && close()}
       >
         {open && (

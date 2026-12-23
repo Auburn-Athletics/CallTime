@@ -75,7 +75,7 @@ body {
   }
 }
 @utility input {
-  @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-brand focus:outline-2 focus:outline-offset-2 focus:outline-brand;
+  @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base shadow-sm focus:border-brand md:text-sm focus:outline-2 focus:outline-offset-2 focus:outline-brand;
 }
 @utility label {
   @apply mb-1 block text-sm font-medium text-slate-700;
@@ -1159,5 +1159,94 @@ html[data-motion="reduce"] body:has(form[aria-busy="true"])::before {
   .scroll-cue::before,
   .scroll-cue::after {
     transition: none;
+  }
+}
+
+
+/*
+ * Look update (Jake, 2026-12-23, "make it look like what students expect").
+ */
+
+/* Phone fields are 48px tall, so a thumb hits them (and 16px text, so iPhone Safari doesn't zoom the page). */
+@media (max-width: 767px) {
+  :is(input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"], [type="color"]), select).input {
+    min-height: 3rem;
+  }
+}
+
+/*
+ * Pop-ups slide up from the bottom of the screen on phones, where a thumb can reach their buttons. Wider screens
+ * keep the centered pop-up. A dialog opts out with data-sheet="off" (the search box does).
+ */
+@media (max-width: 639px) {
+  dialog[open]:not([data-sheet="off"]) {
+    margin: auto 0 0 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: 92dvh !important;
+    border-radius: 1rem 1rem 0 0 !important;
+    padding-bottom: env(safe-area-inset-bottom);
+    animation: sheet-up 0.22s ease-out;
+  }
+  dialog[open]:not([data-sheet="off"])::before {
+    content: "";
+    display: block;
+    width: 2.5rem;
+    height: 0.25rem;
+    margin: 0.5rem auto 0;
+    border-radius: 9999px;
+    background: var(--color-slate-300);
+  }
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(2rem);
+    opacity: 0.6;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog[open] {
+    animation: none !important;
+  }
+}
+html[data-motion="reduce"] dialog[open] {
+  animation: none !important;
+}
+
+/* The phone tab bar: bigger icons and labels, and the open tab gets a pill behind its icon. */
+.tab-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 1.75rem;
+  width: 3.5rem;
+  border-radius: 9999px;
+  transition: background-color 0.15s;
+}
+.nav-item-active .tab-pill {
+  background: color-mix(in srgb, currentColor 22%, transparent);
+}
+.tab-link.nav-item-active {
+  background: transparent;
+}
+
+/* Shift card buttons on a phone: two neat columns, each at least 44px tall, instead of a ragged wrap. */
+@media (max-width: 639px) {
+  .shift-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .shift-actions > :is(button, a, div) {
+    min-height: 2.75rem;
+  }
+  .shift-actions > button,
+  .shift-actions > div > button {
+    width: 100%;
+    min-height: 2.75rem;
+    border-radius: 0.75rem;
   }
 }
