@@ -8,7 +8,10 @@ import { isPower, type CustomRole, type Power } from "@/lib/role-powers";
 import { currentPerson } from "@/lib/session";
 import { currentDepartmentId, membership } from "@/lib/department";
 import { getPerson, getPhotoVersion, listShowTypes } from "@/lib/data";
-import { schedulerPublish } from "@/lib/settings";
+import { adminTwoStepRule, schedulerPublish } from "@/lib/settings";
+import { adminTwoStepState, type AdminTwoStepState } from "@/lib/admin-two-step";
+import { effectiveSignInMethod } from "@/lib/auth";
+import { today } from "@/lib/time";
 
 // Who may do what:
 // - Employee: their own profile, schedule (My schedule) and availability.
@@ -27,6 +30,11 @@ export type Viewer = NonNullable<Awaited<ReturnType<typeof currentPerson>>> & {
   roleName: string | null;
   /** Administrator jobs their added role may do. */
   powers: Set<Power>;
+  /**
+   * Require 2-Step for Administrators (Dec 23 2026): "due" is a reminder before the start date; "blocked" means
+   * their administrator access is paused (role shows as employee) until they turn on 2-Step Sign-In or Face ID.
+   */
+  twoStep?: { state: Exclude<AdminTwoStepState, "ok">; startsOn: string | null };
 };
 
 const RANK: Record<Role, number> = { employee: 0, scheduler: 1, admin: 2 };
@@ -69,11 +77,23 @@ export async function previewViewer(personId: number): Promise<Viewer | null> {
 
 async function viewerOf(person: NonNullable<Awaited<ReturnType<typeof currentPerson>>>, departmentId: number): Promise<Viewer> {
   const member = await membership(person.id, departmentId);
-  const me = { ...person, role: member?.role ?? person.role, customRoleId: member ? member.customRoleId : person.customRoleId, departmentId };
+  let me = { ...person, role: member?.role ?? person.role, customRoleId: member ? member.customRoleId : person.customRoleId, departmentId };
+  // Require 2-Step for Administrators: once it's on and the start date has come, an administrator who signs in with
+  // only an emailed code works as an employee until they turn on 2-Step Sign-In or Face ID (Profile › Sign-In).
+  let twoStep: Viewer["twoStep"];
+  if (me.role === "admin") {
+    const rule = await adminTwoStepRule();
+    if (rule.on) {
+      const state = adminTwoStepState(rule, today(), (await effectiveSignInMethod(me.id)) !== "email");
+      if (state !== "ok") twoStep = { state, startsOn: rule.startsOn };
+      if (state === "blocked") me = { ...me, role: "employee", customRoleId: null };
+    }
+  }
   const role = me.customRoleId != null && me.role !== "admin" ? await customRoleOf(me.customRoleId) : null;
   // An added role counts only while it's built on the role they have.
   const added = role && role.base === me.role ? role : null;
   const extra = {
+    twoStep,
     roleName: added?.name ?? null,
     powers: new Set(me.role === "scheduler" ? (added?.powers ?? []).filter(isPower) : []),
   };

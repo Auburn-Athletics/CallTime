@@ -9,6 +9,11 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-12-23",
+    for: "admin",
+    text: "New setting, off to start: Admin settings › Sign-In › Require 2-Step for Administrators. Pick a start day; until then administrators see a reminder. From that day an administrator who signs in with only an emailed code works as an employee until they turn on 2-Step Sign-In or Face ID in Profile › Sign-In.",
+  },
+  {
     date: "2026-12-21",
     for: "admin",
     text: "Pay Period downloads now warn you instead of a plain pop-up: if Fix Before Payroll still has open items, a box lists each one with its count and offers Go Fix Them or Download Anyway. Close Pay Period shows the same list and says Close Anyway. Nothing is blocked. The Pay Period tiles no longer count up while loading, so the cards and the table always show the same totals, and Employee ID moved under each name so the vs. Last Period column is no longer cut off.",

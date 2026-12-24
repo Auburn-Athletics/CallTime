@@ -234,6 +234,12 @@ const ENTRIES: SettingEntry[] = [
   },
   { title: "Emailed Sign-In Codes", where: "Admin settings › Sign-In", href: A("sign-in", "codes"), words: "code minutes email login" },
   {
+    title: "Require 2-Step for Administrators",
+    where: "Admin settings › Sign-In",
+    href: A("sign-in", "require-two-step"),
+    words: "mfa two factor 2-step authenticator app required administrators start date grace period reminder",
+  },
+  {
     title: "Face ID for Administrators",
     where: "Admin settings › Sign-In",
     href: A("sign-in", "face-id"),
