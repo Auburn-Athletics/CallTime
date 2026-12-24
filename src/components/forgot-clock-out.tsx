@@ -24,7 +24,7 @@ export function ForgotClockOut({ punches, now }: { punches: MyPunch[]; now: stri
     <>
       <button
         type="button"
-        className="mt-3 text-sm font-medium text-brand underline-offset-2 hover:underline"
+        className="tap mt-3 text-sm font-medium text-brand underline-offset-2 hover:underline"
         onClick={() => dialog.current?.showModal()}
       >
         Forgot to Clock Out?

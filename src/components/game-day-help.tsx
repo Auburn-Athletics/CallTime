@@ -33,7 +33,7 @@ export function GameDayHelp({
   return (
     <section aria-label="Game day help" className={inline ? "mt-4 border-t border-slate-100 pt-4 text-sm" : "card mt-4 p-4 text-sm"}>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className="btn-secondary" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <button type="button" className="btn-secondary tap" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
           {told ? "Change Running Late" : "Running Late"}
         </button>
         {contact && (

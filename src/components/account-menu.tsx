@@ -119,7 +119,7 @@ export function AccountMenu({
           href="/notifications"
           title="Notifications"
           aria-label={unread ? `Notifications, ${unread} new` : "Notifications"}
-          className="bar-pill relative flex items-center rounded-full px-2.5 py-2 text-sm font-semibold shadow-sm sm:py-1.5"
+          className="tap bar-pill relative flex items-center justify-center rounded-full px-2.5 py-2 text-sm font-semibold shadow-sm sm:py-1.5"
         >
           <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d="M5 8a5 5 0 0 1 10 0c0 4 1.5 5.5 1.5 5.5h-13S5 12 5 8" />

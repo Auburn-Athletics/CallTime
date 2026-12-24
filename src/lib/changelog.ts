@@ -10,6 +10,21 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 export const CHANGES: Change[] = [
   {
     date: "2026-12-23",
+    for: "all",
+    text: "Bigger buttons on phones: Swap Shift, Shift Details, Running Late, Forgot to Clock Out, Search, Notifications and the tip buttons are now at least 44 pixels tall, so they are easier to tap.",
+  },
+  {
+    date: "2026-12-23",
+    for: "scheduler",
+    text: "Select Crew now has a Not Available list under the others. It names qualified people who can't be picked and says Unavailable or Already booked.",
+  },
+  {
+    date: "2026-12-23",
+    for: "scheduler",
+    text: "Call times count back real minutes from the game when the clocks change overnight, so a call set before the 2 AM change is no longer an hour off.",
+  },
+  {
+    date: "2026-12-23",
     for: "employee",
     text: "A fresher look on phones: a bigger tab bar with a pill behind the open tab, a taller Clock In button, and Clock In, Pick Up, Request Shift and Request Leave now in burnt orange. Fields are bigger and no longer make the page zoom on iPhone, and pop-ups slide up from the bottom. My Schedule has a week strip to jump to a day, My Availability shows a day with nothing on it as one line, and your profile photo has an Add Photo button.",
   },

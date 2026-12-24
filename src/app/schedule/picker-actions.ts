@@ -1,6 +1,6 @@
 "use server";
 
-import { eligibleByPosition, getEvent, lateByPosition, listPeople, listShowTypes, onShowByPosition, weekHours } from "@/lib/data";
+import { eligibleByPosition, getEvent, lateByPosition, leftOutByPosition, listPeople, listShowTypes, onShowByPosition, weekHours } from "@/lib/data";
 import { canManageGames, canSchedule, publishCheck, requireRole } from "@/lib/permissions";
 import { payBasis, rateKindLabel } from "@/lib/pay";
 import { audit } from "@/lib/audit";
@@ -25,10 +25,11 @@ export async function loadCrewPicker(eventId: number, positionId: number) {
   // Open shifts posted for pickup and not taken count separately, as on the game page.
   const posted = shifts.filter((s) => s.pickup && !s.personId);
   const rows = shifts.filter((s) => !(s.pickup && !s.personId));
-  const [eligible, late, onShow] = await Promise.all([
+  const [eligible, late, onShow, leftOut] = await Promise.all([
     eligibleByPosition(event).then((r) => r[positionId] ?? []),
     lateByPosition(event).then((r) => r[positionId] ?? []),
     onShowByPosition(event).then((r) => r[positionId] ?? []),
+    leftOutByPosition(event).then((r) => r[positionId] ?? []),
   ]);
   const staff = await listPeople({ includeInactive: true });
   const ids = [...new Set([...[...eligible, ...late, ...onShow].map((p) => p.id), ...shifts.flatMap((s) => (s.personId ? [s.personId] : []))])];
@@ -48,6 +49,7 @@ export async function loadCrewPicker(eventId: number, positionId: number) {
     eligible,
     late,
     onShow,
+    leftOut,
     assignedIds: shifts.filter((s) => s.personId).map((s) => s.personId!),
     seen: Object.fromEntries(shifts.filter((s) => s.personId).map((s) => [s.personId!, s.seenAt])),
     openCount: posted.length,

@@ -99,7 +99,7 @@ export function GlobalSearch({ light }: { light?: boolean }) {
         aria-keyshortcuts="Control+K Meta+K"
         aria-haspopup="dialog"
         title="Search (Ctrl+K)"
-        className={`flex h-10 items-center gap-2 rounded-full px-3 text-sm ring-brand/30 hover:ring-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current ${
+        className={`tap flex h-10 items-center gap-2 rounded-full px-3 text-sm ring-brand/30 hover:ring-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current ${
           // The bar is colored on phones, and on computers too when there's a secondary color.
           light ? "bg-white/15 text-current" : "bg-white/15 text-current md:bg-slate-100 md:text-slate-600"
         }`}

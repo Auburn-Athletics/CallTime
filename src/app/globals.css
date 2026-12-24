@@ -1249,6 +1249,21 @@ html[data-motion="reduce"] dialog[open] {
   background: transparent;
 }
 
+/*
+ * Touch targets (starting prompt, Dec 23): on a phone the buttons students use at call time are at least 44px tall,
+ * and icon-only ones 44px wide. Add "tap" to any small control that should grow on a phone.
+ */
+@media (max-width: 639px) {
+  /* Raised in weight so it beats the 24px icon-button rule below. */
+  :is(button, a, summary, [role="button"]).tap.tap {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
 /* Shift card buttons on a phone: two neat columns, each at least 44px tall, instead of a ragged wrap. */
 @media (max-width: 639px) {
   .shift-actions {
