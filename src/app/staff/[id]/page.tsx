@@ -104,12 +104,12 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
       {added && admin && <AddedNotice name={`${person.firstName} ${person.lastName}`} href={`/staff/${person.id}`} />}
 
       <header className="mb-6 overflow-hidden rounded-xl bg-brand text-white shadow-sm">
-        <div className="flex flex-wrap items-center gap-4 p-5">
+        <div className="flex flex-wrap items-center gap-4 p-4 sm:p-6">
           <div className="rounded-full ring-4 ring-white/20">
             <Avatar person={person} size={72} />
           </div>
           <div className="min-w-0 flex-1">
-            <h1 className="text-2xl font-semibold tracking-tight">
+            <h1 className="page-title-plain">
               {person.lastName}, {person.firstName}
             </h1>
             <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-white/80">
@@ -122,7 +122,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
           {admin && person.active && person.approved && person.role !== "admin" && person.id !== me.id && (
             <Link
               href={`/?as=${person.id}`}
-              className="rounded-lg bg-white/15 px-3 py-1.5 text-sm font-medium text-white ring-1 ring-white/30 hover:bg-white/25"
+              className="rounded-lg bg-white/15 px-3 py-2 text-sm font-medium text-white ring-1 ring-white/30 hover:bg-white/25"
             >
               See What They See
             </Link>
@@ -135,19 +135,19 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
               {person.active ? (
                 <ConfirmButton
                   message={`Disable ${person.name}'s account? They're signed out right away, can't sign in, come off the schedule options and can't clock in. You can enable it again any time.`}
-                  className="rounded-lg bg-white/15 px-3 py-1.5 text-sm font-medium text-white ring-1 ring-white/30 hover:bg-white/25"
+                  className="rounded-lg bg-white/15 px-3 py-2 text-sm font-medium text-white ring-1 ring-white/30 hover:bg-white/25"
                 >
                   Disable Account
                 </ConfirmButton>
               ) : (
-                <button className="rounded-lg bg-white px-3 py-1.5 text-sm font-medium text-brand hover:bg-white/90">Enable Account</button>
+                <button className="rounded-lg bg-white px-3 py-2 text-sm font-medium text-brand hover:bg-white/90">Enable Account</button>
               )}
             </form>
           )}
         </div>
         <SegmentTabs
           label="Profile"
-          className="px-5 pb-4"
+          className="px-4 sm:px-6 pb-4"
           items={[
             { href: `/staff/${person.id}`, label: "Overview", on: true },
             ...(admin ? [{ href: `/staff/${person.id}/edit`, label: "Edit details", on: false }] : []),
@@ -217,7 +217,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
                 </Link>
               )}
             </div>
-            <dl className="grid grid-cols-[minmax(0,9rem)_1fr] gap-x-4 gap-y-2.5 p-4 text-sm">
+            <dl className="grid grid-cols-[minmax(0,9rem)_1fr] gap-x-4 gap-y-3 p-4 text-sm">
               {details.map(([label, value]) => (
                 <div key={label} className="contents">
                   <dt className="text-slate-500">{label}</dt>

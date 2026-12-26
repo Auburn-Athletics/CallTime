@@ -253,7 +253,7 @@ export function QualificationFields({
   // At least one position is required; while none is checked, the browser asks for one.
   const [picked, setPicked] = useState(positionIds.length);
   const chip =
-    "inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm has-[:checked]:border-brand has-[:checked]:bg-brand-light";
+    "inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm has-[:checked]:border-brand has-[:checked]:bg-brand-light";
   return (
     <div className="grid gap-4">
       <fieldset>

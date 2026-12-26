@@ -182,7 +182,7 @@ export function NewGameForm({
       className={onDone ? "divide-y divide-slate-100" : "card max-w-3xl divide-y divide-slate-100"}
     >
       {onDone && <input type="hidden" name="stay" value="1" />}
-      <RequiredNote className="px-5 pt-4" />
+      <RequiredNote className="px-4 sm:px-6 pt-4" />
       <Step n={1} title="Day and show type">
         <div className="grid gap-4 sm:grid-cols-2">
           <label>
@@ -479,11 +479,11 @@ export function NewGameForm({
 
       {/* Why Create is greyed out, said beside it (Nov 27 list, Jake). */}
       {blockedBy && (
-        <p className="px-5 pt-4 text-sm text-amber-900" role="status">
+        <p className="px-4 sm:px-6 pt-4 text-sm text-amber-900" role="status">
           {blockedBy}
         </p>
       )}
-      <div className="flex flex-wrap items-center gap-2 p-5">
+      <div className="flex flex-wrap items-center gap-2 p-4 sm:p-6">
         <button className="btn-primary" disabled={!!blockedBy || saving} data-pending={saving}>
           {saving ? "Creating…" : count > 1 ? `Create ${count} ${noun}s` : `Create ${noun}`}
         </button>
@@ -660,7 +660,7 @@ function Repeat({
   return (
     <fieldset className="mt-4">
       <legend className="label">Repeat on</legend>
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-2">
         {WEEKDAY_SHORT.map((w, i) => (
           <label
             key={i}
@@ -872,7 +872,7 @@ function SportSelect({
 
 function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
   return (
-    <section className="p-5">
+    <section className="p-4 sm:p-6">
       <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold">
         <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand text-xs text-white">{n}</span>
         {title}

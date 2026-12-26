@@ -16,8 +16,8 @@ export function SignInToChange({ path, firstName, someoneElse }: { path: string;
         to clock in and make changes.
       </p>
       <p className="mt-1">
-        This link only shows {someoneElse ? `${firstName}'s` : "your"} schedule. Clocking in, breaks, Running Late, picking up, releasing or
-        swapping shifts, leave, availability and polls need you signed in.
+        This link only shows {someoneElse ? `${firstName}'s` : "your"} schedule. Clocking in, breaks, Running Late, picking up, releasing or swapping
+        shifts, leave, availability and polls need you signed in.
       </p>
     </div>
   );
@@ -28,10 +28,10 @@ export function ScheduleLinkGone() {
   return (
     <div className="mx-auto max-w-xl">
       <div className="card p-6 text-center">
-        <h1 className="text-xl font-semibold">This link doesn&rsquo;t work anymore</h1>
+        <h1 className="page-title-plain">This link doesn&rsquo;t work anymore</h1>
         <p className="mt-2 text-sm text-slate-600">
-          My schedule links stop working after a year, or when an administrator resets them. Sign in, then open My Schedule from your
-          Profile to get your current link.
+          My schedule links stop working after a year, or when an administrator resets them. Sign in, then open My Schedule from your Profile to get
+          your current link.
         </p>
         <Link href={signInHref("/profile")} className="btn-primary mt-4 inline-block">
           Sign in

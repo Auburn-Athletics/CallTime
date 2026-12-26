@@ -77,7 +77,7 @@ export default async function ShowTypesPage() {
                 ) : (
                   <ul className="divide-y divide-slate-100">
                     {t.positions.map((p) => (
-                      <li key={p.positionId} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 sm:flex-nowrap">
+                      <li key={p.positionId} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:flex-nowrap">
                         <span className={`h-4 w-4 shrink-0 rounded ${color.dot}`} aria-hidden />
                         <span className="min-w-0 flex-1 text-sm font-medium">
                           {p.positionName}
@@ -133,7 +133,7 @@ export default async function ShowTypesPage() {
                       : `Add sports when ${t.name} crews differ by sport. New games then ask which sport and start with its positions.`}
                   </p>
                   {t.sports.length > 0 && (
-                    <ul className="mb-2 space-y-1.5">
+                    <ul className="mb-2 space-y-2">
                       {t.sports.map((sp) => (
                         <li key={sp.id}>
                           <details className="rounded-lg border border-slate-200">

@@ -213,7 +213,7 @@ async function Dashboard({ viewer, bmonth, preview = false }: { viewer: Viewer; 
               const label = WIDGETS.find((w) => w.id === id)!.label;
               const shown = !prefs.hidden.includes(id);
               return (
-                <li key={id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-slate-50">
+                <li key={id} className="flex items-center gap-2 rounded-lg px-2 py-2 hover:bg-slate-50">
                   <button
                     name="op"
                     value={`toggle:${id}`}
@@ -442,9 +442,11 @@ async function NextGameAndClock(day: string, meId: number, clock: Awaited<Return
   const showClock = features().clockIn && (clock.open || clock.shift || clock.anytime.length > 0);
   if (game && showClock && clock.open)
     return (
-      <div className="gameday mb-6 grid overflow-hidden rounded-xl shadow-sm lg:grid-cols-[1.35fr_1fr]">
-        <GameDayCard event={game} showType={typeById.get(game.showTypeId ?? -1)} meId={meId} now={now} bare />
-        <div className="border-t border-[rgb(255_255_255/0.14)] lg:border-t-0 lg:border-l">
+      <div className="gameday mb-6 grid overflow-hidden rounded-xl shadow-sm lg:grid-cols-24">
+        <div className="lg:col-span-14">
+          <GameDayCard event={game} showType={typeById.get(game.showTypeId ?? -1)} meId={meId} now={now} bare />
+        </div>
+        <div className="border-t border-[rgb(255_255_255/0.14)] lg:col-span-10 lg:border-t-0 lg:border-l">
           <ClockCard state={clock} bare />
         </div>
       </div>
@@ -493,7 +495,7 @@ async function UpcomingEvents(day: string) {
                     className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 text-sm hover:bg-slate-50"
                   >
                     <span className="min-w-0">
-                      <span className="flex min-w-0 items-center gap-1.5 font-medium">
+                      <span className="flex min-w-0 items-center gap-2 font-medium">
                         <SportIcon sport={sportOf({ ...e, showTypeName: type?.name })} className="h-4 w-4 shrink-0 text-slate-500" />
                         <span className="truncate">{e.title}</span>
                       </span>
@@ -677,7 +679,7 @@ async function SharedFiles(admin: boolean) {
         <ul className="divide-y divide-slate-100">
           {docs.map((d) => (
             <li key={d.id} className="flex items-center gap-3 px-4 py-3 text-sm">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-light text-[10px] font-bold text-brand">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-light text-xs font-bold text-brand">
                 {fileKind(d.fileName)}
               </span>
               <a href={`/files/${d.id}`} target="_blank" rel="noopener" className="min-w-0 flex-1">
@@ -811,14 +813,18 @@ async function EmployeeHome({
   // Card order (fresh-eyes review, Jake 2026-11-26): the next shift and the clock, then what's waiting on them (swaps,
   // released and open shifts), their upcoming shifts, then polls, birthdays, weather and files.
   return (
-    <div className="mx-auto max-w-5xl">
+    <div className="mx-auto">
       <PageHeader title={`Hi, ${me.firstName}`} subtitle={formatDay(`${day} 00:00:00`)} />
       {/* Next shift first, then the clock (look upgrade, Jake 2026-11-05). On a laptop the clock sits beside the pass;
           on a phone the pass is a smaller version (Jake, 2026-11-26), and the clock comes first once it can be used. */}
-      <div className="flex flex-col md:grid md:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] md:items-start md:gap-6">
-        {next && <Credential shift={next} now={now} department={departmentName} logoUrl={logoUrl} person={me} />}
+      <div className="mb-2 flex flex-col lg:mb-6 lg:grid lg:grid-cols-24 lg:items-start lg:gap-6">
+        {next && (
+          <div className="lg:col-span-9">
+            <Credential shift={next} now={now} department={departmentName} logoUrl={logoUrl} person={me} />
+          </div>
+        )}
         {features().clockIn && (
-          <div className={clock.open || clock.shift?.canClockIn ? "-order-1 md:order-none" : ""}>
+          <div className={`lg:col-span-15 ${clock.open || clock.shift?.canClockIn ? "-order-1 lg:order-none" : ""}`}>
             {/* Running Late sits in the clock card, beside Clock In (Jake, 2026-11-26). */}
             <ClockCard state={clock} extra={runningLate || undefined} />
             {/* Forgot to Clock Out: a request for an administrator to set the time they left (walkthrough build, Dec 21). */}

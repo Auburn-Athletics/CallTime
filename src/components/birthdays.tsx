@@ -45,7 +45,7 @@ export function BirthdayBanner({
   const mine = today.some((b) => b.id === meId);
   const others = today.filter((b) => b.id !== meId);
   return (
-    <div className="relative mb-6 overflow-hidden rounded-xl border border-orange-200 bg-gradient-to-r from-orange-50 via-amber-50 to-pink-50 p-4 sm:p-5">
+    <div className="relative mb-6 overflow-hidden rounded-xl border border-orange-200 bg-gradient-to-r from-orange-50 via-amber-50 to-pink-50 p-4 sm:p-6">
       <Confetti />
       <div className="relative z-10 flex items-center gap-4 sm:pr-[25%]">
         <span className="balloon text-4xl" aria-hidden>
@@ -118,7 +118,7 @@ export function BirthdayCalendar({ list, month, day, linkNames = true }: { list:
   const link = (m: string) => (m === day.slice(0, 7) ? "/#birthdays" : `/?bmonth=${m}#birthdays`);
   return (
     <div className="card max-w-2xl overflow-hidden">
-      <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-1.5">
+      <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-2">
         <Link href={link(addMonths(month, -1))} className="btn-secondary btn-sm" aria-label="Previous month">
           ‹
         </Link>
@@ -132,7 +132,7 @@ export function BirthdayCalendar({ list, month, day, linkNames = true }: { list:
           ›
         </Link>
       </div>
-      <div className="grid grid-cols-7 border-b border-slate-100 bg-slate-50 text-center text-[10px] font-semibold text-slate-500 uppercase">
+      <div className="grid grid-cols-7 border-b border-slate-100 bg-slate-50 text-center text-xs font-semibold text-slate-500 uppercase">
         {weekdayHeaders().map((w) => (
           <div key={w} className="py-1">
             <span className="sm:hidden">{w[0]}</span>
@@ -153,7 +153,7 @@ export function BirthdayCalendar({ list, month, day, linkNames = true }: { list:
               }`}
             >
               <span
-                className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] tabular-nums ${
+                className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-xs tabular-nums ${
                   isToday ? "bg-accent font-semibold text-white" : inMonth ? "text-slate-700" : "text-slate-500"
                 }`}
               >
@@ -169,7 +169,7 @@ export function BirthdayCalendar({ list, month, day, linkNames = true }: { list:
                       </span>
                     </>
                   );
-                  const chip = `block truncate rounded px-1 text-[10px] leading-4 font-medium sm:text-[11px] ${
+                  const chip = `block truncate rounded px-1 text-xs leading-4 font-medium sm:text-xs ${
                     isToday ? "bg-accent text-white" : "bg-orange-100 text-orange-900"
                   }`;
                   return (

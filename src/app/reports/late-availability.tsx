@@ -46,7 +46,7 @@ export async function LateAvailability({ dates, month }: { dates: Record<string,
             <button className="btn-secondary">Show</button>
           </form>
         )}
-        <Link href="/admin?section=scheduling&group=availability#availability-due" className="pb-2.5 text-sm font-medium text-brand hover:underline">
+        <Link href="/admin?section=scheduling&group=availability#availability-due" className="pb-3 text-sm font-medium text-brand hover:underline">
           {months.length ? "Change the due dates in Admin settings" : "Set the due dates in Admin settings"}
         </Link>
       </div>

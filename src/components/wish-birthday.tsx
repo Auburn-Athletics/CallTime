@@ -11,7 +11,7 @@ export function WishBirthdayButton({ personId, firstName, wished }: { personId: 
   const [pending, start] = useTransition();
   if (done)
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-white/80 px-3 py-1.5 text-sm font-medium text-emerald-700 ring-1 ring-emerald-200">
+      <span className="inline-flex items-center gap-1 rounded-full bg-white/80 px-3 py-1 text-sm font-medium text-emerald-700 ring-1 ring-emerald-200">
         <CheckIcon className="h-4 w-4" /> You wished {firstName} a happy birthday
       </span>
     );

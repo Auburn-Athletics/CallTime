@@ -97,7 +97,7 @@ export function PasswordInput(props: Omit<React.InputHTMLAttributes<HTMLInputEle
       <input
         {...props}
         type={shown ? "text" : "password"}
-        className={`input pr-11 ${props.className ?? ""}`}
+        className={`input pr-12 ${props.className ?? ""}`}
         autoCapitalize="none"
         autoCorrect="off"
         spellCheck={false}
@@ -230,8 +230,8 @@ export function PasswordSetup({ firstName, hasPassword, next, min }: { firstName
     <div className="card mx-auto max-w-md p-6">
       {step === "password" ? (
         <>
-          <h1 className="text-xl font-semibold tracking-tight">{hasPassword ? "Set a New Password" : `Welcome, ${firstName}! Make a Password`}</h1>
-          <p className="mt-1 mb-5 text-sm text-slate-500">
+          <h1 className="page-title-plain">{hasPassword ? "Set a New Password" : `Welcome, ${firstName}! Make a Password`}</h1>
+          <p className="mt-1 mb-6 text-sm text-slate-500">
             {hasPassword
               ? "Signed in with your emailed code. Pick a new password, or keep the one you have."
               : "Next time, sign in with your email and this password instead of waiting for a code."}
@@ -249,8 +249,8 @@ export function PasswordSetup({ firstName, hasPassword, next, min }: { firstName
         </>
       ) : (
         <>
-          <h1 className="text-xl font-semibold tracking-tight">Sign In Faster with {name}</h1>
-          <p className="mt-1 mb-5 text-sm text-slate-500">
+          <h1 className="page-title-plain">Sign In Faster with {name}</h1>
+          <p className="mt-1 mb-6 text-sm text-slate-500">
             Turn on {name} and you won&apos;t need to type anything to sign in on this device. You can still use your password anywhere.
           </p>
           {done ? (

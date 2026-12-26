@@ -70,7 +70,7 @@ export function PayPeriodLock({
           {!closed && openItems.length > 0 && (
             <div className="mt-2">
               <p className="font-medium">Still open in this pay period:</p>
-              <ul className="mt-1 list-disc space-y-0.5 pl-5">
+              <ul className="mt-1 list-disc space-y-0.5 pl-6">
                 {openItems.map((w) => (
                   <li key={w.label}>
                     {w.count} {w.label}

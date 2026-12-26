@@ -60,7 +60,7 @@ export function ShowTypeHeading({ type, children }: { type?: ShowType; children?
 /** A full-width band across a week grid, starting a show type's rows. */
 function GridSection({ type, children }: { type?: ShowType; children?: React.ReactNode }) {
   return (
-    <div className="col-span-full border-b border-slate-200 bg-slate-100 py-1.5 text-sm">
+    <div className="col-span-full border-b border-slate-200 bg-slate-100 py-2 text-sm">
       <div className="sticky left-0 px-3">
         <ShowTypeHeading type={type}>{children}</ShowTypeHeading>
       </div>
@@ -72,7 +72,9 @@ function DayHeader({ day, ids }: { day: string; ids?: number[] }) {
   const d = toDate(day);
   const isToday = day === today();
   return (
-    <div className={`border-b border-slate-200 bg-slate-50 px-2 py-2 text-xs font-medium ${isToday ? "border-b-2 border-b-accent bg-orange-50 font-semibold text-accent" : "text-slate-500"}`}>
+    <div
+      className={`border-b border-slate-200 bg-slate-50 px-2 py-2 text-xs font-medium ${isToday ? "border-b-2 border-b-accent bg-orange-50 font-semibold text-accent" : "text-slate-500"}`}
+    >
       {d.toLocaleDateString(dateLocale(), { weekday: "short", timeZone: "UTC" })} {formatNumericDate(day, false)}
       {/* Bulk Edit: Select All for the day's shifts the viewer schedules (Jake, 2026-11-26). */}
       {ids && <DaySelectAll ids={ids} day={formatNumericDate(day, false)} />}
@@ -131,7 +133,7 @@ function WeekGrid({
 }
 
 function RowLabel({ children }: { children: React.ReactNode }) {
-  return <div className="sticky left-0 z-10 flex items-start gap-2 border-r border-b border-slate-200 bg-white px-3 py-1.5 text-sm">{children}</div>;
+  return <div className="sticky left-0 z-10 flex items-start gap-2 border-r border-b border-slate-200 bg-white px-3 py-2 text-sm">{children}</div>;
 }
 
 /**
@@ -166,11 +168,9 @@ function ShiftBlock({ p, detail, pick, ids }: { p: Placed; detail: string; pick?
       <span className={`block truncate ${empty ? "font-semibold" : ""}`}>{detail}</span>
       <span className="time block text-xs">{timeRange(p.shift)}</span>
       {/* Released shifts are tagged on the schedule too, not only on Coverage (Nov 27 list, Jake). */}
-      {isReleased(p.shift) && (
-        <span className="mt-0.5 inline-block rounded bg-violet-100 px-1 text-[11px] font-semibold text-violet-900">Released</span>
-      )}
+      {isReleased(p.shift) && <span className="mt-0.5 inline-block rounded bg-violet-100 px-1 text-xs font-semibold text-violet-900">Released</span>}
       {empty && p.shift.pickup && (
-        <span className="mt-0.5 inline-block rounded bg-sky-100 px-1 text-[11px] font-semibold text-sky-900">Open for Pickup</span>
+        <span className="mt-0.5 inline-block rounded bg-sky-100 px-1 text-xs font-semibold text-sky-900">Open for Pickup</span>
       )}
     </>
   );
@@ -242,7 +242,7 @@ export function PositionView({
         picked={placed.filter((p) => canPick(p.event.showTypeId, p.shift.positionId))}
         loads={days.map((d) => placed.filter((p) => dayKey(p.shift.startsAt) === d).length)}
         legend={
-          <span className="mt-1 block text-[11px] leading-snug font-normal">
+          <span className="mt-1 block text-xs leading-snug font-normal">
             Under each position: clock is hours, person is people{showPay ? ", card is budget" : ""}.
           </span>
         }
@@ -281,7 +281,7 @@ export function PositionView({
                         <PositionTotals hours={total} people={people} budget={!showPay || (unpriced && !budget) ? null : budget} />
                         {open > 0 && <p className="text-xs font-semibold text-amber-700">{open} open</p>}
                         {showPay && unpriced && (
-                          <p className="text-[11px] text-slate-500">{budget > 0 ? "Some shifts have no pay rate" : "No pay rate set"}</p>
+                          <p className="text-xs text-slate-500">{budget > 0 ? "Some shifts have no pay rate" : "No pay rate set"}</p>
                         )}
                       </div>
                     </PositionRow>
@@ -324,7 +324,7 @@ export function PositionView({
 function PositionTotals({ hours: h, people, budget }: { hours: number; people: number; budget: number | null }) {
   const icon = "h-3.5 w-3.5 shrink-0";
   return (
-    <p className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-slate-600 time">
+    <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-600 time">
       <span className="inline-flex items-center gap-1" title="Total hours">
         <svg viewBox="0 0 20 20" className={icon} fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
           <circle cx="10" cy="10" r="7.5" />
@@ -514,7 +514,7 @@ export function EmployeeView({
       })}
       {idle.length > 0 && (
         <>
-          <div className="col-span-full border-b border-slate-200 bg-slate-100 py-1.5 text-sm">
+          <div className="col-span-full border-b border-slate-200 bg-slate-100 py-2 text-sm">
             <div className="sticky left-0 w-max px-3 font-semibold text-slate-600">
               Not scheduled <span className="text-xs font-normal text-slate-500">{idle.length}</span>
             </div>
@@ -548,10 +548,10 @@ function EmployeeRow({
         return (
           <div key={d} className={`border-b border-slate-100 p-1 ${cell(days)} ${allDay ? "bg-slate-100" : ""}`}>
             {allDay ? (
-              <p className="px-1 text-[11px] text-slate-500">Unavailable</p>
+              <p className="px-1 text-xs text-slate-500">Unavailable</p>
             ) : (
               off.map((t) => (
-                <p key={t} className="px-1 text-[11px] text-slate-500">
+                <p key={t} className="px-1 text-xs text-slate-500">
                   Unavailable {t}
                 </p>
               ))

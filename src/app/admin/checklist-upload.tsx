@@ -76,7 +76,7 @@ function Review({
     });
   };
   return (
-    <div className="mt-5">
+    <div className="mt-6">
       <h3 className="font-semibold">Check What Was Read</h3>
       <p className="text-sm text-slate-500">
         Open each one to read it against your original. Choose its position and which shows it&apos;s for, then tick Approve. Nothing goes live until

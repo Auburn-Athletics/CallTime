@@ -286,7 +286,7 @@ export default async function EventPage({
                     <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm">
                       <span className={s.personName ? "font-medium" : "text-slate-500"}>
                         {s.personName ?? "Open"}
-                        {s.personId && <SeenEye seenAt={s.seenAt} className="ml-1.5 text-slate-500" />}
+                        {s.personId && <SeenEye seenAt={s.seenAt} className="ml-2 text-slate-500" />}
                         {s.releasedAt && s.personId === s.releasedById && (
                           <span className="ml-2 rounded-full bg-violet-50 px-2 py-0.5 text-xs font-normal text-violet-800">Released</span>
                         )}
@@ -572,7 +572,7 @@ function Takers({ note, list }: { note: string | null; list: PickupCandidate[] }
           <p className="mb-1 font-medium">
             {list.length} {list.length === 1 ? "person" : "people"} can pick it up{features().hourLimits ? " (hours left that week)" : ""}:
           </p>
-          <ul className="flex flex-wrap gap-1.5">
+          <ul className="flex flex-wrap gap-2">
             {[...list]
               .sort((a, b) => (b.hoursLeft ?? Infinity) - (a.hoursLeft ?? Infinity) || a.name.localeCompare(b.name))
               .map((c) => (

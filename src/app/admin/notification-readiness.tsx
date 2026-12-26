@@ -78,7 +78,7 @@ export async function NotificationReadiness() {
           rows={rows.map((r) => (
             <tr key={r.p.id}>
               <td className="px-4 py-2">
-                <span className="flex items-center gap-2.5">
+                <span className="flex items-center gap-3">
                   <Avatar person={r.p} size={28} />
                   <span>
                     <span className="block font-medium">{r.p.name}</span>
@@ -132,7 +132,7 @@ function Tile({ label, value, good }: { label: string; value: string; good: bool
 
 function Status({ ok, text }: { ok: boolean; text: string }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 ${ok ? "text-emerald-800" : "text-amber-800"}`}>
+    <span className={`inline-flex items-center gap-2 ${ok ? "text-emerald-800" : "text-amber-800"}`}>
       <span aria-hidden className={`h-2 w-2 rounded-full ${ok ? "bg-emerald-600" : "bg-amber-500"}`} />
       {text}
     </span>

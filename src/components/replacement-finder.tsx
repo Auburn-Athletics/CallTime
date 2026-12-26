@@ -43,7 +43,7 @@ export function ReplacementFinder({ shiftId, label, canAssign }: { shiftId: numb
       <button
         type="button"
         onClick={open}
-        className="min-h-9 rounded-md border border-white/25 px-2.5 text-xs font-semibold text-white hover:bg-white/10"
+        className="min-h-9 rounded-md border border-white/25 px-2 text-xs font-semibold text-white hover:bg-white/10"
       >
         Find Replacement
       </button>
@@ -54,7 +54,7 @@ export function ReplacementFinder({ shiftId, label, canAssign }: { shiftId: numb
         onClick={(e) => e.target === dialog.current && dialog.current?.close()}
         className="m-auto max-h-[min(44rem,calc(100dvh-2rem))] w-[min(30rem,calc(100vw-1.5rem))] rounded-xl p-0 text-slate-900 shadow-xl backdrop:bg-black/50"
       >
-        <div className="p-5 text-sm">
+        <div className="p-4 sm:p-6 text-sm">
           <h2 className="text-lg font-semibold">Replacement Finder</h2>
           <p className="text-slate-500">{label}</p>
           <p className="mt-1 text-xs text-slate-500">Free for the whole shift, hours left this week, and approved for this position and show type.</p>
@@ -82,7 +82,7 @@ export function ReplacementFinder({ shiftId, label, canAssign }: { shiftId: numb
                   {p.phone && (
                     <a
                       href={`tel:${p.phone.replace(/[^\d+]/g, "")}`}
-                      className="inline-flex min-h-9 items-center rounded-md border border-slate-300 px-2.5 text-xs font-semibold hover:bg-slate-50"
+                      className="inline-flex min-h-9 items-center rounded-md border border-slate-300 px-2 text-xs font-semibold hover:bg-slate-50"
                     >
                       Call {p.phone}
                     </a>
@@ -103,7 +103,7 @@ export function ReplacementFinder({ shiftId, label, canAssign }: { shiftId: numb
               {result.error}
             </p>
           )}
-          <div className="mt-5 flex justify-end">
+          <div className="mt-6 flex justify-end">
             <button type="button" className="btn-secondary" onClick={() => dialog.current?.close()}>
               Close
             </button>

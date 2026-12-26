@@ -96,7 +96,7 @@ export async function Scheduling({ meId, group }: { meId: number; group: AdminGr
     <>
       <GroupNav section="scheduling" group={group} />
       {show("clock-in") && (
-        <section id="clock-in" className="card mb-6 scroll-mt-4 p-5">
+        <section id="clock-in" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
           <FeatureHeader feature="clockIn" on={on.clockIn} title="Employees Clock In">
             {on.clockIn
               ? "Employees clock in and out for their shifts, and hourly rates are paid on the hours they work."
@@ -104,11 +104,11 @@ export async function Scheduling({ meId, group }: { meId: number; group: AdminGr
           </FeatureHeader>
           {on.clockIn && (
             <>
-              <h3 className="mt-5 font-semibold">Clock-In Window</h3>
+              <h3 className="mt-6 font-semibold">Clock-In Window</h3>
               <p className="mb-3 text-sm text-slate-500">How soon before a shift starts employees can clock in.</p>
               <ClockInWindowForm early={rules().clockInEarly} />
 
-              <div id="late" className="mt-6 scroll-mt-4 border-t border-slate-100 pt-5">
+              <div id="late" className="mt-6 scroll-mt-4 border-t border-slate-100 pt-6">
                 <h3 className="font-semibold">Late Clock-Ins</h3>
                 <p className="mb-3 text-sm text-slate-500">
                   How many minutes after a shift starts a clock-in counts as late on time sheets, and which clock-ins the Late Clock-Ins report lists.
@@ -116,7 +116,7 @@ export async function Scheduling({ meId, group }: { meId: number; group: AdminGr
                 <LateRulesForm lateAfter={rules().lateAfter} from={rules().lateReportFrom} to={rules().lateReportTo} />
               </div>
 
-              <div id="auto-clock-out" className="mt-6 flex scroll-mt-4 flex-wrap items-start justify-between gap-3 border-t border-slate-100 pt-5">
+              <div id="auto-clock-out" className="mt-6 flex scroll-mt-4 flex-wrap items-start justify-between gap-3 border-t border-slate-100 pt-6">
                 <div className="min-w-0 flex-1">
                   <h3 className="font-semibold">Auto Clock-Out</h3>
                   <p className="text-sm text-slate-500">
@@ -144,7 +144,7 @@ export async function Scheduling({ meId, group }: { meId: number; group: AdminGr
                         name="miles"
                         value={m ?? ""}
                         aria-pressed={m === auto.miles}
-                        className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium ${m === auto.miles ? "bg-accent text-white" : "text-slate-600 hover:bg-slate-100"}`}
+                        className={`shrink-0 rounded-md px-3 py-2 text-sm font-medium ${m === auto.miles ? "bg-accent text-white" : "text-slate-600 hover:bg-slate-100"}`}
                       >
                         {m == null ? "Off" : `${MILES_LABEL[m] ?? m} ${m > 1 ? "miles" : "mile"}`}
                       </button>
@@ -167,7 +167,7 @@ export async function Scheduling({ meId, group }: { meId: number; group: AdminGr
                         name="minutes"
                         value={m ?? ""}
                         aria-pressed={m === backup}
-                        className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium ${m === backup ? "bg-accent text-white" : "text-slate-600 hover:bg-slate-100"}`}
+                        className={`shrink-0 rounded-md px-3 py-2 text-sm font-medium ${m === backup ? "bg-accent text-white" : "text-slate-600 hover:bg-slate-100"}`}
                       >
                         {m == null ? "Off" : m < 60 ? `${m} min after` : `${m / 60} ${m === 60 ? "hour" : "hours"} after`}
                       </button>
@@ -176,7 +176,7 @@ export async function Scheduling({ meId, group }: { meId: number; group: AdminGr
                 </>
               )}
 
-              <div id="forgotten-clock-outs" className="mt-6 scroll-mt-4 border-t border-slate-100 pt-5">
+              <div id="forgotten-clock-outs" className="mt-6 scroll-mt-4 border-t border-slate-100 pt-6">
                 <h3 className="font-semibold">Forgotten Clock-Outs</h3>
                 <p className="mb-3 text-sm text-slate-500">
                   When Time Clock flags someone who&apos;s still clocked in: this long after their shift ends, or, for Office Hours and trainings with
@@ -205,7 +205,7 @@ export async function Scheduling({ meId, group }: { meId: number; group: AdminGr
       {show("call-times") && <CallTimesCard />}
 
       {show("game-defaults") && (
-        <section id="game-defaults" className="card mb-6 scroll-mt-4 p-5">
+        <section id="game-defaults" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
           <h2 className="text-lg font-semibold">New Game Starting Times</h2>
           <p className="mb-4 text-sm text-slate-500">
             The times the New Game form starts with when there is no earlier game of that sport or show type to copy.
@@ -217,7 +217,7 @@ export async function Scheduling({ meId, group }: { meId: number; group: AdminGr
       )}
 
       {show("tardy-warnings") && (
-        <section id="tardy-warnings" className="card mb-6 scroll-mt-4 p-5">
+        <section id="tardy-warnings" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
           <h2 className="text-lg font-semibold">Tardy Warnings</h2>
           <p className="mb-4 text-sm text-slate-500">
             A tardy is a clock-in in the Late Clock-Ins range. The employee and the administrators are warned at this many tardies in a semester, and
@@ -238,7 +238,7 @@ export async function Scheduling({ meId, group }: { meId: number; group: AdminGr
       )}
 
       {show("running-late") && (
-        <section id="running-late" className="card mb-6 scroll-mt-4 p-5">
+        <section id="running-late" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
           <h2 className="text-lg font-semibold">Running Late</h2>
           <p className="mb-4 text-sm text-slate-500">
             When the Running Late button shows on an employee&apos;s next shift, and the longest delay they can report.
@@ -266,7 +266,7 @@ export async function Scheduling({ meId, group }: { meId: number; group: AdminGr
       )}
 
       {show("game-day-contact") && (
-        <section id="game-day-contact" className="card mb-6 scroll-mt-4 p-5">
+        <section id="game-day-contact" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
           <h2 className="text-lg font-semibold">Game Day Contact</h2>
           <p className="mb-4 text-sm text-slate-500">
             From 3 hours before their shift, crew see Running Late and a Call button for this person on their Dashboard. Only people with a phone
@@ -282,7 +282,7 @@ export async function Scheduling({ meId, group }: { meId: number; group: AdminGr
       )}
 
       {show("pickups") && (
-        <section id="pickups" className="card mb-6 scroll-mt-4 p-5">
+        <section id="pickups" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
           <FeatureHeader feature="pickups" on={on.pickups} title="Shift Releases and Pickups">
             {on.pickups
               ? "Employees can release shifts they can't work, and pick up released and open shifts."
@@ -310,7 +310,7 @@ export async function Scheduling({ meId, group }: { meId: number; group: AdminGr
       )}
 
       {show("earnings") && (
-        <section id="earnings" className="card mb-6 scroll-mt-4 p-5">
+        <section id="earnings" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
           <FeatureHeader feature="earnings" on={on.earnings} title="What I've Earned">
             {on.earnings
               ? "Students see their own approved pay on What I've Earned, but only for a pay period that has ended, been closed on Payroll › Pay Period, and has every time sheet confirmed. They pick a pay period, a month, the year to date, or their own dates."
@@ -353,7 +353,7 @@ export async function Scheduling({ meId, group }: { meId: number; group: AdminGr
       )}
 
       {show("swaps") && (
-        <section id="swaps" className="card mb-6 scroll-mt-4 p-5">
+        <section id="swaps" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
           <FeatureHeader feature="swaps" on={on.swaps} title="Shift Swaps">
             {on.swaps
               ? "Employees can offer to trade a shift with a coworker. The coworker accepts first."
@@ -377,7 +377,7 @@ export async function Scheduling({ meId, group }: { meId: number; group: AdminGr
       )}
 
       {show("crew-picker") && (
-        <section id="crew-picker" className="card mb-6 scroll-mt-4 p-5">
+        <section id="crew-picker" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
           <h2 className="text-lg font-semibold">Crew Picker</h2>
           <p className="mb-4 text-sm text-slate-500">
             How far past call time the crew picker looks for people who can come late, and when it warns that someone is close to their weekly hour
@@ -401,7 +401,7 @@ export async function Scheduling({ meId, group }: { meId: number; group: AdminGr
       )}
 
       {show("graduation") && (
-        <section id="graduation" className="card mb-6 scroll-mt-4 p-5">
+        <section id="graduation" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
           <h2 className="text-lg font-semibold">Graduation Terms</h2>
           <p className="mb-4 text-sm text-slate-500">
             The month each term ends. Employee profiles offer Spring, Summer and Fall from last year to six years out, and the Shifts by Graduation
@@ -412,7 +412,7 @@ export async function Scheduling({ meId, group }: { meId: number; group: AdminGr
       )}
 
       {show("certification-warnings") && (
-        <section id="certification-warnings" className="card mb-6 scroll-mt-4 p-5">
+        <section id="certification-warnings" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
           <h2 className="text-lg font-semibold">Certification Warnings</h2>
           <p className="mb-4 text-sm text-slate-500">
             How long before a certification expires that Staff › Certifications and the alerts start warning.
@@ -430,7 +430,7 @@ export async function Scheduling({ meId, group }: { meId: number; group: AdminGr
       )}
 
       {show("availability-tab") && (
-        <section id="availability-tab" className="card mb-6 scroll-mt-4 p-5">
+        <section id="availability-tab" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
           <FeatureHeader feature="availability" on={on.availability} title="Availability Tab">
             {on.availability
               ? "Employees mark the times they can't work, and the crew picker shows it."
@@ -440,7 +440,7 @@ export async function Scheduling({ meId, group }: { meId: number; group: AdminGr
       )}
 
       {on.availability && show("availability-due") && (
-        <section id="availability-due" className="card mb-6 scroll-mt-4 p-5">
+        <section id="availability-due" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
           <FeatureHeader feature="availabilityDue" on={on.availabilityDue} title="Availability Due Dates">
             {on.availabilityDue
               ? "The last day employees can put in each month's availability. Anyone who adds or changes availability for a month after its due date shows up on the Late Availability report. Three months show at a time; a month moves off once its date passes. Leave a month blank if it has no due date."
@@ -452,7 +452,7 @@ export async function Scheduling({ meId, group }: { meId: number; group: AdminGr
             </div>
           )}
           {on.availabilityDue && (
-            <div id="availability-reminders" className="mt-5 scroll-mt-4 border-t border-slate-100 pt-4">
+            <div id="availability-reminders" className="mt-6 scroll-mt-4 border-t border-slate-100 pt-4">
               <FeatureHeader feature="availabilityReminders" on={on.availabilityReminders} title="Availability Reminders">
                 {on.availabilityReminders
                   ? "3 days and 1 day before a month's availability is due, anyone who hasn't put in availability for that month gets a reminder by email and push, at 9 AM. Repeating entries, like a class schedule, don't count as putting it in. Administrators and full-time staff aren't reminded. Each person can turn it off in Profile › Notifications."
@@ -464,7 +464,7 @@ export async function Scheduling({ meId, group }: { meId: number; group: AdminGr
       )}
 
       {show("leave-tab") && (
-        <section id="leave-tab" className="card mb-6 scroll-mt-4 p-5">
+        <section id="leave-tab" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
           <FeatureHeader feature="leave" on={on.leave} title="Leave Tab">
             {on.leave
               ? "Employees request time off, and approved leave keeps them off the crew picker."
@@ -488,7 +488,7 @@ export async function Scheduling({ meId, group }: { meId: number; group: AdminGr
       )}
 
       {show("hours") && (
-        <section id="hours" className="card mb-6 scroll-mt-4 p-5">
+        <section id="hours" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
           <FeatureHeader feature="hourLimits" on={on.hourLimits} title="Weekly Hour Limits">
             {on.hourLimits
               ? `The most hours each kind of employee can be scheduled ${weekSpan()}. Released and open shifts are only offered to people with enough hours left that week. Leave a box blank for no limit.`
@@ -506,7 +506,7 @@ export async function Scheduling({ meId, group }: { meId: number; group: AdminGr
       )}
 
       {show("scheduler-publishing") && (
-        <section id="scheduler-publishing" className="card mb-6 scroll-mt-4 p-5">
+        <section id="scheduler-publishing" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
           <h2 className="font-semibold">Full-Time Staff Publishing</h2>
           <p className="mb-4 text-sm text-slate-500">
             Schedulers publish only the trainings they oversee (Jake, Nov 27): pick which training show types. They always publish Clock-In shifts
@@ -521,7 +521,7 @@ export async function Scheduling({ meId, group }: { meId: number; group: AdminGr
       )}
 
       {show("scheduler-alerts") && (
-        <section id="scheduler-alerts" className="card mb-6 scroll-mt-4 p-5">
+        <section id="scheduler-alerts" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
           <h2 className="font-semibold">Full-Time Staff Alerts</h2>
           <p className="mb-4 text-sm text-slate-500">
             Schedulers you turn on get an email (and a push notification, if they use them) when someone releases a shift or asks to pick one up in
@@ -547,7 +547,7 @@ export async function Scheduling({ meId, group }: { meId: number; group: AdminGr
 
       {/* Walkthrough (Dec 7, Jake): what full-time staff see about the crew is a choice made here, on purpose. */}
       {show("staff-access") && (
-        <section id="staff-access" className="card mb-6 scroll-mt-4 p-5">
+        <section id="staff-access" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
           <h2 className="mb-1 font-semibold">Full-Time Staff Access</h2>
           <p className="mb-4 text-sm text-slate-500">What full-time staff see about the crew. Administrators always see all of it.</p>
           <div className="space-y-4">
@@ -568,7 +568,7 @@ export async function Scheduling({ meId, group }: { meId: number; group: AdminGr
       )}
 
       {show("roles") && (
-        <section id="roles" className="card mb-6 scroll-mt-4 p-5">
+        <section id="roles" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
           <h2 className="text-lg font-semibold">Roles</h2>
           <p className="mb-4 text-sm text-slate-500">
             The three built-in roles, and roles your department adds. A role built on Full-Time Staff can also do the administrator jobs you pick for
@@ -582,7 +582,7 @@ export async function Scheduling({ meId, group }: { meId: number; group: AdminGr
       )}
 
       {show("pay-period") && (
-        <section id="pay-period" className="card mb-6 scroll-mt-4 p-5">
+        <section id="pay-period" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
           <h2 className="text-lg font-semibold">Pay Period</h2>
           <p className="mb-4 text-sm text-slate-500">
             How long pay periods are, and for weekly and 2-week ones, the first day of any of them. Payroll › Pay Period uses this. (Moved here from
@@ -593,7 +593,7 @@ export async function Scheduling({ meId, group }: { meId: number; group: AdminGr
       )}
 
       {show("overtime") && (
-        <section id="overtime" className="card mb-6 scroll-mt-4 p-5">
+        <section id="overtime" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
           <h2 className="text-lg font-semibold">Overtime</h2>
           <p className="mb-4 text-sm text-slate-500">
             Hours in one week before overtime shows in the Pay Period download and the Fix Before Payroll list. CallTime doesn&apos;t change
@@ -612,7 +612,7 @@ export async function Scheduling({ meId, group }: { meId: number; group: AdminGr
       )}
 
       {show("kronos-unit") && (
-        <section id="kronos-unit" className="card mb-6 scroll-mt-4 p-5">
+        <section id="kronos-unit" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
           <h2 className="text-lg font-semibold">Kronos Unit</h2>
           <p className="mb-4 text-sm text-slate-500">Every shift&rsquo;s pay is divided by this to get units on Payroll › Pay Period.</p>
           <UnitForm dollars={rules().unitDollars} />
@@ -629,7 +629,7 @@ async function CallTimesCard() {
   const [rules, withPositions, positions] = await Promise.all([callRules(), listShowTypesWithPositions(), listPositions()]);
   const sports = [...new Set(withPositions.flatMap((t) => t.sports.map((x) => x.name)))].sort((a, b) => a.localeCompare(b));
   return (
-    <section id="call-times" className="card mb-6 scroll-mt-4 p-5">
+    <section id="call-times" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
       <h2 className="text-lg font-semibold">Call Time Rules</h2>
       <p className="mb-4 text-sm text-slate-500">
         How long before the game time (on air) each position is called, by show type, sport and position. New games, positions added to a game and
@@ -663,7 +663,7 @@ function PermissionsSection({
   const admins = people.filter((p) => p.role === "admin" && p.active).length;
   return (
     <>
-      <section id="permissions" className="card mb-6 scroll-mt-4 p-5">
+      <section id="permissions" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-lg font-semibold">Permissions</h2>
           <p className="text-sm text-slate-500">

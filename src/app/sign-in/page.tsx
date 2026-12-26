@@ -22,7 +22,8 @@ const MS_ERRORS: Record<string, string> = {
     "That Microsoft account's email isn't on a CallTime account here. Sign in another way, or ask an administrator to check your email on Staff.",
   shared: "Two CallTime accounts use that email, so Microsoft sign-in can't tell them apart. Ask an administrator to fix it.",
   bound: "Your CallTime account is tied to a different Microsoft account. Sign in another way, or ask an administrator.",
-  failed: "Microsoft sign-in didn't finish, or that account can't be used here (guest accounts from other organizations can't). Try again with your school account.",
+  failed:
+    "Microsoft sign-in didn't finish, or that account can't be used here (guest accounts from other organizations can't). Try again with your school account.",
   expired: "That sign-in took too long. Try again.",
   busy: "Too many tries from here. Wait 15 minutes.",
 };
@@ -34,25 +35,25 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
     <>
       <div className="signin-backdrop fixed inset-0 -z-10" style={{ backgroundColor: navColor }} aria-hidden />
       <ForgetCallSheet />
-      <div className="mx-auto flex max-w-sm flex-col items-center pt-6 md:pt-14" style={{ color: navText }}>
+      <div className="mx-auto flex max-w-sm flex-col items-center pt-6 md:pt-16" style={{ color: navText }}>
         <div className="signin-brand mb-3 flex min-h-16 max-w-full items-center justify-center">
           <Brand logoUrl={logoUrl} name={departmentName} withName className="max-h-24" />
         </div>
-        <p className="time mb-6 w-full border-y border-current/20 py-1.5 text-center text-xs tracking-[0.18em] uppercase opacity-80">
+        <p className="time mb-6 w-full border-y border-current/20 py-1 text-center text-xs tracking-[0.18em] uppercase opacity-80">
           {formatDay(now)} · {formatTime(now)}
         </p>
         <div className="w-full overflow-hidden rounded-xl bg-white text-slate-900 shadow-xl">
           <div className="h-1.5" style={{ background: topColor ?? "var(--color-accent)" }} aria-hidden />
           <div className="p-6">
-            <h1 className="mb-1 font-display text-3xl font-bold tracking-wide uppercase">Sign In</h1>
+            <h1 className="page-title mb-2">Sign In</h1>
             {isDemo() ? (
               <>
-                <p className="mb-5 text-sm text-slate-500">Pick a role to try. On a real site, staff sign in with a code emailed to them.</p>
+                <p className="mb-6 text-sm text-slate-500">Pick a role to try. On a real site, staff sign in with a code emailed to them.</p>
                 <DemoSignIn />
               </>
             ) : (
               <>
-                <p className="mb-5 text-sm text-slate-500">Use Face ID, or your email and password.</p>
+                <p className="mb-6 text-sm text-slate-500">Use Face ID, or your email and password.</p>
                 {ms && MS_ERRORS[ms] && (
                   <p role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">
                     {MS_ERRORS[ms]}

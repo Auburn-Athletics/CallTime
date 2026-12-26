@@ -48,7 +48,10 @@ export function ClockCard({
   // On the clock, the card matches the Game Day countdown card (Jake, 2026-11-03; a dark scoreboard before that).
   // `bare`: it shares the Dashboard's control strip with the next game (look upgrade, Jake 2026-11-05).
   return (
-    <section className={bare ? "p-5" : state.open ? "gameday mb-6 rounded-xl p-5 shadow-sm" : "card mb-6 p-5"} aria-label="Time clock">
+    <section
+      className={bare ? "p-4 sm:p-6" : state.open ? "gameday mb-6 rounded-xl p-4 sm:p-6 shadow-sm" : "card mb-6 p-4 sm:p-6"}
+      aria-label="Time clock"
+    >
       {state.open ? <OnTheClock key={state.open.clockIn} open={state.open} token={token} /> : <ClockInStep state={state} token={token} />}
       {!state.open && extra}
     </section>
@@ -92,7 +95,7 @@ function OnTheClock({ open, token }: { open: NonNullable<ClockState["open"]>; to
               scheduler to fix it on Time Clock.
             </p>
           )}
-          <p className="on-dark-muted mt-1.5 text-sm">
+          <p className="on-dark-muted mt-2 text-sm">
             {onBreak ? (
               <>Paused since {formatTime(open.onBreakSince!)}. Your time picks up again when you clock back in.</>
             ) : (
@@ -123,7 +126,7 @@ function OnTheClock({ open, token }: { open: NonNullable<ClockState["open"]>; to
           <div style={{ width: `${Math.min(100, Math.round((elapsed / total) * 100))}%` }} />
         </div>
       )}
-      <div className="mt-5 flex flex-wrap gap-2">
+      <div className="mt-6 flex flex-wrap gap-2">
         <form action={breakAction} className="min-w-40 flex-1 sm:flex-none">
           {token && <input type="hidden" name="token" value={token} />}
           {onBreak && <input type="hidden" name="back" value="1" />}
@@ -154,7 +157,7 @@ function OnTheClock({ open, token }: { open: NonNullable<ClockState["open"]>; to
         onClick={(e) => e.target === dialog.current && dialog.current?.close()}
         className="m-auto w-[min(24rem,calc(100vw-1.5rem))] rounded-xl p-0 shadow-xl backdrop:bg-black/50"
       >
-        <form action={action} onSubmit={() => setTimeout(() => dialog.current?.close())} className="p-5 text-center">
+        <form action={action} onSubmit={() => setTimeout(() => dialog.current?.close())} className="p-4 sm:p-6 text-center">
           {token && <input type="hidden" name="token" value={token} />}
           <h2 className="text-lg font-semibold">Clock out?</h2>
           <p className="mt-1 mb-4 text-sm text-slate-600">
@@ -163,7 +166,7 @@ function OnTheClock({ open, token }: { open: NonNullable<ClockState["open"]>; to
             approval.
           </p>
           {/* Required (Jake, 2026-10-16); starts with the game and position when the clock-in was for a shift. */}
-          <label className="mb-5 block text-left text-sm">
+          <label className="mb-6 block text-left text-sm">
             <span className="label">Clock-Out Note</span>
             <textarea
               name="note"
@@ -219,7 +222,7 @@ function ClockInStep({ state, token }: { state: ClockState; token?: string }) {
         </div>
         {/* Only after clocking out of this shift: a badge left over from the last shift read like a missed punch (walkthrough, Dec 7). */}
         {state.lastOut && (!shift || state.lastOut.clockOut >= shift.startsAt) && (
-          <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">Clocked out</span>
+          <span className="shrink-0 rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-600">Clocked out</span>
         )}
       </div>
 
@@ -271,7 +274,7 @@ function ClockInStep({ state, token }: { state: ClockState; token?: string }) {
                 {state.positions.map((p) => (
                   <label
                     key={p.id}
-                    className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2.5 text-sm ${positionId === String(p.id) ? "border-brand bg-brand-light font-medium" : "border-slate-200"}`}
+                    className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-3 text-sm ${positionId === String(p.id) ? "border-brand bg-brand-light font-medium" : "border-slate-200"}`}
                   >
                     <input
                       type="radio"
@@ -310,7 +313,7 @@ function AnytimeClockIn({ positions, token }: { positions: ClockState["anytime"]
   const [result, action, pending] = useActionState(clockIn, null);
   const [positionId, setPositionId] = useState(positions.length === 1 ? String(positions[0].id) : "");
   return (
-    <form action={action} className="mt-5 border-t border-slate-100 pt-4">
+    <form action={action} className="mt-6 border-t border-slate-100 pt-4">
       {token && <input type="hidden" name="token" value={token} />}
       <input type="hidden" name="anytime" value="1" />
       <fieldset>
@@ -319,7 +322,7 @@ function AnytimeClockIn({ positions, token }: { positions: ClockState["anytime"]
           {positions.map((p) => (
             <label
               key={p.id}
-              className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2.5 text-sm ${positionId === String(p.id) ? "border-brand bg-brand-light font-medium" : "border-slate-200"}`}
+              className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-3 text-sm ${positionId === String(p.id) ? "border-brand bg-brand-light font-medium" : "border-slate-200"}`}
             >
               <input type="radio" name="positionId" value={p.id} checked={positionId === String(p.id)} onChange={() => setPositionId(String(p.id))} />
               {p.name}

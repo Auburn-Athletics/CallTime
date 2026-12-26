@@ -53,7 +53,9 @@ export function GameDayCard({
     <Link
       href={`/events/${event.id}`}
       className={
-        bare ? "block p-5 transition hover:bg-[rgb(255_255_255/0.04)]" : "gameday mb-6 block rounded-xl p-5 shadow-sm transition hover:shadow-lg"
+        bare
+          ? "block p-4 sm:p-6 transition hover:bg-[rgb(255_255_255/0.04)]"
+          : "gameday mb-6 block rounded-xl p-4 sm:p-6 shadow-sm transition hover:shadow-lg"
       }
     >
       {/* The link's name is this short summary (the card's text is seen, not read out), so it includes no hidden label. */}
@@ -70,7 +72,7 @@ export function GameDayCard({
             <SportIcon sport={sport} className="h-7 w-7 text-[#f5b37a]" />
             <span className="min-w-0">{event.title}</span>
           </p>
-          <p className="on-dark-muted mt-1.5 text-sm">
+          <p className="on-dark-muted mt-2 text-sm">
             {[sameDay ? "Today" : formatDay(event.callTime), event.venue, event.outlet].filter(Boolean).join(" · ")}
           </p>
         </div>
@@ -79,7 +81,7 @@ export function GameDayCard({
           <span className="on-dark-muted text-xs font-semibold">{p.under}</span>
         </div>
       </div>
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3" aria-hidden>
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3" aria-hidden>
         <div className="flex items-center gap-3">
           {crew.length > 0 && (
             <span className="flex">
@@ -147,14 +149,14 @@ export function Credential({
   return (
     <Link
       href={`/events/${shift.eventId}`}
-      className="pass mx-auto mb-4 block max-w-sm md:mb-6 transition hover:-translate-y-0.5 hover:shadow-xl md:mx-0"
+      className="pass mx-auto mb-4 block max-w-sm transition hover:-translate-y-0.5 hover:shadow-xl lg:mx-0 lg:mb-0"
     >
       {/* The link's name is this short summary; the pass itself is seen, not read out. */}
       <span className="sr-only">
         Your next shift: {shift.positionName}, {shift.title}
       </span>
       <span className="pass-stripes pass-stripes-top" aria-hidden />
-      <div className="flex items-center justify-between gap-3 px-4 pt-2 md:px-5 md:pt-3" aria-hidden>
+      <div className="flex items-center justify-between gap-3 px-4 pt-2 md:px-6 md:pt-3" aria-hidden>
         <span className="min-w-0">
           {logoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -188,7 +190,7 @@ export function Credential({
         <p className="pass-band pass-band-dark">{shift.venue || shift.showTypeName || "Call Time"}</p>
       </div>
 
-      <dl className="grid grid-cols-3 gap-2 px-4 pt-2 pb-1 text-center md:px-5 md:pt-4 md:pb-2" aria-hidden>
+      <dl className="grid grid-cols-3 gap-2 px-4 pt-2 pb-1 text-center md:px-6 md:pt-4 md:pb-2" aria-hidden>
         <div>
           <dt className="on-dark-label">Call</dt>
           <dd className="time text-lg font-semibold">{formatTime(shift.startsAt)}</dd>

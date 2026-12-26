@@ -78,11 +78,11 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
   const feed = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}${calToken ? calendarFeedPath(calToken) : `/my/${token}/calendar.ics`}`;
 
   return (
-    <div className="mx-auto max-w-xl">
+    <div className="mx-auto max-w-3xl">
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <Avatar person={{ ...person, photoVersion: photo?.updatedAt ?? null }} size={48} />
         <div>
-          <h1 className="font-display text-3xl leading-none font-bold tracking-wide uppercase sm:text-4xl">My Schedule</h1>
+          <h1 className="page-title">My Schedule</h1>
           <p className="mt-1 text-sm text-slate-500">{person.name}</p>
         </div>
       </div>
@@ -104,7 +104,7 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
       {notes[0] && !signedInHere && (
         <div className="mb-4 rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900" role="status">
           <p className="mb-1 font-semibold">{notes[0].message.split("\n")[0]}</p>
-          <ul className="list-disc space-y-0.5 pl-5">
+          <ul className="list-disc space-y-0.5 pl-6">
             {notes[0].message
               .split("\n")
               .slice(1)
@@ -119,82 +119,87 @@ export default async function MySchedulePage({ params }: { params: Promise<{ tok
         <div className="card p-6 text-center text-slate-500">You have no upcoming shifts.</div>
       ) : (
         <>
-        {/* A week strip to jump around: the next seven days, a dot under each day with a shift. */}
-        <nav aria-label="Next seven days" className="mb-4 grid grid-cols-7 gap-1 sm:max-w-md">
-          {Array.from({ length: 7 }, (_, i) => addDays(today(), i)).map((d) => {
-            const first = shifts.find((s) => dayKey(s.startsAt) === d);
-            const label = new Date(`${d}T00:00:00Z`).toLocaleDateString(undefined, { weekday: "short", timeZone: "UTC" });
-            const inner = (
-              <>
-                <span className="text-xs text-slate-500">{label}</span>
-                <span className="text-base font-semibold">{Number(d.slice(8))}</span>
-                <span className={`h-1.5 w-1.5 rounded-full ${first ? "bg-accent" : "bg-transparent"}`} aria-hidden />
-              </>
-            );
-            const cls = `flex flex-col items-center gap-0.5 rounded-xl py-1.5 ${d === today() ? "bg-brand-light" : ""}`;
-            return first ? (
-              <a key={d} href={`#shift-${first.id}`} className={`${cls} hover:bg-slate-100`} aria-label={`${label} ${Number(d.slice(8))}, has a shift`}>
-                {inner}
-              </a>
-            ) : (
-              <span key={d} className={cls}>
-                {inner}
-              </span>
-            );
-          })}
-        </nav>
-        <ul className="space-y-3">
-          {shifts.map((s) => (
-            <li key={s.id} id={`shift-${s.id}`} className="card scroll-mt-4 p-4">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <p className="text-sm font-semibold text-brand">{formatDay(s.startsAt)}</p>
-                  <p className="text-lg font-medium">{s.title}</p>
-                  <p className="text-sm text-slate-600">
-                    {s.positionName} · {formatTime(s.startsAt)} – {formatTime(s.endsAt)}
-                    {s.venue && ` · ${s.venue}`}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <ShowTypeChip showType={typeById.get(s.showTypeId ?? -1)} />
-                </div>
-              </div>
-              {s.notes && <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-sm whitespace-pre-line text-slate-700">{s.notes}</p>}
-              {signedInHere && s.startsAt > now ? (
-                <ReleaseShift
-                  shiftId={s.id}
-                  released={!!s.releasedAt}
-                  token={token}
-                  label={`${s.title} · ${s.positionName}`}
-                  closedHours={!s.releasedAt && tooLateToRelease(s.startsAt, now, rules().releaseCutoff) ? rules().releaseCutoff : undefined}
-                  extra={
-                    <>
-                      {!s.releasedAt && (
-                        <SwapShift shiftId={s.id} token={token} label={`${s.title} · ${s.positionName} · ${formatDay(s.startsAt)}`} />
-                      )}
-                      {/* One tap, not inside More (review, 2026-11-26). */}
-                      {detailsOf(s) && <ShiftDetails details={detailsOf(s)!} label={s.title} />}
-                      {checklistOf(s)}
-                      {glanceOf(s)}
-                      <ShiftMore>
-                        <CrewList shiftId={s.id} token={token} label={s.title} />
-                        {features().matchup && sportOf(s) && <MatchupPreview shiftId={s.id} token={token} label={s.title} />}
-                      </ShiftMore>
-                    </>
-                  }
-                />
+          {/* A week strip to jump around: the next seven days, a dot under each day with a shift. */}
+          <nav aria-label="Next seven days" className="mb-4 grid grid-cols-7 gap-1 sm:max-w-md">
+            {Array.from({ length: 7 }, (_, i) => addDays(today(), i)).map((d) => {
+              const first = shifts.find((s) => dayKey(s.startsAt) === d);
+              const label = new Date(`${d}T00:00:00Z`).toLocaleDateString(undefined, { weekday: "short", timeZone: "UTC" });
+              const inner = (
+                <>
+                  <span className="text-xs text-slate-500">{label}</span>
+                  <span className="text-base font-semibold">{Number(d.slice(8))}</span>
+                  <span className={`h-1.5 w-1.5 rounded-full ${first ? "bg-accent" : "bg-transparent"}`} aria-hidden />
+                </>
+              );
+              const cls = `flex flex-col items-center gap-0.5 rounded-xl py-2 ${d === today() ? "bg-brand-light" : ""}`;
+              return first ? (
+                <a
+                  key={d}
+                  href={`#shift-${first.id}`}
+                  className={`${cls} hover:bg-slate-100`}
+                  aria-label={`${label} ${Number(d.slice(8))}, has a shift`}
+                >
+                  {inner}
+                </a>
               ) : (
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <CrewList shiftId={s.id} token={token} label={s.title} />
-                  {features().matchup && sportOf(s) && <MatchupPreview shiftId={s.id} token={token} label={s.title} />}
-                  {detailsOf(s) && <ShiftDetails details={detailsOf(s)!} label={s.title} />}
-                  {checklistOf(s)}
-                  {glanceOf(s)}
+                <span key={d} className={cls}>
+                  {inner}
+                </span>
+              );
+            })}
+          </nav>
+          <ul className="space-y-3">
+            {shifts.map((s) => (
+              <li key={s.id} id={`shift-${s.id}`} className="card scroll-mt-4 p-4">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-semibold text-brand">{formatDay(s.startsAt)}</p>
+                    <p className="text-lg font-medium">{s.title}</p>
+                    <p className="text-sm text-slate-600">
+                      {s.positionName} · {formatTime(s.startsAt)} – {formatTime(s.endsAt)}
+                      {s.venue && ` · ${s.venue}`}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <ShowTypeChip showType={typeById.get(s.showTypeId ?? -1)} />
+                  </div>
                 </div>
-              )}
-            </li>
-          ))}
-        </ul>
+                {s.notes && <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-sm whitespace-pre-line text-slate-700">{s.notes}</p>}
+                {signedInHere && s.startsAt > now ? (
+                  <ReleaseShift
+                    shiftId={s.id}
+                    released={!!s.releasedAt}
+                    token={token}
+                    label={`${s.title} · ${s.positionName}`}
+                    closedHours={!s.releasedAt && tooLateToRelease(s.startsAt, now, rules().releaseCutoff) ? rules().releaseCutoff : undefined}
+                    extra={
+                      <>
+                        {!s.releasedAt && (
+                          <SwapShift shiftId={s.id} token={token} label={`${s.title} · ${s.positionName} · ${formatDay(s.startsAt)}`} />
+                        )}
+                        {/* One tap, not inside More (review, 2026-11-26). */}
+                        {detailsOf(s) && <ShiftDetails details={detailsOf(s)!} label={s.title} />}
+                        {checklistOf(s)}
+                        {glanceOf(s)}
+                        <ShiftMore>
+                          <CrewList shiftId={s.id} token={token} label={s.title} />
+                          {features().matchup && sportOf(s) && <MatchupPreview shiftId={s.id} token={token} label={s.title} />}
+                        </ShiftMore>
+                      </>
+                    }
+                  />
+                ) : (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <CrewList shiftId={s.id} token={token} label={s.title} />
+                    {features().matchup && sportOf(s) && <MatchupPreview shiftId={s.id} token={token} label={s.title} />}
+                    {detailsOf(s) && <ShiftDetails details={detailsOf(s)!} label={s.title} />}
+                    {checklistOf(s)}
+                    {glanceOf(s)}
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
         </>
       )}
       {waiting.length > 0 && (

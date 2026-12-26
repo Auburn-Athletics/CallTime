@@ -25,7 +25,7 @@ export function CrewList({ shiftId, token, label }: { shiftId: number; token?: s
       <button
         type="button"
         onClick={open}
-        className="rounded-lg bg-white px-3 py-1.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
+        className="rounded-lg bg-white px-3 py-2 text-sm font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
       >
         Crew List
       </button>
@@ -36,7 +36,7 @@ export function CrewList({ shiftId, token, label }: { shiftId: number; token?: s
         onClick={(e) => e.target === dialog.current && dialog.current?.close()}
         className="m-auto max-h-[min(44rem,calc(100dvh-2rem))] w-[min(32rem,calc(100vw-1.5rem))] rounded-xl p-0 text-slate-900 shadow-xl backdrop:bg-black/50"
       >
-        <div className="p-5 text-sm">
+        <div className="p-4 sm:p-6 text-sm">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold">Crew List</h2>
@@ -60,7 +60,7 @@ export function CrewList({ shiftId, token, label }: { shiftId: number; token?: s
           ) : (
             result.crews?.map((crew, i) => (
               <section key={i} className="mt-4">
-                {crew.label && <h3 className="mb-1.5 text-xs font-semibold tracking-wide text-slate-500 uppercase">{crew.label}</h3>}
+                {crew.label && <h3 className="mb-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">{crew.label}</h3>}
                 {crew.members.length ? (
                   <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
                     {crew.members.map((m, j) => (
@@ -69,7 +69,7 @@ export function CrewList({ shiftId, token, label }: { shiftId: number; token?: s
                         <span className="min-w-0 flex-1">
                           <span className="block font-medium">
                             {m.firstName} {m.lastName}
-                            {m.you && <span className="ml-1.5 text-xs font-normal text-slate-500">(you)</span>}
+                            {m.you && <span className="ml-1 text-xs font-normal text-slate-500">(you)</span>}
                           </span>
                           <span className="block text-xs text-slate-500">{m.positionName}</span>
                         </span>
@@ -83,7 +83,7 @@ export function CrewList({ shiftId, token, label }: { shiftId: number; token?: s
                   <p className="rounded-lg bg-slate-50 px-3 py-2 text-slate-500">No one else is on this crew yet.</p>
                 )}
                 {crew.open > 0 && (
-                  <p className="mt-1.5 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-slate-500">
                     {crew.open} {crew.open === 1 ? "spot is" : "spots are"} still open.
                   </p>
                 )}

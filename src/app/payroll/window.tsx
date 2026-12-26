@@ -51,10 +51,10 @@ export function PayrollHeader({ path, from, to, actions }: { path: string; from?
   const qs = from && to ? `?from=${from}&to=${to}` : "";
   return (
     <>
-      <h1 className="mb-4 font-display text-3xl leading-none font-bold tracking-wide uppercase sm:text-4xl">Payroll</h1>
+      <h1 className="page-title mb-6">Payroll</h1>
       <SegmentTabs
         label="Payroll sections"
-        className="mb-5"
+        className="mb-6"
         items={TABS.filter((t) => features().clockIn || t.href !== "/payroll/time-sheets").map((t) => ({
           href: `${t.href}${qs}`,
           label: t.label,
@@ -76,7 +76,7 @@ export function PayrollHeader({ path, from, to, actions }: { path: string; from?
             <button className="btn-primary">Show</button>
             {actions && <div className="flex flex-wrap gap-2 *:w-full sm:ml-auto sm:*:w-auto">{actions}</div>}
           </form>
-          <div className="mt-3 flex flex-wrap items-center gap-1.5">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             {presets().map((p) => {
               const on = p.from === from && p.to === to;
               return (

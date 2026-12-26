@@ -61,7 +61,7 @@ export function ImportGames({ templates }: { templates: { id: number; name: stri
         e.preventDefault();
         send(false);
       }}
-      className="card space-y-4 p-5"
+      className="card space-y-4 p-4 sm:p-6"
     >
       {templates.length > 0 && (
         <label className="block text-sm">
@@ -145,22 +145,20 @@ export function ImportGames({ templates }: { templates: { id: number; name: stri
                 <tbody className="divide-y divide-slate-100">
                   {state.sample.map((g) => (
                     <tr key={g.line}>
-                      <td className="px-3 py-1.5">
+                      <td className="px-3 py-2">
                         {g.title}
-                        {g.isNew && (
-                          <span className="ml-1.5 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">New game</span>
-                        )}
+                        {g.isNew && <span className="ml-1 rounded bg-emerald-50 px-1 py-0.5 text-xs font-semibold text-emerald-700">New game</span>}
                       </td>
-                      <td className="px-3 py-1.5 whitespace-nowrap">{g.when}</td>
-                      <td className="px-3 py-1.5">{g.showType}</td>
-                      <td className="px-3 py-1.5 text-right time">{g.spots}</td>
-                      {state.kind === "schedule" && <td className="px-3 py-1.5 text-right time">{g.people}</td>}
+                      <td className="px-3 py-2 whitespace-nowrap">{g.when}</td>
+                      <td className="px-3 py-2">{g.showType}</td>
+                      <td className="px-3 py-2 text-right time">{g.spots}</td>
+                      {state.kind === "schedule" && <td className="px-3 py-2 text-right time">{g.people}</td>}
                     </tr>
                   ))}
                 </tbody>
               </table>
               {state.adding > state.sample.length && (
-                <p className="px-3 py-1.5 text-xs text-slate-500">and {state.adding - state.sample.length} more</p>
+                <p className="px-3 py-1 text-xs text-slate-500">and {state.adding - state.sample.length} more</p>
               )}
             </div>
           )}

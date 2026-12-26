@@ -71,7 +71,7 @@ export default async function GameDayBoardPage({ searchParams }: { searchParams:
 
   return (
     <div id="game-day-board" className="overflow-auto rounded-2xl bg-[#0b1220] p-4 text-[#f1f5f9] sm:p-6">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
           {/* The page's own title for full-time staff, who don't get the Time Clock heading above it (walkthrough, Dec 7). */}
           <Heading className="font-display text-3xl leading-none font-bold tracking-wide text-white uppercase sm:text-4xl">Game Day Board</Heading>
@@ -147,7 +147,7 @@ export default async function GameDayBoardPage({ searchParams }: { searchParams:
                         {(status === "late-missing" || status === "due" || status === "running-late") && phone && (
                           <a
                             href={`tel:${phone.replace(/[^\d+]/g, "")}`}
-                            className="inline-flex min-h-9 items-center rounded-md border border-white/25 px-2.5 text-xs font-semibold text-white hover:bg-white/10"
+                            className="inline-flex min-h-9 items-center rounded-md border border-white/25 px-2 text-xs font-semibold text-white hover:bg-white/10"
                           >
                             Call {phone}
                           </a>
@@ -163,7 +163,7 @@ export default async function GameDayBoardPage({ searchParams }: { searchParams:
                           <PunchForm action={clockForPerson} dark>
                             <input type="hidden" name="personId" value={shift.personId!} />
                             <input type="hidden" name="intent" value="in" />
-                            <button className="min-h-9 rounded-md border border-white/25 px-2.5 text-xs font-semibold text-white hover:bg-white/10">
+                            <button className="min-h-9 rounded-md border border-white/25 px-2 text-xs font-semibold text-white hover:bg-white/10">
                               Clock In
                             </button>
                           </PunchForm>

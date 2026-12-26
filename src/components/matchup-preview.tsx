@@ -30,7 +30,7 @@ export function MatchupPreview({ shiftId, token, label }: { shiftId: number; tok
       <button
         type="button"
         onClick={open}
-        className="rounded-lg bg-white px-3 py-1.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
+        className="rounded-lg bg-white px-3 py-2 text-sm font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
       >
         Matchup Preview
       </button>
@@ -41,7 +41,7 @@ export function MatchupPreview({ shiftId, token, label }: { shiftId: number; tok
         onClick={(e) => e.target === dialog.current && dialog.current?.close()}
         className="m-auto max-h-[min(46rem,calc(100dvh-2rem))] w-[min(34rem,calc(100vw-1.5rem))] rounded-xl p-0 text-slate-900 shadow-xl backdrop:bg-black/50"
       >
-        <div className="p-5 text-sm">
+        <div className="p-4 sm:p-6 text-sm">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold">Matchup Preview</h2>
@@ -148,15 +148,15 @@ function Preview({ m }: { m: NonNullable<MatchupResult["matchup"]> }) {
       </table>
       {(left.leaders.length > 0 || right.leaders.length > 0) && (
         <>
-          <h3 className="mt-5 mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">Stat Leaders</h3>
+          <h3 className="mt-6 mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">Stat Leaders</h3>
           <div className="grid gap-3 sm:grid-cols-2">
             {[left, right].map((t) => (
               <section key={t.name} className="rounded-lg border border-slate-200">
-                <h4 className="border-b border-slate-100 px-3 py-1.5 font-semibold">{t.name}</h4>
+                <h4 className="border-b border-slate-100 px-3 py-2 font-semibold">{t.name}</h4>
                 {t.leaders.length ? (
                   <ul className="divide-y divide-slate-100">
                     {t.leaders.map((l) => (
-                      <li key={l.category} className="px-3 py-1.5">
+                      <li key={l.category} className="px-3 py-2">
                         <span className="block text-xs text-slate-500">{l.category}</span>
                         <span className="font-medium">{l.name}</span> <span className="text-slate-600">{l.value}</span>
                       </li>

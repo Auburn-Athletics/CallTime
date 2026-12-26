@@ -98,7 +98,7 @@ export default async function CoveragePage({ searchParams }: { searchParams: Pro
                     </div>
                     <ul className="divide-y divide-slate-100 text-sm">
                       {gaps.map((g) => (
-                        <li key={g.positionId} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5">
+                        <li key={g.positionId} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
                           <span className="min-w-32 font-medium">{g.positionName}</span>
                           <span className="flex flex-1 flex-wrap gap-x-3 text-xs">
                             {g.empty > 0 && <span className="font-medium text-amber-700">{g.empty} empty</span>}

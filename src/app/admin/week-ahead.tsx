@@ -43,7 +43,7 @@ export function WeekAheadSetting({ choice: initial, email }: { choice: string; e
                 setMessage((await saveWeekAhead(c.id)) ?? null);
               })
             }
-            className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium ${choice === c.id ? "bg-accent text-white" : "text-slate-600 hover:bg-slate-100"}`}
+            className={`shrink-0 rounded-md px-3 py-2 text-sm font-medium ${choice === c.id ? "bg-accent text-white" : "text-slate-600 hover:bg-slate-100"}`}
           >
             {c.label}
           </button>

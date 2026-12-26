@@ -33,7 +33,7 @@ export default async function ImportSchedulePage() {
         subtitle="Add games and crews from an Excel (.xlsx) or CSV file, or a whole season from a sport's calendar (.ics)."
       />
       <div className="mb-4 space-y-3 text-sm text-slate-600">
-        <div className="card space-y-1.5 p-4">
+        <div className="card space-y-2 p-4">
           <h2 className="font-semibold text-slate-900">A Schedule With Crews</h2>
           <p>
             One shift per row, the same columns Export Schedule makes: <strong>Date</strong>, <strong>Game</strong>, <strong>Show Type</strong>,{" "}
@@ -51,7 +51,7 @@ export default async function ImportSchedulePage() {
             <span className="text-slate-500"> · Columns: {SCHEDULE_COLUMNS.map((c) => c.header).join(", ")}</span>
           </p>
         </div>
-        <div className="card space-y-1.5 p-4">
+        <div className="card space-y-2 p-4">
           <h2 className="font-semibold text-slate-900">Games Only</h2>
           <p>
             One game per row: <strong>Date</strong>, <strong>Game</strong>, <strong>Show type</strong>, <strong>Call time</strong> and{" "}
@@ -65,7 +65,7 @@ export default async function ImportSchedulePage() {
             <span className="text-slate-500"> · Columns: {GAME_COLUMNS.map((c) => c.header).join(", ")}</span>
           </p>
         </div>
-        <div className="card space-y-1.5 p-4">
+        <div className="card space-y-2 p-4">
           <h2 className="font-semibold text-slate-900">A Whole Season From a Template</h2>
           <p>
             Save a <strong>Season Template</strong> for each sport once: its show types, sport, how games are named, crew call before the start, game

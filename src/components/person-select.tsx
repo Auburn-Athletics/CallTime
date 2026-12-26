@@ -151,7 +151,7 @@ export function PersonSelect({
                 <li
                   key={`group-${o.group}`}
                   role="presentation"
-                  className="px-3 pt-2 pb-1 text-[11px] font-semibold tracking-wide text-slate-500 uppercase"
+                  className="px-3 pt-2 pb-1 text-xs font-semibold tracking-wide text-slate-500 uppercase"
                 >
                   {o.group}
                 </li>

@@ -19,7 +19,7 @@ export function RenameShowType({ id, name }: { id: number; name: string }) {
         maxLength={60}
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        className="input max-w-xs min-w-0 flex-1 py-1.5 text-sm"
+        className="input max-w-xs min-w-0 flex-1 py-2 text-sm"
         aria-label={`Rename ${name}`}
       />
       <button className="btn-secondary btn-sm" disabled={pending || value.trim() === name}>

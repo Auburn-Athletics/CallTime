@@ -25,7 +25,7 @@ export default async function ShowTypeRatesPage() {
     <>
       <PayrollHeader path="/payroll/show-type-rates" />
       {/* Pay Rates (walkthrough, 2026-11-13): rates were set in four places, so this tab lists every one and where it's changed. */}
-      <section className="card mb-6 max-w-4xl p-5">
+      <section className="card mb-6 p-4 sm:p-6">
         <h2 className="text-lg font-semibold">Every Rate, and Where It&apos;s Set</h2>
         <ul className="mt-3 divide-y divide-slate-100 text-sm">
           {[
@@ -48,7 +48,7 @@ export default async function ShowTypeRatesPage() {
           ))}
         </ul>
       </section>
-      <section className="card mb-6 max-w-4xl p-5">
+      <section className="card mb-6 p-4 sm:p-6">
         <h2 className="text-lg font-semibold">Rate Types</h2>
         <p className="mb-4 text-sm text-slate-500">
           Every position has an amount for each rate type, set on the Time Card. Rename them to match your department&apos;s words, and say whether
@@ -72,7 +72,7 @@ export default async function ShowTypeRatesPage() {
         </div>
       </section>
 
-      <section className="card mb-6 max-w-4xl p-5">
+      <section className="card mb-6 p-4 sm:p-6">
         <h2 className="text-lg font-semibold">Show Types</h2>
         <p className="mb-4 text-sm text-slate-500">
           The rate each show type pays its crew. &ldquo;By Name&rdquo; picks one from the show type&apos;s name, the way CallTime always has: linear
