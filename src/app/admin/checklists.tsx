@@ -32,7 +32,7 @@ export async function ChecklistsSection() {
   const name = new Map(rows.map((p) => [p.id, p.name]));
   return (
     <section id="checklists" className="card mb-6 scroll-mt-4">
-      <div className="border-b border-slate-100 p-5 pb-3">
+      <div className="border-b border-slate-100 p-4 sm:p-6 pb-3">
         <FeatureHeader feature="checklists" on={on} title="Position Checklists">
           {on
             ? "Everyone scheduled on a position sees its checklist on their shift and can tick items off as they go. Each game starts fresh."
@@ -40,7 +40,7 @@ export async function ChecklistsSection() {
         </FeatureHeader>
       </div>
       {on && (
-        <div className="space-y-6 p-5">
+        <div className="space-y-6 p-4 sm:p-6">
           <div>
             <h3 className="font-semibold">Saved Checklists</h3>
             {list.length ? (
@@ -48,7 +48,7 @@ export async function ChecklistsSection() {
                 {list
                   .sort((a, b) => (name.get(a.positionId) ?? "").localeCompare(name.get(b.positionId) ?? "") || a.variant.localeCompare(b.variant))
                   .map((c) => (
-                    <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 px-3 py-2.5 text-sm">
+                    <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 px-3 py-3 text-sm">
                       <div className="min-w-0">
                         <p className="font-medium">
                           {name.get(c.positionId) ?? "A position"} <span className="font-normal text-slate-500">· {VARIANT[c.variant]}</span>

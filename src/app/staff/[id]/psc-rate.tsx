@@ -21,7 +21,7 @@ export function PscRateForm({ personId, cents }: { personId: number; cents: numb
           defaultValue={cents == null ? "" : (cents / 100).toFixed(2)}
           placeholder="0.00"
           aria-label="PSC rate per hour"
-          className="input w-32 pl-7"
+          className="input w-32 pl-8"
         />
       </span>
       <span className="text-sm text-slate-500">per hour</span>

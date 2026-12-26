@@ -22,7 +22,7 @@ function Message({ state }: { state: { error?: string; ok?: string } | null }) {
 function Connected({ label, remove, pending }: { label: string; remove: boolean; pending: boolean }) {
   return (
     <p className="flex flex-wrap items-center gap-2 text-sm">
-      <span className="rounded-full bg-emerald-50 px-2.5 py-1 font-medium text-emerald-800">Connected to {label}</span>
+      <span className="rounded-full bg-emerald-50 px-2 py-1 font-medium text-emerald-800">Connected to {label}</span>
       {remove && (
         <button name="remove" value="1" className="text-sm font-medium text-red-700 hover:underline" disabled={pending} formNoValidate>
           Disconnect
@@ -41,7 +41,7 @@ export function SlackForm({ hasToken, channels }: { hasToken: boolean; channels:
       {connected && <Connected label={channels.map((c) => `#${c.name}`).join(", ")} remove pending={pending} />}
       <details className="text-sm text-slate-600" open={!connected}>
         <summary className="cursor-pointer font-medium text-slate-700">How to connect Slack</summary>
-        <ol className="mt-2 ml-5 list-decimal space-y-1">
+        <ol className="mt-2 ml-6 list-decimal space-y-1">
           <li>
             Go to{" "}
             <a href="https://api.slack.com/apps" target="_blank" rel="noreferrer" className="text-brand underline">

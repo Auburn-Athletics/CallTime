@@ -67,14 +67,12 @@ export function SetupGuide({
 
   return (
     <div className="card mx-auto mt-4 max-w-lg overflow-hidden shadow-lg">
-      <div className="border-b border-slate-100 px-5 pt-5 pb-4">
+      <div className="border-b border-slate-100 px-4 sm:px-6 pt-6 pb-4">
         <p className="text-sm font-medium text-brand">
           Step {step + 1} of {STEPS.length}
         </p>
-        <h1 className="mt-0.5 text-xl font-semibold tracking-tight">
-          {step === 0 ? `Welcome, ${firstName}! Let's set up your notifications` : STEPS[step]}
-        </h1>
-        <ol className="mt-3 flex gap-1.5" aria-label="Steps">
+        <h1 className="mt-0.5 page-title-plain">{step === 0 ? `Welcome, ${firstName}! Let's set up your notifications` : STEPS[step]}</h1>
+        <ol className="mt-3 flex gap-2" aria-label="Steps">
           {STEPS.map((s, i) => (
             <li
               key={s}
@@ -90,7 +88,7 @@ export function SetupGuide({
         </ol>
       </div>
 
-      <div className="space-y-4 p-5 text-sm text-slate-700">
+      <div className="space-y-4 p-4 sm:p-6 text-sm text-slate-700">
         {step === 0 && (
           <>
             <p>

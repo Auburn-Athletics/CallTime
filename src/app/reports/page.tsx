@@ -359,7 +359,7 @@ export default async function ReportsPage({
                       href={link({ show: on ? null : type.id })}
                       aria-current={on ? "true" : undefined}
                       title={on ? "Show every show type" : `Show only ${type.name}`}
-                      className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm ${
+                      className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm ${
                         on ? "border-brand bg-brand-light font-medium" : "border-slate-200 bg-white hover:border-slate-300"
                       }`}
                     >
@@ -370,7 +370,7 @@ export default async function ReportsPage({
                   );
                 })}
                 {untyped > 0 && (
-                  <span className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-1.5 text-sm text-slate-500">
+                  <span className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-500">
                     No show type <span className="rounded-full bg-slate-100 px-2 text-xs font-semibold time">{untyped}</span>
                   </span>
                 )}

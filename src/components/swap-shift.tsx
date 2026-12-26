@@ -61,7 +61,7 @@ function SwapShiftButton({ shiftId, label, token }: { shiftId: number; label: st
     <>
       <button
         type="button"
-        className="tap rounded-lg bg-white px-3 py-1.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
+        className="tap rounded-lg bg-white px-3 py-2 text-sm font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
         onClick={open}
         disabled={sending}
       >
@@ -80,7 +80,7 @@ function SwapShiftButton({ shiftId, label, token }: { shiftId: number; label: st
             send(form);
             dialog.current?.close();
           }}
-          className="p-5 text-sm"
+          className="p-4 sm:p-6 text-sm"
         >
           {token && <input type="hidden" name="token" value={token} />}
           <input type="hidden" name="shiftId" value={shiftId} />
@@ -147,7 +147,7 @@ function SwapShiftButton({ shiftId, label, token }: { shiftId: number; label: st
               other&rsquo;s shift. You can still release it.
             </p>
           )}
-          <div className="mt-5 flex justify-end gap-2">
+          <div className="mt-6 flex justify-end gap-2">
             <button type="button" className="btn-secondary" onClick={() => dialog.current?.close()}>
               Cancel
             </button>
@@ -230,7 +230,7 @@ function SwapItemRow({ item: s, token }: { item: SwapItem; token?: string }) {
             </form>
           </>
         ) : (
-          <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-900">
+          <span className="rounded-full bg-amber-50 px-2 py-1 text-xs font-medium text-amber-900">
             {s.status === "asked" ? `Waiting on ${s.other}` : "Waiting for admin approval"}
           </span>
         )}

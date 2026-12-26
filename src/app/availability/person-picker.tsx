@@ -112,11 +112,11 @@ export function PersonPicker({
                       pick(o);
                     }}
                     onMouseEnter={() => setActive(i)}
-                    className={`flex cursor-pointer items-center gap-2.5 px-3 py-2 ${i === active ? "bg-brand-light" : ""} ${o.id === 0 ? "border-b border-slate-100 font-medium" : ""}`}
+                    className={`flex cursor-pointer items-center gap-3 px-3 py-2 ${i === active ? "bg-brand-light" : ""} ${o.id === 0 ? "border-b border-slate-100 font-medium" : ""}`}
                   >
                     <span
                       aria-hidden
-                      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px] ${on ? "border-brand bg-brand text-white" : "border-slate-400"}`}
+                      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border text-xs ${on ? "border-brand bg-brand text-white" : "border-slate-400"}`}
                     >
                       {on && <CheckIcon className="h-3 w-3" />}
                     </span>
@@ -129,7 +129,7 @@ export function PersonPicker({
         )}
       </div>
       {(selected.length > 0 || all) && (
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
           {all ? (
             <Chip label="All employees" onRemove={() => go([])} />
           ) : (
@@ -150,7 +150,7 @@ function Chip({ label, onRemove }: { label: string; onRemove: () => void }) {
   return (
     <span className="inline-flex items-center gap-1 rounded-full bg-brand-light py-1 pr-1 pl-3 text-sm font-medium text-slate-800">
       {label}
-      <button type="button" onClick={onRemove} aria-label={`Remove ${label}`} className="rounded-full px-1.5 text-slate-600 hover:bg-white/70">
+      <button type="button" onClick={onRemove} aria-label={`Remove ${label}`} className="rounded-full px-1 text-slate-600 hover:bg-white/70">
         <XIcon />
       </button>
     </span>

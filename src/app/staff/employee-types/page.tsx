@@ -29,7 +29,7 @@ export default async function EmployeeTypesPage() {
     <>
       <PageHeader sticky title="Staff" />
       <StaffTabs />
-      <section className="card mb-6 max-w-4xl p-5">
+      <section className="card mb-6 p-4 sm:p-6">
         <h2 className="text-lg font-semibold">Employee Types</h2>
         <p className="mb-4 text-sm text-slate-500">
           The kinds of employee your department has. Rename them to match your school&apos;s words, or add your own. &ldquo;Works Like&rdquo; decides

@@ -39,7 +39,7 @@ export function Toaster() {
       .map((t) => (
         <p
           key={t.id}
-          className={`pop-in pointer-events-auto max-w-md rounded-xl px-4 py-2.5 text-sm font-medium shadow-lg ${
+          className={`pop-in pointer-events-auto max-w-md rounded-xl px-4 py-3 text-sm font-medium shadow-lg ${
             t.tone === "error" ? "bg-red-700 text-white" : "bg-slate-900 text-white"
           }`}
         >

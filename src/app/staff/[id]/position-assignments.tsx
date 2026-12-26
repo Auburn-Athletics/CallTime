@@ -43,10 +43,7 @@ function LevelDots({ levels }: { levels: ShowLevel[] }) {
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-1">
       {levels.map((t) => (
-        <span
-          key={t.id}
-          className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] ring-1 ring-inset ${showColor(t.color).chip}`}
-        >
+        <span key={t.id} className={`inline-flex items-center gap-1 rounded-full px-1 py-0.5 text-xs ring-1 ring-inset ${showColor(t.color).chip}`}>
           {t.name}
         </span>
       ))}
@@ -148,7 +145,7 @@ export function PositionAssignments({
         {mine.map((p) => {
           const on = levelsOf(p);
           return (
-            <li key={p.id} className="px-4 py-2.5 text-sm">
+            <li key={p.id} className="px-4 py-3 text-sm">
               <p className="font-medium">{p.name}</p>
               {on.length ? <LevelDots levels={on} /> : <p className="text-xs text-amber-700">No show levels yet</p>}
             </li>
@@ -176,7 +173,7 @@ export function PositionAssignments({
         </span>
       ))}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
         <label className="flex items-center gap-2 text-sm font-medium">
           <input type="checkbox" checked={everything} onChange={selectAll} className="h-4 w-4 accent-brand" />
           Select all
@@ -233,7 +230,7 @@ export function PositionAssignments({
               </div>
               {isOpen && (
                 <div className="mx-4 mb-3 rounded-lg border border-slate-200 bg-slate-50/70 py-1">
-                  <div className="flex items-center justify-between gap-2 px-3 py-1.5">
+                  <div className="flex items-center justify-between gap-2 px-3 py-2">
                     <span className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Show levels</span>
                     <button type="button" onClick={() => toggleAllLevels(p)} className="text-xs font-medium text-brand hover:underline">
                       {allLevels ? "Clear all" : "Select all"}
@@ -243,12 +240,12 @@ export function PositionAssignments({
                     {showTypes.map((t) => {
                       const checked = levels.has(levelKey(p.id, t.id));
                       return (
-                        <li key={t.id} className="flex items-center gap-3 px-3 py-1.5">
+                        <li key={t.id} className="flex items-center gap-3 px-3 py-2">
                           <label className="flex min-w-0 flex-1 items-center gap-2 text-sm">
                             <input type="checkbox" checked={checked} onChange={() => toggleLevel(p, t.id)} className="h-4 w-4 accent-brand" />
                             <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${showColor(t.color).dot}`} aria-hidden />
                             <span className="truncate">{t.name}</span>
-                            {!p.usedBy.includes(t.id) && <span className="shrink-0 text-[11px] text-slate-500">not on its games yet</span>}
+                            {!p.usedBy.includes(t.id) && <span className="shrink-0 text-xs text-slate-500">not on its games yet</span>}
                           </label>
                         </li>
                       );

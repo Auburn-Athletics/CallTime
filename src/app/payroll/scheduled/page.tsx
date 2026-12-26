@@ -154,10 +154,10 @@ export default async function ScheduledHoursPage({ searchParams }: { searchParam
                   </tr>
                   {[...s.positions].map(([name, pos]) => (
                     <tr key={name}>
-                      <td className="py-1.5 pr-2 pl-9 text-slate-700">{name}</td>
-                      <td className="px-2 py-1.5 text-right time text-slate-600">{pos.people.size}</td>
-                      <td className="px-2 py-1.5 text-right time text-slate-600">{pos.shifts}</td>
-                      <td className="px-4 py-1.5 text-right time">{h(pos.hours)}</td>
+                      <td className="py-2 pr-2 pl-10 text-slate-700">{name}</td>
+                      <td className="px-2 py-2 text-right time text-slate-600">{pos.people.size}</td>
+                      <td className="px-2 py-2 text-right time text-slate-600">{pos.shifts}</td>
+                      <td className="px-4 py-2 text-right time">{h(pos.hours)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -182,7 +182,7 @@ export default async function ScheduledHoursPage({ searchParams }: { searchParam
                 {days.map((day) => (
                   <tbody key={day} className="divide-y divide-slate-100 border-b border-slate-200">
                     <tr className="bg-slate-50/60">
-                      <th colSpan={6} className="px-4 py-1.5 text-left text-xs font-semibold text-slate-600">
+                      <th colSpan={6} className="px-4 py-1 text-left text-xs font-semibold text-slate-600">
                         {formatDay(`${day} 00:00:00`)}
                       </th>
                     </tr>
@@ -190,20 +190,20 @@ export default async function ScheduledHoursPage({ searchParams }: { searchParam
                       .filter((r) => r.startsAt.startsWith(day))
                       .map((r) => (
                         <tr key={r.shiftId}>
-                          <td className="px-4 py-1.5 whitespace-nowrap">
+                          <td className="px-4 py-2 whitespace-nowrap">
                             {r.lastName}, {r.firstName}
                           </td>
-                          <td className="px-2 py-1.5">
+                          <td className="px-2 py-2">
                             <Link href={`/events/${r.eventId}`} className="hover:underline">
                               {r.title}
                             </Link>
                           </td>
-                          <td className="px-2 py-1.5">{r.showTypeName ?? "—"}</td>
-                          <td className="px-2 py-1.5">{r.positionName}</td>
-                          <td className="px-2 py-1.5 whitespace-nowrap time">
+                          <td className="px-2 py-2">{r.showTypeName ?? "—"}</td>
+                          <td className="px-2 py-2">{r.positionName}</td>
+                          <td className="px-2 py-2 whitespace-nowrap time">
                             {formatTime(r.startsAt)}–{formatTime(r.endsAt)}
                           </td>
-                          <td className="px-4 py-1.5 text-right time">{h(r.hours)}</td>
+                          <td className="px-4 py-2 text-right time">{h(r.hours)}</td>
                         </tr>
                       ))}
                   </tbody>

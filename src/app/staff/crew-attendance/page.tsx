@@ -79,15 +79,13 @@ export default async function CrewAttendancePage() {
                         `${r.lastName}, ${r.firstName}`
                       )}
                     </span>
-                    <span className="flex flex-wrap gap-1.5 text-sm font-semibold time">
+                    <span className="flex flex-wrap gap-2 text-sm font-semibold time">
                       {r.noShow > 0 && (
-                        <span className="rounded-full bg-red-50 px-2.5 py-0.5 text-red-800 ring-1 ring-red-200">{r.noShow} no-show</span>
+                        <span className="rounded-full bg-red-50 px-2 py-0.5 text-red-800 ring-1 ring-red-200">{r.noShow} no-show</span>
                       )}
-                      {r.late > 0 && (
-                        <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-amber-800 ring-1 ring-amber-200">{r.late} late</span>
-                      )}
+                      {r.late > 0 && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-800 ring-1 ring-amber-200">{r.late} late</span>}
                       {r.excused > 0 && (
-                        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-slate-700 ring-1 ring-slate-200">{r.excused} excused</span>
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-700 ring-1 ring-slate-200">{r.excused} excused</span>
                       )}
                     </span>
                   </div>

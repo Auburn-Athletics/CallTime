@@ -164,7 +164,7 @@ export default async function ConfirmedTimeSheetsPage({ searchParams }: { search
                 {days.map((day) => (
                   <tbody key={day} className="divide-y divide-slate-100 border-b border-slate-200">
                     <tr className="bg-slate-50/60">
-                      <th colSpan={9} className="px-4 py-1.5 text-left text-xs font-semibold text-slate-600">
+                      <th colSpan={9} className="px-4 py-1 text-left text-xs font-semibold text-slate-600">
                         {formatDay(`${day} 00:00:00`)}
                       </th>
                     </tr>
@@ -172,20 +172,20 @@ export default async function ConfirmedTimeSheetsPage({ searchParams }: { search
                       .filter((p) => p.clockIn.startsWith(day))
                       .map((p) => (
                         <tr key={p.id} className="align-top">
-                          <td className="px-4 py-1.5 font-medium whitespace-nowrap">
+                          <td className="px-4 py-2 font-medium whitespace-nowrap">
                             {p.lastName}, {p.firstName}
                           </td>
-                          <td className="px-2 py-1.5 whitespace-nowrap time">{formatTime(p.clockIn)}</td>
-                          <td className="px-2 py-1.5 whitespace-nowrap time">
+                          <td className="px-2 py-2 whitespace-nowrap time">{formatTime(p.clockIn)}</td>
+                          <td className="px-2 py-2 whitespace-nowrap time">
                             {formatTime(p.clockOut!)}
                             {p.clockOut!.slice(0, 10) !== day && <span className="block text-xs text-slate-500">next day</span>}
                           </td>
-                          <td className="px-2 py-1.5 text-right time">{h(minsOf(p))}</td>
-                          <td className="px-2 py-1.5 text-right text-slate-500 time">{rate(p) == null ? "—" : rateLabel(rate(p)!)}</td>
-                          <td className="px-2 py-1.5 text-right font-medium time">{payOf(p) == null ? "—" : money(payOf(p)!)}</td>
-                          <td className="px-2 py-1.5">{p.showTypeName ?? "—"}</td>
-                          <td className="px-2 py-1.5">{p.positionName ?? "—"}</td>
-                          <td className="max-w-56 px-4 py-1.5 text-xs whitespace-pre-line text-slate-600">{p.notes}</td>
+                          <td className="px-2 py-2 text-right time">{h(minsOf(p))}</td>
+                          <td className="px-2 py-2 text-right text-slate-500 time">{rate(p) == null ? "—" : rateLabel(rate(p)!)}</td>
+                          <td className="px-2 py-2 text-right font-medium time">{payOf(p) == null ? "—" : money(payOf(p)!)}</td>
+                          <td className="px-2 py-2">{p.showTypeName ?? "—"}</td>
+                          <td className="px-2 py-2">{p.positionName ?? "—"}</td>
+                          <td className="max-w-56 px-4 py-1 text-xs whitespace-pre-line text-slate-600">{p.notes}</td>
                         </tr>
                       ))}
                   </tbody>

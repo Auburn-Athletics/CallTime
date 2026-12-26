@@ -99,7 +99,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                   <span className="time opacity-80">{active.filter((p) => inShow(p, t.id)).length}</span>
                 </Link>
                 {open && (
-                  <ul className="mt-0.5 ml-5 space-y-0.5 border-l border-slate-200 pl-2">
+                  <ul className="mt-0.5 ml-6 space-y-0.5 border-l border-slate-200 pl-2">
                     {positionsOf(t).map((pos) => (
                       <li key={pos.id}>
                         <Link
@@ -272,7 +272,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                     <tbody className="divide-y divide-slate-100">
                       {onPage.map((p) => (
                         <tr key={p.id} className="relative grid grid-cols-2 gap-x-3 gap-y-1 px-4 py-3 hover:bg-slate-50 md:table-row md:p-0">
-                          <td className="col-span-2 md:px-4 md:py-2.5">
+                          <td className="col-span-2 md:px-4 md:py-3">
                             <div className="flex items-center gap-3">
                               {admin ? (
                                 <SelectAvatar id={p.id} name={`${p.firstName} ${p.lastName}`} size={32}>
@@ -294,7 +294,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                             </div>
                           </td>
                           {/* Phone waits for a wide screen so names stay on one line on a laptop (walkthrough, 2026-11-13); 1600px since the Notes column (2026-11-20). */}
-                          <td className="text-slate-600 md:px-4 md:py-2.5 md:whitespace-nowrap md:max-[1599px]:hidden">
+                          <td className="text-slate-600 md:px-4 md:py-3 md:whitespace-nowrap md:max-[1599px]:hidden">
                             {p.phone ? (
                               <a href={`tel:${p.phone.replace(/[^\d+]/g, "")}`} className="relative z-10 hover:underline">
                                 {p.phone}
@@ -304,7 +304,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                             )}
                           </td>
                           {contact && (
-                            <td className="min-w-0 truncate text-slate-600 md:max-w-48 md:px-4 md:py-2.5 md:max-[1399px]:hidden">
+                            <td className="min-w-0 truncate text-slate-600 md:max-w-48 md:px-4 md:py-3 md:max-[1399px]:hidden">
                               {p.email ? (
                                 <a href={`mailto:${p.email}`} title={p.email} className="relative z-10 hover:underline">
                                   {p.email}
@@ -314,12 +314,12 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                               )}
                             </td>
                           )}
-                          <td className="md:px-4 md:py-2.5">
+                          <td className="md:px-4 md:py-3">
                             <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-slate-700">
                               {typeLabel(p.type, p.employeeTypeId)}
                             </span>
                           </td>
-                          <td className="text-slate-600 md:px-4 md:py-2.5 md:whitespace-nowrap">
+                          <td className="text-slate-600 md:px-4 md:py-3 md:whitespace-nowrap">
                             <span className="text-xs text-slate-500 md:hidden">Graduates </span>
                             {graduationLabel(p.graduationDate) || "—"}
                           </td>
@@ -337,7 +337,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                             </td>
                           )}
                           {admin && !p.active && list === "inactive" && (
-                            <td className="absolute top-2 right-2 md:static md:px-4 md:py-2.5 md:text-right">
+                            <td className="absolute top-2 right-2 md:static md:px-4 md:py-3 md:text-right">
                               <form action={deletePerson} className="relative z-10">
                                 <input type="hidden" name="id" value={p.id} />
                                 <ConfirmButton
@@ -395,11 +395,11 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
 function Pager({ page, pages, total, href }: { page: number; pages: number; total: number; href: (n: number) => string }) {
   const arrow = (n: number, label: string, text: string) =>
     n < 1 || n > pages ? (
-      <span className="rounded-lg px-3 py-1.5 text-slate-300" aria-hidden>
+      <span className="rounded-lg px-3 py-2 text-slate-300" aria-hidden>
         {text}
       </span>
     ) : (
-      <Link href={href(n)} aria-label={label} className="rounded-lg px-3 py-1.5 font-medium text-brand hover:bg-slate-100">
+      <Link href={href(n)} aria-label={label} className="rounded-lg px-3 py-2 font-medium text-brand hover:bg-slate-100">
         {text}
       </Link>
     );
@@ -418,11 +418,11 @@ function Pager({ page, pages, total, href }: { page: number; pages: number; tota
           <span key={n} className="flex items-center gap-1">
             {i > 0 && n - shown[i - 1] > 1 && <span className="px-1 text-slate-500">…</span>}
             {n === page ? (
-              <span aria-current="page" className="rounded-lg bg-brand px-3 py-1.5 font-semibold text-white">
+              <span aria-current="page" className="rounded-lg bg-brand px-3 py-2 font-semibold text-white">
                 {n}
               </span>
             ) : (
-              <Link href={href(n)} aria-label={`Page ${n}`} className="rounded-lg px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-100">
+              <Link href={href(n)} aria-label={`Page ${n}`} className="rounded-lg px-3 py-2 font-medium text-slate-700 hover:bg-slate-100">
                 {n}
               </Link>
             )}

@@ -30,7 +30,7 @@ export function SettingsSearch() {
             found.map((e) => (
               <li key={e.href}>
                 {/* A plain link: Next's Link didn't follow an address with both ?section= and a #section. */}
-                <a href={e.href} className="block px-4 py-2.5 hover:bg-slate-50">
+                <a href={e.href} className="block px-4 py-3 hover:bg-slate-50">
                   <span className="block text-sm font-medium">{e.title}</span>
                   <span className="block text-xs text-slate-500">{e.where}</span>
                 </a>

@@ -37,7 +37,7 @@ export async function ProductionBooksSection() {
   const kinds = on ? await positionKinds(list) : new Map<number, PositionKind>();
   return (
     <section id="production-books" className="card mb-6 scroll-mt-4">
-      <div className="border-b border-slate-100 p-5 pb-3">
+      <div className="border-b border-slate-100 p-4 sm:p-6 pb-3">
         <FeatureHeader feature="productionBooks" on={on} title="Production Books">
           {on
             ? "Upload each game's production book (.xlsx) on the game page. Crew get a Show at a Glance button on their shift with just what their position needs."
@@ -45,7 +45,7 @@ export async function ProductionBooksSection() {
         </FeatureHeader>
       </div>
       {on && (
-        <div className="space-y-6 p-5">
+        <div className="space-y-6 p-4 sm:p-6">
           <div>
             <h3 className="font-semibold">What Each Position Sees</h3>
             <p className="mb-3 text-sm text-slate-500">

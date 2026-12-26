@@ -96,14 +96,14 @@ function ImportForm({ close }: { close: () => void }) {
       }}
       className="flex max-h-[90vh] flex-col"
     >
-      <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+      <div className="flex items-center justify-between border-b border-slate-100 px-4 sm:px-6 py-4">
         <h2 className="text-lg font-semibold">Import staff</h2>
         <button type="button" onClick={close} className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="Close">
           <XIcon />
         </button>
       </div>
 
-      <div className="space-y-4 overflow-y-auto p-5">
+      <div className="space-y-4 overflow-y-auto p-4 sm:p-6">
         <div className="text-sm text-slate-600">
           <p>
             Upload an Excel (.xlsx) or CSV (.csv) file with one person per row. The first row names the columns. First name, Last name, Email, Status
@@ -184,11 +184,11 @@ function ImportForm({ close }: { close: () => void }) {
                   <tbody className="divide-y divide-slate-100">
                     {state.sample.map((r) => (
                       <tr key={r.line}>
-                        <td className="px-3 py-1.5 whitespace-nowrap">{r.name}</td>
-                        <td className="px-3 py-1.5">{r.email}</td>
-                        <td className="px-3 py-1.5">{r.type}</td>
+                        <td className="px-3 py-2 whitespace-nowrap">{r.name}</td>
+                        <td className="px-3 py-2">{r.email}</td>
+                        <td className="px-3 py-2">{r.type}</td>
                         <td
-                          className={`px-3 py-1.5 font-medium whitespace-nowrap ${r.action === "Add" ? "text-emerald-700" : r.action === "Update" ? "text-sky-700" : "text-amber-700"}`}
+                          className={`px-3 py-2 font-medium whitespace-nowrap ${r.action === "Add" ? "text-emerald-700" : r.action === "Update" ? "text-sky-700" : "text-amber-700"}`}
                         >
                           {r.action}
                         </td>
@@ -196,14 +196,14 @@ function ImportForm({ close }: { close: () => void }) {
                     ))}
                   </tbody>
                 </table>
-                {ready > state.sample.length && <p className="px-3 py-1.5 text-xs text-slate-500">and {ready - state.sample.length} more</p>}
+                {ready > state.sample.length && <p className="px-3 py-1 text-xs text-slate-500">and {ready - state.sample.length} more</p>}
               </div>
             )}
           </div>
         )}
       </div>
 
-      <div className="flex justify-end gap-2 border-t border-slate-100 px-5 py-3">
+      <div className="flex justify-end gap-2 border-t border-slate-100 px-4 sm:px-6 py-3">
         <button type="button" className="btn-secondary" onClick={close}>
           {state?.done ? "Close" : "Cancel"}
         </button>

@@ -41,10 +41,10 @@ export default async function MyLeavePage({ params }: { params: Promise<{ token:
       : shifts.filter((s) => s.startsAt > now && s.startsAt.slice(0, 10) >= l.startDay && s.startsAt.slice(0, 10) <= l.endDay);
 
   return (
-    <div className="mx-auto max-w-xl">
+    <div className="mx-auto max-w-3xl">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl leading-none font-bold tracking-wide uppercase sm:text-4xl">My Leave</h1>
+          <h1 className="page-title">My Leave</h1>
           <p className="mt-1 text-sm text-slate-500">Ask for days off. You&rsquo;ll get a notification when it&rsquo;s approved.</p>
         </div>
         <RequestLeave person={{ id: person.id, name: person.name }} token={token} today={day} />

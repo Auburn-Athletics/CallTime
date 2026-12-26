@@ -16,7 +16,7 @@ export function EventCard({ event, showType, showDay = true }: { event: EventWit
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="flex min-w-0 items-center gap-1.5 font-medium">
+          <p className="flex min-w-0 items-center gap-2 font-medium">
             <SportIcon sport={sportOf({ ...event, showTypeName: showType?.name })} className="h-4 w-4 text-slate-500" />
             <span className="truncate">{event.title}</span>
           </p>
@@ -31,7 +31,7 @@ export function EventCard({ event, showType, showDay = true }: { event: EventWit
       </div>
       <div className="mt-3">
         <CoverageBar confirmed={c.confirmed} offered={c.offered} total={c.total} />
-        <p className="mt-1.5 text-xs text-slate-500">
+        <p className="mt-1 text-xs text-slate-500">
           {c.confirmed}/{c.total} filled
           {c.open > 0 && <span className="font-medium text-amber-700"> · {c.open} empty</span>}
         </p>

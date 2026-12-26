@@ -90,7 +90,7 @@ export default async function EarnedPage({
         </Empty>
       ) : (
         <>
-          <section aria-labelledby="earned-total" className="card mb-6 p-5">
+          <section aria-labelledby="earned-total" className="card mb-6 p-4 sm:p-6">
             <p className="text-sm text-slate-500">{span(earned.range.from, earned.range.to)}</p>
             <h2 id="earned-total" className="text-3xl font-semibold tracking-tight">
               {money(earned.totalCents)}

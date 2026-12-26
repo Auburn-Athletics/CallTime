@@ -15,7 +15,7 @@ export function ShiftMore({ children }: { children: React.ReactNode }) {
       type="button"
       aria-expanded={false}
       onClick={() => setOpen(true)}
-      className="rounded-lg bg-white px-3 py-1.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
+      className="rounded-lg bg-white px-3 py-2 text-sm font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
     >
       More ▾
     </button>

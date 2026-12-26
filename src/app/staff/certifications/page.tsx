@@ -28,7 +28,7 @@ export default async function CertificationsPage() {
       <PageHeader sticky title="Staff" actions={<CertificationButton positions={picks} />} />
       <StaffTabs />
 
-      <div className="grid max-w-5xl gap-6 lg:grid-cols-5">
+      <div className="grid gap-6 lg:grid-cols-5">
         <section className="min-w-0 lg:col-span-3">
           <h2 className="mb-2 font-semibold">Needs Attention</h2>
           {tracker.length === 0 ? (
@@ -48,16 +48,16 @@ export default async function CertificationsPage() {
                 <tbody className="divide-y divide-slate-100">
                   {tracker.map((r) => (
                     <tr key={`${r.personId}-${r.certificationId}`}>
-                      <td className="px-4 py-2.5">
+                      <td className="px-4 py-3">
                         <Link href={`/staff/${r.personId}#certifications`} className="font-medium hover:underline">
                           {r.personName}
                         </Link>
                       </td>
-                      <td className="px-4 py-2.5">
+                      <td className="px-4 py-3">
                         {r.certName}
                         {r.positions.length > 0 && <span className="block text-xs text-slate-500">For {r.positions.join(", ")}</span>}
                       </td>
-                      <td className="px-4 py-2.5">
+                      <td className="px-4 py-3">
                         <StatusPill status={r.status} expiresOn={r.expiresOn} day={day} />
                         {r.expiresOn && <span className="block pt-0.5 text-xs whitespace-nowrap text-slate-500">{certDate(r.expiresOn)}</span>}
                       </td>
@@ -104,7 +104,7 @@ export default async function CertificationsPage() {
                       </form>
                     </div>
                   </div>
-                  <p className="mt-1.5 text-xs text-slate-600">
+                  <p className="mt-1 text-xs text-slate-600">
                     {c.positionIds.length
                       ? `Required for ${c.positionIds
                           .map((id) => posName.get(id))

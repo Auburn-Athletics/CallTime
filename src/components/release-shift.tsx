@@ -111,7 +111,7 @@ export function ReleaseShift({
       <div className="shift-actions flex flex-wrap items-center gap-2">
         <button
           type="button"
-          className="rounded-lg bg-white px-3 py-1.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
+          className="rounded-lg bg-white px-3 py-2 text-sm font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
           onClick={open}
           disabled={releasing}
         >
@@ -133,7 +133,7 @@ export function ReleaseShift({
             release(form);
             dialog.current?.close();
           }}
-          className="p-5 text-sm"
+          className="p-4 sm:p-6 text-sm"
         >
           {hidden}
           <h2 className="text-lg font-semibold">Release Shift</h2>
@@ -192,7 +192,7 @@ export function ReleaseShift({
             )}
           </fieldset>
 
-          <div className="mt-5 flex justify-end gap-2">
+          <div className="mt-6 flex justify-end gap-2">
             <button type="button" className="btn-secondary" onClick={() => dialog.current?.close()}>
               Cancel
             </button>

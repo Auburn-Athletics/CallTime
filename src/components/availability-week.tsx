@@ -67,13 +67,15 @@ export function AvailabilityWeek({
               key={d}
               className={`flex min-w-0 flex-col border-b border-slate-100 md:min-h-72 md:border-b-0 ${d === today ? "bg-brand-light/40" : ""}`}
             >
-              <div className={`flex items-center justify-between gap-2 px-3 py-2 ${list.length ? "border-b border-slate-100" : "md:border-b md:border-slate-100"}`}>
-                <p className="flex min-w-0 items-baseline gap-1.5 text-sm md:flex-col md:gap-0">
+              <div
+                className={`flex items-center justify-between gap-2 px-3 py-2 ${list.length ? "border-b border-slate-100" : "md:border-b md:border-slate-100"}`}
+              >
+                <p className="flex min-w-0 items-baseline gap-2 text-sm md:flex-col md:gap-0">
                   <span className="font-semibold">{dayLabel(d, { weekday: "short" })}</span>
                   {/* Today sits under the date on wide screens, so it can't run into the + (review, 2026-11-26). */}
                   <span className={d === today ? "font-semibold text-brand" : "text-slate-500"}>
                     {dayLabel(d, { month: "numeric", day: "numeric" })}
-                    {d === today && <span className="ml-1.5 text-[11px] font-medium tracking-wide uppercase">Today</span>}
+                    {d === today && <span className="ml-1 text-xs font-medium tracking-wide uppercase">Today</span>}
                   </span>
                 </p>
                 {/* On a phone a day with nothing on it is one line: a green "Available" pill beside the +. */}
@@ -85,21 +87,21 @@ export function AvailabilityWeek({
                   <button
                     type="button"
                     onClick={() => open(d)}
-                    className="min-h-11 min-w-11 rounded-md px-1.5 text-xl leading-none text-slate-500 hover:bg-slate-100 hover:text-brand md:min-h-7 md:min-w-7 md:text-lg"
+                    className="min-h-11 min-w-11 rounded-md px-2 text-xl leading-none text-slate-500 hover:bg-slate-100 hover:text-brand md:min-h-7 md:min-w-7 md:text-lg"
                     aria-label={`Add unavailable time on ${dayLabel(d, { weekday: "long", month: "long", day: "numeric" })}`}
                   >
                     +
                   </button>
                 )}
               </div>
-              <div className={`flex flex-1 flex-col gap-1.5 p-2 ${list.length ? "" : "max-md:hidden"}`}>
+              <div className={`flex flex-1 flex-col gap-2 p-2 ${list.length ? "" : "max-md:hidden"}`}>
                 {list.map((e) =>
                   e.kind === "slot" ? (
                     <button
                       key={e.key}
                       type="button"
                       onClick={() => open(d, e.slot)}
-                      className="rounded-lg border border-red-200 bg-red-50 px-2 py-1.5 text-left text-xs text-red-900 hover:border-red-300"
+                      className="rounded-lg border border-red-200 bg-red-50 px-2 py-1 text-left text-xs text-red-900 hover:border-red-300"
                       title={e.slot.notes ?? undefined}
                     >
                       <span className="flex items-center gap-1 font-semibold">
@@ -131,14 +133,14 @@ export function AvailabilityWeek({
                       {e.slot.notes && <span className="mt-0.5 block truncate text-red-800/80">{e.slot.notes}</span>}
                     </button>
                   ) : e.kind === "shift" ? (
-                    <p key={e.key} className="rounded-lg border border-sky-200 bg-sky-50 px-2 py-1.5 text-xs text-sky-900" title={e.title}>
+                    <p key={e.key} className="rounded-lg border border-sky-200 bg-sky-50 px-2 py-1 text-xs text-sky-900" title={e.title}>
                       <span className="block font-semibold">
                         {token ? "Your shift" : "Shift"} · {e.label}
                       </span>
                       <span className="block truncate text-sky-800/80">{e.title}</span>
                     </p>
                   ) : (
-                    <p key={e.key} className="rounded-lg bg-slate-100 px-2 py-1.5 text-xs font-medium text-slate-600">
+                    <p key={e.key} className="rounded-lg bg-slate-100 px-2 py-1 text-xs font-medium text-slate-600">
                       {e.label}
                     </p>
                   ),
@@ -216,14 +218,14 @@ function SlotForm({
 
   return (
     <form action={action} className="flex max-h-[90vh] flex-col">
-      <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+      <div className="flex items-center justify-between border-b border-slate-100 px-4 sm:px-6 py-4">
         <h2 className="text-lg font-semibold">{slot ? "Edit unavailable time" : "New unavailable time"}</h2>
         <button type="button" onClick={close} className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="Close">
           <XIcon />
         </button>
       </div>
 
-      <div className="space-y-4 overflow-y-auto p-5">
+      <div className="space-y-4 overflow-y-auto p-4 sm:p-6">
         {token ? <input type="hidden" name="token" value={token} /> : <input type="hidden" name="personId" value={person.id} />}
         {slot && <input type="hidden" name="slotId" value={slot.id} />}
         {!allDay && (
@@ -263,7 +265,7 @@ function SlotForm({
 
         <fieldset>
           <legend className="label">Repeat on</legend>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-2">
             {WEEKDAY_SHORT.map((w, i) => (
               <label
                 key={w}
@@ -319,7 +321,7 @@ function SlotForm({
                   Stops after {dayLabel(until, { weekday: "short", month: "short", day: "numeric", year: "numeric" })}
                   {until === thisTermEnd ? `, the end of ${termOf(startDay || day).label}` : ""}. Change it if your class runs longer.
                 </p>
-                <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs">
+                <div className="mt-1 flex flex-wrap gap-1 text-xs">
                   {[
                     { label: `End of ${termOf(startDay || day).label}`, value: thisTermEnd },
                     { label: `End of ${termOf(addOneDay(thisTermEnd)).label}`, value: nextTermEnd },
@@ -332,7 +334,7 @@ function SlotForm({
                         setUntil(o.value);
                         setUntilPicked(true);
                       }}
-                      className={`rounded-full px-2.5 py-1 font-medium ${until === o.value ? "bg-brand text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
+                      className={`rounded-full px-2 py-1 font-medium ${until === o.value ? "bg-brand text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
                     >
                       {o.label}
                     </button>
@@ -365,7 +367,7 @@ function SlotForm({
         )}
       </div>
 
-      <div className="flex items-center gap-2 border-t border-slate-100 px-5 py-3">
+      <div className="flex items-center gap-2 border-t border-slate-100 px-4 sm:px-6 py-3">
         {slot && (
           <button
             type="submit"

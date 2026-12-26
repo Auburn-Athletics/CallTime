@@ -46,7 +46,7 @@ export function GamePay({ eventId, unit, rows, heading }: { eventId: number; uni
             inputMode="decimal"
             placeholder="0.00"
             aria-label="Amount to add"
-            className="input w-28 pl-7"
+            className="input w-28 pl-8"
           />
         </span>
         <span className="text-slate-600">to every usual rate</span>
@@ -65,12 +65,12 @@ export function GamePay({ eventId, unit, rows, heading }: { eventId: number; uni
         <tbody className="divide-y divide-slate-100">
           {rows.map((r) => (
             <tr key={r.positionId}>
-              <td className="py-1.5 pr-2 font-medium">
+              <td className="py-2 pr-2 font-medium">
                 <input type="hidden" name="positionId" value={r.positionId} />
                 {r.name}
               </td>
-              <td className="py-1.5 pr-2 text-slate-600 time">{r.usualLabel ?? "No rate set"}</td>
-              <td className="py-1.5">
+              <td className="py-2 pr-2 text-slate-600 time">{r.usualLabel ?? "No rate set"}</td>
+              <td className="py-2">
                 <span className="relative">
                   <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-500">$</span>
                   <input
@@ -83,7 +83,7 @@ export function GamePay({ eventId, unit, rows, heading }: { eventId: number; uni
                     defaultValue={r.gameCents == null ? "" : (r.gameCents / 100).toFixed(2)}
                     placeholder={r.usualCents == null ? "0.00" : (r.usualCents / 100).toFixed(2)}
                     aria-label={`${r.name} rate for this game`}
-                    className={`input w-28 pl-7 ${r.gameCents != null ? "ring-2 ring-amber-300" : ""}`}
+                    className={`input w-28 pl-8 ${r.gameCents != null ? "ring-2 ring-amber-300" : ""}`}
                   />
                 </span>
               </td>

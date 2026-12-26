@@ -62,11 +62,11 @@ export function PositionChecklist({ shiftId, data, label, token }: { shiftId: nu
       <button
         type="button"
         onClick={() => dialog.current?.showModal()}
-        className="rounded-lg bg-white px-3 py-1.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
+        className="rounded-lg bg-white px-3 py-2 text-sm font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
       >
         Checklist
         {total > 0 && (
-          <span className="ml-1.5 text-slate-500">
+          <span className="ml-2 text-slate-500">
             {done}/{total}
           </span>
         )}
@@ -78,7 +78,7 @@ export function PositionChecklist({ shiftId, data, label, token }: { shiftId: nu
         onClick={(e) => e.target === dialog.current && dialog.current?.close()}
         className="m-auto max-h-[min(44rem,calc(100dvh-2rem))] w-[min(34rem,calc(100vw-1.5rem))] rounded-xl p-0 text-slate-900 shadow-xl backdrop:bg-black/50"
       >
-        <div className="p-5 text-sm">
+        <div className="p-4 sm:p-6 text-sm">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold">{data.title}</h2>
@@ -104,7 +104,7 @@ export function PositionChecklist({ shiftId, data, label, token }: { shiftId: nu
               {problem}
             </p>
           )}
-          <div className="mt-4 space-y-5">
+          <div className="mt-4 space-y-6">
             {data.sections.map((s, n) => (
               <section key={n} aria-label={s.heading || undefined}>
                 {s.heading && <h3 className="mb-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">{s.heading}</h3>}
@@ -129,7 +129,7 @@ export function PositionChecklist({ shiftId, data, label, token }: { shiftId: nu
                           />
                           <span className={checked.has(key) ? "text-slate-500 line-through" : ""}>
                             {i.text}
-                            {i.hint && <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600 no-underline">{i.hint}</span>}
+                            {i.hint && <span className="ml-2 rounded bg-slate-100 px-1 py-0.5 text-xs text-slate-600 no-underline">{i.hint}</span>}
                           </span>
                         </label>
                       </li>
@@ -152,7 +152,7 @@ export function PositionChecklist({ shiftId, data, label, token }: { shiftId: nu
               </section>
             ))}
           </div>
-          <p className="mt-5 text-xs text-slate-500">Your ticks are only for you and this shift. The next game starts with a clean checklist.</p>
+          <p className="mt-6 text-xs text-slate-500">Your ticks are only for you and this shift. The next game starts with a clean checklist.</p>
         </div>
       </dialog>
     </>

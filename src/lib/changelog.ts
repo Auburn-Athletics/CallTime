@@ -9,6 +9,11 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-12-26",
+    for: "all",
+    text: "Every page now follows one design spec: the same spacing, text sizes, corners, button heights and page titles. On phones every button and field is at least 44 pixels tall, and the Profile sections use the same switcher as the other tabs.",
+  },
+  {
     date: "2026-12-23",
     for: "all",
     text: "Bigger buttons on phones: Swap Shift, Shift Details, Running Late, Forgot to Clock Out, Search, Notifications and the tip buttons are now at least 44 pixels tall, so they are easier to tap.",
@@ -116,7 +121,7 @@ export const CHANGES: Change[] = [
   {
     date: "2026-12-20",
     for: "scheduler",
-    text: "The numbers in Publish now agree. Check Schedule's \"ready to publish\" count comes from the same shifts Publish uses (it used to skip games already started and shifts you may not publish), and \"This will notify\" counts everyone who hears anything, people with shifts plus people told about open spots, counted once each, which is the number in Who Gets Notified. After you publish, the message uses that same number.",
+    text: 'The numbers in Publish now agree. Check Schedule\'s "ready to publish" count comes from the same shifts Publish uses (it used to skip games already started and shifts you may not publish), and "This will notify" counts everyone who hears anything, people with shifts plus people told about open spots, counted once each, which is the number in Who Gets Notified. After you publish, the message uses that same number.',
   },
   {
     date: "2026-12-14",
@@ -141,7 +146,7 @@ export const CHANGES: Change[] = [
   {
     date: "2026-12-13",
     for: "scheduler",
-    text: "New Game: the call time you type is the call time that saves. A call time is changed only when a Call Time Rule matches the positions you checked, and the step now says \"This crew saves with a call time of\" before you save. The Activity log shows the time that saved.",
+    text: 'New Game: the call time you type is the call time that saves. A call time is changed only when a Call Time Rule matches the positions you checked, and the step now says "This crew saves with a call time of" before you save. The Activity log shows the time that saved.',
   },
   {
     date: "2026-12-13",

@@ -24,7 +24,7 @@ export default async function NewPersonPage({ searchParams }: { searchParams: Pr
           {EMAIL_TAKEN} Nothing was saved.
         </p>
       )}
-      <form action={createPerson} className="card max-w-3xl space-y-6 p-5">
+      <form action={createPerson} className="card max-w-3xl space-y-6 p-4 sm:p-6">
         <ProfileFields />
         <hr className="border-slate-100" />
         <QualificationFields positions={positions} showTypes={showTypes} />

@@ -41,7 +41,7 @@ export function NotifyTemplates({ templates }: { templates: Templates }) {
         {EVENTS.map((e) => {
           const t = templates[e.id];
           return (
-            <li key={e.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+            <li key={e.id} className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3">
               <div className="min-w-0">
                 <p className="font-medium">
                   {e.label}
@@ -119,7 +119,7 @@ function TemplateDialog({ event, saved, onClose }: { event: NotifyEvent; saved: 
       className="m-auto w-[min(64rem,calc(100vw-1.5rem))] rounded-xl p-0 shadow-xl backdrop:bg-black/50"
     >
       <div className="flex max-h-[92vh] flex-col">
-        <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+        <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 sm:px-6 py-4">
           <div>
             <h2 className="text-lg font-semibold">{label}</h2>
             <p className="text-sm text-slate-500">What employees get by email and push for this alert.</p>
@@ -133,25 +133,25 @@ function TemplateDialog({ event, saved, onClose }: { event: NotifyEvent; saved: 
             <XIcon />
           </button>
         </div>
-        <div className="grid flex-1 gap-5 overflow-y-auto p-5 lg:grid-cols-2">
+        <div className="grid flex-1 gap-6 overflow-y-auto p-4 sm:p-6 lg:grid-cols-2">
           <div className="space-y-3">
             <div>
               <p className="label">Insert</p>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-2">
                 {PLACEHOLDERS.map((p) => (
                   <button
                     key={p.key}
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => insert(p.key)}
-                    className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200"
+                    className="rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200"
                     title={`Adds {${p.key}}`}
                   >
                     {p.label}
                   </button>
                 ))}
               </div>
-              <p className="mt-1.5 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-slate-500">
                 Goes where your cursor is. Write a link as [Words to Click]({"{link}"}). Shifts are listed one under another, like your old Humanity
                 emails.
               </p>
@@ -165,7 +165,7 @@ function TemplateDialog({ event, saved, onClose }: { event: NotifyEvent; saved: 
                       fields.current[f.id] = el;
                     }}
                     rows={f.rows}
-                    className="input font-mono text-[13px]"
+                    className="input font-mono text-sm"
                     value={draft[f.id]}
                     onFocus={() => setFocus(f.id)}
                     onChange={(e) => setDraft({ ...draft, [f.id]: e.target.value })}
@@ -206,12 +206,12 @@ function TemplateDialog({ event, saved, onClose }: { event: NotifyEvent; saved: 
                   <p className="line-clamp-4 whitespace-pre-line text-slate-700">{pushText(fill(draft.pushBody))}</p>
                 </div>
               </div>
-              <p className="mt-1.5 text-xs text-slate-500">Phones cut long push messages short, so keep them brief.</p>
+              <p className="mt-1 text-xs text-slate-500">Phones cut long push messages short, so keep them brief.</p>
             </div>
             <p className="text-xs text-slate-500">The preview uses a made-up employee and shifts.</p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 px-5 py-3">
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 px-4 sm:px-6 py-3">
           {message && (
             <p role="status" className={`mr-auto text-sm ${message.error ? "text-red-700" : "text-emerald-700"}`}>
               {message.error ?? message.ok}

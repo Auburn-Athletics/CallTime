@@ -90,7 +90,7 @@ export function FormatEditor({
               <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
                 <span className="text-slate-600">Only for</span>
                 {sportChoices.map((s) => (
-                  <label key={s} className="flex items-center gap-1.5">
+                  <label key={s} className="flex items-center gap-2">
                     <input
                       type="checkbox"
                       name={`sport-${n}`}
@@ -110,7 +110,7 @@ export function FormatEditor({
                 <span className="text-xs text-slate-500">(none checked: every game)</span>
               </div>
             ) : null}
-            <ul className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
+            <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {positions.map((p) => {
                 const on = f.positions.find((x) => x.positionId === p.id);
                 return (

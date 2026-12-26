@@ -38,7 +38,7 @@ export function CalendarFeedCard({ feedUrl, person }: { feedUrl: string; person?
       <details className="mt-3 text-sm">
         <summary className="cursor-pointer font-medium text-brand">Show link and help</summary>
         <code className="mt-2 block rounded-lg bg-slate-100 px-3 py-2 text-xs break-all select-all">{feedUrl}</code>
-        <ul className="mt-2 list-disc space-y-1 pl-5 text-slate-600">
+        <ul className="mt-2 list-disc space-y-1 pl-6 text-slate-600">
           <li>Calendar apps check for changes on their own. Apple is usually quickest; Google and Outlook can take up to a day.</li>
           <li>Google Calendar: add it once on a computer, and it shows on your phone too.</li>
           <li>Outlook: Add calendar › Subscribe from web, then paste the link.</li>

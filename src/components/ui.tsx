@@ -65,20 +65,12 @@ export function PageHeader({
   return (
     <div
       className={`mb-6 flex flex-wrap items-end justify-between gap-3 ${
-        sticky ? "sticky top-0 z-20 -mx-4 bg-slate-50/95 px-4 py-2 backdrop-blur md:-mx-8 md:px-8" : ""
+        sticky ? "sticky top-0 z-20 -mx-4 bg-slate-50/95 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8" : ""
       }`}
     >
       <div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <h1
-            className={
-              plain
-                ? "text-2xl leading-tight font-semibold tracking-tight sm:text-3xl"
-                : "font-display text-3xl leading-none font-bold tracking-wide uppercase sm:text-4xl"
-            }
-          >
-            {title}
-          </h1>
+          <h1 className={plain ? "page-title-plain" : "page-title"}>{title}</h1>
           <TipButton />
           {beside}
         </div>
@@ -184,7 +176,7 @@ export function ShowTypeChip({ showType }: { showType?: { name: string; color: s
   if (!showType) return null;
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ring-inset ${showColor(showType.color).chip}`}
+      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ring-inset ${showColor(showType.color).chip}`}
     >
       <span className={`h-1.5 w-1.5 rounded-full ${showColor(showType.color).dot}`} />
       {showType.name}
@@ -236,7 +228,7 @@ export function SegmentTabs({
             href={i.href}
             title={i.title}
             aria-current={i.on ? "page" : undefined}
-            className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium ${i.on ? t.on : "text-slate-600 hover:bg-slate-100"}`}
+            className={`shrink-0 inline-flex min-h-8 items-center rounded-md px-3 py-1 text-sm font-medium ${i.on ? t.on : "text-slate-600 hover:bg-slate-100"}`}
           >
             {i.label}
           </Link>

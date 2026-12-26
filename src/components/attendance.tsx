@@ -38,7 +38,7 @@ export function AttendanceActions({
     null,
   );
   useActionDone(state, { toastErrors: true });
-  const small = dark ? "min-h-9 rounded-md border border-white/25 px-2.5 text-xs font-semibold text-white hover:bg-white/10" : "btn-secondary btn-sm";
+  const small = dark ? "min-h-9 rounded-md border border-white/25 px-2 text-xs font-semibold text-white hover:bg-white/10" : "btn-secondary btn-sm";
   return (
     <form action={run} className="flex items-center gap-2">
       <input type="hidden" name="shiftId" value={shiftId} />

@@ -63,7 +63,7 @@ function AchievementForm({
     <form action={action} className="flex min-h-0 flex-col">
       {a && <input type="hidden" name="id" value={a.id} />}
       <input type="hidden" name="badge" value={badge} />
-      <div className="space-y-4 overflow-y-auto p-5 text-sm">
+      <div className="space-y-4 overflow-y-auto p-4 sm:p-6 text-sm">
         <label className="block">
           <span className="label">Name</span>
           {/* eslint-disable-next-line jsx-a11y/no-autofocus -- it appears when the person asks for it (opens the box, presses Edit or sends the code), so focus moves to it */}
@@ -81,7 +81,7 @@ function AchievementForm({
         </label>
         <fieldset>
           <legend className="label">Badge</legend>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-2">
             {BADGES.map((b) => (
               <button
                 key={b}
@@ -179,7 +179,7 @@ function AchievementForm({
         </label>
         <Messages state={state} />
       </div>
-      <div className="flex justify-end gap-2 border-t border-slate-100 px-5 py-3">
+      <div className="flex justify-end gap-2 border-t border-slate-100 px-4 sm:px-6 py-3">
         <button type="button" className="btn-secondary" onClick={close}>
           Cancel
         </button>
@@ -219,7 +219,7 @@ function GiveForm({ achievements, people, personId, close }: { achievements: Pic
   return (
     <form action={action} className="flex min-h-0 flex-col">
       {personId && <input type="hidden" name="personIds" value={personId} />}
-      <div className="space-y-4 overflow-y-auto p-5 text-sm">
+      <div className="space-y-4 overflow-y-auto p-4 sm:p-6 text-sm">
         {achievements.length ? (
           <label className="block">
             <span className="label">Achievement</span>
@@ -244,7 +244,7 @@ function GiveForm({ achievements, people, personId, close }: { achievements: Pic
               onChange={(e) => setFind(e.target.value)}
               aria-label="Search names"
             />
-            <div className="max-h-56 space-y-1.5 overflow-y-auto rounded-lg border border-slate-200 p-3">
+            <div className="max-h-56 space-y-2 overflow-y-auto rounded-lg border border-slate-200 p-3">
               {(people ?? []).map((p) => (
                 <label key={p.id} className={`flex items-center gap-2 ${shown.includes(p) ? "" : "hidden"}`}>
                   <input type="checkbox" name="personIds" value={p.id} />
@@ -261,7 +261,7 @@ function GiveForm({ achievements, people, personId, close }: { achievements: Pic
         <p className="text-xs text-slate-500">They get an email or push notification about it, unless they turned that alert off.</p>
         <Messages state={state} />
       </div>
-      <div className="flex justify-end gap-2 border-t border-slate-100 px-5 py-3">
+      <div className="flex justify-end gap-2 border-t border-slate-100 px-4 sm:px-6 py-3">
         <button type="button" className="btn-secondary" onClick={close}>
           Cancel
         </button>
@@ -301,7 +301,7 @@ export function Badges({ rows, removable = false }: { rows: Earned[]; removable?
               <input type="hidden" name="id" value={r.id} />
               <ConfirmButton
                 message={`Take ${r.name} back?`}
-                className="rounded-md px-1.5 py-0.5 text-xs font-medium text-red-700 hover:bg-red-50"
+                className="rounded-md px-1 py-0.5 text-xs font-medium text-red-700 hover:bg-red-50"
                 aria-label={`Remove ${r.name}`}
               >
                 Remove

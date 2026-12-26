@@ -81,7 +81,7 @@ export async function EmployeeGame({ viewer, eventId }: { viewer: Viewer; eventI
               {glance && <ShowAtAGlance data={glance} label={event.title} />}
               <a
                 href={`/events/${event.id}/calendar.ics`}
-                className="rounded-lg bg-white px-3 py-1.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
+                className="rounded-lg bg-white px-3 py-2 text-sm font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
               >
                 Add to Calendar
               </a>

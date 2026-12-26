@@ -182,7 +182,7 @@ function LeaveCalendar({
                       disabled={d < min}
                       aria-label={`${name} ${label(d)}`}
                       aria-pressed={d === value}
-                      className={`mx-auto my-0.5 flex h-9 w-9 items-center justify-center rounded-full time disabled:cursor-not-allowed disabled:text-slate-300 ${
+                      className={`mx-auto my-0.5 flex h-10 w-10 max-sm:w-11 max-sm:h-11 items-center justify-center rounded-full time disabled:cursor-not-allowed disabled:text-slate-300 ${
                         d === value
                           ? "bg-brand font-semibold text-white"
                           : d === today
@@ -257,7 +257,7 @@ export function RequestLeave({
     <>
       <button
         type="button"
-        className={`btn-cta ${person ? "max-sm:fixed max-sm:right-4 max-sm:bottom-[calc(5rem+env(safe-area-inset-bottom))] max-sm:z-20 max-sm:rounded-full max-sm:px-5 max-sm:py-3 max-sm:shadow-lg" : ""}`}
+        className={`btn-cta ${person ? "max-sm:fixed max-sm:right-4 max-sm:bottom-[calc(5rem+env(safe-area-inset-bottom))] max-sm:z-20 max-sm:rounded-full max-sm:px-6 max-sm:py-3 max-sm:shadow-lg" : ""}`}
         onClick={() => {
           setRound((r) => r + 1);
           setTimeout(() => dialog.current?.showModal());
@@ -308,13 +308,13 @@ function LeaveForm({
 
   return (
     <form action={action} className="flex max-h-[90vh] flex-col">
-      <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+      <div className="flex items-center justify-between border-b border-slate-100 px-4 sm:px-6 py-4">
         <h2 className="text-lg font-semibold">Request Leave</h2>
         <button type="button" onClick={close} className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="Close">
           <XIcon />
         </button>
       </div>
-      <div className="space-y-4 overflow-y-auto p-5">
+      <div className="space-y-4 overflow-y-auto p-4 sm:p-6">
         <RequiredNote />
         {token && <input type="hidden" name="token" value={token} />}
         {person && !token && <input type="hidden" name="personId" value={person.id} />}
@@ -412,7 +412,7 @@ function LeaveForm({
           </p>
         )}
       </div>
-      <div className="flex justify-end gap-2 border-t border-slate-100 px-5 py-3">
+      <div className="flex justify-end gap-2 border-t border-slate-100 px-4 sm:px-6 py-3">
         <button type="button" className="btn-secondary" onClick={close}>
           Cancel
         </button>
