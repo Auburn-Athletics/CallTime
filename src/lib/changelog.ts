@@ -10,6 +10,11 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 export const CHANGES: Change[] = [
   {
     date: "2026-12-27",
+    for: "admin",
+    text: "New Reports tab Graduation Planner: pick a graduation term to see which students graduate and how many people are trained in each of their positions before and after they leave.",
+  },
+  {
+    date: "2026-12-27",
     for: "scheduler",
     text: "New Bench Depth page under Staff. For each position it shows how many people are trained and who they are, flags positions with fewer than 5 as Thin with people who could cross-train, and counts who is free for each of the next 5 games. It is a reference, not a way to crew a game.",
   },
