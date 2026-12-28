@@ -185,8 +185,8 @@ export async function approvePerson(form: FormData) {
   const db = await getDb();
   await db.update(people).set({ approved: true }).where(eq(people.id, personId));
   await audit("person.approved", `Approved ${await personName(personId)}'s sign-up.`, { personId });
+  // Stays on the profile: the page refreshes in place and a toast confirms (Dec 28 walkthrough: no confirmation).
   revalidatePath("/", "layout");
-  redirect(`/staff/${personId}`);
 }
 
 /** Approve all on Staff › Waiting for approval: approves everyone listed there. */
