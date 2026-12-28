@@ -128,7 +128,11 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
         sticky
         title="Staff"
         actions={
-          (admin || features().clockIn) && (
+          <>
+            <Link href="/staff/bench-depth" className="btn-secondary">
+              Bench Depth
+            </Link>
+            {(admin || features().clockIn) && (
             <>
               {features().clockIn && (
                 <Link href="/staff/crew-attendance" className="btn-secondary">
@@ -147,7 +151,8 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                 </Link>
               )}
             </>
-          )
+            )}
+          </>
         }
       />
       {admin && <StaffTabs />}

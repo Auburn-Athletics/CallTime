@@ -9,9 +9,14 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
   {
-    date: "2026-12-26",
+    date: "2026-12-27",
     for: "all",
     text: "Every page now follows one design spec: the same spacing, text sizes, corners, button heights and page titles. On phones every button and field is at least 44 pixels tall, and the Profile sections use the same switcher as the other tabs.",
+  },
+  {
+    date: "2026-12-27",
+    for: "scheduler",
+    text: "New Bench Depth page under Staff. For each position it shows how many people are trained and who they are, flags positions with fewer than 5 as Thin with people who could cross-train, and counts who is free for each of the next 5 games. It is a reference, not a way to crew a game.",
   },
   {
     date: "2026-12-23",

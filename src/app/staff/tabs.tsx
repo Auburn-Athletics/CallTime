@@ -6,6 +6,7 @@ import { SegmentTabs } from "@/components/ui";
 const TABS = [
   { href: "/staff", label: "Employees" },
   { href: "/staff/crew-attendance", label: "Crew Attendance" },
+  { href: "/staff/bench-depth", label: "Bench Depth" },
   { href: "/staff/show-types", label: "Show Types" },
   { href: "/staff/positions", label: "Positions" },
   { href: "/staff/employee-types", label: "Employee Types" },
