@@ -24,7 +24,7 @@ export function ActivityList({
     return (
       <ul className="divide-y divide-slate-100 text-sm">
         {entries.map((e) => (
-          <li key={e.id} className="flex flex-wrap gap-x-3 gap-y-0.5 px-4 py-2.5">
+          <li key={e.id} className="flex flex-wrap gap-x-3 gap-y-0.5 px-4 py-3">
             <span className="w-full shrink-0 text-xs text-slate-500 time sm:w-36">
               {formatDay(e.at)} {formatTime(e.at)}
             </span>
@@ -55,7 +55,7 @@ export function ActivityList({
           </summary>
           <ul className="divide-y divide-slate-100 text-sm">
             {d.entries.map((e) => (
-              <li key={e.id} className="flex gap-x-3 px-4 py-2.5">
+              <li key={e.id} className="flex gap-x-3 px-4 py-3">
                 <span className="w-16 shrink-0 text-xs leading-5 text-slate-500 time">{formatTime(e.at)}</span>
                 <Change e={e} />
               </li>

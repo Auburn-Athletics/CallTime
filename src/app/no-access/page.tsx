@@ -21,7 +21,7 @@ export default async function NoAccessPage({ searchParams }: { searchParams: Pro
           <path d="M6 11V8a6 6 0 1112 0v3M5 11h14v9H5z" />
         </svg>
       </span>
-      <h1 className="text-2xl font-semibold tracking-tight">You don&rsquo;t have access to this page</h1>
+      <h1 className="page-title-plain">You don&rsquo;t have access to this page</h1>
       <p className="mt-2 text-sm text-slate-600">
         {page ? (
           <>
@@ -32,7 +32,7 @@ export default async function NoAccessPage({ searchParams }: { searchParams: Pro
         )}{" "}
         {me ? "If you need it for your job, ask an administrator to change your role." : "Sign in with an account that has access."}
       </p>
-      <div className="mt-5 flex justify-center gap-2">
+      <div className="mt-6 flex justify-center gap-2">
         <Link href="/" className="btn-primary">
           Go to the Dashboard
         </Link>

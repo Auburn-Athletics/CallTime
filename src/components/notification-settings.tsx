@@ -208,7 +208,7 @@ function AlertsForm({
   }, null);
   const label = CHANNELS.find((c) => c.id === channel)!.label;
   return (
-    <form action={action} className="p-5">
+    <form action={action} className="p-4 sm:p-6">
       <input type="hidden" name="channel" value={channel} />
       <h2 className="text-lg font-semibold">{label}</h2>
       <p className="mb-4 text-sm text-slate-500">Notify me when:</p>
@@ -246,7 +246,7 @@ function AlertsForm({
           {state.error}
         </p>
       )}
-      <div className="mt-5 flex gap-2">
+      <div className="mt-6 flex gap-2">
         <button className="btn-primary flex-1" disabled={pending}>
           {pending ? "Saving…" : "Save"}
         </button>

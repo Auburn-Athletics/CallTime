@@ -11,11 +11,11 @@ export default function NotFound() {
           <path d="M11 4a7 7 0 100 14 7 7 0 000-14zM21 21l-5-5" />
         </svg>
       </span>
-      <h1 className="text-2xl font-semibold tracking-tight">Page not found</h1>
+      <h1 className="page-title-plain">Page not found</h1>
       <p className="mt-2 text-sm text-slate-600">
         This page doesn&apos;t exist. If it was a game or a person, it may have been deleted. Check the link, or start from the Dashboard.
       </p>
-      <div className="mt-5 flex justify-center">
+      <div className="mt-6 flex justify-center">
         <Link href="/" className="btn-primary">
           Go to the Dashboard
         </Link>

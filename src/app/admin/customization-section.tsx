@@ -13,7 +13,7 @@ export async function Customization({ me }: { me: { firstName: string; lastName:
   const [branding, dashboard, tabs, contact] = await Promise.all([getBranding(), dashboardDepartment(), tabNames(), supportContact()]);
   return (
     <>
-      <section id="tab-names" className="card mb-6 scroll-mt-4 p-5">
+      <section id="tab-names" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
         <h2 className="text-lg font-semibold">Tab Names</h2>
         <p className="mb-4 text-sm text-slate-500">
           Call the tabs what your department calls them: pick a tab, then type its new name. Leave the box blank to keep CallTime&apos;s name. Short
@@ -22,7 +22,7 @@ export async function Customization({ me }: { me: { firstName: string; lastName:
         <TabNamesForm names={tabs} />
       </section>
 
-      <section id="dashboard" className="card mb-6 scroll-mt-4 p-5">
+      <section id="dashboard" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
         <h2 className="text-lg font-semibold">Dashboard</h2>
         <p className="mb-4 text-sm text-slate-500">
           Turn a panel off to hide it from everyone&apos;s Dashboard, employees included. To set the layout people start with, arrange your own
@@ -60,7 +60,7 @@ export async function Customization({ me }: { me: { firstName: string; lastName:
         </div>
       </section>
 
-      <section id="department-name" className="card mb-6 scroll-mt-4 p-5">
+      <section id="department-name" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
         <h2 className="text-lg font-semibold">Department Name</h2>
         <p className="mb-4 text-sm text-slate-500">
           Shown under the logo in the sidebar and on the sign-in page, in place of &ldquo;CallTime&rdquo; when there&apos;s no logo, and as the sender
@@ -69,7 +69,7 @@ export async function Customization({ me }: { me: { firstName: string; lastName:
         <DepartmentNameForm current={branding.departmentName} />
       </section>
 
-      <section id="support-contact" className="card mb-6 scroll-mt-4 p-5">
+      <section id="support-contact" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
         <h2 className="text-lg font-semibold">Contact and Help</h2>
         <p className="mb-4 text-sm text-slate-500">
           Who people write to with questions. It shows at the bottom of the Privacy Policy, Cookies, Terms and Accessibility pages and on the Status
@@ -78,7 +78,7 @@ export async function Customization({ me }: { me: { firstName: string; lastName:
         <SupportContactForm name={contact.name} email={contact.email} phone={contact.phone} links={contact.links} saved={contact.saved} />
       </section>
 
-      <section id="header-color" className="card mb-6 scroll-mt-4 p-5">
+      <section id="header-color" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
         <h2 className="text-lg font-semibold">Header color</h2>
         <p className="mb-4 text-sm text-slate-500">
           The color of the bars that hold the tabs: the sidebar on computers and the bottom bar on phones.
@@ -86,7 +86,7 @@ export async function Customization({ me }: { me: { firstName: string; lastName:
         <ColorForm current={branding.navColor} choices={NAV_COLOR_CHOICES} logoUrl={branding.logoUrl} />
       </section>
 
-      <section id="secondary-color" className="card mb-6 scroll-mt-4 p-5">
+      <section id="secondary-color" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
         <h2 className="text-lg font-semibold">Secondary color</h2>
         <p className="mb-4 text-sm text-slate-500">
           Optional. Colors the bar across the top of every page, where the profile picture sits. Leave it off for a plain top.
@@ -100,7 +100,7 @@ export async function Customization({ me }: { me: { firstName: string; lastName:
         />
       </section>
 
-      <section id="logo" className="card mb-6 scroll-mt-4 p-5">
+      <section id="logo" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
         <h2 className="text-lg font-semibold">Logo</h2>
         <p className="mb-4 text-sm text-slate-500">
           Shown in the top left of every page. A wide SVG or PNG with a see-through background looks best. EPS files need saving as SVG or PNG first.
@@ -108,7 +108,7 @@ export async function Customization({ me }: { me: { firstName: string; lastName:
         <LogoForm logoUrl={branding.logoUrl} navColor={branding.navColor} navText={branding.navText} />
       </section>
 
-      <section id="background" className="card mb-6 scroll-mt-4 p-5">
+      <section id="background" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
         <h2 className="text-lg font-semibold">Background Image</h2>
         <p className="mb-4 text-sm text-slate-500">
           Optional. A picture or logo that sits behind everything on the main pages. It&apos;s faded so it doesn&apos;t stand out; turn Fade off to
@@ -138,7 +138,7 @@ export async function Customization({ me }: { me: { firstName: string; lastName:
                     name="fit"
                     value={fit}
                     aria-pressed={branding.background!.fit === fit}
-                    className={`rounded-md px-3 py-1.5 font-medium ${branding.background!.fit === fit ? "bg-accent text-white" : "text-slate-600 hover:bg-slate-100"}`}
+                    className={`rounded-md px-3 py-2 font-medium ${branding.background!.fit === fit ? "bg-accent text-white" : "text-slate-600 hover:bg-slate-100"}`}
                   >
                     {label}
                   </button>

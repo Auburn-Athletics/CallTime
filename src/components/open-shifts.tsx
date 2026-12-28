@@ -61,7 +61,7 @@ export function ReleasedShiftBoard({ offers }: { offers: OpenShiftOffer[] }) {
       {offers.length ? (
         <OfferList offers={offers} action={action} pending={pending} />
       ) : (
-        <p className="rounded-xl border border-dashed border-slate-300 px-4 py-5 text-center text-sm text-slate-500">
+        <p className="rounded-xl border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-500">
           No released shifts for you right now. When a coworker releases a shift you can work, it shows up here.
         </p>
       )}

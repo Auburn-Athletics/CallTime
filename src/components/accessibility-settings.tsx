@@ -43,7 +43,7 @@ function Choice<T extends string>({
   return (
     <fieldset className="min-w-0">
       <legend className="label">{label}</legend>
-      <p className="mb-1.5 text-xs text-slate-600">{hint}</p>
+      <p className="mb-1 text-xs text-slate-600">{hint}</p>
       <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1 text-sm sm:grid-cols-4" role="radiogroup" aria-label={label}>
         {options.map((o) => (
           <button
@@ -52,7 +52,7 @@ function Choice<T extends string>({
             role="radio"
             aria-checked={value === o.id}
             onClick={() => onPick(o.id)}
-            className={`min-h-6 rounded-md px-2 py-1.5 font-medium ${value === o.id ? "bg-white text-slate-900 shadow-sm ring-1 ring-slate-300" : "text-slate-700 hover:text-slate-900"}`}
+            className={`min-h-6 rounded-md px-2 py-2 font-medium ${value === o.id ? "bg-white text-slate-900 shadow-sm ring-1 ring-slate-300" : "text-slate-700 hover:text-slate-900"}`}
           >
             {o.label}
           </button>
@@ -94,7 +94,7 @@ export function AccessibilitySettings({ initial }: { initial: AccessPrefs }) {
     });
   };
   return (
-    <div className="space-y-5" aria-busy={pending}>
+    <div className="space-y-6" aria-busy={pending}>
       <Choice
         label="Text Size"
         hint="Makes the words and buttons bigger on every page."

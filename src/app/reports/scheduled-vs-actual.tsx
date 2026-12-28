@@ -170,7 +170,7 @@ export async function ScheduledVsActual({ from, end }: { from: string; end: stri
                 return (
                   <tr key={r.personId}>
                     <td className="px-4 py-2">
-                      <Link href={`/staff/${p.id}`} className="flex items-center gap-2.5 hover:underline">
+                      <Link href={`/staff/${p.id}`} className="flex items-center gap-3 hover:underline">
                         <Avatar person={p} size={28} />
                         <span>
                           <span className="block font-medium">{p.name}</span>

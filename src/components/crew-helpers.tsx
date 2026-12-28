@@ -58,7 +58,7 @@ export function SuggestCrew({ eventId, label }: { eventId: number; label?: strin
         aria-labelledby={`suggest-${eventId}`}
         className="w-[min(36rem,calc(100vw-2rem))] m-auto rounded-xl p-0 text-slate-900 shadow-xl backdrop:bg-black/50"
       >
-        <div className="p-5">
+        <div className="p-4 sm:p-6">
           <h2 id={`suggest-${eventId}`} className="text-lg font-semibold">
             Suggested Crew
           </h2>
@@ -237,7 +237,7 @@ export function ChangeGameTimes({ eventId, startsAt }: { eventId: number; starts
         className="w-[min(30rem,calc(100vw-2rem))] m-auto rounded-xl p-0 text-slate-900 shadow-xl backdrop:bg-black/50"
       >
         <form
-          className="p-5"
+          className="p-4 sm:p-6"
           onSubmit={(e) => {
             e.preventDefault();
             setError(undefined);

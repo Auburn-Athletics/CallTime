@@ -46,7 +46,7 @@ export function TeamAvailability({
         </h2>
       </div>
       {/* Weeks with games stand out (Nov 27 list, Jake), so it's quick to jump to the ones that matter. */}
-      <nav aria-label="Weeks" className="-mt-3 flex gap-1.5 overflow-x-auto pb-1">
+      <nav aria-label="Weeks" className="-mt-3 flex gap-2 overflow-x-auto pb-1">
         {team.weeks.map((w) => {
           const here = w.start === team.days[0];
           return (
@@ -54,7 +54,7 @@ export function TeamAvailability({
               key={w.start}
               href={link(w.start)}
               aria-current={here ? "page" : undefined}
-              className={`shrink-0 rounded-lg px-2.5 py-1 text-xs ring-1 ring-inset ${
+              className={`shrink-0 rounded-lg px-2 py-1 text-xs ring-1 ring-inset ${
                 here
                   ? "bg-brand font-semibold text-white ring-brand"
                   : w.games
@@ -198,9 +198,9 @@ function GameCoverage({ team, picked }: { team: Team; picked: boolean }) {
                   </span>
                 </p>
                 {openings.length ? (
-                  <ul className="mt-1.5 flex flex-wrap gap-1.5">
+                  <ul className="mt-2 flex flex-wrap gap-2">
                     {openings.map((p) => (
-                      <li key={p.positionId} className={`rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${tone(p)}`}>
+                      <li key={p.positionId} className={`rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${tone(p)}`}>
                         {p.name}: {p.free} free · {p.open} open
                       </li>
                     ))}

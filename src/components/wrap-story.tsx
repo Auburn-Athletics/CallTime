@@ -116,7 +116,7 @@ export function WrapStory({ cards, name, department, term }: { cards: WrapCard[]
       {/* The page title screen readers land on; the cards themselves are pictures to share (walkthrough, Dec 7). */}
       <h1 className="sr-only">Your {term} Wrap</h1>
       <div
-        className="relative flex aspect-[9/16] max-h-[78vh] w-full flex-col overflow-hidden rounded-2xl p-7 text-white shadow-lg select-none"
+        className="relative flex aspect-[9/16] max-h-[78vh] w-full flex-col overflow-hidden rounded-2xl p-8 text-white shadow-lg select-none"
         style={{ background: `linear-gradient(160deg, ${bg}, ${accent})` }}
       >
         <div className="flex gap-1" aria-hidden>
@@ -128,7 +128,7 @@ export function WrapStory({ cards, name, department, term }: { cards: WrapCard[]
           <p className="font-display text-xl font-semibold tracking-wide text-white/85 uppercase">{card.kicker}</p>
           <p className="mt-2 font-display text-6xl leading-none font-bold break-words sm:text-7xl">{card.big}</p>
           {card.unit && <p className="mt-1 font-display text-3xl font-semibold uppercase">{card.unit}</p>}
-          <p className="mt-5 text-lg text-white/90">{card.line}</p>
+          <p className="mt-6 text-lg text-white/90">{card.line}</p>
         </div>
         <p className="font-display text-sm font-semibold tracking-wide text-white/70 uppercase">
           {department} · {term}

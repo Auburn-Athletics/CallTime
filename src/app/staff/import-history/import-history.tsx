@@ -49,7 +49,7 @@ export function ImportHistoryForm({ people, preset }: { people: Person[]; preset
         e.preventDefault();
         send(false);
       }}
-      className="card space-y-4 p-5"
+      className="card space-y-4 p-4 sm:p-6"
     >
       <label className="block text-sm">
         <span className="label">Whose Shifts Are in the File?</span>

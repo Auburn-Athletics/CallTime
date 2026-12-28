@@ -51,7 +51,7 @@ export default async function ImportHistoryPage({ searchParams }: { searchParams
           <h2 className="border-b border-slate-100 p-4 font-semibold">Past Imports</h2>
           <ul className="divide-y divide-slate-100">
             {imports.map((b) => (
-              <li key={b.batch} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm">
+              <li key={b.batch} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
                 <div>
                   <p className="font-medium">
                     {b.shifts.toLocaleString("en-US")} {b.shifts === 1 ? "shift" : "shifts"} for {b.people} {b.people === 1 ? "person" : "people"}

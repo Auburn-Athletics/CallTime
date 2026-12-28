@@ -25,6 +25,11 @@ export const CHANGES: Change[] = [
   },
   {
     date: "2026-12-27",
+    for: "all",
+    text: "Every page now follows one design spec: the same spacing, text sizes, corners, button heights and page titles. On phones every button and field is at least 44 pixels tall, and the Profile sections use the same switcher as the other tabs.",
+  },
+  {
+    date: "2026-12-27",
     for: "scheduler",
     text: "New Bench Depth page under Staff. For each position it shows how many people are trained and who they are, flags positions with fewer than 5 as Thin with people who could cross-train, and counts who is free for each of the next 5 games. It is a reference, not a way to crew a game.",
   },
@@ -136,7 +141,7 @@ export const CHANGES: Change[] = [
   {
     date: "2026-12-20",
     for: "scheduler",
-    text: "The numbers in Publish now agree. Check Schedule's \"ready to publish\" count comes from the same shifts Publish uses (it used to skip games already started and shifts you may not publish), and \"This will notify\" counts everyone who hears anything, people with shifts plus people told about open spots, counted once each, which is the number in Who Gets Notified. After you publish, the message uses that same number.",
+    text: 'The numbers in Publish now agree. Check Schedule\'s "ready to publish" count comes from the same shifts Publish uses (it used to skip games already started and shifts you may not publish), and "This will notify" counts everyone who hears anything, people with shifts plus people told about open spots, counted once each, which is the number in Who Gets Notified. After you publish, the message uses that same number.',
   },
   {
     date: "2026-12-14",
@@ -161,7 +166,7 @@ export const CHANGES: Change[] = [
   {
     date: "2026-12-13",
     for: "scheduler",
-    text: "New Game: the call time you type is the call time that saves. A call time is changed only when a Call Time Rule matches the positions you checked, and the step now says \"This crew saves with a call time of\" before you save. The Activity log shows the time that saved.",
+    text: 'New Game: the call time you type is the call time that saves. A call time is changed only when a Call Time Rule matches the positions you checked, and the step now says "This crew saves with a call time of" before you save. The Activity log shows the time that saved.',
   },
   {
     date: "2026-12-13",

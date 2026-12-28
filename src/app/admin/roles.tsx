@@ -57,7 +57,7 @@ function RoleFields({ role }: { role?: CustomRole }) {
           <legend className="label">Also Lets Them</legend>
           <div className="grid gap-2 sm:grid-cols-2">
             {POWERS.map((p) => (
-              <label key={p.id} className="flex items-start gap-2 rounded-lg border border-slate-200 bg-white p-2.5 text-sm">
+              <label key={p.id} className="flex items-start gap-2 rounded-lg border border-slate-200 bg-white p-3 text-sm">
                 <input type="checkbox" name="powers" value={p.id} defaultChecked={role?.powers.includes(p.id as Power)} className="mt-0.5" />
                 <span>
                   <span className="block font-medium">{p.label}</span>

@@ -43,7 +43,7 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
   return (
     <>
       <PageHeader title="Availability" subtitle="Times people can't work. The schedule won't offer them shifts then." />
-      <div className="mb-5">
+      <div className="mb-6">
         <PersonPicker people={people} selected={group ?? (personId ? [personId] : [])} date={date} />
       </div>
       {team ? (

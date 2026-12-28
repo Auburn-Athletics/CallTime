@@ -17,7 +17,7 @@ export function CloseToLimitsPanel({ rows, weekOf }: { rows: CloseToLimit[]; wee
         {rows.map(({ person: p, hours, limit }) => {
           const over = hours > limit + 1e-9;
           return (
-            <li key={p.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+            <li key={p.id} className="flex items-center gap-3 px-4 py-3 text-sm">
               <Avatar person={p} size={32} />
               <Link href={`/staff/${p.id}`} className="min-w-0 flex-1 truncate font-medium hover:underline">
                 {p.lastName}, {p.firstName}
@@ -44,7 +44,7 @@ export function IdlePanel({ rows, day }: { rows: Idle[]; day: string }) {
       </p>
       <ul className="divide-y divide-slate-100">
         {rows.map(({ person: p, lastShift, nextShift, unavailableFor, eventCount }) => (
-          <li key={p.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+          <li key={p.id} className="flex items-center gap-3 px-4 py-3 text-sm">
             <Avatar person={p} size={32} />
             <div className="min-w-0 flex-1">
               <Link href={`/staff/${p.id}`} className="block truncate font-medium hover:underline">

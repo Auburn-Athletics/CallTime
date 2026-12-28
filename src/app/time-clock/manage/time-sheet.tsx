@@ -116,7 +116,7 @@ export function TimeSheet({ punches }: { punches: Punch[] }) {
           {days.map((day) => (
             <tbody key={day} className="divide-y divide-slate-100 border-b border-slate-200">
               <tr className="bg-slate-50/60">
-                <th colSpan={9} className="px-4 py-1.5 text-left text-xs font-semibold text-slate-600">
+                <th colSpan={9} className="px-4 py-1 text-left text-xs font-semibold text-slate-600">
                   {dayLabel(day)}
                 </th>
               </tr>

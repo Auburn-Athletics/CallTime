@@ -49,7 +49,7 @@ export default async function AchievementsPage() {
       />
       <StaffTabs />
 
-      <div className="grid max-w-5xl gap-6 lg:grid-cols-5">
+      <div className="grid gap-6 lg:grid-cols-5">
         <section className="min-w-0 lg:col-span-3">
           <h2 className="mb-2 font-semibold">Achievements</h2>
           {list.length === 0 ? (
@@ -101,7 +101,7 @@ export default async function AchievementsPage() {
           ) : (
             <ul className="card divide-y divide-slate-100">
               {recent.map((r) => (
-                <li key={r.id} className="flex items-start gap-3 px-4 py-2.5 text-sm">
+                <li key={r.id} className="flex items-start gap-3 px-4 py-3 text-sm">
                   <span className="text-xl" aria-hidden>
                     {r.badge}
                   </span>

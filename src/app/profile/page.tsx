@@ -70,12 +70,12 @@ export default async function ProfilePage({
   return (
     <>
       <header className="mb-6 overflow-hidden rounded-xl bg-brand text-white shadow-sm">
-        <div className="flex flex-wrap items-center gap-4 p-5">
+        <div className="flex flex-wrap items-center gap-4 p-4 sm:p-6">
           <div className="rounded-full ring-4 ring-white/20">
             <Avatar person={me} size={72} />
           </div>
           <div className="min-w-0 flex-1">
-            <h1 className="text-2xl font-semibold tracking-tight">
+            <h1 className="page-title-plain">
               {me.lastName}, {me.firstName}
             </h1>
             <p className="mt-1 text-sm text-white/80">{typeLabel(me.type, me.employeeTypeId)}</p>
@@ -121,7 +121,7 @@ export default async function ProfilePage({
             content: (
               <div className="grid gap-6 lg:grid-cols-5">
                 <div className="min-w-0 lg:col-span-3">
-                  <form action={updateMyProfile} className="card space-y-6 p-5">
+                  <form action={updateMyProfile} className="card space-y-6 p-4 sm:p-6">
                     <h2 className="font-semibold">My information</h2>
                     <ProfileFields
                       person={me}
@@ -133,7 +133,7 @@ export default async function ProfilePage({
                   </form>
                 </div>
                 <div className="min-w-0 space-y-6 lg:col-span-2">
-                  <section id="appearance" className="card scroll-mt-4 p-5">
+                  <section id="appearance" className="card scroll-mt-4 p-4 sm:p-6">
                     <h2 className="font-semibold">Accessibility Settings</h2>
                     <p className="mb-3 text-sm text-slate-600">Text size, contrast, dark mode, motion and timers. They follow you to every device.</p>
                     <AccessibilitySettings initial={parseAccess(me.a11yPrefs)} />
@@ -155,7 +155,7 @@ export default async function ProfilePage({
             content: (
               <div className="grid gap-6 lg:grid-cols-5">
                 <div className="min-w-0 lg:col-span-3">
-                  <section id="notifications" className="card scroll-mt-4 p-5">
+                  <section id="notifications" className="card scroll-mt-4 p-4 sm:p-6">
                     <div className="flex items-baseline justify-between gap-3">
                       <h2 className="font-semibold">Notifications</h2>
                       <Link
@@ -172,7 +172,7 @@ export default async function ProfilePage({
                 </div>
                 <div className="min-w-0 space-y-6 lg:col-span-2">
                   {calToken && (
-                    <section id="calendar" className="card scroll-mt-4 p-5">
+                    <section id="calendar" className="card scroll-mt-4 p-4 sm:p-6">
                       <h2 className="font-semibold">My Calendar Feed</h2>
                       <CalendarFeedCard feedUrl={`${origin}${calendarFeedPath(calToken)}`} />
                     </section>
@@ -188,7 +188,7 @@ export default async function ProfilePage({
             content: (
               <div className="grid gap-6 lg:grid-cols-5">
                 <div className="min-w-0 space-y-6 lg:col-span-3">
-                  <section id="sign-in" className="card scroll-mt-4 p-5">
+                  <section id="sign-in" className="card scroll-mt-4 p-4 sm:p-6">
                     <h2 className="mb-3 font-semibold">Sign-In</h2>
                     <SignInSettings
                       hasPassword={signIn.hasPassword}
@@ -199,7 +199,7 @@ export default async function ProfilePage({
                     />
                   </section>
                   {features().clockIn && (await autoClockOutOn()) && (
-                    <section id="location" className="card scroll-mt-4 p-5">
+                    <section id="location" className="card scroll-mt-4 p-4 sm:p-6">
                       <h2 className="font-semibold">Location for Automatic Clock-Out</h2>
                       <p className="mb-3 text-sm text-slate-500">
                         {me.locationConsentAt
@@ -214,7 +214,7 @@ export default async function ProfilePage({
                   )}
                 </div>
                 <div className="min-w-0 space-y-6 lg:col-span-2">
-                  <section id="schedule-link" className="card scroll-mt-4 p-5">
+                  <section id="schedule-link" className="card scroll-mt-4 p-4 sm:p-6">
                     <h2 className="font-semibold">My Schedule Link</h2>
                     <p className="mb-3 text-sm text-slate-500">
                       Shows your schedule without signing in. Keep it private. It only shows things: to clock in or make changes, sign in. It works
@@ -257,7 +257,7 @@ export default async function ProfilePage({
                         </div>
                       </section>
                     )}
-                    <section id="work-history" className="card scroll-mt-4 p-5">
+                    <section id="work-history" className="card scroll-mt-4 p-4 sm:p-6">
                       <h2 className="font-semibold">My Work History</h2>
                       <p className="mb-3 text-sm text-slate-500">
                         A one-page PDF of your games, hours, positions, certifications and achievements for a résumé or job application. It has a link
@@ -294,7 +294,7 @@ function DownloadShifts({ day, joinedOn }: { day: string; joinedOn: string }) {
     <section className="card p-4">
       <h2 className="font-semibold">Download Shifts Worked</h2>
       <p className="mt-1 text-sm text-slate-500">A spreadsheet of the shifts you&apos;ve worked, with dates, times and hours.</p>
-      <div className="mt-3 flex flex-wrap gap-1.5">
+      <div className="mt-3 flex flex-wrap gap-2">
         {quick.map(([label, from]) => (
           <a key={label} href={href(from)} className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200">
             {label}

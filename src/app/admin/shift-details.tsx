@@ -18,7 +18,7 @@ export async function ShiftDetailsSection() {
   const [types, templates] = await Promise.all([listShowTypesWithPositions(), listShiftDetailTemplates()]);
   return (
     <section id="shift-details" className="card mb-6 scroll-mt-4">
-      <div className="border-b border-slate-100 p-5 pb-3">
+      <div className="border-b border-slate-100 p-4 sm:p-6 pb-3">
         <h2 className="text-lg font-semibold">Shift Details</h2>
         <p className="text-sm text-slate-500">
           Where to start, whether the event needs a pass, and the dress code. Employees see these in the Shift Details box on their upcoming shifts. A
@@ -35,7 +35,7 @@ export async function ShiftDetailsSection() {
               (s) => !mine.some((x) => x.sport.toLowerCase() === s.toLowerCase()),
             );
             return (
-              <li key={t.id} className="p-5">
+              <li key={t.id} className="p-4 sm:p-6">
                 <h3 className="font-semibold">{t.name}</h3>
                 {mine.length > 0 && (
                   <ShiftDetailsPicker
@@ -80,7 +80,7 @@ export async function ShiftDetailsSection() {
           })}
         </ul>
       ) : (
-        <p className="p-5 text-sm text-slate-500">Add a show type on Staff › Show Types first.</p>
+        <p className="p-4 sm:p-6 text-sm text-slate-500">Add a show type on Staff › Show Types first.</p>
       )}
     </section>
   );

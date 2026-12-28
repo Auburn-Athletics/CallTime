@@ -64,7 +64,7 @@ export function DialogButton({
         className="m-auto w-[min(34rem,calc(100vw-1.5rem))] rounded-xl p-0 shadow-xl backdrop:bg-black/50"
       >
         <div className="flex max-h-[90vh] flex-col" key={round}>
-          <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+          <div className="flex items-center justify-between border-b border-slate-100 px-4 sm:px-6 py-4">
             <h2 className="text-lg font-semibold">{title}</h2>
             <button type="button" onClick={close} className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="Close">
               <XIcon />
@@ -121,7 +121,7 @@ function CertificationForm({ cert, positions, close }: { cert?: CertType; positi
   return (
     <form action={action} className="flex min-h-0 flex-col">
       {cert && <input type="hidden" name="id" value={cert.id} />}
-      <div className="space-y-4 overflow-y-auto p-5">
+      <div className="space-y-4 overflow-y-auto p-4 sm:p-6">
         <label className="block text-sm">
           <span className="label">Name</span>
           <input
@@ -169,7 +169,7 @@ function CertificationForm({ cert, positions, close }: { cert?: CertType; positi
         )}
         <Messages state={state} />
       </div>
-      <div className="flex items-center justify-end gap-2 border-t border-slate-100 px-5 py-3">
+      <div className="flex items-center justify-end gap-2 border-t border-slate-100 px-4 sm:px-6 py-3">
         <button type="button" className="btn-secondary" onClick={close}>
           Cancel
         </button>
@@ -205,7 +205,7 @@ function PersonCertForm({
   return (
     <form action={action} className="flex min-h-0 flex-col">
       <input type="hidden" name="personId" value={personId} />
-      <div className="space-y-4 overflow-y-auto p-5">
+      <div className="space-y-4 overflow-y-auto p-4 sm:p-6">
         {current ? (
           <input type="hidden" name="certificationId" value={current.certificationId} />
         ) : (
@@ -272,7 +272,7 @@ function PersonCertForm({
         </label>
         <Messages state={state} />
       </div>
-      <div className="flex items-center justify-end gap-2 border-t border-slate-100 px-5 py-3">
+      <div className="flex items-center justify-end gap-2 border-t border-slate-100 px-4 sm:px-6 py-3">
         <button type="button" className="btn-secondary" onClick={close}>
           Cancel
         </button>

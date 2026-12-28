@@ -94,7 +94,7 @@ export function SelectableShift({ ids, label, children }: { ids: number[]; label
         aria-label={`Select ${label}`}
       />
       {/* The box itself can't be clicked through while editing, so a click checks it rather than opening the picker. */}
-      <span className="pointer-events-none block pr-5" inert>
+      <span className="pointer-events-none block pr-6" inert>
         {children}
       </span>
     </label>
@@ -108,7 +108,7 @@ export function DaySelectAll({ ids, day }: { ids: number[]; day: string }) {
   if (!editing || !ids.length) return null;
   const all = ids.every((id) => selected.has(id));
   return (
-    <label className="mt-1 flex cursor-pointer items-center gap-1 text-[11px] font-medium text-slate-600">
+    <label className="mt-1 flex cursor-pointer items-center gap-1 text-xs font-medium text-slate-600">
       <input
         type="checkbox"
         className="h-3.5 w-3.5"
@@ -217,7 +217,7 @@ function BulkEditBar({
       <div className="h-20 print:hidden" aria-hidden />
       {open && (
         <Modal title={`Edit ${count} ${count === 1 ? "Shift" : "Shifts"}`} close={() => setOpen(false)}>
-          <form action={save} className="space-y-4 p-5">
+          <form action={save} className="space-y-4 p-4 sm:p-6">
             <p className="text-sm text-slate-600">
               Anything left blank stays the same on each shift. Changed shifts wait for Publish to notify the crew.
             </p>

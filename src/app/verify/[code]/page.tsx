@@ -24,12 +24,12 @@ export default async function VerifyPage({ params }: { params: Promise<{ code: s
   return (
     <main className="mx-auto max-w-lg px-4 py-10">
       <div className="card overflow-hidden">
-        <div className="bg-brand p-5 text-white">
+        <div className="bg-brand p-4 sm:p-6 text-white">
           <p className="text-xs font-semibold tracking-wide uppercase opacity-80">{branding.departmentName ?? "CallTime"}</p>
-          <h1 className="mt-1 text-2xl font-semibold">{history.name}</h1>
+          <h1 className="mt-1 page-title-plain">{history.name}</h1>
           <p className="mt-1 text-sm opacity-90">✓ This work history matches our records.</p>
         </div>
-        <dl className="p-5">
+        <dl className="p-4 sm:p-6">
           {row("Status", history.active ? "Current crew member" : "Former crew member")}
           {history.first && row("First shift", formatShortDay(history.first))}
           {history.last && row("Latest shift", formatShortDay(history.last))}

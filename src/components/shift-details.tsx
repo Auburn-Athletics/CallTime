@@ -30,7 +30,7 @@ export function ShiftDetails({ details, label }: { details: Details; label?: str
       <button
         type="button"
         onClick={() => dialog.current?.showModal()}
-        className="tap rounded-lg bg-white px-3 py-1.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
+        className="tap rounded-lg bg-white px-3 py-2 text-sm font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
       >
         Shift Details
       </button>
@@ -41,7 +41,7 @@ export function ShiftDetails({ details, label }: { details: Details; label?: str
         onClick={(e) => e.target === dialog.current && dialog.current?.close()}
         className="m-auto max-h-[min(40rem,calc(100dvh-2rem))] w-[min(28rem,calc(100vw-1.5rem))] rounded-xl p-0 text-slate-900 shadow-xl backdrop:bg-black/50"
       >
-        <div className="p-5 text-sm">
+        <div className="p-4 sm:p-6 text-sm">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold">Shift Details</h2>
@@ -58,7 +58,7 @@ export function ShiftDetails({ details, label }: { details: Details; label?: str
           </div>
           <dl className="mt-4 divide-y divide-slate-100 rounded-lg border border-slate-200">
             {rows.map(([title, body]) => (
-              <div key={title} className="px-3 py-2.5">
+              <div key={title} className="px-3 py-3">
                 <dt className="text-xs font-semibold tracking-wide text-slate-500 uppercase">{title}</dt>
                 <dd className="mt-0.5 whitespace-pre-line text-slate-900">{body}</dd>
               </div>

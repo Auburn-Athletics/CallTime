@@ -85,7 +85,7 @@ function ShiftItem({ s, rateOf, link, aside }: { s: ShiftLine; rateOf: Data["rat
   const d = toDate(s.startsAt);
   const rate: Rate | null = rateOf ? rateOf(s.positionId, s.showTypeId, s.eventId) : null;
   return (
-    <li className="flex items-center gap-3 px-4 py-2.5">
+    <li className="flex items-center gap-3 px-4 py-3">
       <div className="w-10 shrink-0 border-r border-slate-200 pr-3 text-center leading-tight">
         <p className="text-xs font-semibold text-slate-500">{MONTHS[d.getUTCMonth()]}</p>
         <p className="text-lg time">{d.getUTCDate()}</p>

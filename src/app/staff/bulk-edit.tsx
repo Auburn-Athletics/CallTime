@@ -148,14 +148,14 @@ function BulkEditForm({ positions, showTypes, close }: { positions: Position[]; 
 
   return (
     <form action={action} className="flex max-h-[90vh] flex-col">
-      <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+      <div className="flex items-center justify-between border-b border-slate-100 px-4 sm:px-6 py-4">
         <h2 className="text-lg font-semibold">Bulk Edit</h2>
         <button type="button" onClick={close} className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="Close">
           <XIcon />
         </button>
       </div>
 
-      <div className="space-y-5 overflow-y-auto p-5">
+      <div className="space-y-6 overflow-y-auto p-4 sm:p-6">
         <div>
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm font-medium">
@@ -175,9 +175,9 @@ function BulkEditForm({ positions, showTypes, close }: { positions: Position[]; 
             </div>
           </div>
           {picked.length ? (
-            <ul className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">
+            <ul className="flex max-h-28 flex-wrap gap-2 overflow-y-auto">
               {picked.map((p) => (
-                <li key={p.id} className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
+                <li key={p.id} className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800">
                   <input type="hidden" name="personIds" value={p.id} />
                   {p.name}
                 </li>
@@ -216,7 +216,7 @@ function BulkEditForm({ positions, showTypes, close }: { positions: Position[]; 
           </div>
           <div className="max-h-56 gap-x-2 overflow-y-auto rounded-lg border border-slate-200 p-1 sm:columns-2">
             {positions.map((p) => (
-              <label key={p.id} className="flex break-inside-avoid items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-slate-50">
+              <label key={p.id} className="flex break-inside-avoid items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-slate-50">
                 <input
                   type="checkbox"
                   name="positionIds"
@@ -305,7 +305,7 @@ function BulkEditForm({ positions, showTypes, close }: { positions: Position[]; 
         {state?.ok && <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{state.ok}</p>}
       </div>
 
-      <div className="flex justify-end gap-2 border-t border-slate-100 px-5 py-4">
+      <div className="flex justify-end gap-2 border-t border-slate-100 px-4 sm:px-6 py-4">
         <button type="button" onClick={close} className="btn-secondary">
           Cancel
         </button>

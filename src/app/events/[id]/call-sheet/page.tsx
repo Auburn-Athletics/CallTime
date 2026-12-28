@@ -35,7 +35,7 @@ export default async function CallSheetPage({ params }: { params: Promise<{ id: 
       <article className="card p-6 print:border-0 print:p-0 print:shadow-none">
         <header className="mb-4 border-b border-slate-200 pb-4">
           <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Call Sheet</p>
-          <h1 className="text-2xl font-semibold tracking-tight">{event.title}</h1>
+          <h1 className="page-title-plain">{event.title}</h1>
           <p className="mt-1 text-slate-700">{formatDay(event.startsAt)}</p>
           <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-4">
             {[
@@ -55,7 +55,7 @@ export default async function CallSheetPage({ params }: { params: Promise<{ id: 
         </header>
 
         {event.notes && (
-          <section className="mb-5">
+          <section className="mb-6">
             <h2 className="mb-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">Notes for the crew</h2>
             <p className="text-sm whitespace-pre-line">{event.notes}</p>
           </section>
@@ -73,10 +73,10 @@ export default async function CallSheetPage({ params }: { params: Promise<{ id: 
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 text-left text-xs text-slate-500">
-                    <th className="py-1.5 pr-3 font-medium">Position</th>
-                    <th className="py-1.5 pr-3 font-medium">Name</th>
-                    <th className="py-1.5 pr-3 font-medium">Phone</th>
-                    <th className="hidden py-1.5 text-right font-medium sm:table-cell">Times</th>
+                    <th className="py-2 pr-3 font-medium">Position</th>
+                    <th className="py-2 pr-3 font-medium">Name</th>
+                    <th className="py-2 pr-3 font-medium">Phone</th>
+                    <th className="hidden py-2 text-right font-medium sm:table-cell">Times</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -84,13 +84,13 @@ export default async function CallSheetPage({ params }: { params: Promise<{ id: 
                     const p = s.personId ? person.get(s.personId) : undefined;
                     return (
                       <tr key={s.id} className="border-b border-slate-100 align-top">
-                        <td className="py-1.5 pr-3">{s.positionName}</td>
-                        <td className="py-1.5 pr-3 font-medium">
+                        <td className="py-2 pr-3">{s.positionName}</td>
+                        <td className="py-2 pr-3 font-medium">
                           {p ? p.name : <span className="font-semibold text-amber-700">{s.pickup ? "Open shift" : "Open"}</span>}
                           {/* On a phone the times sit under the name; a fourth column pushed the page 26px sideways (walkthrough, Dec 14). */}
                           <span className="block text-xs font-normal text-slate-600 time sm:hidden">{range(s.startsAt, s.endsAt)}</span>
                         </td>
-                        <td className="py-1.5 pr-3 whitespace-nowrap time">
+                        <td className="py-2 pr-3 whitespace-nowrap time">
                           {p?.phone ? (
                             <a href={`tel:${p.phone.replace(/[^\d+]/g, "")}`} className="hover:underline">
                               {p.phone}
@@ -99,7 +99,7 @@ export default async function CallSheetPage({ params }: { params: Promise<{ id: 
                             ""
                           )}
                         </td>
-                        <td className="hidden py-1.5 text-right whitespace-nowrap time sm:table-cell">{range(s.startsAt, s.endsAt)}</td>
+                        <td className="hidden py-2 text-right whitespace-nowrap time sm:table-cell">{range(s.startsAt, s.endsAt)}</td>
                       </tr>
                     );
                   })}

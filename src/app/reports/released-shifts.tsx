@@ -36,7 +36,7 @@ export async function ReleasedShifts({ from, to }: { from?: string; to?: string 
         </label>
         <button className="btn-secondary">Update</button>
         {(from || to) && (
-          <Link href="/reports?report=releases" className="pb-2.5 text-sm font-medium text-brand hover:underline">
+          <Link href="/reports?report=releases" className="pb-3 text-sm font-medium text-brand hover:underline">
             All time
           </Link>
         )}

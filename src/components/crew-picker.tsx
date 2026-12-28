@@ -188,8 +188,8 @@ export function CrewPicker({
           >
             {p.lastName}, {p.firstName}
           </button>
-          {on && assignedIds.includes(p.id) && <SeenEye seenAt={seen[p.id] ?? null} className="ml-1.5 text-slate-500" />}
-          <span className="mx-1.5 text-slate-300" aria-hidden>
+          {on && assignedIds.includes(p.id) && <SeenEye seenAt={seen[p.id] ?? null} className="ml-2 text-slate-500" />}
+          <span className="mx-2 text-slate-300" aria-hidden>
             |
           </span>
           <span className={`time ${over ? "font-medium text-amber-700" : "text-slate-500"}`} title="Hours scheduled this week">
@@ -246,7 +246,7 @@ export function CrewPicker({
 
   const section = (title: string, list: Eligible[], on: boolean, empty: string) => (
     <details open className="group border-b border-slate-100">
-      <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-2.5 text-sm font-semibold text-slate-600">
+      <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-semibold text-slate-600">
         {title} ({list.length})
         <svg
           viewBox="0 0 20 20"
@@ -345,7 +345,7 @@ export function CrewPicker({
             )}
             {leftOut.length > 0 && (
               <details className="group border-b border-slate-100">
-                <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-2.5 text-sm font-semibold text-slate-600">
+                <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-semibold text-slate-600">
                   Not Available ({leftOut.length})
                   <svg
                     viewBox="0 0 20 20"
@@ -358,7 +358,7 @@ export function CrewPicker({
                 </summary>
                 <ul className="pb-2">
                   {leftOut.map((p) => (
-                    <li key={p.id} className="flex items-center justify-between gap-3 px-4 py-1.5 text-sm text-slate-600">
+                    <li key={p.id} className="flex items-center justify-between gap-3 px-4 py-2 text-sm text-slate-600">
                       <span>
                         {p.lastName}, {p.firstName}
                       </span>
@@ -391,7 +391,7 @@ export function CrewPicker({
                 <button
                   type="button"
                   onClick={() => setOpenShifts(String(Math.max(0, openNumber - 1)))}
-                  className="h-9 w-9 rounded-l-lg border border-slate-300 text-lg leading-none hover:bg-slate-50"
+                  className="h-10 w-11 rounded-l-lg border border-slate-300 text-lg leading-none hover:bg-slate-50"
                   aria-label="One fewer open shift"
                 >
                   −
@@ -405,12 +405,12 @@ export function CrewPicker({
                   value={openShifts}
                   onChange={(e) => setOpenShifts(e.target.value)}
                   onBlur={() => setOpenShifts(String(openNumber))}
-                  className="h-9 w-16 border-y border-slate-300 text-center text-sm time [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+                  className="h-10 w-16 border-y border-slate-300 text-center text-sm time [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
                 />
                 <button
                   type="button"
                   onClick={() => setOpenShifts(String(Math.min(MAX_OPEN, openNumber + 1)))}
-                  className="h-9 w-9 rounded-r-lg border border-slate-300 text-lg leading-none hover:bg-slate-50"
+                  className="h-10 w-11 rounded-r-lg border border-slate-300 text-lg leading-none hover:bg-slate-50"
                   aria-label="One more open shift"
                 >
                   +
@@ -446,7 +446,7 @@ export function CrewPicker({
               )}
             </div>
             {canPublish && (
-              <div className="mt-2 space-y-1.5 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900" role="note">
+              <div className="mt-2 space-y-1 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900" role="note">
                 <p>
                   <strong>
                     {quiet

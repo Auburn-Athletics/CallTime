@@ -34,7 +34,7 @@ export function ForgotClockOut({ punches, now }: { punches: MyPunch[]; now: stri
         aria-labelledby="forgot-out"
         className="w-[min(30rem,calc(100vw-2rem))] m-auto rounded-xl p-0 text-slate-900 shadow-xl backdrop:bg-black/50"
       >
-        <form action={send} className="p-5">
+        <form action={send} className="p-4 sm:p-6">
           <h2 id="forgot-out" className="text-lg font-semibold">
             Forgot to Clock Out
           </h2>

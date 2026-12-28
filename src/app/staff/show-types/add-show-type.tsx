@@ -64,14 +64,14 @@ function AddShowTypeForm({ positions, close }: { positions: { id: number; name: 
 
   return (
     <form action={action} className="flex max-h-[90vh] flex-col">
-      <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+      <div className="flex items-center justify-between border-b border-slate-100 px-4 sm:px-6 py-4">
         <h2 className="text-lg font-semibold">Add show type</h2>
         <button type="button" onClick={close} className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="Close">
           <XIcon />
         </button>
       </div>
 
-      <div className="space-y-4 overflow-y-auto p-5">
+      <div className="space-y-4 overflow-y-auto p-4 sm:p-6">
         <div className="flex gap-2">
           <label className="block min-w-0 flex-1 text-sm">
             <span className="label">Show type name</span>
@@ -174,7 +174,7 @@ function AddShowTypeForm({ positions, close }: { positions: { id: number; name: 
         )}
       </div>
 
-      <div className="flex items-center justify-between gap-2 border-t border-slate-100 px-5 py-3">
+      <div className="flex items-center justify-between gap-2 border-t border-slate-100 px-4 sm:px-6 py-3">
         <span className="text-xs text-slate-500">
           {total} {total === 1 ? "position" : "positions"} picked
         </span>

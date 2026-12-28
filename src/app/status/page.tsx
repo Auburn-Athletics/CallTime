@@ -27,15 +27,15 @@ export default async function StatusPage() {
   ];
   const allOk = rows.every((r) => r.ok);
   return (
-    <div className="mx-auto max-w-xl py-6">
-      <h1 className="text-2xl font-semibold tracking-tight">CallTime Status</h1>
+    <div className="mx-auto max-w-3xl py-6">
+      <h1 className="page-title-plain">CallTime Status</h1>
       <p className={`mt-3 rounded-xl px-4 py-3 font-medium ${allOk ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-900"}`} role="status">
         {allOk ? "Everything is working." : "Some things aren't working right now."}
       </p>
       <ul className="card mt-4 divide-y divide-slate-100">
         {rows.map((r) => (
           <li key={r.name} className="flex items-start gap-3 px-4 py-3">
-            <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${r.ok ? "bg-emerald-500" : "bg-amber-500"}`} aria-hidden />
+            <span className={`mt-1 h-2.5 w-2.5 shrink-0 rounded-full ${r.ok ? "bg-emerald-500" : "bg-amber-500"}`} aria-hidden />
             <div>
               <p className="font-medium">
                 {r.name} <span className="sr-only">{r.ok ? "working" : "not working"}</span>

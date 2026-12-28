@@ -40,7 +40,7 @@ export function WorkHistorySection({ rows, importHref }: { rows: HistoryShift[];
           {[...years].map(([year, list]) => (
             <li key={year}>
               <details>
-                <summary className="flex cursor-pointer items-center justify-between gap-2 px-4 py-2.5 text-sm">
+                <summary className="flex cursor-pointer items-center justify-between gap-2 px-4 py-3 text-sm">
                   <span className="font-medium">{year} School Year</span>
                   <span className="text-slate-500 time">
                     {list.length} {list.length === 1 ? "shift" : "shifts"} · {hrs(list.reduce((n, r) => n + r.minutes, 0))}
@@ -48,7 +48,7 @@ export function WorkHistorySection({ rows, importHref }: { rows: HistoryShift[];
                 </summary>
                 <ul className="max-h-80 divide-y divide-slate-50 overflow-y-auto border-t border-slate-100 bg-slate-50/50">
                   {list.map((r) => (
-                    <li key={r.id} className="flex items-center justify-between gap-3 px-4 py-1.5 text-xs">
+                    <li key={r.id} className="flex items-center justify-between gap-3 px-4 py-1 text-xs">
                       <span className="min-w-0">
                         <span className="font-medium time">{formatNumericDate(`${r.day} 00:00:00`)}</span>
                         {r.startsAt && (

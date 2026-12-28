@@ -260,7 +260,7 @@ export function TipButton() {
       {open && (
         <div className="pop-in absolute top-9 left-0 z-30 w-72 rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-lg">
           <p className="font-display text-lg font-bold tracking-wide">{tip.title}</p>
-          <ul className="mt-1 list-disc space-y-1 pl-5 text-slate-700">
+          <ul className="mt-1 list-disc space-y-1 pl-6 text-slate-700">
             {tip.lines.map((l) => (
               <li key={l}>{l}</li>
             ))}

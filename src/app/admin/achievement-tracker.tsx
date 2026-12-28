@@ -25,7 +25,7 @@ export async function AchievementTracker({ only, sort }: { only?: string; sort?:
   };
   return (
     <section id="achievements" className="card mb-6 scroll-mt-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-slate-100 p-5 pb-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-slate-100 p-4 sm:p-6 pb-3">
         <div>
           <h2 className="text-lg font-semibold">Achievement Tracker</h2>
           <p className="text-sm text-slate-500">
@@ -38,7 +38,7 @@ export async function AchievementTracker({ only, sort }: { only?: string; sort?:
           Manage achievements ›
         </Link>
       </div>
-      <form action="/admin" className="flex flex-wrap items-end gap-3 border-b border-slate-100 px-5 py-3">
+      <form action="/admin" className="flex flex-wrap items-end gap-3 border-b border-slate-100 px-4 sm:px-6 py-3">
         <input type="hidden" name="section" value="achievements" />
         {sort && <input type="hidden" name="sort" value={sort} />}
         <label className="block">
@@ -69,28 +69,28 @@ export async function AchievementTracker({ only, sort }: { only?: string; sort?:
         </span>
       </form>
       {shown.length === 0 ? (
-        <p className="p-5 text-sm text-slate-500">No one on staff yet.</p>
+        <p className="p-4 sm:p-6 text-sm text-slate-500">No one on staff yet.</p>
       ) : (
         <table className="w-full text-sm">
           <thead className="hidden bg-slate-50 text-left text-xs font-medium text-slate-500 md:table-header-group">
             <tr>
-              <th className="px-5 py-2">Employee</th>
+              <th className="px-4 sm:px-6 py-2">Employee</th>
               <th className="px-3 py-2 text-right">Earned</th>
-              <th className="px-5 py-2">Achievements</th>
+              <th className="px-4 sm:px-6 py-2">Achievements</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {shown.map((p) => (
-              <tr key={p.id} className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 px-5 py-3 md:table-row md:p-0">
-                <td className="font-medium md:px-5 md:py-2.5">
+              <tr key={p.id} className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 px-4 sm:px-6 py-3 md:table-row md:p-0">
+                <td className="font-medium md:px-6 md:py-3">
                   <Link href={`/staff/${p.id}`} className="text-brand hover:underline">
                     {p.lastName}, {p.firstName}
                   </Link>
                 </td>
-                <td className="text-right text-slate-600 time md:px-3 md:py-2.5">{p.earned.length}</td>
-                <td className="col-span-2 md:px-5 md:py-2.5">
+                <td className="text-right text-slate-600 time md:px-3 md:py-3">{p.earned.length}</td>
+                <td className="col-span-2 md:px-6 md:py-3">
                   {p.earned.length ? (
-                    <ul className="flex flex-wrap gap-1.5">
+                    <ul className="flex flex-wrap gap-2">
                       {p.earned.map((e) => (
                         <li
                           key={e.id}

@@ -14,7 +14,7 @@ export default async function TimeClockLayout({ children }: { children: React.Re
     <>
       {!boardOnly && (
         <>
-          <h1 className="mb-4 font-display text-3xl leading-none font-bold tracking-wide uppercase sm:text-4xl">Time Clock</h1>
+          <h1 className="page-title mb-6">Time Clock</h1>
           <TimeClockTabs />
         </>
       )}

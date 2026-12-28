@@ -286,7 +286,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
             {/* Two kinds of view, kept apart: who's working (orange) and the calendar (navy). */}
             {/* Phones get the two view groups as one menu, so they take one row instead of two (Jake, 2026-11-13). */}
             <details key={`views-${view}-${span}`} className="relative sm:hidden">
-              <summary className="btn-secondary cursor-pointer list-none gap-1.5">
+              <summary className="btn-secondary cursor-pointer list-none gap-2">
                 <span className="sr-only">Change the view: </span>
                 {/* Phones show the day-by-day list for Positions and Employees too, so the button says so (walkthrough, Dec 14). */}
                 {crewOn
@@ -297,7 +297,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
               <div className="absolute left-0 z-30 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
                 {VIEW_GROUPS.map((g) => (
                   <div key={g.label} className="mb-1 last:mb-0">
-                    <p className="px-2 pt-1 pb-0.5 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">{g.label}</p>
+                    <p className="px-2 pt-1 pb-0.5 text-xs font-semibold tracking-wide text-slate-500 uppercase">{g.label}</p>
                     {g.views.map((v) => {
                       const { link, on } = viewButton(v);
                       return (
@@ -320,7 +320,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
                 <div key={g.label} className="flex items-center gap-3">
                   {i > 0 && <span className="hidden h-7 w-px bg-slate-300 sm:block" aria-hidden />}
                   <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">{g.label}</span>
+                    <span className="text-xs font-semibold tracking-wide text-slate-500 uppercase">{g.label}</span>
                     <div className={`flex flex-wrap rounded-lg border bg-white p-0.5 ${g.border}`} role="tablist" aria-label={`${g.label} views`}>
                       {g.views.map((v) => {
                         const { link, on, hint } = viewButton(v);
@@ -331,7 +331,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
                             role="tab"
                             aria-selected={on}
                             title={hint}
-                            className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium ${on ? g.on : "text-slate-600 hover:bg-slate-100"}`}
+                            className={`shrink-0 rounded-md px-3 py-2 text-sm font-medium ${on ? g.on : "text-slate-600 hover:bg-slate-100"}`}
                           >
                             {VIEW_LABELS[v]}
                           </Link>
@@ -361,7 +361,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
             ) : (
               <div className="flex flex-wrap items-center gap-2">
                 <details key={`${view}-${date}`} className="relative">
-                  <summary className="btn-secondary cursor-pointer list-none gap-1.5">
+                  <summary className="btn-secondary cursor-pointer list-none gap-2">
                     <span className="sr-only">Pick a date: </span>
                     <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={1.7} aria-hidden>
                       <rect x="3.5" y="5" width="13" height="11.5" rx="2" />
@@ -559,9 +559,11 @@ function AddGameArea({ day, showId, label }: { day: string; showId?: number; lab
     <Link
       href={newGameHref(day, showId)}
       aria-label={label}
-      className="group absolute inset-0 flex items-end justify-end p-1.5 hover:bg-brand-light/50"
+      className="group absolute inset-0 flex items-end justify-end p-2 hover:bg-brand-light/50"
     >
-      <span className="rounded-md bg-white/80 px-1.5 text-xs font-medium text-brand opacity-70 sm:opacity-0 sm:group-hover:opacity-100">+ Add</span>
+      <span className="rounded-md bg-white/80 px-1 text-xs font-medium whitespace-nowrap text-brand opacity-70 sm:opacity-0 sm:group-hover:opacity-100">
+        + Add
+      </span>
     </Link>
   );
 }
@@ -607,7 +609,7 @@ function DayView({ events, typeById, focused }: { events: EventWithShifts[]; typ
                 {e.shifts.length > 0 && (
                   <ul className="mt-3 divide-y divide-slate-100 border-t border-slate-100 text-sm">
                     {e.shifts.map((s) => (
-                      <li key={s.id} className="flex items-center justify-between gap-2 py-1.5">
+                      <li key={s.id} className="flex items-center justify-between gap-2 py-2">
                         <span className="text-slate-500">{s.positionName}</span>
                         <span className="flex items-center gap-2">
                           <span className={s.personName ? "" : "text-slate-500"}>{s.personName ?? "Unfilled"}</span>
@@ -648,7 +650,7 @@ function WeekView({
 }) {
   const now = today();
   return (
-    <div className="grid gap-3 lg:grid-cols-7 print:grid-cols-7 print:gap-1.5">
+    <div className="grid gap-3 lg:grid-cols-7 print:grid-cols-7 print:gap-2">
       {days.map((d) => {
         const list = byDay.get(d) ?? [];
         return (
@@ -672,7 +674,7 @@ function WeekEvent({ event, showType, focused }: { event: EventWithShifts; showT
   const c = coverage(event);
   const colors = showColor(showType?.color);
   return (
-    <Link href={`/events/${event.id}`} className={`block rounded-lg px-2 py-1.5 text-xs ring-1 ring-inset hover:brightness-95 ${colors.chip}`}>
+    <Link href={`/events/${event.id}`} className={`block rounded-lg px-2 py-1 text-xs ring-1 ring-inset hover:brightness-95 ${colors.chip}`}>
       <span className="block font-medium break-words">{event.title}</span>
       <span className="block">
         {formatTime(event.startsAt)} – {formatTime(event.endsAt)}
@@ -729,7 +731,7 @@ function MonthView({
               className={`relative min-h-16 border-r border-b border-slate-100 sm:min-h-28 ${inMonth ? "" : "bg-slate-50/70 text-slate-500"}`}
             >
               <AddGameArea day={d} showId={showId} label={`Add a game on ${formatDay(`${d} 00:00:00`)}`} />
-              <div className="pointer-events-none relative p-1 pb-6 sm:p-1.5 sm:pb-6 [&_a]:pointer-events-auto">
+              <div className="pointer-events-none relative p-1 pb-6 sm:p-2 sm:pb-6 [&_a]:pointer-events-auto">
                 <Link
                   href={`/schedule?view=day&date=${d}`}
                   className={`mb-1 inline-flex h-6 w-6 items-center justify-center rounded-full text-xs ${
@@ -747,7 +749,7 @@ function MonthView({
                         key={e.id}
                         href={`/events/${e.id}`}
                         title={`${e.title} · ${formatTime(e.callTime)} call${focused ? ` · ${focusLine(e)}` : ""}`}
-                        className={`flex items-center gap-1 rounded px-1 py-0.5 text-[11px] leading-tight hover:bg-slate-100 ${showColor(type?.color).chip} ring-0`}
+                        className={`flex items-center gap-1 rounded px-1 py-0.5 text-xs leading-tight hover:bg-slate-100 ${showColor(type?.color).chip} ring-0`}
                       >
                         <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${showColor(type?.color).dot}`} />
                         <span className="hidden truncate sm:inline">
@@ -805,7 +807,7 @@ function Lane({ lane, days, focused }: { lane: { type: ShowType | null; events: 
   return (
     <>
       <div className="sticky left-0 z-10 flex items-start gap-2 border-r border-b border-slate-200 bg-white px-3 py-3 text-sm font-medium">
-        <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${colors.dot}`} />
+        <span className={`mt-1 h-2 w-2 shrink-0 rounded-full ${colors.dot}`} />
         {lane.type?.name ?? "No show type"}
       </div>
       {days.map((d) => (

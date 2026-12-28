@@ -59,7 +59,7 @@ export default async function PositionsPage() {
                     <p className="mt-0.5 text-xs text-slate-600 time">
                       <RateChips label={positionRatesLabel(p)} />
                     </p>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+                    <div className="mt-1 flex flex-wrap items-center gap-1 text-xs text-slate-500">
                       {usedIn.length ? (
                         usedIn.map((t) => (
                           <span key={t.id} className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-slate-700">

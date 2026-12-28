@@ -52,7 +52,7 @@ export default async function ManageTimeSheetsPage({ searchParams }: { searchPar
         <fieldset className="text-sm">
           <legend className="label">Approval</legend>
           {/* Chips instead of a drop-down: one tap, and the choices are all in sight. */}
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-2">
             {Object.entries(STATUSES).map(([v, label]) => (
               <label
                 key={v}

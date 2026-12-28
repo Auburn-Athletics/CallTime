@@ -26,12 +26,12 @@ export default async function EditPersonPage({
         ‹ {person.lastName}, {person.firstName}
       </Link>
       <PageHeader title="Edit details" />
-{error === "email" && (
+      {error === "email" && (
         <p role="alert" className="mb-4 max-w-3xl rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">
           {EMAIL_TAKEN} Nothing was saved.
         </p>
       )}
-      <form action={updatePerson} className="card max-w-3xl space-y-6 p-5">
+      <form action={updatePerson} className="card max-w-3xl space-y-6 p-4 sm:p-6">
         <input type="hidden" name="id" value={person.id} />
         <ProfileFields
           person={person}

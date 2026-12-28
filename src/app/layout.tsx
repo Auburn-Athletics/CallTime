@@ -187,7 +187,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
               requestLinks={requestLinks}
               unread={unread}
             />
-            <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl px-4 pb-28 outline-none md:px-8 md:pb-8">
+            <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl px-4 pb-28 outline-none sm:px-6 md:pb-8 lg:px-8">
               {me ? (
                 <TipsProvider role={me.role} token={me.scheduleToken} hidden={!!me.tipsHiddenAt}>
                   <Suspense>

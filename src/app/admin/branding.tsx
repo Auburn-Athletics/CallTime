@@ -38,9 +38,9 @@ function Preview({ color, logoUrl }: { color: string; logoUrl: string | null }) 
       <div className="mb-3 flex justify-center px-2 text-center text-sm font-semibold">
         <Brand logoUrl={logoUrl} className="max-h-8" />
       </div>
-      <div className="nav-item-active rounded-md px-2 py-1.5 text-xs font-medium">Schedule</div>
-      <div className="rounded-md px-2 py-1.5 text-xs font-medium opacity-75">Staff</div>
-      <div className="rounded-md px-2 py-1.5 text-xs font-medium opacity-75">Payroll</div>
+      <div className="nav-item-active rounded-md px-2 py-1 text-xs font-medium">Schedule</div>
+      <div className="rounded-md px-2 py-1 text-xs font-medium opacity-75">Staff</div>
+      <div className="rounded-md px-2 py-1 text-xs font-medium opacity-75">Payroll</div>
     </div>
   );
 }
@@ -53,11 +53,9 @@ function TopPreview({ color, initials }: { color: string | null; initials: strin
         className={`flex items-center justify-end px-3 py-2 ${color ? "" : "border-b border-slate-200"}`}
         style={color ? { background: color, color: textOn(color) } : undefined}
       >
-        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-200 text-[10px] font-semibold text-slate-700">
-          {initials}
-        </span>
+        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-200 text-xs font-semibold text-slate-700">{initials}</span>
       </div>
-      <div className="space-y-1.5 p-3">
+      <div className="space-y-2 p-3">
         <div className="h-2.5 w-20 rounded bg-slate-300" />
         <div className="h-2 w-28 rounded bg-slate-200" />
         <div className="h-2 w-24 rounded bg-slate-200" />
@@ -107,7 +105,7 @@ export function ColorForm({
   const [typed, setTyped] = useState((current ?? "").toUpperCase());
   const color = normalizeHex(typed);
   return (
-    <form action={action} className="flex flex-col gap-5 sm:flex-row">
+    <form action={action} className="flex flex-col gap-6 sm:flex-row">
       <div className="min-w-0 flex-1 space-y-4">
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Colors">
           {choices.map((c) => (
@@ -118,7 +116,7 @@ export function ColorForm({
               aria-checked={color === c.hex}
               title={c.name}
               onClick={() => setTyped(c.hex.toUpperCase())}
-              className={`flex flex-col items-center gap-1 rounded-lg p-1 text-[11px] text-slate-600 ${color === c.hex ? "ring-2 ring-slate-900" : "hover:bg-slate-50"}`}
+              className={`flex flex-col items-center gap-1 rounded-lg p-1 text-xs text-slate-600 ${color === c.hex ? "ring-2 ring-slate-900" : "hover:bg-slate-50"}`}
             >
               <span className="h-9 w-9 rounded-md border border-black/10" style={{ background: c.hex }} />
               {c.name}

@@ -15,7 +15,7 @@ export function ShowAtAGlance({ data, label }: { data: GlanceData; label?: strin
       <button
         type="button"
         onClick={() => dialog.current?.showModal()}
-        className="rounded-lg bg-white px-3 py-1.5 text-sm font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
+        className="rounded-lg bg-white px-3 py-2 text-sm font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
       >
         Show at a Glance
       </button>
@@ -26,7 +26,7 @@ export function ShowAtAGlance({ data, label }: { data: GlanceData; label?: strin
         onClick={(e) => e.target === dialog.current && dialog.current?.close()}
         className="m-auto max-h-[min(44rem,calc(100dvh-2rem))] w-[min(34rem,calc(100vw-1.5rem))] rounded-xl p-0 text-slate-900 shadow-xl backdrop:bg-black/50"
       >
-        <div className="p-5 text-sm">
+        <div className="p-4 sm:p-6 text-sm">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold">Show at a Glance</h2>
@@ -65,7 +65,7 @@ export function ShowAtAGlance({ data, label }: { data: GlanceData; label?: strin
                 </ul>
               )}
               {section.lines && (
-                <ul className="mt-2 list-disc space-y-1 pl-5">
+                <ul className="mt-2 list-disc space-y-1 pl-6">
                   {section.lines.map((line, i) => (
                     <li key={i}>{line}</li>
                   ))}

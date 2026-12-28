@@ -109,7 +109,7 @@ export function AddShift({
       )}
       {open === "shift" && (
         <Modal title="Add Shift" close={() => setOpen(false)}>
-          <div className="space-y-4 p-5">
+          <div className="space-y-4 p-4 sm:p-6">
             <label className="block text-sm">
               <span className="label">Game</span>
               <select name="game" className="input" value={game ? gameId : NEW_GAME} onChange={(e) => setGameId(Number(e.target.value))}>
@@ -155,7 +155,7 @@ export function AddShift({
             {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
             {game && <p className="text-xs text-slate-500">After adding, pick who works it.</p>}
           </div>
-          <div className="flex justify-end gap-2 border-t border-slate-100 px-5 py-4">
+          <div className="flex justify-end gap-2 border-t border-slate-100 px-4 sm:px-6 py-4">
             <button type="button" onClick={() => setOpen(false)} className="btn-secondary">
               Cancel
             </button>
@@ -250,7 +250,7 @@ export function Modal({ title, close, wide, children }: { title: string; close: 
       className={`m-auto max-h-[92vh] rounded-xl bg-white p-0 shadow-xl backdrop:bg-black/50 ${wide ? "w-[min(48rem,calc(100vw-1.5rem))]" : "w-[min(26rem,calc(100vw-1.5rem))]"}`}
     >
       <div className="flex max-h-[92vh] flex-col">
-        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+        <div className="flex items-center justify-between border-b border-slate-100 px-4 sm:px-6 py-4">
           <h2 className="text-lg font-semibold">{title}</h2>
           <button type="button" onClick={close} className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="Close">
             <XIcon />

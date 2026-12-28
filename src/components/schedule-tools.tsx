@@ -203,7 +203,7 @@ function GameChecklist({
                 <input type="checkbox" className="mt-1 h-4 w-4 accent-brand" checked={picked.has(g.id)} onChange={() => toggle(g.id)} />
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium">{g.title}</span>
-                  <span className="flex items-center gap-1.5 text-xs text-slate-500">
+                  <span className="flex items-center gap-1 text-xs text-slate-500">
                     <span className={`h-2 w-2 shrink-0 rounded-full ${showColor(type?.color).dot}`} />
                     {type?.name ?? "No show type"} · {short(g.day)} · {clock(g.startsAt)} – {clock(g.endsAt)} · {g.filled}/{g.total} filled
                   </span>
@@ -261,7 +261,7 @@ function Dialog({
       className="m-auto w-[min(52rem,calc(100vw-1.5rem))] rounded-xl p-0 shadow-xl backdrop:bg-black/50"
     >
       <div className="flex max-h-[90vh] flex-col">
-        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+        <div className="flex items-center justify-between border-b border-slate-100 px-4 sm:px-6 py-4">
           <h2 className="text-lg font-semibold">{title}</h2>
           <button
             type="button"
@@ -332,7 +332,7 @@ function DeleteDialog({ dialogRef, start, types, open, onClose }: ToolProps) {
 
   return (
     <Dialog dialogRef={dialogRef} title="Delete Schedule" onClose={onClose}>
-      <div className="grid gap-5 overflow-y-auto p-5 md:grid-cols-2">
+      <div className="grid gap-6 overflow-y-auto p-4 sm:p-6 md:grid-cols-2">
         <div className="space-y-3">
           <ModeSelect mode={mode} setMode={setMode} label="Delete a" month />
           <PickCalendar mode={mode} value={date} onChange={setDate} label="Delete" />
@@ -346,7 +346,7 @@ function DeleteDialog({ dialogRef, start, types, open, onClose }: ToolProps) {
             </p>
           )}
           <GameChecklist games={games.filter((g) => g.deletable)} picked={picked} setPicked={setPicked} types={types} loading={loading} />
-          <fieldset className="space-y-1.5 text-sm">
+          <fieldset className="space-y-2 text-sm">
             <legend className="label">What to delete</legend>
             <label className="flex items-start gap-2">
               <input type="radio" name="what" className="mt-1 accent-brand" checked={what === "games"} onChange={() => setWhat("games")} />
@@ -369,7 +369,7 @@ function DeleteDialog({ dialogRef, start, types, open, onClose }: ToolProps) {
           )}
         </div>
       </div>
-      <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 px-5 py-3">
+      <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 px-4 sm:px-6 py-3">
         {confirming && (
           <span className="mr-auto text-sm text-red-700" role="alert">
             {what === "games"
@@ -423,11 +423,11 @@ function CopyDialog({ dialogRef, start, types, open, onClose }: ToolProps) {
 
   return (
     <Dialog dialogRef={dialogRef} title="Copy and Paste Schedule" onClose={onClose}>
-      <div className="space-y-5 overflow-y-auto p-5">
+      <div className="space-y-6 overflow-y-auto p-4 sm:p-6">
         <div className="max-w-xs">
           <ModeSelect mode={mode} setMode={changeMode} label="Choose schedule view" />
         </div>
-        <div className="grid gap-5 md:grid-cols-3">
+        <div className="grid gap-6 md:grid-cols-3">
           <div>
             <p className="mb-2 text-sm">
               <span className="font-medium">Copy from:</span> {rangeLabel(mode, from)}
@@ -466,7 +466,7 @@ function CopyDialog({ dialogRef, start, types, open, onClose }: ToolProps) {
           </p>
         )}
       </div>
-      <div className="flex justify-end gap-2 border-t border-slate-100 px-5 py-3">
+      <div className="flex justify-end gap-2 border-t border-slate-100 px-4 sm:px-6 py-3">
         <button type="button" className="btn-secondary" onClick={() => dialogRef.current?.close()}>
           {result ? "Done" : "Cancel"}
         </button>
@@ -566,7 +566,7 @@ function CheckDialog({
   const gamesWithIssues = new Set(result?.issues.map((i) => i.eventId).filter(Boolean)).size;
   return (
     <Dialog dialogRef={dialogRef} title="Check Schedule" onClose={onClose}>
-      <div className="space-y-4 overflow-y-auto p-5">
+      <div className="space-y-4 overflow-y-auto p-4 sm:p-6">
         <div className="flex flex-wrap gap-3">
           <label className="text-sm">
             <span className="label">Start date</span>
@@ -578,7 +578,7 @@ function CheckDialog({
           </label>
         </div>
         {ahead && (
-          <div className="flex flex-wrap gap-1.5 text-xs" role="group" aria-label="Dates to check">
+          <div className="flex flex-wrap gap-1 text-xs" role="group" aria-label="Dates to check">
             <button
               type="button"
               aria-pressed={onAhead}
@@ -628,7 +628,7 @@ function CheckDialog({
                       {g.label} <span className="font-normal text-slate-500">({g.items.length})</span>
                     </h3>
                     <p className="text-xs text-slate-500">{g.hint}</p>
-                    <ul className="mt-1.5 divide-y divide-slate-100 rounded-xl border border-slate-200 text-sm">
+                    <ul className="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-200 text-sm">
                       {g.items.map((i, n) => (
                         <li key={n}>
                           <IssueRow issue={i} />
@@ -641,7 +641,7 @@ function CheckDialog({
           </>
         )}
       </div>
-      <div className="flex justify-end gap-2 border-t border-slate-100 px-5 py-3">
+      <div className="flex justify-end gap-2 border-t border-slate-100 px-4 sm:px-6 py-3">
         <button type="button" className="btn-secondary" onClick={() => dialogRef.current?.close()}>
           Close
         </button>
@@ -811,7 +811,7 @@ function PublishDialog({
 
   return (
     <Dialog dialogRef={dialogRef} title="Publish schedule" onClose={onClose}>
-      <div className="space-y-4 p-5">
+      <div className="space-y-4 p-4 sm:p-6">
         <p className="text-sm text-slate-600">
           Publishing finalizes these dates. The crew see their shifts on their My Schedule page and get a notification listing what is new or changed.
         </p>
@@ -846,7 +846,7 @@ function PublishDialog({
             />
           </label>
         </div>
-        <div className="flex flex-wrap gap-1.5 text-xs" role="group" aria-label="Dates to publish">
+        <div className="flex flex-wrap gap-1 text-xs" role="group" aria-label="Dates to publish">
           {presets.map((p) => {
             const on = from === p.from && last === p.to;
             return (
@@ -892,7 +892,7 @@ function PublishDialog({
             <ul className="max-h-60 divide-y divide-slate-100 overflow-y-auto text-sm">
               {items.map((i) => (
                 <li key={i.key}>
-                  <label className="flex cursor-pointer items-start gap-2.5 px-3 py-2 hover:bg-slate-50">
+                  <label className="flex cursor-pointer items-start gap-3 px-3 py-2 hover:bg-slate-50">
                     <input type="checkbox" className="mt-1" checked={!skipped.has(i.key)} onChange={() => toggle(i.key)} />
                     <span className="min-w-0 flex-1">
                       <span className="font-medium">{i.title}</span>
@@ -945,7 +945,7 @@ function PublishDialog({
                 <summary className="cursor-pointer px-3 py-2 font-semibold">Who Gets Notified ({recipients.length})</summary>
                 <ul className="max-h-48 divide-y divide-slate-100 overflow-y-auto border-t border-amber-200 text-slate-900">
                   {recipients.map((r) => (
-                    <li key={r.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-1.5">
+                    <li key={r.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2">
                       <span className="font-medium">{r.name}</span>
                       <span className="flex flex-wrap gap-1 text-xs">
                         {r.added > 0 && <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-medium text-emerald-900">Added {r.added}</span>}
@@ -964,7 +964,7 @@ function PublishDialog({
           </div>
         )}
       </div>
-      <div className="flex justify-end gap-2 border-t border-slate-100 px-5 py-3">
+      <div className="flex justify-end gap-2 border-t border-slate-100 px-4 sm:px-6 py-3">
         <button type="button" className="btn-secondary" onClick={() => dialogRef.current?.close()}>
           {result ? "Done" : "Cancel"}
         </button>
@@ -1066,7 +1066,7 @@ export function ScheduleTools({
           Publish
           {unpublished > 0 && (
             <span
-              className="ml-1.5 rounded-full bg-accent px-1.5 text-xs font-semibold text-white"
+              className="ml-1 rounded-full bg-accent px-1 text-xs font-semibold text-white"
               title={`${unpublished} unpublished ${unpublished === 1 ? "shift" : "shifts"}, the ones the Publish window opens on`}
             >
               {unpublished}
@@ -1085,12 +1085,12 @@ export function ScheduleTools({
               <button
                 type="button"
                 role="menuitem"
-                className="block w-full px-4 py-2.5 text-left text-sm hover:bg-slate-50"
+                className="block w-full px-4 py-3 text-left text-sm hover:bg-slate-50"
                 onClick={() => show("check")}
               >
                 Check Schedule
               </button>
-              <Link href="/coverage" role="menuitem" className="block w-full px-4 py-2.5 text-left text-sm hover:bg-slate-50">
+              <Link href="/coverage" role="menuitem" className="block w-full px-4 py-3 text-left text-sm hover:bg-slate-50">
                 Coverage
               </Link>
               <div className="my-1 border-t border-slate-100" />

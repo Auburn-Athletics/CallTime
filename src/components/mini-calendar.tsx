@@ -182,7 +182,7 @@ export function MiniCalendar({
       <div className="mt-2 flex justify-between gap-2 border-t border-slate-100 pt-2 text-xs">
         <Link
           href={href(keepView ? view : "day", today)}
-          className="rounded-md px-2 py-1 font-medium text-brand hover:bg-brand-light max-sm:inline-block max-sm:py-2.5"
+          className="rounded-md px-2 py-1 font-medium text-brand hover:bg-brand-light max-sm:inline-block max-sm:py-3"
         >
           Today
         </Link>
@@ -191,7 +191,7 @@ export function MiniCalendar({
             href={glance}
             aria-current={glanceOn ? "page" : undefined}
             title={`See all of ${MONTHS[month]} ${year}`}
-            className="rounded-md px-2 py-1 font-semibold text-brand hover:bg-brand-light aria-[current=page]:bg-brand aria-[current=page]:text-white max-sm:inline-block max-sm:py-2.5"
+            className="rounded-md px-2 py-1 font-semibold text-brand hover:bg-brand-light aria-[current=page]:bg-brand aria-[current=page]:text-white max-sm:inline-block max-sm:py-3"
           >
             {MONTHS[month]} at a Glance
           </Link>

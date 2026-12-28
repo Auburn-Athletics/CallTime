@@ -38,7 +38,7 @@ export function SlackPanel({ feeds, admin }: { feeds: SlackChannelFeed[] | null;
   // Not connected: nothing for crew, one slim line for administrators, not a whole empty card (review, Jake 2026-11-26).
   if (!feeds)
     return admin ? (
-      <p className="card flex items-center gap-2 px-4 py-2.5 text-sm text-slate-500">
+      <p className="card flex items-center gap-2 px-4 py-3 text-sm text-slate-500">
         <SlackLogo className="h-4 w-4 shrink-0" />
         <span>
           Slack isn&apos;t connected.{" "}
@@ -52,7 +52,7 @@ export function SlackPanel({ feeds, admin }: { feeds: SlackChannelFeed[] | null;
   return (
     <div className="card overflow-hidden">
       <div className="flex items-start gap-3 border-b border-slate-100 px-4 py-2">
-        <SlackLogo className="mt-1.5 h-5 w-5 shrink-0" />
+        <SlackLogo className="mt-2 h-5 w-5 shrink-0" />
         {feeds.length > 1 ? (
           <div className="flex min-w-0 flex-wrap rounded-lg border border-orange-200 bg-white p-0.5" role="tablist" aria-label="Slack channels">
             {feeds.map((f, i) => (
@@ -61,7 +61,7 @@ export function SlackPanel({ feeds, admin }: { feeds: SlackChannelFeed[] | null;
                 role="tab"
                 aria-selected={f === feed}
                 onClick={() => setPick(i)}
-                className={`rounded-md px-3 py-1.5 text-sm font-medium break-all ${f === feed ? "bg-accent text-white" : "text-slate-600 hover:bg-slate-100"}`}
+                className={`rounded-md px-3 py-2 text-sm font-medium break-all ${f === feed ? "bg-accent text-white" : "text-slate-600 hover:bg-slate-100"}`}
               >
                 #{f.name}
               </button>

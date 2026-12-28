@@ -36,7 +36,7 @@ export function DownloadButtons({ qs, warnings }: { qs: string; warnings: Downlo
         aria-labelledby="download-warning"
         className="w-[min(32rem,calc(100vw-2rem))] m-auto rounded-xl p-0 text-slate-900 shadow-xl backdrop:bg-black/50"
       >
-        <div className="p-5">
+        <div className="p-4 sm:p-6">
           <h2 id="download-warning" className="text-lg font-semibold">
             Not Ready for Payroll
           </h2>

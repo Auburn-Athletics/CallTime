@@ -61,7 +61,7 @@ export function ShiftMenu({
         aria-label="More shift options"
         aria-haspopup="menu"
         aria-expanded={menu}
-        className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+        className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
       >
         <svg viewBox="0 0 20 20" className="h-5 w-5" fill="currentColor" aria-hidden>
           <circle cx="4" cy="10" r="1.7" />
@@ -116,7 +116,7 @@ export function ShiftMenu({
             onSaved={() => (typeChanged.current = true)}
           />
         ) : (
-          <div className="p-5 text-sm">
+          <div className="p-4 sm:p-6 text-sm">
             <h2 className="text-lg font-semibold">Change Show Type</h2>
             <p
               className={`mt-4 rounded-lg px-3 py-3 ${types?.error ? "bg-red-50 text-red-800" : "bg-slate-50 text-slate-500"}`}
@@ -140,7 +140,7 @@ export function ShiftMenu({
         }}
         className="m-auto max-h-[min(44rem,calc(100dvh-2rem))] w-[min(34rem,calc(100vw-1.5rem))] rounded-xl p-0 text-slate-900 shadow-xl backdrop:bg-black/50"
       >
-        <div className="p-5 text-sm">
+        <div className="p-4 sm:p-6 text-sm">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold">Shift History</h2>
@@ -205,7 +205,7 @@ function ShowTypeForm({
   const after = choices.find((c) => String(c.id) === picked);
   return (
     // Not a <form>: this sits inside the crew picker's form, and a nested form's submit would send that one too.
-    <div className="p-5 text-sm">
+    <div className="p-4 sm:p-6 text-sm">
       <h2 className="text-lg font-semibold">Change Show Type</h2>
       <p className="text-slate-500">{label.split(" · ").slice(1).join(" · ") || label}</p>
       <label className="mt-4 block">

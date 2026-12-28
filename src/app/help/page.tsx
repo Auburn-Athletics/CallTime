@@ -39,7 +39,7 @@ export default async function HelpPage() {
                 {contact.phone ? ` · ${contact.phone}` : ""}
               </p>
               {contact.links.length > 0 && (
-                <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
+                <ul className="mt-2 list-disc space-y-1 pl-6 text-sm">
                   {contact.links.map((l) => (
                     <li key={l.url}>
                       <a href={l.url} target="_blank" rel="noopener noreferrer" className="text-brand underline">

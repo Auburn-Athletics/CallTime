@@ -119,7 +119,7 @@ function PollCard({ poll, token }: { poll: Poll; token?: string }) {
       </p>
 
       {voting && (
-        <div className="mt-3 space-y-1.5" role="radiogroup" aria-label={poll.question}>
+        <div className="mt-3 space-y-2" role="radiogroup" aria-label={poll.question}>
           {poll.choices.map((c) => (
             <button
               key={c.id}
@@ -249,7 +249,7 @@ function NewPollDialog({ now, positions }: { now: string; positions: { id: numbe
       className="m-auto w-[min(32rem,calc(100vw-1.5rem))] rounded-xl p-0 shadow-xl backdrop:bg-black/50"
     >
       <div className="flex max-h-[92vh] flex-col">
-        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+        <div className="flex items-center justify-between border-b border-slate-100 px-4 sm:px-6 py-4">
           <h2 className="text-lg font-semibold">New Poll</h2>
           <button
             type="button"
@@ -260,7 +260,7 @@ function NewPollDialog({ now, positions }: { now: string; positions: { id: numbe
             <XIcon />
           </button>
         </div>
-        <div className="space-y-4 overflow-y-auto p-5 text-sm">
+        <div className="space-y-4 overflow-y-auto p-4 sm:p-6 text-sm">
           <label className="block">
             <span className="label">Question</span>
             <input
@@ -326,7 +326,7 @@ function NewPollDialog({ now, positions }: { now: string; positions: { id: numbe
               </label>
             </div>
             {!everyone && (
-              <div className="mt-2 grid max-h-48 gap-1.5 overflow-y-auto rounded-lg border border-slate-200 p-3 sm:grid-cols-2">
+              <div className="mt-2 grid max-h-48 gap-2 overflow-y-auto rounded-lg border border-slate-200 p-3 sm:grid-cols-2">
                 {positions.map((p) => (
                   <label key={p.id} className="flex items-center gap-2">
                     <input
@@ -358,7 +358,7 @@ function NewPollDialog({ now, positions }: { now: string; positions: { id: numbe
             </p>
           )}
         </div>
-        <div className="flex justify-end gap-2 border-t border-slate-100 px-5 py-3">
+        <div className="flex justify-end gap-2 border-t border-slate-100 px-4 sm:px-6 py-3">
           <button type="button" className="btn-secondary" onClick={() => dialog.current?.close()}>
             Cancel
           </button>

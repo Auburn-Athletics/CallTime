@@ -145,7 +145,7 @@ export function ShowFilter({ types }: { types: ShowTypeOption[] }) {
               const isOpen = expanded.has(t.id);
               return (
                 <li key={t.id}>
-                  <div className="flex items-center gap-2 px-4 py-1.5">
+                  <div className="flex items-center gap-2 px-4 py-2">
                     <input
                       type="checkbox"
                       className="h-4 w-4 accent-brand"
@@ -177,7 +177,7 @@ export function ShowFilter({ types }: { types: ShowTypeOption[] }) {
                     </button>
                   </div>
                   {isOpen && (
-                    <ul className="pb-1 pl-11">
+                    <ul className="pb-1 pl-12">
                       {t.positions.length === 0 && <li className="py-1 text-xs text-slate-500">No positions set up for this show type.</li>}
                       {t.positions.map((p) => (
                         <li key={p.positionId}>

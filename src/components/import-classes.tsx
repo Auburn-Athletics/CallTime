@@ -21,7 +21,7 @@ export function ImportClasses({ personId, token, prompt }: { personId: number; t
       {open && (
         <form action={action} className="mt-3 space-y-3">
           {token ? <input type="hidden" name="token" value={token} /> : <input type="hidden" name="personId" value={personId} />}
-          <ul className="list-disc space-y-1 pl-5 text-slate-600">
+          <ul className="list-disc space-y-1 pl-6 text-slate-600">
             <li>
               <strong>Outlook:</strong> open your class calendar, then Share or Publish it and download the .ics file.
             </li>
@@ -43,7 +43,7 @@ export function ImportClasses({ personId, token, prompt }: { personId: number; t
               accept=".ics,text/calendar"
               required
               aria-label="Calendar file"
-              className="max-w-full text-sm file:mr-3 file:rounded-md file:border file:border-slate-300 file:bg-white file:px-3 file:py-1.5"
+              className="max-w-full text-sm file:mr-3 file:rounded-md file:border file:border-slate-300 file:bg-white file:px-3 file:py-2"
             />
             <button className="btn-primary" disabled={pending}>
               {pending ? "Importing…" : "Import"}

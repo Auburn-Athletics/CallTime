@@ -120,7 +120,7 @@ export function PermissionsList({
               type="button"
               onClick={() => setOpenId(openId === p.id ? null : p.id)}
               aria-expanded={openId === p.id}
-              className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-slate-50"
+              className="flex w-full items-center gap-3 px-3 py-3 text-left hover:bg-slate-50"
             >
               <Avatar person={p} size={36} />
               <span className="min-w-0 flex-1">
@@ -179,7 +179,7 @@ export function Pager({
       onClick={onClick}
       disabled={!onClick}
       aria-label={dir === "prev" ? "Previous page" : "Next page"}
-      className="btn-secondary px-2.5 disabled:opacity-40"
+      className="btn-secondary px-3 disabled:opacity-40"
     >
       <svg
         viewBox="0 0 20 20"
@@ -241,7 +241,7 @@ export function PermissionForm({
         const data = new FormData(e.currentTarget);
         startTransition(() => action(data));
       }}
-      className={withAccount ? "space-y-4 border-t border-slate-100 bg-slate-50/60 px-3 py-4 sm:px-14" : "space-y-4 p-4"}
+      className={withAccount ? "space-y-4 border-t border-slate-100 bg-slate-50/60 px-3 py-4 sm:px-16" : "space-y-4 p-4"}
     >
       <input type="hidden" name="personId" value={person.id} />
       <fieldset>

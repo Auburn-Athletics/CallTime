@@ -17,7 +17,7 @@ export function ShowColorPicker({ initial, onPick }: { initial: string; onPick?:
     onPick?.(c);
   };
   return (
-    <fieldset className="flex flex-wrap items-center gap-1.5">
+    <fieldset className="flex flex-wrap items-center gap-2">
       <legend className="sr-only">Color</legend>
       <input type="hidden" name="color" value={color} />
       {SHOW_TYPE_COLORS.map((c) => (

@@ -44,7 +44,7 @@ function RateInput({
           inputMode="decimal"
           defaultValue={rateInput(cents)}
           placeholder="0.00"
-          className={`input w-full pl-6 text-right tabular-nums ${unit === "/hr" ? "pr-10" : "pr-14"}`}
+          className={`input w-full pl-6 text-right tabular-nums ${unit === "/hr" ? "pr-10" : "pr-16"}`}
           aria-label={ariaLabel}
         />
         <span className="pointer-events-none absolute right-3 text-xs text-slate-500">{unit}</span>

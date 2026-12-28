@@ -90,7 +90,7 @@ export function HeaderRequests({
           <path d="M3.5 10.5h4l1 2h3l1-2h4" />
         </HeaderButton>
         {menu && (
-          <ul className="pop-in absolute right-0 z-40 mt-2 w-64 rounded-xl border border-slate-200 bg-white p-1.5 text-sm text-slate-800 shadow-lg">
+          <ul className="pop-in absolute right-0 z-40 mt-2 w-64 rounded-xl border border-slate-200 bg-white p-2 text-sm text-slate-800 shadow-lg">
             {items.map((i) => (
               <li key={i.id}>
                 <button
@@ -156,7 +156,7 @@ function HeaderButton({
       aria-haspopup={expanded === undefined ? "dialog" : "menu"}
       aria-expanded={expanded}
       title={detail ? `${label}: ${count}, ${detail}` : label}
-      className="bar-pill relative flex items-center gap-1.5 rounded-full px-2.5 py-2 text-sm font-semibold shadow-sm sm:px-3 sm:py-1.5"
+      className="bar-pill relative flex items-center gap-1 rounded-full px-2 py-2 text-sm font-semibold shadow-sm sm:px-3 sm:py-1"
     >
       <svg
         viewBox="0 0 20 20"
@@ -172,7 +172,7 @@ function HeaderButton({
       </svg>
       <span className="sr-only whitespace-nowrap lg:not-sr-only">{label}</span>
       <span
-        className={`absolute -top-1.5 -right-1.5 min-w-5 rounded-full px-1.5 text-center text-[11px] leading-5 font-semibold lg:static ${
+        className={`absolute -top-1.5 -right-1.5 min-w-5 rounded-full px-1 text-center text-xs leading-5 font-semibold lg:static ${
           alert ? "bg-red-600 text-white" : "bg-current/15"
         } ${count ? "" : "hidden lg:inline"}`}
       >
@@ -223,7 +223,7 @@ function RequestsDialog({ which, onClose, children }: { which: Which | null; onC
       className="m-auto max-h-[min(44rem,calc(100dvh-2rem))] w-[min(36rem,calc(100vw-1.5rem))] rounded-xl p-0 text-slate-900 shadow-xl backdrop:bg-black/50"
     >
       {copy && (
-        <div className="p-5">
+        <div className="p-4 sm:p-6">
           <div className="mb-4 flex items-start justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold">{copy.title}</h2>
@@ -349,7 +349,7 @@ function Releases({ releases, done }: { releases: AdminRequests["releases"]; don
                 <ul className="mt-3 space-y-2 border-t border-slate-100 pt-3">
                   {r.requests.map((q) => (
                     <li key={q.id} className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-2.5">
+                      <div className="flex min-w-0 items-center gap-3">
                         <Avatar person={q.person} size={36} />
                         <div className="min-w-0 text-sm">
                           <p className="font-medium">{name(q.person)}</p>
@@ -420,7 +420,7 @@ function Swaps({ swaps, done }: { swaps: AdminRequests["swaps"]; done: () => voi
   useActionDone(declined, { onOk: done });
   const [last, setLast] = useState<"approve" | "decline" | null>(null);
   const side = (p: AdminRequests["swaps"][number]["requester"], s: AdminRequests["swaps"][number]["from"]) => (
-    <div className="flex min-w-0 items-start gap-2.5">
+    <div className="flex min-w-0 items-start gap-3">
       <Avatar person={p} size={36} />
       <div className="min-w-0 text-sm">
         <p className="font-semibold">{name(p)} gives up</p>

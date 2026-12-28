@@ -10,6 +10,14 @@
   /* Softer, wider shadows for pop-ups and menus (2026-10-27): a light lift instead of a dark smudge. */
   --shadow-lg: 0 8px 24px -6px rgb(15 23 42 / 0.12), 0 2px 6px -2px rgb(15 23 42 / 0.06);
   --shadow-xl: 0 16px 40px -12px rgb(15 23 42 / 0.18), 0 4px 10px -4px rgb(15 23 42 / 0.06);
+  /*
+   * The design spec (docs/DESIGN.md). Spacing is a 4px grid (Tailwind's --spacing), using only
+   * 2, 4, 8, 12, 16, 24, 32, 40, 48 and 64px. Corners: 4px tags, 8px controls, 12px inner boxes, 16px cards and pop-ups.
+   * Type: 12, 13 (footnote), 14, 16, 18, 20, 24, 30, 36px.
+   */
+  --radius-md: 0.5rem;
+  --text-footnote: 0.8125rem;
+  --text-footnote--line-height: 1.25rem;
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   /* Game-day look (Jake, 2026-11-02): a condensed athletic face for titles and big numbers, a scoreboard face for clocks. Self-hosted in public/fonts, as on the website. */
   --font-display: "Barlow Condensed", "Arial Narrow", ui-sans-serif, system-ui, sans-serif;
@@ -46,7 +54,7 @@ body {
 }
 
 @utility btn {
-  @apply inline-flex items-center justify-center gap-1 rounded-lg px-3 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed;
+  @apply inline-flex items-center justify-center gap-2 min-h-10 rounded-lg px-3 py-2 text-sm font-medium transition-colors sm:px-4 disabled:cursor-not-allowed;
 }
 @utility btn-primary {
   @apply btn bg-brand text-white hover:bg-brand/90;
@@ -67,19 +75,21 @@ body {
  * clock-in buttons. Written as plain rules so the size always wins over the color class.
  */
 @layer utilities {
-  :is(.btn, .btn-primary, .btn-secondary, .btn-danger).btn-sm {
-    padding: calc(var(--spacing) * 1.5) calc(var(--spacing) * 3);
+  :is(.btn, .btn-primary, .btn-cta, .btn-secondary, .btn-danger).btn-sm {
+    min-height: calc(var(--spacing) * 8);
+    padding: calc(var(--spacing) * 1) calc(var(--spacing) * 3);
     font-size: var(--text-sm);
     line-height: var(--text-sm--line-height);
   }
-  :is(.btn, .btn-primary, .btn-secondary, .btn-danger).btn-lg {
-    padding: calc(var(--spacing) * 3) calc(var(--spacing) * 4);
+  :is(.btn, .btn-primary, .btn-cta, .btn-secondary, .btn-danger).btn-lg {
+    min-height: calc(var(--spacing) * 12);
+    padding: calc(var(--spacing) * 3) calc(var(--spacing) * 6);
     font-size: var(--text-base);
     line-height: var(--text-base--line-height);
   }
 }
 @utility input {
-  @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base shadow-sm focus:border-brand md:text-sm focus:outline-2 focus:outline-offset-2 focus:outline-brand;
+  @apply min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base shadow-sm focus:border-brand md:text-sm focus:outline-2 focus:outline-offset-2 focus:outline-brand;
 }
 @utility label {
   @apply mb-1 block text-sm font-medium text-slate-700;
@@ -566,18 +576,15 @@ html[data-theme="dark"] :is(.input:focus, .focus-visible\:outline-brand:focus-vi
   color: var(--color-slate-500);
 }
 table .text-xs {
-  font-size: 0.8125rem;
-  line-height: 1.15rem;
+  font-size: var(--text-footnote);
+  line-height: var(--text-footnote--line-height);
 }
 table .text-slate-500 {
   color: var(--color-slate-600);
 }
-.uppercase:is(.text-xs, .text-\[11px\]):is(.text-slate-400, .text-slate-500) {
-  font-size: 0.8125rem;
+.uppercase.text-xs:is(.text-slate-400, .text-slate-500) {
+  font-size: var(--text-footnote);
   color: var(--color-slate-600);
-}
-.text-\[10px\] {
-  font-size: 11px;
 }
 
 /*
@@ -647,6 +654,14 @@ body:has(form[aria-busy="true"])::before {
   @apply flex items-center gap-2 font-display text-2xl font-bold tracking-wide text-slate-700;
 }
 
+/* Layout (docs/DESIGN.md): one page title, one name title, one reading width. */
+@utility page-title {
+  @apply font-display text-3xl leading-none font-bold tracking-wide uppercase sm:text-4xl;
+}
+@utility page-title-plain {
+  @apply text-2xl font-semibold tracking-tight sm:text-3xl;
+}
+
 /*
  * Tally lights (look upgrade, Jake 2026-11-05): one status language everywhere, borrowed from the truck.
  * Red = live now or late, green = confirmed or ready, amber = waiting on someone, gray = off.
@@ -654,7 +669,7 @@ body:has(form[aria-busy="true"])::before {
 @utility tally {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.5rem;
   font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.2;
@@ -1065,12 +1080,14 @@ html[data-theme="dark"] :is(.btn, .btn-primary, .btn-secondary, .btn-danger):is(
 
 /* Small targets (WCAG 2.5.8): icon-only buttons and links are at least 24 by 24 pixels, and checkboxes and radio
    buttons are 20 pixels with 2 pixels around them, so no two targets crowd each other. */
-:is(button, a, [role="button"], summary):has(> svg:only-child) {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 24px;
-  min-height: 24px;
+@layer base {
+  :is(button, a, [role="button"], summary):has(> svg:only-child) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    min-height: 24px;
+  }
 }
 input[type="checkbox"],
 input[type="radio"] {
@@ -1250,17 +1267,25 @@ html[data-motion="reduce"] dialog[open] {
 }
 
 /*
- * Touch targets (starting prompt, Dec 23): on a phone the buttons students use at call time are at least 44px tall,
- * and icon-only ones 44px wide. Add "tap" to any small control that should grow on a phone.
+ * Touch targets (Apple HIG, 44 by 44): on phones and touch screens every button, field, picker and fold-out is at
+ * least 44px tall. In the base layer so a control that sets its own height on purpose can still do so.
  */
-@media (max-width: 639px) {
-  /* Raised in weight so it beats the 24px icon-button rule below. */
-  :is(button, a, summary, [role="button"]).tap.tap {
-    min-height: 2.75rem;
-    min-width: 2.75rem;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+@media (max-width: 639px), (pointer: coarse) {
+  @layer utilities {
+    :is(button, select, summary, [role="button"], [role="tab"], input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"])) {
+      min-height: 2.75rem;
+    }
+    :is(.btn, .btn-primary, .btn-cta, .btn-secondary, .btn-danger),
+    :is(.btn, .btn-primary, .btn-cta, .btn-secondary, .btn-danger).btn-sm {
+      min-height: 2.75rem;
+    }
+    :is(button, a, summary, [role="button"]).tap {
+      min-width: 2.75rem;
+      min-height: 2.75rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
   }
 }
 

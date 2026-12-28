@@ -23,7 +23,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
         title="Edit event"
         subtitle={event.groupId ? `${event.title} · ${showTypes.find((t) => t.id === event.showTypeId)?.name ?? "No show type"} crew` : event.title}
       />
-      <form action={updateEvent} className="card max-w-3xl p-5">
+      <form action={updateEvent} className="card max-w-3xl p-4 sm:p-6">
         <input type="hidden" name="id" value={event.id} />
         <EventFields event={event} showTypes={showTypes.filter((t) => canManageGames(viewer, t.id))} allowNone={isAdmin(viewer)} />
         <p className="mt-4 text-xs text-slate-500">
@@ -39,15 +39,15 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
         </div>
       </form>
       {mayDelete && (
-      <form action={deleteEvent} className="mt-6 max-w-3xl">
-        <input type="hidden" name="id" value={event.id} />
-        <ConfirmButton
-          message={event.groupId ? "Delete this game, both its crews, and all their shifts?" : "Delete this event and all its shifts?"}
-          className="btn-danger"
-        >
-          Delete Game
-        </ConfirmButton>
-      </form>
+        <form action={deleteEvent} className="mt-6 max-w-3xl">
+          <input type="hidden" name="id" value={event.id} />
+          <ConfirmButton
+            message={event.groupId ? "Delete this game, both its crews, and all their shifts?" : "Delete this event and all its shifts?"}
+            className="btn-danger"
+          >
+            Delete Game
+          </ConfirmButton>
+        </form>
       )}
     </>
   );

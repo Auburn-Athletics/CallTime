@@ -82,7 +82,7 @@ export function AddClockTimeForm({ people, scheduled, today }: { people: AddPers
   const outBeforeIn = !onlyIn && `${outDay}T${outTime}` <= `${inDay}T${inTime}`;
 
   return (
-    <form action={action} className="card max-w-4xl space-y-6 p-5">
+    <form action={action} className="card max-w-4xl space-y-6 p-4 sm:p-6">
       <input type="hidden" name="clockIn" value={`${inDay}T${inTime}`} />
       {!onlyIn && <input type="hidden" name="clockOut" value={`${outDay}T${outTime}`} />}
 
@@ -175,7 +175,7 @@ export function AddClockTimeForm({ people, scheduled, today }: { people: AddPers
           <TimePicker value={outTime} onChange={setOutTime} label="Clock out time" />
           {!onlyIn && <SecondPass name="clockOutSecondPass" local={`${outDay} ${outTime}:00`} />}
         </div>
-        <div className="space-y-1.5 pb-1 text-sm font-medium">
+        <div className="space-y-2 pb-1 text-sm font-medium">
           {!onlyIn && (
             <label className="flex items-center gap-2">
               <input type="checkbox" className="h-4 w-4 accent-brand" checked={nextDay} onChange={(e) => setNextDay(e.target.checked)} />

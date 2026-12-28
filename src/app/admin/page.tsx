@@ -90,31 +90,31 @@ export default async function AdminSettingsPage({
         />
       </div>
       <div className="lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:items-start lg:gap-8">
-      <nav aria-label="Admin settings sections" className="card sticky top-4 mb-6 hidden p-2 lg:block">
-        {SECTIONS.map((s) => (
-          <Link
-            key={s.id}
-            href={`/admin?section=${s.id}`}
-            aria-current={s.id === section ? "page" : undefined}
-            className={`block rounded-lg px-3 py-2 text-sm font-medium ${s.id === section ? "bg-accent text-white" : "text-slate-700 hover:bg-slate-100"}`}
-          >
-            {s.label}
-          </Link>
-        ))}
-      </nav>
-      <div className="min-w-0">
-      {section === "customization" && <Customization me={me} />}
-      {section === "scheduling" && <Scheduling meId={me.id} group={pickGroup("scheduling", group)} />}
-      {section === "time" && <TimeSection />}
-      {section === "notifications" && <NotificationsSection group={pickGroup("notifications", group)} />}
-      {section === "sign-in" && <SignInSection />}
-      {section === "integration" && <IntegrationSection />}
-      {section === "shift-details" && <ShiftDetailsGroups group={pickGroup("shift-details", groupAsked)} />}
-      {section === "achievements" && <AchievementTracker only={a} sort={sort} />}
-      {section === "activity" && <ActivitySection />}
-      {section === "data" && <DataSection meId={me.id} />}
-      {section === "setup" && <SetupSection />}
-      </div>
+        <nav aria-label="Admin settings sections" className="card sticky top-4 mb-6 hidden p-2 lg:block">
+          {SECTIONS.map((s) => (
+            <Link
+              key={s.id}
+              href={`/admin?section=${s.id}`}
+              aria-current={s.id === section ? "page" : undefined}
+              className={`block rounded-lg px-3 py-2 text-sm font-medium ${s.id === section ? "bg-accent text-white" : "text-slate-700 hover:bg-slate-100"}`}
+            >
+              {s.label}
+            </Link>
+          ))}
+        </nav>
+        <div className="min-w-0">
+          {section === "customization" && <Customization me={me} />}
+          {section === "scheduling" && <Scheduling meId={me.id} group={pickGroup("scheduling", group)} />}
+          {section === "time" && <TimeSection />}
+          {section === "notifications" && <NotificationsSection group={pickGroup("notifications", group)} />}
+          {section === "sign-in" && <SignInSection />}
+          {section === "integration" && <IntegrationSection />}
+          {section === "shift-details" && <ShiftDetailsGroups group={pickGroup("shift-details", groupAsked)} />}
+          {section === "achievements" && <AchievementTracker only={a} sort={sort} />}
+          {section === "activity" && <ActivitySection />}
+          {section === "data" && <DataSection meId={me.id} />}
+          {section === "setup" && <SetupSection />}
+        </div>
       </div>
     </>
   );
@@ -135,7 +135,7 @@ function ShiftDetailsGroups({ group }: { group: AdminGroup | null }) {
 async function TimeSection() {
   await getDb(); // fresh Time and Language settings
   return (
-    <section className="card mb-6 p-5">
+    <section className="card mb-6 p-4 sm:p-6">
       <h2 className="text-lg font-semibold">Time and Language</h2>
       <p className="mb-4 text-sm text-slate-500">
         The time zone the schedule, time clock and reminders run on, and how dates and times are written everywhere. Picking a country suggests its
@@ -155,7 +155,7 @@ async function NotificationsSection({ group }: { group: AdminGroup | null }) {
     <>
       <GroupNav section="notifications" group={group} />
       {show("week-ahead") && (
-        <section id="week-ahead" className="card mb-6 scroll-mt-4 p-5">
+        <section id="week-ahead" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
           <h2 className="text-lg font-semibold">The Week Ahead</h2>
           <p className="mb-4 text-sm text-slate-500">
             An email for you: who&apos;s close to their hour limit, released shifts nobody has picked up, who&apos;s on leave, every training, and the
@@ -168,7 +168,7 @@ async function NotificationsSection({ group }: { group: AdminGroup | null }) {
         </section>
       )}
       {show("changes-email") && (
-        <section id="changes-email" className="card mb-6 scroll-mt-4 p-5">
+        <section id="changes-email" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
           <h2 className="text-lg font-semibold">What Changed This Week</h2>
           <p className="mb-4 text-sm text-slate-500">
             The weekly email about what changed in CallTime goes out on this day, from this time, in your department&apos;s time zone.
@@ -177,7 +177,7 @@ async function NotificationsSection({ group }: { group: AdminGroup | null }) {
         </section>
       )}
       {show("coverage-outlook") && (
-        <section id="coverage-outlook" className="card mb-6 scroll-mt-4 p-5">
+        <section id="coverage-outlook" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
               <h2 className="text-lg font-semibold">Coverage Outlook</h2>
@@ -192,7 +192,7 @@ async function NotificationsSection({ group }: { group: AdminGroup | null }) {
         </section>
       )}
       {show("reminders") && (
-        <section id="reminders" className="card mb-6 scroll-mt-4 p-5">
+        <section id="reminders" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
           <h2 className="text-lg font-semibold">Shift Reminders</h2>
           <p className="mb-4 text-sm text-slate-500">
             When employees are reminded before a shift. Each person can still turn either reminder off for themselves in their profile.
@@ -201,7 +201,7 @@ async function NotificationsSection({ group }: { group: AdminGroup | null }) {
         </section>
       )}
       {show("quiet-hours") && (
-        <section id="quiet-hours" className="card mb-6 scroll-mt-4 p-5">
+        <section id="quiet-hours" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
           <h2 className="text-lg font-semibold">Quiet Hours Starting Times</h2>
           <p className="mb-4 text-sm text-slate-500">
             What Quiet Hours start as when someone turns them on in their Profile. Shift reminders and alerts about a shift happening now still push
@@ -211,7 +211,7 @@ async function NotificationsSection({ group }: { group: AdminGroup | null }) {
         </section>
       )}
       {show("birthdays") && (
-        <section id="birthdays" className="card mb-6 scroll-mt-4 p-5">
+        <section id="birthdays" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
           <FeatureHeader feature="birthdays" on={features().birthdays} title="Birthdays">
             {features().birthdays
               ? "A happy birthday push notification on each person's birthday, the Birthdays panel, and Wish Happy Birthday for coworkers."
@@ -225,7 +225,7 @@ async function NotificationsSection({ group }: { group: AdminGroup | null }) {
         </section>
       )}
       {show("email-sender") && (
-        <section id="email-sender" className="card mb-6 scroll-mt-4 p-5">
+        <section id="email-sender" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
           <h2 className="text-lg font-semibold">Email Sender</h2>
           <p className="mb-4 text-sm text-slate-500">
             The name people see on CallTime&apos;s emails, and where their replies go. The sending address itself is set when CallTime is set up.
@@ -234,7 +234,7 @@ async function NotificationsSection({ group }: { group: AdminGroup | null }) {
         </section>
       )}
       {show("feedback-copy") && (
-        <section id="feedback-copy" className="card mb-6 scroll-mt-4 p-5">
+        <section id="feedback-copy" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
           <h2 className="text-lg font-semibold">Feedback and Feature Requests</h2>
           <p className="mb-4 text-sm text-slate-500">
             Leave Feedback and Request a Feature (in everyone&apos;s photo menu) go to CallTime&apos;s maker. Add your email to get a copy too.
@@ -249,7 +249,7 @@ async function NotificationsSection({ group }: { group: AdminGroup | null }) {
       )}
       {show("templates") && (
         <section id="templates" className="card mb-6 scroll-mt-4">
-          <div className="border-b border-slate-100 p-5 pb-3">
+          <div className="border-b border-slate-100 p-4 sm:p-6 pb-3">
             <h2 className="text-lg font-semibold">Message Templates</h2>
             <p className="text-sm text-slate-500">
               The wording of each email and push notification. Each person&apos;s name, their shifts and a link to CallTime are filled in when
@@ -267,7 +267,7 @@ async function IntegrationSection() {
   const [slack, weather, place, school] = await Promise.all([slackStatus(), weatherEnabled(), weatherPlace(), matchupSchool()]);
   return (
     <>
-      <section id="weather" className="card mb-6 scroll-mt-4 p-5">
+      <section id="weather" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 className="text-lg font-semibold">Weather</h2>
@@ -294,7 +294,7 @@ async function IntegrationSection() {
           </div>
         )}
       </section>
-      <section id="matchup" className="card mb-6 scroll-mt-4 p-5">
+      <section id="matchup" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
         <FeatureHeader feature="matchup" on={features().matchup} title="Matchup Preview">
           {features().matchup
             ? "A Matchup Preview button on employees' upcoming games: both teams' records, rankings, RPI or NET, streaks, last results and stat leaders, from ESPN and NCAA.com. It shows on games whose Sport, title or show type names the sport, like Football or Volleyball."
@@ -314,7 +314,7 @@ async function IntegrationSection() {
 function SlackCard({ slack }: { slack: Awaited<ReturnType<typeof slackStatus>> }) {
   const on = features().slack;
   return (
-    <section id="slack" className="card mb-6 scroll-mt-4 p-5">
+    <section id="slack" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
       <FeatureHeader feature="slack" on={on} title="Slack">
         {on
           ? "Shows the newest messages from your department channels on everyone's Dashboard."
@@ -337,10 +337,10 @@ async function DataSection({ meId }: { meId: number }) {
     .from(people)
     .where(and(ne(people.id, meId), isNull(people.removedAt)));
   return (
-    <section id="data" className="card mb-6 scroll-mt-4 p-5">
+    <section id="data" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
       <h2 className="text-lg font-semibold">Your Data</h2>
       <p className="mt-1 text-sm text-slate-500">Your department&apos;s data belongs to your department. You can take all of it, any time.</p>
-      <h3 className="mt-5 font-semibold">Export All Data</h3>
+      <h3 className="mt-6 font-semibold">Export All Data</h3>
       <p className="mb-3 text-sm text-slate-500">
         One spreadsheet with a sheet for everything CallTime keeps: staff, show types, positions, pay rates, games, shifts and their history, time
         sheets, leave, availability, certifications, polls, settings and the activity log. Passwords, sign-in codes, private schedule links and keys
@@ -376,7 +376,7 @@ async function DataSection({ meId }: { meId: number }) {
       <p className="mb-2 text-sm text-slate-500">
         These are fixed in CallTime so everyone knows what to expect. They are listed here, not changeable.
       </p>
-      <ul className="mb-2 list-disc space-y-1 pl-5 text-sm text-slate-700">
+      <ul className="mb-2 list-disc space-y-1 pl-6 text-sm text-slate-700">
         <li>
           Uploads: a logo up to 2 MB, a background image up to 5 MB, profile photos up to 4 MB, certification proof up to 5 MB, documents and
           checklists up to 10 MB.
@@ -406,7 +406,7 @@ async function ActivitySection() {
   const [recent, errors, keepDays] = await Promise.all([listAudit({ limit: 40 }), errorCount(7), auditKeepDays()]);
   return (
     <section id="activity" className="card mb-6 scroll-mt-4">
-      <div className="flex items-baseline justify-between gap-3 border-b border-slate-100 p-5 pb-3">
+      <div className="flex items-baseline justify-between gap-3 border-b border-slate-100 p-4 sm:p-6 pb-3">
         <div>
           <h2 className="text-lg font-semibold">Activity</h2>
           <p className="text-sm text-slate-500">The latest changes by day, and who made them. Select a day to open or close it.</p>
@@ -415,15 +415,15 @@ async function ActivitySection() {
           See all ›
         </Link>
       </div>
-      <form action="/admin/activity" className="flex max-w-md gap-2 px-5 pt-4" role="search">
+      <form action="/admin/activity" className="flex max-w-md gap-2 px-4 sm:px-6 pt-4" role="search">
         <input name="q" placeholder="Search a name, game or change" className="input" aria-label="Search activity" />
         <button className="btn-secondary">Search</button>
       </form>
       <ActivityList entries={recent} byDay />
-      <div id="activity-keep" className="scroll-mt-4 border-t border-slate-100 px-5 py-4">
+      <div id="activity-keep" className="scroll-mt-4 border-t border-slate-100 px-4 sm:px-6 py-4">
         <ActivityKeepForm days={keepDays} />
       </div>
-      <div className="flex items-baseline justify-between gap-3 border-t border-slate-100 px-5 py-3">
+      <div className="flex items-baseline justify-between gap-3 border-t border-slate-100 px-4 sm:px-6 py-3">
         <p className="text-sm text-slate-500">
           {errors === 0 ? "No errors in the last 7 days." : `${errors} ${errors === 1 ? "error" : "errors"} in the last 7 days.`}
         </p>
@@ -444,7 +444,7 @@ async function SignInSection() {
   const days = (d: number) => count(d, "day");
   return (
     <>
-      <section id="sessions" className="card mb-6 scroll-mt-4 p-5">
+      <section id="sessions" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
         <h2 className="text-lg font-semibold">Stay Signed In</h2>
         <p className="mb-4 text-sm text-slate-500">
           How long someone stays signed in on a device before they have to sign in again. Administrators can have a shorter time, since they can see
@@ -457,7 +457,7 @@ async function SignInSection() {
           ]}
         />
       </section>
-      <section id="passwords" className="card mb-6 scroll-mt-4 p-5">
+      <section id="passwords" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
         <h2 className="text-lg font-semibold">Passwords</h2>
         <p className="mb-4 text-sm text-slate-500">
           After this many wrong passwords in a row, password sign-in for that account waits. The emailed code still works, so the real person is never
@@ -483,7 +483,7 @@ async function SignInSection() {
           ]}
         />
       </section>
-      <section id="codes" className="card mb-6 scroll-mt-4 p-5">
+      <section id="codes" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
         <h2 className="text-lg font-semibold">Emailed Sign-In Codes</h2>
         <p className="mb-4 text-sm text-slate-500">
           How long a code works after it&apos;s emailed. Shorter is safer; longer helps when email is slow.
@@ -498,7 +498,7 @@ async function SignInSection() {
           ]}
         />
       </section>
-      <section id="face-id" className="card mb-6 scroll-mt-4 p-5">
+      <section id="face-id" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
         <h2 className="text-lg font-semibold">Face ID for Administrators</h2>
         <p className="text-sm text-slate-500">
           CallTime doesn&apos;t make Face ID required. Face ID lives on one phone or computer, so an administrator who loses or replaces that device,
@@ -544,7 +544,7 @@ async function SetupSection() {
   const steps = await setupChecklist();
   const { done, of, all, allDone } = setupProgress(steps);
   return (
-    <section id="setup" className="card mb-6 scroll-mt-4 p-5">
+    <section id="setup" className="card mb-6 scroll-mt-4 p-4 sm:p-6">
       <h2 className="text-lg font-semibold">Setup Checklist</h2>
       <p className="mb-4 text-sm text-slate-500">
         {done === of

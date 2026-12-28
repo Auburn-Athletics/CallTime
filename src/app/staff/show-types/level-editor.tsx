@@ -62,9 +62,9 @@ export function LevelEditor({
           <tbody className="divide-y divide-slate-100">
             {positions.map((p) => (
               <tr key={p.id}>
-                <td className="py-1.5 pr-3">{p.name}</td>
+                <td className="py-2 pr-3">{p.name}</td>
                 {levels.map((l, i) => (
-                  <td key={i} className="px-2 py-1.5 text-center">
+                  <td key={i} className="px-2 py-2 text-center">
                     <input
                       type="checkbox"
                       name={`take-${i + 1}-${p.id}`}

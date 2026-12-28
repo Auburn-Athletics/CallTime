@@ -36,7 +36,7 @@ export function CallRulesForm({
     <div className="space-y-4">
       <form action={action} className="space-y-4">
         <input type="hidden" name="rules" value={JSON.stringify(parsed.filter(Boolean))} />
-        <label className="flex cursor-pointer items-start gap-3 rounded-lg px-2 py-1.5 text-sm hover:bg-slate-50">
+        <label className="flex cursor-pointer items-start gap-3 rounded-lg px-2 py-2 text-sm hover:bg-slate-50">
           <input type="checkbox" name="on" checked={isOn} onChange={(e) => setOn(e.target.checked)} className="mt-0.5 h-4 w-4 accent-brand" />
           <span>
             <span className="font-medium">Set call times from the game time</span>
@@ -196,7 +196,7 @@ function Picks({
         </summary>
         <div className="max-h-56 overflow-y-auto border-t border-slate-100 p-1">
           {options.map((o) => (
-            <label key={o.id} className="flex cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 text-sm hover:bg-slate-50">
+            <label key={o.id} className="flex cursor-pointer items-center gap-3 rounded-md px-2 py-2 text-sm hover:bg-slate-50">
               <input
                 type="checkbox"
                 checked={picked.includes(o.id)}

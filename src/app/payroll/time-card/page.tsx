@@ -46,7 +46,7 @@ export default async function TimeCardPage() {
         </p>
       )}
 
-      <ul className="max-w-4xl space-y-3">
+      <ul className="space-y-3">
         {rows.map((p) => {
           const differ = p.staff.filter((s) => !same(s, p)).length;
           return (
@@ -58,10 +58,10 @@ export default async function TimeCardPage() {
                     <RateChips label={positionRatesLabel(p)} />
                   </span>
                 </p>
-                <div className="mt-1 flex flex-wrap gap-1.5">
+                <div className="mt-1 flex flex-wrap gap-2">
                   {p.showTypes.length ? (
                     p.showTypes.map((t) => (
-                      <span key={t.id} className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700">
+                      <span key={t.id} className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700">
                         <span className={`h-2 w-2 rounded-full ${showColor(t.color).dot}`} />
                         {t.name}
                       </span>

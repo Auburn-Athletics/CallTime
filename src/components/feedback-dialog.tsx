@@ -50,7 +50,7 @@ function FeedbackForm({ kind, name, close }: { kind: FeedbackKind; name: string;
   const copy = COPY[kind];
   if (state?.ok)
     return (
-      <div className="space-y-4 p-5 text-center">
+      <div className="space-y-4 p-4 sm:p-6 text-center">
         <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
           <CheckIcon className="h-6 w-6" />
         </span>
@@ -61,7 +61,7 @@ function FeedbackForm({ kind, name, close }: { kind: FeedbackKind; name: string;
       </div>
     );
   return (
-    <form action={action} className="space-y-4 p-5">
+    <form action={action} className="space-y-4 p-4 sm:p-6">
       <input type="hidden" name="kind" value={kind} />
       <div>
         <h2 className="text-lg font-semibold">{copy.title}</h2>

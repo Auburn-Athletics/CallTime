@@ -106,7 +106,7 @@ export function AccountMenu({
       <Link
         href="/"
         style={logoUrl ? { background: navColor } : undefined}
-        className={`min-w-0 text-base font-semibold tracking-tight md:invisible ${topColor ? "" : "md:text-brand"} ${logoUrl ? "rounded-lg px-2.5 py-1.5" : ""}`}
+        className={`min-w-0 text-base font-semibold tracking-tight md:invisible ${topColor ? "" : "md:text-brand"} ${logoUrl ? "rounded-lg px-3 py-2" : ""}`}
       >
         <Brand logoUrl={logoUrl} name={departmentName} className="max-h-8" />
       </Link>
@@ -119,14 +119,23 @@ export function AccountMenu({
           href="/notifications"
           title="Notifications"
           aria-label={unread ? `Notifications, ${unread} new` : "Notifications"}
-          className="tap bar-pill relative flex items-center justify-center rounded-full px-2.5 py-2 text-sm font-semibold shadow-sm sm:py-1.5"
+          className="tap bar-pill relative flex items-center justify-center rounded-full px-2 py-2 text-sm font-semibold shadow-sm sm:py-1"
         >
-          <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <svg
+            viewBox="0 0 20 20"
+            className="h-5 w-5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.7}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+          >
             <path d="M5 8a5 5 0 0 1 10 0c0 4 1.5 5.5 1.5 5.5h-13S5 12 5 8" />
             <path d="M8.5 16.5a1.6 1.6 0 0 0 3 0" />
           </svg>
           {unread > 0 && (
-            <span className="absolute -top-1.5 -right-1.5 min-w-5 rounded-full bg-red-600 px-1.5 text-center text-[11px] leading-5 font-semibold text-white">
+            <span className="absolute -top-1.5 -right-1.5 min-w-5 rounded-full bg-red-600 px-1 text-center text-xs leading-5 font-semibold text-white">
               {unread > 99 ? "99+" : unread}
             </span>
           )}
@@ -161,13 +170,13 @@ export function AccountMenu({
               {me.lastName}, {me.firstName}
             </p>
           </div>
-          <Link href="/profile" role="menuitem" className="block px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
+          <Link href="/profile" role="menuitem" className="block px-4 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50">
             Profile
           </Link>
           <Link
             href="/notifications"
             role="menuitem"
-            className="block border-t border-slate-100 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="block border-t border-slate-100 px-4 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
             Notifications{unread ? ` (${unread} new)` : ""}
           </Link>
@@ -175,7 +184,7 @@ export function AccountMenu({
           <Link
             href="/help"
             role="menuitem"
-            className="block border-t border-slate-100 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="block border-t border-slate-100 px-4 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
             Help
           </Link>
@@ -186,7 +195,7 @@ export function AccountMenu({
               setOpen(false);
               setFeedback("feedback");
             }}
-            className="block w-full border-t border-slate-100 px-4 py-2.5 text-left text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="block w-full border-t border-slate-100 px-4 py-3 text-left text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
             Leave Feedback
           </button>
@@ -197,7 +206,7 @@ export function AccountMenu({
               setOpen(false);
               setFeedback("feature");
             }}
-            className="block w-full border-t border-slate-100 px-4 py-2.5 text-left text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="block w-full border-t border-slate-100 px-4 py-3 text-left text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
             Request a Feature
           </button>
@@ -205,7 +214,7 @@ export function AccountMenu({
             <Link
               href="/admin"
               role="menuitem"
-              className="block border-t border-slate-100 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="block border-t border-slate-100 px-4 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
             >
               Admin settings
             </Link>
@@ -213,7 +222,7 @@ export function AccountMenu({
           <form action={signOut}>
             <button
               role="menuitem"
-              className="block w-full border-t border-slate-100 px-4 py-2.5 text-left text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="block w-full border-t border-slate-100 px-4 py-3 text-left text-sm font-medium text-slate-700 hover:bg-slate-50"
             >
               Sign Out
             </button>

@@ -197,7 +197,7 @@ export function Nav({
                 <Link
                   key={item.href}
                   href={item.to ?? item.href}
-                  className={`nav-item relative flex items-center gap-3 rounded-lg py-1.5 pr-3 pl-3 text-sm font-medium ${on ? "nav-item-active" : ""}`}
+                  className={`nav-item relative flex items-center gap-3 rounded-lg py-2 pr-3 pl-3 text-sm font-medium ${on ? "nav-item-active" : ""}`}
                 >
                   {/* The open tab's color bar. */}
                   <span
@@ -249,7 +249,7 @@ function PhoneBar({
   const moreOn = more.some((i) => active(i.href));
   const moreBadge = more.reduce((n, i) => n + (badges[i.href] ?? 0), 0);
   const moreItem: Item = { href: "#more", label: "More", icon: MORE_ICON, color: "#cbd5e1", min: "employee" };
-  const tab = "tab-link relative flex min-w-0 flex-1 flex-col items-center gap-0.5 pt-1.5 pb-1.5 text-xs leading-tight font-medium";
+  const tab = "tab-link relative flex min-w-0 flex-1 flex-col items-center gap-0.5 pt-1 pb-1 text-xs leading-tight font-medium";
 
   return (
     <>
@@ -333,7 +333,7 @@ function Badge({ n, className = "", quiet = false }: { n?: number; className?: s
   return (
     <span
       aria-hidden={quiet || undefined}
-      className={`min-w-5 rounded-full bg-red-600 px-1.5 text-center text-[10px] leading-5 font-semibold text-white ${className}`}
+      className={`min-w-5 rounded-full bg-red-600 px-1 text-center text-xs leading-5 font-semibold text-white ${className}`}
     >
       {n > 99 ? "99+" : n}
       {!quiet && <span className="sr-only"> waiting</span>}

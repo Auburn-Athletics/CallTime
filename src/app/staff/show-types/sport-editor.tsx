@@ -42,11 +42,11 @@ export function SportEditor({
       </label>
       <fieldset>
         <legend className="label">Positions a game needs</legend>
-        <ul className="grid max-h-80 gap-1.5 overflow-y-auto sm:grid-cols-2">
+        <ul className="grid max-h-80 gap-2 overflow-y-auto sm:grid-cols-2">
           {listed.map((p) => (
             <li
               key={p.id}
-              className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-1.5 text-sm ${on.has(p.id) ? "border-brand bg-brand-light" : "border-slate-200 text-slate-500"}`}
+              className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm ${on.has(p.id) ? "border-brand bg-brand-light" : "border-slate-200 text-slate-500"}`}
             >
               <label className="flex flex-1 cursor-pointer items-center gap-2">
                 <input
