@@ -9,6 +9,11 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-12-27",
+    for: "admin",
+    text: "New Reports tab Graduation Planner: pick a graduation term to see which students graduate and how many people are trained in each of their positions before and after they leave.",
+  },
+  {
     date: "2026-12-23",
     for: "all",
     text: "Bigger buttons on phones: Swap Shift, Shift Details, Running Late, Forgot to Clock Out, Search, Notifications and the tip buttons are now at least 44 pixels tall, so they are easier to tap.",
