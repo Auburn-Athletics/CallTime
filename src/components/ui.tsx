@@ -40,8 +40,18 @@ export function ShiftTag({
 export type TallyTone = "live" | "ready" | "wait" | "off";
 
 /** A status light: red live or late, green confirmed or ready, amber waiting on someone, gray off. */
-export function Tally({ tone, children, className = "" }: { tone: TallyTone; children: React.ReactNode; className?: string }) {
-  return <span className={`tally tally-${tone} ${className}`}>{children}</span>;
+export function Tally({
+  tone,
+  children,
+  className = "",
+  pill = false,
+}: {
+  tone: TallyTone;
+  children: React.ReactNode;
+  className?: string;
+  pill?: boolean;
+}) {
+  return <span className={`tally tally-${tone} ${pill ? "tally-pill" : ""} ${className}`}>{children}</span>;
 }
 
 /** A page's title and buttons. "sticky" keeps it at the top of the screen while the page scrolls. */
