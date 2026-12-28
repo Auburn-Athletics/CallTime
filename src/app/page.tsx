@@ -37,7 +37,7 @@ import { slackFeeds } from "@/lib/slack";
 import { loadForecast, weatherAt } from "@/lib/weather";
 import { dashboardDepartment, gameDayContact, getBranding, weatherEnabled } from "@/lib/settings";
 import { features } from "@/lib/features";
-import { Avatar, Empty, PageHeader, SectionTitle, ShowTypeChip } from "@/components/ui";
+import { Avatar, Empty, PageHeader, SectionTitle, ShowTypeChip, Tally } from "@/components/ui";
 import { showColor } from "@/lib/show-colors";
 import { NO_POSITION_COLOR, positionColors } from "@/lib/position-colors";
 import {
@@ -882,7 +882,9 @@ async function EmployeeHome({
                     {formatDay(s.startsAt)}
                     {/* A released shift says so on its card (Dec 1 list, Jake). */}
                     {s.releasedAt && (
-                      <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">Released</span>
+                      <Tally tone="wait" pill className="ml-2">
+                        Released
+                      </Tally>
                     )}
                   </p>
                   <p className="font-medium">{s.title}</p>

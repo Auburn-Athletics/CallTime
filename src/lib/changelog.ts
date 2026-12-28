@@ -26,6 +26,11 @@ export const CHANGES: Change[] = [
   {
     date: "2026-12-27",
     for: "all",
+    text: "Status chips now match: Approved, Period to Send, Still Open, Released, Thin, Disabled, No-show and Late each show a colored light and a word inside the same rounded tag, so the color is never the only clue.",
+  },
+  {
+    date: "2026-12-27",
+    for: "all",
     text: "Every page now follows one design spec: the same spacing, text sizes, corners, button heights and page titles. On phones every button and field is at least 44 pixels tall, and the Profile sections use the same switcher as the other tabs.",
   },
   {

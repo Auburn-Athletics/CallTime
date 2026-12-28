@@ -1,6 +1,6 @@
 import { ListSort } from "@/components/list-sort";
 import Link from "next/link";
-import { Avatar, Empty } from "@/components/ui";
+import { Avatar, Empty, Tally } from "@/components/ui";
 import { attendanceByPerson, type AttendanceItem } from "@/lib/data";
 import { formatShortDay, formatTime } from "@/lib/time";
 import { rules } from "@/lib/rules";
@@ -69,8 +69,16 @@ export async function Attendance({ from, end }: { from: string; end: string }) {
                   {r.lastName}, {r.firstName}
                 </Link>
                 <span className="flex flex-wrap gap-2 text-sm font-semibold time">
-                  {r.noShow > 0 && <span className="rounded-full bg-red-50 px-2 py-0.5 text-red-800 ring-1 ring-red-200">{r.noShow} no-show</span>}
-                  {r.late > 0 && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-800 ring-1 ring-amber-200">{r.late} late</span>}
+                  {r.noShow > 0 && (
+                    <Tally tone="live" pill>
+                      {r.noShow} no-show
+                    </Tally>
+                  )}
+                  {r.late > 0 && (
+                    <Tally tone="wait" pill>
+                      {r.late} late
+                    </Tally>
+                  )}
                   {r.excused > 0 && (
                     <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-700 ring-1 ring-slate-200">{r.excused} excused</span>
                   )}

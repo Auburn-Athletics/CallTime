@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Empty, PageHeader } from "@/components/ui";
+import { Empty, PageHeader, Tally } from "@/components/ui";
 import { BENCH_GAMES, THIN_BELOW, benchDepth } from "@/lib/bench-depth";
 import { isAdmin, requirePage } from "@/lib/permissions";
 import { formatShortDay, today } from "@/lib/time";
@@ -54,7 +54,9 @@ export default async function BenchDepthPage() {
                     <td className="px-4 py-2">
                       <span className="font-medium">{r.name}</span>
                       {r.thin && (
-                        <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800 ring-1 ring-amber-200">Thin</span>
+                        <Tally tone="wait" pill className="ml-2">
+                          Thin
+                        </Tally>
                       )}
                       <span className="block text-xs text-slate-500">{r.trained.map((p) => p.name).join(", ") || "No one trained yet"}</span>
                       {r.suggestions.length > 0 && (

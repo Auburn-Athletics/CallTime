@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { typeLabel } from "@/lib/employee-types";
 import { Fragment } from "react";
-import { Empty } from "@/components/ui";
+import { Empty, Tally } from "@/components/ui";
 import { money } from "@/lib/money";
 import { requirePagePower } from "@/lib/permissions";
 import { payPeriodStart } from "@/lib/settings";
@@ -97,9 +97,13 @@ export default async function PayPeriodPage({ searchParams }: { searchParams: Pr
           ›
         </Link>
         {from === toSend ? (
-          <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800 ring-1 ring-emerald-200">Period to Send</span>
+          <Tally tone="ready" pill>
+            Period to Send
+          </Tally>
         ) : from === current ? (
-          <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-amber-200">Still Open</span>
+          <Tally tone="wait" pill>
+            Still Open
+          </Tally>
         ) : null}
         {from !== toSend && (
           <Link href={`/payroll/pay-period?start=${toSend}`} className="text-sm text-brand hover:underline">

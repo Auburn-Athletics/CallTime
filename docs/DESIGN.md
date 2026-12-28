@@ -84,7 +84,8 @@ The event pass keeps its own shape: it is modeled on the printed credential.
 
 - Department color for the main actions, burnt orange accent `#bb4e00`, tally colors for status, the colored tab icons.
 - WCAG 2.2 AA in light and dark: 4.5:1 for text, 3:1 for large text and control edges.
-- Color never carries meaning alone: status has a word beside the light.
+- Color never carries meaning alone: status has a word beside the light. Use `Tally` (add `pill` for a chip in a table or heading) instead of a hand-made colored span.
+- One accent, one job: burnt orange (`btn-cta`) marks the single main action of a region (a student's Clock In, Pick Up, Request Shift). The department color carries navigation and bars; tally colors carry status only. Do not use one color for two of these jobs on the same screen.
 - People's own Text Size, High Contrast, Reduced Motion and Dark Mode choices are honored.
 
 ## Checking a change
@@ -92,3 +93,22 @@ The event pass keeps its own shape: it is modeled on the printed credential.
 1. No class from the "not used" list.
 2. Look at it at 390px and 1280px, light and dark.
 3. `npm run test:screens` (axe runs on every screen).
+
+## Do and Don't
+
+Short rules that keep new screens from drifting. Each came from a real review of CallTime or from the reference design systems on styles.refero.design.
+
+Do
+- Give one primary button per area. Everything else is secondary or a link.
+- Use `Tally` for every status (Approved, Released, Late, Disabled). A word and a light together.
+- Use the spacing, type and corner tables above. Check at 390px and 1280px, light and dark.
+- Left-align body text, with lines no wider than reading width (`max-w-3xl`).
+- Give a blank list one sentence and one action ("No shifts this week" and a button to Availability).
+
+Don't
+- Don't use orange for body links or decoration, only for a main action.
+- Don't mix corner sizes inside one group of controls (all buttons 8, all cards 16, all tags 4).
+- Don't stack a shadow on top of a border on the same card. Pick one.
+- Don't make a status chip out of a plain colored `span`. Use `Tally`.
+- Don't center body paragraphs. Page titles and empty states may be centered.
+- Don't add a fourth accent color. Department color, burnt orange and the tally colors are the whole set.

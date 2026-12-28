@@ -697,6 +697,17 @@ body:has(form[aria-busy="true"])::before {
 .tally-off {
   --tally: #94a3b8;
 }
+/* Pill form (design pass, Jake 2026-12-27): the same light and word inside a tinted capsule, so a status chip is never color alone. */
+.tally-pill {
+  padding: 4px 8px;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  background: color-mix(in srgb, var(--tally, #94a3b8) 10%, var(--color-white));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tally, #94a3b8) 35%, transparent);
+  &::before {
+    box-shadow: none;
+  }
+}
 /* On the dark panels the label reads white. */
 .gameday .tally,
 .scoreboard .tally {

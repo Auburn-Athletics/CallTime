@@ -2,7 +2,7 @@ import Link from "next/link";
 import { and, eq, gte, inArray, lt, or } from "drizzle-orm";
 import { getDb } from "@/db";
 import { events, shifts } from "@/db/schema";
-import { Avatar, Empty, PageHeader } from "@/components/ui";
+import { Avatar, Empty, PageHeader, Tally } from "@/components/ui";
 import { inDepartment } from "@/lib/department";
 import { attendanceByPerson } from "@/lib/data";
 import { features } from "@/lib/features";
@@ -81,7 +81,14 @@ export default async function CrewAttendancePage() {
                     </span>
                     <span className="flex flex-wrap gap-2 text-sm font-semibold time">
                       {r.noShow > 0 && (
-                        <span className="rounded-full bg-red-50 px-2 py-0.5 text-red-800 ring-1 ring-red-200">{r.noShow} no-show</span>
+                        <Tally tone="live" pill>
+                          {r.noShow} no-show
+                        </Tally>
+                      )}
+                      {r.late > 0 && (
+                        <Tally tone="wait" pill>
+                          {r.late} late
+                        </Tally>
                       )}
                       {r.late > 0 && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-800 ring-1 ring-amber-200">{r.late} late</span>}
                       {r.excused > 0 && (

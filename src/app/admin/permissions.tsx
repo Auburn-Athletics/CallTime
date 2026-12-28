@@ -1,7 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useState } from "react";
-import { Avatar } from "@/components/ui";
+import { Avatar, Tally } from "@/components/ui";
 import { showColor } from "@/lib/show-colors";
 import type { Role } from "@/db/schema";
 import type { CustomRole } from "@/lib/role-powers";
@@ -136,7 +136,11 @@ export function PermissionsList({
                   </span>
                 )}
               </span>
-              {!p.active && <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700">Disabled</span>}
+              {!p.active && (
+                <Tally tone="off" pill>
+                  Disabled
+                </Tally>
+              )}
               <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${BADGE[p.role]}`}>{roleLabel(roleValue(p, roles), roles)}</span>
               <svg
                 viewBox="0 0 20 20"

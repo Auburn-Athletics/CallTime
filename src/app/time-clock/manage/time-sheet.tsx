@@ -9,7 +9,7 @@ import type { Punch } from "@/lib/data";
 import { dateLocale, formatTime } from "@/lib/time";
 import { workedMinutes } from "@/lib/clock";
 import { hoursMinutesText } from "@/lib/duration";
-import { CheckIcon } from "@/components/ui";
+import { Tally } from "@/components/ui";
 import { toast } from "@/components/toaster";
 
 const toDate = (local: string) => new Date(`${local.replace(" ", "T")}Z`);
@@ -166,9 +166,9 @@ export function TimeSheet({ punches }: { punches: Punch[] }) {
                         {p.approvedAt ? (
                           <PunchForm action={unapprovePunch} className="inline-flex flex-wrap items-center justify-end gap-2">
                             <input type="hidden" name="punchId" value={p.id} />
-                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800 ring-1 ring-emerald-200 ring-inset">
-                              <CheckIcon className="h-3.5 w-3.5" /> Approved
-                            </span>
+                            <Tally tone="ready" pill>
+                              Approved
+                            </Tally>
                             <button className="text-xs text-slate-500 hover:underline">Undo</button>
                           </PunchForm>
                         ) : (
