@@ -90,6 +90,7 @@ export default async function CrewAttendancePage() {
                           {r.late} late
                         </Tally>
                       )}
+                      {r.late > 0 && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-800 ring-1 ring-amber-200">{r.late} late</span>}
                       {r.excused > 0 && (
                         <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-700 ring-1 ring-slate-200">{r.excused} excused</span>
                       )}

@@ -9,6 +9,26 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-12-28",
+    for: "admin",
+    text: "Approving a new profile now shows a confirmation and stays on the profile.",
+  },
+  {
+    date: "2026-12-28",
+    for: "all",
+    text: "The Day view of the schedule says Day Total instead of Week Total. A shift release no longer shows the same message twice. The Dashboard weather card shows the low on its own when the day's high has already passed. The leave date picker no longer jumps to a past year when you choose an earlier month.",
+  },
+  {
+    date: "2026-12-27",
+    for: "admin",
+    text: "New Reports tab Graduation Planner: pick a graduation term to see which students graduate and how many people are trained in each of their positions before and after they leave.",
+  },
+  {
+    date: "2026-12-27",
+    for: "all",
+    text: "Every page now follows one design spec: the same spacing, text sizes, corners, button heights and page titles. On phones every button and field is at least 44 pixels tall, and the Profile sections use the same switcher as the other tabs.",
+  },
+  {
     date: "2026-12-27",
     for: "all",
     text: "Status chips now match: Approved, Period to Send, Still Open, Released, Thin, Disabled, No-show and Late each show a colored light and a word inside the same rounded tag, so the color is never the only clue.",

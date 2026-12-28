@@ -6,6 +6,7 @@ import { typeLabel } from "@/lib/employee-types";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
+import { ToastForm } from "@/components/toast-form";
 import { addUnavailable, approvePerson, deletePerson, rejectPerson, removeUnavailable, resetScheduleLink, setPersonActive } from "@/app/actions";
 import { deleteMessage, TrashIcon } from "@/components/delete-person";
 import { ActivityList } from "@/components/activity-list";
@@ -192,10 +193,10 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
             Pick their show types and positions below and save, then approve them to make them schedulable.
           </p>
           <div className="mt-3 flex gap-2">
-            <form action={approvePerson}>
+            <ToastForm action={approvePerson} message={`Approved ${person.name}. They can sign in and be scheduled.`}>
               <input type="hidden" name="id" value={person.id} />
               <button className="btn-primary">Approve</button>
-            </form>
+            </ToastForm>
             <form action={rejectPerson}>
               <input type="hidden" name="id" value={person.id} />
               <ConfirmButton message={`Delete ${person.name}'s profile?`} className="btn-danger">

@@ -3,10 +3,11 @@ import { typeLabel } from "@/lib/employee-types";
 import { features } from "@/lib/features";
 import Link from "next/link";
 import { Empty, PageHeader, SegmentTabs, ShowTypeChip } from "@/components/ui";
-import { hoursReport, listEvents, listPeople, listShowTypes } from "@/lib/data";
+import { hoursReport, listEvents, listPeople, listPositions, listShowTypes } from "@/lib/data";
 import { eventCosts } from "@/lib/data/event-costs";
 import { money } from "@/lib/money";
 import { graduationTerm } from "@/lib/people";
+import { graduationPlan } from "@/lib/graduation-plan";
 import { isTrainingType } from "@/lib/positions";
 import { showColor } from "@/lib/show-colors";
 import { addDays, dateLocale, formatHours, formatDay, formatShortDay, hoursBetween, toDate, today, weekStart } from "@/lib/time";
@@ -30,6 +31,7 @@ const REPORTS = [
   { id: "hours", label: "Hours by Person" },
   { id: "coverage", label: "Event Coverage" },
   { id: "graduation", label: "Shifts by Graduation" },
+  { id: "gradplan", label: "Graduation Planner" },
   { id: "trainings", label: "Trainings" },
   { id: "late", label: "Late Availability" },
   { id: "releases", label: "Released Shifts" },
@@ -81,6 +83,7 @@ export default async function ReportsPage({
     sort?: string;
     dir?: string;
     month?: string;
+    term?: string;
   }>;
 }) {
   await requirePagePower("payroll");
@@ -124,7 +127,7 @@ export default async function ReportsPage({
     return `/reports?${q}`;
   };
   const reportLinks = reports.map((r) => ({
-    href: r.id === "releases" ? `/reports?report=${r.id}` : link({ report: r.id }),
+    href: r.id === "releases" || r.id === "gradplan" ? `/reports?report=${r.id}` : link({ report: r.id }),
     label: r.label,
     on: r.id === report,
   }));
@@ -136,12 +139,15 @@ export default async function ReportsPage({
         ? toDate(from).toLocaleString(dateLocale(), { month: "long", year: "numeric", timeZone: "UTC" })
         : `${formatShortDay(`${from} 00:00:00`)} – ${formatShortDay(`${to} 00:00:00`)}`;
 
-  const [{ totals: unsorted }, allEvents, showTypes, roster] = await Promise.all([
+  const [{ totals: unsorted }, allEvents, showTypes, roster, planPositions] = await Promise.all([
     hoursReport(from, end, report === "graduation" ? showId : null),
     listEvents(from, end),
     listShowTypes(),
-    report === "graduation" ? listPeople({ includeInactive: true }) : [],
+    report === "graduation" ? listPeople({ includeInactive: true }) : report === "gradplan" ? listPeople() : [],
+    report === "gradplan" ? listPositions() : [],
   ]);
+  // Graduation Planner (Jake, 2026-12-27): who graduates in a term and which positions they are trained in.
+  const plan = report === "gradplan" ? graduationPlan(roster, planPositions, search.term) : null;
   // Late Availability shows one month at a time, against that month's due date from Admin settings.
   const dueDates = report === "late" ? await availabilityDueDates() : {};
   const dueMonth = search.month && dueDates[search.month] ? search.month : defaultDueMonth(dueDates, today());
@@ -257,7 +263,7 @@ export default async function ReportsPage({
         </div>
       )}
 
-      {!spanned && report !== "late" && report !== "releases" && report !== "seasons" && (
+      {!spanned && report !== "late" && report !== "releases" && report !== "seasons" && report !== "gradplan" && (
         <form className="mb-6 flex flex-wrap items-end gap-2">
           <input type="hidden" name="report" value={report} />
           {report === "coverage" && <input type="hidden" name="span" value="timeline" />}
@@ -509,6 +515,95 @@ export default async function ReportsPage({
           <p className="border-t border-slate-100 p-4 text-xs text-slate-500">
             Filled shifts in the range{showId ? " for this show type" : ""}, by each person&apos;s expected graduation. TES and full-time staff
             without a date count as TES and Full-time; anyone else without one counts as Blank.
+          </p>
+        </section>
+      )}
+
+      {report === "gradplan" && plan && (
+        <section className="card">
+          <div className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-100 p-4">
+            <div>
+              <h2 className="font-semibold">Graduation Planner</h2>
+              <p className="text-sm text-slate-500">
+                {plan.term
+                  ? `${plan.graduates.length} ${plan.graduates.length === 1 ? "student graduates" : "students graduate"} in ${graduationTerm(plan.term)}`
+                  : "No graduation terms yet"}
+              </p>
+            </div>
+            {plan.terms.length > 0 && (
+              <form className="flex items-end gap-2">
+                <input type="hidden" name="report" value="gradplan" />
+                <label>
+                  <span className="label">Graduation Term</span>
+                  <select name="term" defaultValue={plan.term ?? ""} className="input">
+                    {plan.terms.map((t) => (
+                      <option key={t} value={t}>
+                        {graduationTerm(t)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button className="btn-secondary">Update</button>
+              </form>
+            )}
+          </div>
+          {plan.term ? (
+            <>
+              <div className="relative overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-slate-50 text-left text-xs font-medium text-slate-500">
+                    <tr>
+                      <th className="px-4 py-2">Position</th>
+                      <th className="px-4 py-2 text-right">Trained Now</th>
+                      <th className="px-4 py-2 text-right">Graduating</th>
+                      <th className="px-4 py-2 text-right">Left After</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {plan.rows.map((r) => (
+                      <tr key={r.positionId} className="align-top">
+                        <td className="px-4 py-2">
+                          <span className="font-medium">{r.position}</span>
+                          <span className="block text-xs text-slate-500">{r.leaving.join(", ")}</span>
+                        </td>
+                        <td className="px-4 py-2 text-right time">{r.trainedNow}</td>
+                        <td className="px-4 py-2 text-right time">{r.leaving.length}</td>
+                        <td className="px-4 py-2 text-right font-medium time">{r.trainedAfter}</td>
+                      </tr>
+                    ))}
+                    {!plan.rows.length && (
+                      <tr>
+                        <td colSpan={4} className="px-4 py-3 text-slate-500">
+                          No one graduating this term is trained in a position.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+              <div className="border-t border-slate-100 p-4">
+                <h3 className="mb-2 text-sm font-semibold">Who Graduates</h3>
+                <ul className="space-y-1 text-sm">
+                  {plan.graduates.map((g) => (
+                    <li key={g.id}>
+                      <Link href={`/staff/${g.id}`} className="font-medium hover:underline">
+                        {g.name}
+                      </Link>
+                      <span className="text-slate-500"> · {g.positions.length ? g.positions.join(", ") : "No positions yet"}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </>
+          ) : (
+            <div className="p-4">
+              <Empty>No active student has an expected graduation date.</Empty>
+            </div>
+          )}
+          <p className="border-t border-slate-100 p-4 text-xs text-slate-500">
+            Counts active students by expected graduation term and everyone trained in each position, before and after those students leave.
+            {plan.noDate > 0 &&
+              ` ${plan.noDate} active ${plan.noDate === 1 ? "student has" : "students have"} no graduation date and ${plan.noDate === 1 ? "isn't" : "aren't"} counted.`}
           </p>
         </section>
       )}

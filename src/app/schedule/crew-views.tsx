@@ -292,7 +292,7 @@ export function PositionView({
         })}
         <RowLabel>
           <div className="min-w-0">
-            <p className="font-semibold">Week total</p>
+            <p className="font-semibold">{days.length === 1 ? "Day Total" : "Week Total"}</p>
             <PositionTotals
               hours={weekHours}
               people={new Set(placed.map((p) => p.shift.personId).filter(Boolean)).size}
