@@ -2,8 +2,10 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { form, seedDepartment, signInAs } from "./harness";
 
 let d: Awaited<ReturnType<typeof seedDepartment>>;
+let time: typeof import("@/lib/time");
 beforeAll(async () => {
   d = await seedDepartment();
+  time = await import("@/lib/time");
 });
 
 // Walkthrough build (Dec 21): Forgot to Clock Out requests.
@@ -12,11 +14,8 @@ const punch = async (personId: number, clockIn: string, clockOut: string | null)
   const [p] = await d.db.insert(d.s.timePunches).values({ personId, clockIn, clockOut }).returning();
   return p;
 };
-const ago = (days: number, time: string) => {
-  const t = new Date();
-  t.setUTCDate(t.getUTCDate() - days);
-  return `${t.toISOString().slice(0, 10)} ${time}`;
-};
+// Days are counted in department time, like the app does. Counting in UTC put "yesterday evening" in the future after about 6 PM Central.
+const ago = (days: number, at: string) => `${time.addDays(time.today(), -days)} ${at}`;
 
 describe("Forgot to Clock Out", () => {
   it("an employee asks, and nothing changes until an administrator approves", async () => {

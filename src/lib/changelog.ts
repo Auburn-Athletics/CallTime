@@ -19,6 +19,16 @@ export const CHANGES: Change[] = [
     text: "The Day view of the schedule says Day Total instead of Week Total. A shift release no longer shows the same message twice. The Dashboard weather card shows the low on its own when the day's high has already passed. The leave date picker no longer jumps to a past year when you choose an earlier month.",
   },
   {
+    date: "2026-12-27",
+    for: "admin",
+    text: "New Reports tab Graduation Planner: pick a graduation term to see which students graduate and how many people are trained in each of their positions before and after they leave.",
+  },
+  {
+    date: "2026-12-27",
+    for: "scheduler",
+    text: "New Bench Depth page under Staff. For each position it shows how many people are trained and who they are, flags positions with fewer than 5 as Thin with people who could cross-train, and counts who is free for each of the next 5 games. It is a reference, not a way to crew a game.",
+  },
+  {
     date: "2026-12-23",
     for: "all",
     text: "Bigger buttons on phones: Swap Shift, Shift Details, Running Late, Forgot to Clock Out, Search, Notifications and the tip buttons are now at least 44 pixels tall, so they are easier to tap.",
