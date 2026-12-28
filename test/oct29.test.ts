@@ -53,6 +53,9 @@ describe("delete all inactive", () => {
   it("deletes only inactive people, never the administrator, and opens their upcoming shifts", async () => {
     const { eq, inArray } = await import("drizzle-orm");
     const { deletePeople } = await import("@/app/actions");
+    // "Upcoming" has to stay upcoming whenever this runs, so the shift is 30 days out (it was a fixed December date that went by).
+    const { addDays, today } = await import("@/lib/time");
+    const soon = addDays(today(), 30);
     await d.db
       .update(d.s.people)
       .set({ active: false })
@@ -64,8 +67,8 @@ describe("delete all inactive", () => {
         positionId: d.camera.id,
         personId: d.ben.id,
         status: "confirmed",
-        startsAt: "2026-12-26 17:00:00",
-        endsAt: "2026-12-26 21:00:00",
+        startsAt: `${soon} 17:00:00`,
+        endsAt: `${soon} 21:00:00`,
       })
       .returning();
 
