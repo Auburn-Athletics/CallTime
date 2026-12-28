@@ -543,7 +543,11 @@ async function GameDayWeather(day: string) {
           <div className="min-w-0">
             <p className="text-sm time">
               {d.high != null && <span className="text-2xl font-semibold">{d.high}°</span>}
-              {d.low != null && <span className="text-slate-500"> / {d.low}°</span>}
+              {d.low != null && (
+                <span className={d.high != null ? "text-slate-500" : "text-2xl font-semibold"}>
+                  {d.high != null ? ` / ${d.low}°` : `Low ${d.low}°`}
+                </span>
+              )}
             </p>
             <p className="text-sm text-slate-600">{d.forecast}</p>
             {d.rain != null && d.rain > 0 && <p className="text-sm text-sky-700">{d.rain}% chance of rain</p>}

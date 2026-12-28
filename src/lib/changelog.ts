@@ -9,6 +9,16 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
   {
+    date: "2026-12-28",
+    for: "admin",
+    text: "Approving a new profile now shows a confirmation and stays on the profile.",
+  },
+  {
+    date: "2026-12-28",
+    for: "all",
+    text: "The Day view of the schedule says Day Total instead of Week Total. A shift release no longer shows the same message twice. The Dashboard weather card shows the low on its own when the day's high has already passed. The leave date picker no longer jumps to a past year when you choose an earlier month.",
+  },
+  {
     date: "2026-12-23",
     for: "all",
     text: "Bigger buttons on phones: Swap Shift, Shift Details, Running Late, Forgot to Clock Out, Search, Notifications and the tip buttons are now at least 44 pixels tall, so they are easier to tap.",
