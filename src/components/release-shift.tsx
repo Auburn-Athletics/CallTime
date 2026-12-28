@@ -49,10 +49,6 @@ export function ReleaseShift({
     <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
       {state.error}
     </p>
-  ) : state?.ok ? (
-    <p className="mt-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">
-      {state.ok}
-    </p>
   ) : null;
 
   if (released)

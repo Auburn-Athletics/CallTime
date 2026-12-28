@@ -98,6 +98,17 @@ function LeaveCalendar({
     if (m > 11) setYear(year + 1);
   };
   const thisYear = Number(today.slice(0, 4));
+  // Months before the earliest allowed day are all in the past, so picking one means next year (Dec 28 walkthrough:
+  // January in December landed on January of this year, all grayed out).
+  const earliest = Number(min.slice(0, 4)) * 12 + Number(min.slice(5, 7)) - 1;
+  const pickMonth = (m: number) => {
+    setMonth(m);
+    if (year * 12 + m < earliest) setYear(year + 1);
+  };
+  const pickYear = (y: number) => {
+    setYear(y);
+    if (y * 12 + month < earliest) setMonth(Math.min(11, earliest - y * 12));
+  };
   const last = end || start;
 
   return (
@@ -121,7 +132,7 @@ function LeaveCalendar({
         </button>
         <select
           value={month}
-          onChange={(e) => setMonth(Number(e.target.value))}
+          onChange={(e) => pickMonth(Number(e.target.value))}
           aria-label={`${name} month`}
           className="min-w-0 flex-1 rounded-md border-0 bg-transparent py-1 pl-1 text-sm font-semibold"
         >
@@ -133,7 +144,7 @@ function LeaveCalendar({
         </select>
         <select
           value={year}
-          onChange={(e) => setYear(Number(e.target.value))}
+          onChange={(e) => pickYear(Number(e.target.value))}
           aria-label={`${name} year`}
           className="rounded-md border-0 bg-transparent py-1 pl-1 text-sm font-semibold"
         >
