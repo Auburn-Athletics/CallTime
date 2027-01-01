@@ -33,11 +33,23 @@ export const ALLOWED_EXTENSIONS = Object.keys(DOCUMENT_KINDS);
 export function documentType(fileName: string, bytes: Uint8Array): { type: string } | { error: string } {
   const ext = /\.([a-z0-9]+)$/i.exec(fileName)?.[1]?.toLowerCase() ?? "";
   const kind = DOCUMENT_KINDS[ext];
-  if (!kind) return { error: "That kind of file can't be shared. Use a PDF, picture (PNG, JPG, WebP, GIF), Word, Excel, PowerPoint, text or CSV file." };
+  if (!kind)
+    return { error: "That kind of file can't be shared. Use a PDF, picture (PNG, JPG, WebP, GIF), Word, Excel, PowerPoint, text or CSV file." };
   if (kind.magic && !kind.magic(bytes)) return { error: `That file isn't really a .${ext} file. Save it again as .${ext} and upload that.` };
   // Text files mustn't be binary in disguise.
   if (kind.text && bytes.subarray(0, 8192).includes(0)) return { error: `That file isn't really a .${ext} file.` };
   return { type: kind.type };
+}
+
+/**
+ * Whether a file's first bytes really match a MIME type it claims to be (security review, 2027-01-01):
+ * profile pictures and certification proof files only checked the browser's word for their type, which
+ * a request built by hand can say is anything. A type this doesn't know (like HEIC photos) is let through
+ * unchecked, since only the kinds above have a magic check to run.
+ */
+export function looksLikeItsType(mimeType: string, bytes: Uint8Array): boolean {
+  const kind = Object.values(DOCUMENT_KINDS).find((k) => k.type === mimeType);
+  return !kind?.magic || kind.magic(bytes);
 }
 
 /** How a saved shared file is sent: its type, and whether it opens in the browser or downloads. */

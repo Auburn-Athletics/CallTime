@@ -18,20 +18,29 @@ beforeAll(async () => {
   const { db, s } = d;
   // A second department with its own administrator, Otto; Cal works in both.
   await db.insert(s.departments).values({ id: 2, name: "Hockey Productions" }).onConflictDoNothing();
-  [otto] = await db.insert(s.people).values({ firstName: "Otto", lastName: "Tester", email: "otto@example.edu", type: "full_time", role: "admin" }).returning();
+  [otto] = await db
+    .insert(s.people)
+    .values({ firstName: "Otto", lastName: "Tester", email: "otto@example.edu", type: "full_time", role: "admin" })
+    .returning();
   await db.delete(s.departmentMembers).where(eq(s.departmentMembers.personId, otto.id));
   await db.insert(s.departmentMembers).values({ departmentId: 2, personId: otto.id, role: "admin" });
   const [hockey] = await db.insert(s.showTypes).values({ name: "Hockey", color: "sky", departmentId: 2 }).returning();
   await db
     .insert(s.events)
-    .values({ title: "Rink Night", showTypeId: hockey.id, callTime: "2030-01-10 17:00:00", startsAt: "2030-01-10 18:00:00", endsAt: "2030-01-10 21:00:00" });
+    .values({
+      title: "Rink Night",
+      showTypeId: hockey.id,
+      callTime: "2030-01-10 17:00:00",
+      startsAt: "2030-01-10 18:00:00",
+      endsAt: "2030-01-10 21:00:00",
+    });
   await signInAs(d.admin.id);
 });
 
 describe("CSV exports", () => {
   it("quotes per RFC 4180 and keeps formulas as text, but leaves numbers alone", async () => {
     const { csvCell, csvRow, csvText } = await import("@/lib/csv");
-    expect(csvCell("=HYPERLINK(\"x\")")).toBe(`"'=HYPERLINK(""x"")"`);
+    expect(csvCell('=HYPERLINK("x")')).toBe(`"'=HYPERLINK(""x"")"`);
     for (const bad of ["+1", "-cmd", "@SUM(A1)", "\tx", "\rx"]) expect(csvCell(bad).replace(/^"|"$/g, "").startsWith("'")).toBe(true);
     expect(csvCell(-12.5)).toBe("-12.5");
     expect(csvCell("-12.50")).toBe("-12.50");
@@ -85,19 +94,45 @@ describe("deleting people", () => {
     await db.insert(s.unavailability).values({ personId: gone.id, day: "2030-01-02" });
     const [ev] = await db
       .insert(s.events)
-      .values({ title: "Old Game", showTypeId: d.show.id, callTime: "2020-01-01 17:00:00", startsAt: "2020-01-01 18:00:00", endsAt: "2020-01-01 21:00:00" })
+      .values({
+        title: "Old Game",
+        showTypeId: d.show.id,
+        callTime: "2020-01-01 17:00:00",
+        startsAt: "2020-01-01 18:00:00",
+        endsAt: "2020-01-01 21:00:00",
+      })
       .returning();
     const [future] = await db
       .insert(s.events)
-      .values({ title: "New Game", showTypeId: d.show.id, callTime: "2031-01-01 17:00:00", startsAt: "2031-01-01 18:00:00", endsAt: "2031-01-01 21:00:00" })
+      .values({
+        title: "New Game",
+        showTypeId: d.show.id,
+        callTime: "2031-01-01 17:00:00",
+        startsAt: "2031-01-01 18:00:00",
+        endsAt: "2031-01-01 21:00:00",
+      })
       .returning();
     const [past] = await db
       .insert(s.shifts)
-      .values({ eventId: ev.id, positionId: d.camera.id, personId: gone.id, status: "confirmed", startsAt: "2020-01-01 17:00:00", endsAt: "2020-01-01 21:00:00" })
+      .values({
+        eventId: ev.id,
+        positionId: d.camera.id,
+        personId: gone.id,
+        status: "confirmed",
+        startsAt: "2020-01-01 17:00:00",
+        endsAt: "2020-01-01 21:00:00",
+      })
       .returning();
     const [later] = await db
       .insert(s.shifts)
-      .values({ eventId: future.id, positionId: d.camera.id, personId: gone.id, status: "confirmed", startsAt: "2031-01-01 17:00:00", endsAt: "2031-01-01 21:00:00" })
+      .values({
+        eventId: future.id,
+        positionId: d.camera.id,
+        personId: gone.id,
+        status: "confirmed",
+        startsAt: "2031-01-01 17:00:00",
+        endsAt: "2031-01-01 21:00:00",
+      })
       .returning();
 
     await signInAs(d.admin.id);
@@ -123,22 +158,32 @@ describe("deleting people", () => {
     expect(o).toMatchObject({ removedAt: null, email: "otto@example.edu" });
     const [c] = await db.select().from(s.people).where(eq(s.people.id, d.cal.id));
     expect(c).toMatchObject({ removedAt: null, email: "cal@example.edu" });
-    expect(await db.select().from(s.departmentMembers).where(and(eq(s.departmentMembers.personId, d.cal.id), eq(s.departmentMembers.departmentId, 1)))).toHaveLength(0);
+    expect(
+      await db
+        .select()
+        .from(s.departmentMembers)
+        .where(and(eq(s.departmentMembers.personId, d.cal.id), eq(s.departmentMembers.departmentId, 1))),
+    ).toHaveLength(0);
     const [b] = await db.select().from(s.people).where(eq(s.people.id, d.ben.id));
     expect(b.removedAt).not.toBeNull();
     expect(b.email).toBeNull();
     // Put the department back for the tests below.
-    await db
-      .update(s.people)
-      .set({ removedAt: null, active: true, email: "ben@example.edu" })
-      .where(eq(s.people.id, d.ben.id));
+    await db.update(s.people).set({ removedAt: null, active: true, email: "ben@example.edu" }).where(eq(s.people.id, d.ben.id));
     for (const p of [d.ann, d.sched]) await db.update(s.people).set({ removedAt: null, active: true }).where(eq(s.people.id, p.id));
   });
 });
 
 describe("birthdays", () => {
   const profile = (extra: Record<string, string>) =>
-    form({ firstName: "Ann", lastName: "Tester", email: "ann@example.edu", type: "student", bannerId: "903123456", graduationMonth: "2028-05", ...extra });
+    form({
+      firstName: "Ann",
+      lastName: "Tester",
+      email: "ann@example.edu",
+      type: "student",
+      bannerId: "903123456",
+      graduationMonth: "2028-05",
+      ...extra,
+    });
 
   it("keeps only the month and day, and shows coworkers only opted-in birthdays", async () => {
     const { db, s } = d;
@@ -168,7 +213,21 @@ describe("birthdays", () => {
     expect((await wishHappyBirthday({ id: d.ben.id, firstName: "Ben", name: "Ben Tester" }, d.ann.id)).ok).toBeTruthy();
     // An administrator editing the profile can't turn it on or off for them.
     await signInAs(d.admin.id);
-    await redirectOf(actions.updatePerson(form({ id: d.ann.id, firstName: "Ann", lastName: "Tester", email: "ann@example.edu", type: "student", bannerId: "903123456", graduationMonth: "2028-05", birthdayMonth: "", birthdayDay: "" })));
+    await redirectOf(
+      actions.updatePerson(
+        form({
+          id: d.ann.id,
+          firstName: "Ann",
+          lastName: "Tester",
+          email: "ann@example.edu",
+          type: "student",
+          bannerId: "903123456",
+          graduationMonth: "2028-05",
+          birthdayMonth: "",
+          birthdayDay: "",
+        }),
+      ),
+    );
     [ann] = await db.select().from(s.people).where(eq(s.people.id, d.ann.id));
     expect(ann.showBirthday).toBe(true);
     expect(ann.birthday).toBeNull();
@@ -252,9 +311,13 @@ describe("app emails", () => {
 describe("calendar feed", () => {
   it("escapes semicolons, commas, backslashes and line breaks", async () => {
     const { buildCalendar } = await import("@/lib/ical");
-    const ics = buildCalendar("x", [{ id: 1, title: "A;B", positionName: "C,D", startsAt: "2026-10-17 17:00:00", endsAt: "2026-10-17 18:00:00", venue: null, notes: "x\\y\rz" }], {
-      host: "h",
-    });
+    const ics = buildCalendar(
+      "x",
+      [{ id: 1, title: "A;B", positionName: "C,D", startsAt: "2026-10-17 17:00:00", endsAt: "2026-10-17 18:00:00", venue: null, notes: "x\\y\rz" }],
+      {
+        host: "h",
+      },
+    );
     expect(ics).toContain("SUMMARY:A\\;B · C\\,D");
     expect(ics).toContain("DESCRIPTION:x\\\\y\\nz");
   });
@@ -289,6 +352,32 @@ describe("shared file uploads", () => {
     await actions.uploadDocument(real);
     const [doc] = await d.db.select().from(d.s.documents).where(eq(d.s.documents.title, "Logo"));
     expect(doc.contentType).toBe("image/png");
+  });
+
+  // Security review (2027-01-01): profile pictures and certification proof files used to check only the
+  // browser's word for their type, not their bytes, unlike uploadDocument above.
+  it("checks profile pictures and certification proof files the same way", async () => {
+    await signInAs(d.ann.id);
+    const fakePhoto = form({
+      firstName: "Ann",
+      lastName: "Tester",
+      email: "ann@example.edu",
+      type: "student",
+      bannerId: "123456789",
+      graduationMonth: "2028-05",
+    });
+    fakePhoto.set("photo", new File(["<html><script>alert(1)</script>"], "me.png", { type: "image/png" }));
+    await expect(actions.updateMyProfile(fakePhoto)).rejects.toThrow(/doesn't look like/);
+
+    const certActions = await import("@/app/staff/certifications/actions");
+    await signInAs(d.admin.id);
+    const [cert] = await d.db.insert(d.s.certifications).values({ name: "Upload Type Check", createdAt: "2030-01-01 00:00:00" }).returning();
+    const fakeCert = form({ personId: d.ann.id, certificationId: cert.id });
+    fakeCert.set("proof", new File(["<html><script>alert(1)</script>"], "card.pdf", { type: "application/pdf" }));
+    expect(await certActions.savePersonCert(null, fakeCert)).toHaveProperty("error", expect.stringMatching(/doesn't look like/));
+    const realCert = form({ personId: d.ann.id, certificationId: cert.id });
+    realCert.set("proof", new File([png], "card.png", { type: "image/png" }));
+    expect(await certActions.savePersonCert(null, realCert)).toHaveProperty("ok");
   });
 });
 
@@ -377,7 +466,9 @@ describe("Export All Data", () => {
   it("an administrator can't change the role of someone in another department", async () => {
     await signInAs(d.admin.id);
     const admin = await adminActions();
-    await expect(admin.savePermissions(null, form({ personId: otto.id, role: "employee", active: "on" }))).rejects.toThrow(/isn't in this department/);
+    await expect(admin.savePermissions(null, form({ personId: otto.id, role: "employee", active: "on" }))).rejects.toThrow(
+      /isn't in this department/,
+    );
   });
 });
 
@@ -401,7 +492,10 @@ describe("unavailable days", () => {
       .insert(s.leaveRequests)
       .values({ personId: d.ann.id, startDay: "2030-04-01", endDay: "2030-04-01", status: "approved", createdAt: "2026-11-18 09:00:00" })
       .returning();
-    const [fromLeave] = await db.insert(s.unavailability).values({ personId: d.ann.id, day: "2030-04-01", reason: "Leave", leaveRequestId: leave.id }).returning();
+    const [fromLeave] = await db
+      .insert(s.unavailability)
+      .values({ personId: d.ann.id, day: "2030-04-01", reason: "Leave", leaveRequestId: leave.id })
+      .returning();
     await expect(actions.removeUnavailable(form({ id: fromLeave.id }))).rejects.toThrow(/approved leave/);
     await signInAs(d.admin.id);
     await expect(actions.removeUnavailable(form({ id: fromLeave.id }))).rejects.toThrow(/approved leave/);

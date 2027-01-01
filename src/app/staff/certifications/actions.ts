@@ -11,6 +11,7 @@ import { expiresFrom, lastsLabel, VALID_MONTHS } from "@/lib/cert-rules";
 import { isUniqueViolation } from "@/lib/db-errors";
 import { requireRole } from "@/lib/permissions";
 import { nowLocal } from "@/lib/time";
+import { looksLikeItsType } from "@/lib/uploads";
 
 type Result = { error?: string; ok?: string };
 
@@ -127,7 +128,11 @@ export async function savePersonCert(_prev: Result | null, form: FormData): Prom
   if (file instanceof File && file.size > 0) {
     if (file.size > MAX_PROOF_BYTES) return { error: "The photo or PDF must be under 5 MB." };
     if (!PROOF_TYPES.test(file.type)) return { error: "Add a photo (JPEG, PNG, HEIC) or a PDF." };
-    proof = { proofName: file.name.slice(0, 120), proofType: file.type, proof: new Uint8Array(await file.arrayBuffer()) };
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    // Security review (2027-01-01): check the bytes match the claimed type, same as Shared Files
+    // (src/lib/uploads.ts); this used to trust the browser's word for it alone.
+    if (!looksLikeItsType(file.type, bytes)) return { error: "That doesn't look like a real JPEG, PNG, or PDF file. Save it again and upload that." };
+    proof = { proofName: file.name.slice(0, 120), proofType: file.type, proof: bytes };
   } else if (form.get("removeProof") === "on") proof = { proofName: null, proofType: null, proof: null };
 
   const values = { earnedOn, expiresOn, note, updatedAt: nowLocal(), warnedAt: null, expiredNoticeAt: null, ...proof };
