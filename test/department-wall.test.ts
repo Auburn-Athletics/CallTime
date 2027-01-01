@@ -11,6 +11,8 @@ let rinkCamera: { id: number };
 let rinkGame: { id: number };
 let footballGame: { id: number };
 let otto: { id: number };
+let benCert: { id: number };
+let benAchievement: { id: number };
 
 beforeAll(async () => {
   d = await seedDepartment();
@@ -54,6 +56,24 @@ beforeAll(async () => {
   await db
     .insert(s.shifts)
     .values({ eventId: footballGame.id, positionId: d.camera.id, startsAt: "2030-01-11 17:00:00", endsAt: "2030-01-11 21:00:00" });
+  // Department 1 only: a certification proof file and an achievement, both belonging to Ben.
+  const [cert] = await db.insert(s.certifications).values({ name: "First Aid", createdAt: "2030-01-01 00:00:00" }).returning();
+  [benCert] = await db
+    .insert(s.personCertifications)
+    .values({
+      personId: d.ben.id,
+      certificationId: cert.id,
+      proofName: "card.pdf",
+      proofType: "application/pdf",
+      proof: Buffer.from("%PDF-1.4 fake"),
+      updatedAt: "2030-01-01 00:00:00",
+    })
+    .returning();
+  const [achievement] = await db.insert(s.achievements).values({ name: "Iron Crew", createdAt: "2030-01-01 00:00:00" }).returning();
+  [benAchievement] = await db
+    .insert(s.personAchievements)
+    .values({ achievementId: achievement.id, personId: d.ben.id, awardedAt: "2030-01-01 00:00:00" })
+    .returning();
 });
 
 describe("the department wall", () => {
@@ -131,5 +151,32 @@ describe("the department wall", () => {
     expect((await data.listLeave({ status: "pending" })).map((l) => l.personId)).toEqual([d.ann.id]);
     await signInAs(d.admin.id);
     expect((await data.listLeave({ status: "pending" })).map((l) => l.personId)).toEqual([d.ann.id]);
+  });
+
+  // Security review (2027-01-01): these three used to have no department check at all.
+  it("keeps department 2 out of department 1's certification proof files", async () => {
+    const { GET } = await import("@/app/staff/certifications/proof/[id]/route");
+    await signInAs(d.admin.id);
+    const mine = await GET(new Request("http://x"), { params: Promise.resolve({ id: String(benCert.id) }) });
+    expect(mine.status).toBe(200);
+    await signInAs(otto.id);
+    const theirs = await GET(new Request("http://x"), { params: Promise.resolve({ id: String(benCert.id) }) });
+    expect(theirs.status).toBe(404);
+  });
+
+  it("doesn't let department 2 give or take back department 1's achievements", async () => {
+    const achievements = await import("@/app/staff/achievements/actions");
+    await signInAs(otto.id);
+    // benAchievement's underlying achievement belongs to department 1; giving it from department 2 is refused.
+    const [row] = await d.db.select().from(d.s.personAchievements).where(eq(d.s.personAchievements.id, benAchievement.id));
+    await expect(achievements.giveAchievement(null, form({ achievementId: row.achievementId, personIds: [d.ben.id] }))).rejects.toThrow(
+      /another department/,
+    );
+    await expect(achievements.removeEarned(form({ id: benAchievement.id }))).rejects.toThrow(/another department/);
+    const { db, s } = d;
+    expect(await db.select().from(s.personAchievements).where(eq(s.personAchievements.id, benAchievement.id))).toHaveLength(1);
+    await signInAs(d.admin.id);
+    await achievements.removeEarned(form({ id: benAchievement.id }));
+    expect(await db.select().from(s.personAchievements).where(eq(s.personAchievements.id, benAchievement.id))).toHaveLength(0);
   });
 });

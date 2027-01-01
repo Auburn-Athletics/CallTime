@@ -30,6 +30,7 @@ import { nowWithOffset } from "@/lib/time";
 import { birthdayOf, birthdayWithoutYear } from "@/lib/people";
 import { endBreakAt } from "@/lib/clock";
 import { isLocked, lockedMessage, lockedThrough, overlappingPunch, withPunchLock } from "@/lib/payroll-rules";
+import { looksLikeItsType } from "@/lib/uploads";
 
 export const optional = z
   .string()
@@ -221,6 +222,9 @@ export async function savePhoto(personId: number, form: FormData) {
   if (!PHOTO_TYPES.includes(file.type)) throw new Error("Profile pictures must be JPEG, PNG, WebP, or GIF");
   if (file.size > MAX_PHOTO_BYTES) throw new Error("Profile pictures must be under 4 MB");
   const data = new Uint8Array(await file.arrayBuffer());
+  // Security review (2027-01-01): the browser's word for the file's type isn't trusted (src/lib/uploads.ts),
+  // same as Shared Files; this used to only check that, never the bytes themselves.
+  if (!looksLikeItsType(file.type, data)) throw new Error("That doesn't look like a real JPEG, PNG, WebP, or GIF file.");
   const db = await getDb();
   const updatedAt = new Date().toISOString().slice(0, 19).replace("T", " ");
   await db

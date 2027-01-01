@@ -1,7 +1,7 @@
 "use server";
 
 import { eq, inArray } from "drizzle-orm";
-import { departmentForNew, requireHere } from "@/lib/department";
+import { departmentForNew, requireHere, requirePeopleHere } from "@/lib/department";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db";
@@ -82,10 +82,15 @@ export async function deleteAchievement(form: FormData) {
   refresh();
 }
 
-/** Gives an achievement by hand to one or more people, with an optional note they'll see. */
+/**
+ * Gives an achievement by hand to one or more people, with an optional note they'll see. Security review
+ * (2027-01-01): this was missing the department checks every other achievement action has, so an
+ * administrator in one department could give or read another department's achievement.
+ */
 export async function giveAchievement(_prev: Result | null, form: FormData): Promise<Result> {
   const me = await requireRole("admin");
   const achievementId = optionalId(form.get("achievementId"));
+  await requireHere(achievements, achievementId);
   const personIds = [
     ...new Set(
       form
@@ -100,6 +105,7 @@ export async function giveAchievement(_prev: Result | null, form: FormData): Pro
       .slice(0, 300) || null;
   if (!achievementId) return { error: "Pick an achievement." };
   if (!personIds.length) return { error: "Pick who gets it." };
+  await requirePeopleHere(...personIds);
   const db = await getDb();
   const [a] = await db.select().from(achievements).where(eq(achievements.id, achievementId));
   if (!a) return { error: "That achievement was deleted." };
@@ -117,11 +123,21 @@ export async function giveAchievement(_prev: Result | null, form: FormData): Pro
   return { ok: `${a.name} given to ${given} ${given === 1 ? "person" : "people"}${given < names.length ? " (the rest already had it)" : ""}.` };
 }
 
-/** Takes one achievement back from someone. */
+/**
+ * Takes one achievement back from someone. Security review (2027-01-01): checks the achievement and the
+ * person are both in this department, like every other staff action that reaches into another person's record.
+ */
 export async function removeEarned(form: FormData) {
   await requireRole("admin");
   const earnedId = id.parse(form.get("id"));
   const db = await getDb();
+  const [row] = await db
+    .select({ achievementId: personAchievements.achievementId, personId: personAchievements.personId })
+    .from(personAchievements)
+    .where(eq(personAchievements.id, earnedId));
+  if (!row) return refresh();
+  await requireHere(achievements, row.achievementId);
+  await requirePeopleHere(row.personId);
   const [gone] = await db.delete(personAchievements).where(eq(personAchievements.id, earnedId)).returning();
   if (gone) {
     const [a] = await db.select({ name: achievements.name }).from(achievements).where(eq(achievements.id, gone.achievementId));
