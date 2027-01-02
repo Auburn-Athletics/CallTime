@@ -43,9 +43,12 @@ export function StaffNoteBox({
           placeholder="Add notes"
           className="input min-w-0 flex-1 resize-y text-sm"
         />
-        <button type="submit" className="btn-secondary btn-sm shrink-0" disabled={pending || !changed}>
-          {pending ? "Saving…" : "Save"}
-        </button>
+        {/* Save only shows once the note has changed, so a list of people isn't a column of idle buttons. */}
+        {(changed || pending) && (
+          <button type="submit" className="btn-secondary btn-sm shrink-0" disabled={pending}>
+            {pending ? "Saving…" : "Save"}
+          </button>
+        )}
       </div>
       {!pending && !changed && state?.ok ? (
         <p className="mt-1 text-xs text-emerald-700" role="status">

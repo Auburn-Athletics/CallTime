@@ -340,7 +340,7 @@ async function Dashboard({ viewer, bmonth, preview = false }: { viewer: Viewer; 
  */
 async function WorkingToday(day: string) {
   const [rows, showTypes, positions] = await Promise.all([workingOn(day), listShowTypes(), listPositions()]);
-  if (!rows.length) return <Empty>No one is scheduled today.</Empty>;
+  if (!rows.length) return <Empty compact>No one is scheduled today.</Empty>;
   const colors = positionColors(positions);
   const rank = new Map(showTypes.map((t, i) => [t.id, i]));
   const rankOf = (id: number | null) => (id == null ? showTypes.length : (rank.get(id) ?? showTypes.length));
@@ -465,7 +465,7 @@ async function NextGameAndClock(day: string, meId: number, clock: Awaited<Return
  */
 async function UpcomingEvents(day: string) {
   const [events, showTypes] = await Promise.all([listEvents(day, addDays(day, 7)), listShowTypes()]);
-  if (!events.length) return <Empty>No events in the next week.</Empty>;
+  if (!events.length) return <Empty compact>No events in the next week.</Empty>;
   const typeById = new Map(showTypes.map((t) => [t.id, t]));
   const days: { on: string; events: typeof events }[] = [];
   for (const e of [...events].sort((a, b) => a.callTime.localeCompare(b.callTime))) {
@@ -533,7 +533,7 @@ async function GameDayWeather(day: string) {
   const games = (await listEvents(day, addDays(day, 1))).filter(isPublishedGame);
   if (!games.length) return null;
   const forecast = await loadForecast();
-  if (!forecast) return <Empty>The weather forecast isn&apos;t available right now. Try again in a few minutes.</Empty>;
+  if (!forecast) return <Empty compact>The weather forecast isn&apos;t available right now. Try again in a few minutes.</Empty>;
   const d = forecast.days.find((f) => f.day === day);
   return (
     <div className="card flex flex-col gap-4 p-4 sm:flex-row sm:items-start">
@@ -603,7 +603,7 @@ async function Birthdays(day: string, month: string) {
 
 async function Anniversaries(day: string) {
   const list = await anniversariesWithin(day, 7);
-  if (!list.length) return <Empty>No work anniversaries in the next 7 days.</Empty>;
+  if (!list.length) return <Empty compact>No work anniversaries in the next 7 days.</Empty>;
   return (
     <ul className="card divide-y divide-slate-100">
       {list.map((a) => (
@@ -644,7 +644,7 @@ const MOVE_BUTTON =
 
 async function OpenPositions(day: string) {
   const list = await openShiftsSoon(day, 21);
-  if (!list.length) return <Empty>No open shifts posted for the next 3 weeks.</Empty>;
+  if (!list.length) return <Empty compact>No open shifts posted for the next 3 weeks.</Empty>;
   return (
     <ul className="card divide-y divide-slate-100">
       {list.map(({ event, open }) => (
