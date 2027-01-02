@@ -7,7 +7,7 @@ const hrs = (n: number) => `${+n.toFixed(2)} hrs`;
 
 /** Close to Hour Limits (Jake, 2026-11-13): this week's scheduled hours against each person's weekly limit. */
 export function CloseToLimitsPanel({ rows, weekOf }: { rows: CloseToLimit[]; weekOf: string }) {
-  if (!rows.length) return <Empty>No one is within {CLOSE_TO_LIMIT_HOURS} hours of their weekly limit this week.</Empty>;
+  if (!rows.length) return <Empty compact>No one is within {CLOSE_TO_LIMIT_HOURS} hours of their weekly limit this week.</Empty>;
   return (
     <div className="card">
       <p className="border-b border-slate-100 px-4 py-2 text-xs text-slate-500">
@@ -36,7 +36,7 @@ export function CloseToLimitsPanel({ rows, weekOf }: { rows: CloseToLimit[]; wee
 
 /** No Shift in 2+ Weeks (Jake, 2026-11-13): who hasn't been on a shift lately, with how many shifts they were unavailable for. */
 export function IdlePanel({ rows, day }: { rows: Idle[]; day: string }) {
-  if (!rows.length) return <Empty>Everyone has had a shift in the last {IDLE_DAYS / 7} weeks.</Empty>;
+  if (!rows.length) return <Empty compact>Everyone has had a shift in the last {IDLE_DAYS / 7} weeks.</Empty>;
   return (
     <div className="card">
       <p className="border-b border-slate-100 px-4 py-2 text-xs text-slate-500">

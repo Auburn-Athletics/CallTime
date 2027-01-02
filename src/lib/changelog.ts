@@ -9,6 +9,16 @@ export type Change = { date: string; for: ChangeAudience; text: string };
 
 export const CHANGES: Change[] = [
   {
+    date: "2027-01-01",
+    for: "all",
+    text: "Tidier screens: the tip at the top of a tab stays on one line, Dashboard panels with nothing in them take one short line instead of a tall box, and Time Clock card titles match the rest of the app.",
+  },
+  {
+    date: "2027-01-01",
+    for: "admin",
+    text: "On Staff \u203a Employees the Save button beside a note only shows once you have changed that note.",
+  },
+  {
     date: "2026-12-28",
     for: "admin",
     text: "Approving a new profile now shows a confirmation and stays on the profile.",

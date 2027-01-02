@@ -162,10 +162,21 @@ export function Initials({ id, name, size = 30, className = "" }: { id: number; 
  * The box shown when a list has nothing in it (2026-10-27): a soft icon, the sentence, and the next
  * step as a button when there is one. Pass icon={null} when the message brings its own picture.
  */
-export function Empty({ children, icon, action }: { children: React.ReactNode; icon?: React.ReactNode; action?: { href: string; label: string } }) {
+export function Empty({
+  children,
+  icon,
+  action,
+  compact = false,
+}: {
+  children: React.ReactNode;
+  icon?: React.ReactNode;
+  action?: { href: string; label: string };
+  /** Dashboard panels: no picture and less height, so a panel with nothing in it is one line, not a card. */
+  compact?: boolean;
+}) {
   return (
-    <div className="rounded-xl border border-dashed border-slate-300 px-6 py-8 text-center text-sm text-slate-500">
-      {icon === undefined ? (
+    <div className={`rounded-xl border border-dashed border-slate-300 px-6 text-center text-sm text-slate-500 ${compact ? "py-4" : "py-8"}`}>
+      {compact ? null : icon === undefined ? (
         <span className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-400">
           <LineIcon d="M4 13h4l1.5 3h5l1.5-3h4M4 13l2.5-7h11l2.5 7v5H4z" className="h-5 w-5" />
         </span>

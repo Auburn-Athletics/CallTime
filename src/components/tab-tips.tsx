@@ -185,11 +185,11 @@ export function TabTips() {
   const [, tip] = found;
   return (
     <aside aria-label="Tips for this tab" className="pop-in mb-4 rounded-xl border border-accent/30 bg-accent/5 px-3 py-2 text-sm print:hidden">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:flex-nowrap">
         <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-accent text-white [&_svg]:h-4 [&_svg]:w-4" aria-hidden>
           {BULB}
         </span>
-        <p className="min-w-[12rem] flex-1 text-slate-700">
+        <p className="min-w-[12rem] flex-1 text-slate-700 sm:min-w-0 sm:truncate" title={`${tip.title}: ${tip.lines[0]}`}>
           <span className="font-semibold text-slate-900">{tip.title}:</span> {tip.lines[0]}
         </p>
         <div className="ml-auto flex items-center gap-1">

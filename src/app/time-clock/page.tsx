@@ -145,7 +145,7 @@ export default async function TimeClockPage({ searchParams }: { searchParams: Pr
           </section>
 
           <section className="card">
-            <h2 className="border-b border-slate-100 p-4 font-semibold">All clock-ins</h2>
+            <h2 className="border-b border-slate-100 p-4 font-semibold">All Clock-Ins</h2>
             {punches.length ? (
               <PunchTable punches={punches} day={day} now={now} />
             ) : (
@@ -157,7 +157,7 @@ export default async function TimeClockPage({ searchParams }: { searchParams: Pr
         <div className="min-w-0 space-y-6 lg:col-span-2">
           <section className="card">
             <h2 className="border-b border-slate-100 p-4 font-semibold">
-              {isToday ? `Should be clocked in (${shouldBeIn})` : "Scheduled, no clock-in"}
+              {isToday ? `Should Be Clocked In (${shouldBeIn})` : "Scheduled, No Clock-In"}
             </h2>
             {missing.length ? (
               <ul className="divide-y divide-slate-100">
@@ -190,7 +190,7 @@ export default async function TimeClockPage({ searchParams }: { searchParams: Pr
 
           {isToday && (
             <section className="card p-4">
-              <h2 className="mb-1 font-semibold">Clock someone in</h2>
+              <h2 className="mb-1 font-semibold">Clock Someone In</h2>
               <p className="mb-3 text-sm text-slate-500">
                 Clocks them in now. Crew clock themselves in and out from their My schedule link. For a time that already passed, use{" "}
                 <Link href="/time-clock/add" className="font-medium text-brand hover:underline">
